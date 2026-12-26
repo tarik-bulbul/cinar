@@ -55,6 +55,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     private var bas: Bas? = null
     private val basSuzgeci = BasSuzgeci()
     private var ortamSayac = 0
+    private var tersSayac = 0
     @Volatile private var oyalayan = false
     @Volatile private var sicak = false
     private var kutu: Kutu? = null
@@ -239,6 +240,9 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         val once = SystemClock.elapsedRealtimeNanos()
         var bakis = algi.yuz(yuzResmi, t, s / en)
         val q = algi.yuzKutusu
+        // Cihaz yönü yanlış bildirirse görüntü baş aşağı gelir. Yüzden anlaşılır ve düzeltilir.
+        tersSayac = if (q != null && algi.yuzTers) tersSayac + 1 else 0
+        if (tersSayac >= 12) { tersSayac = 0; kamera.ekDonus = (kamera.ekDonus + 180) % 360; bolge = null; bas = null; kutu = null; return }
         if (q != null) {
             val ye = (q[2] - q[0]) * s; val yb = (q[3] - q[1]) * s
             val k = kutu

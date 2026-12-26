@@ -69,6 +69,10 @@ class Algilayici(private val context: Context) {
     var yuzKutusu: FloatArray? = null
         private set
 
+    /** Yüz baş aşağı mı görünüyor. */
+    var yuzTers = false
+        private set
+
     fun kisiBulucuKur() {
         if (nesne != null) return
         nesne = ObjectDetector.createFromOptions(
@@ -114,7 +118,7 @@ class Algilayici(private val context: Context) {
     /** Baş yönü. x, y, kenar: kare kesitin yeri, bütün karenin genişliğinin payı olarak. */
     fun bas(b: Bitmap, x: Float, y: Float, kenar: Float): Bas? {
         val s = vucut?.detect(BitmapImageBuilder(b).build()) ?: return null
-        if (ilk > 0) { val y = if (sn() > 400) 75f else 0f; return Bas(1f + y + n(4f), -4f + n(4f), 0.05f, 0.5f + n(0.005f), 0.4f + n(0.005f), y + n(8f)) }
+        if (ilk > 0) { val y = 0f; return Bas(1f + y + n(4f), -4f + n(4f), 0.05f, 0.5f + n(0.005f), 0.4f + n(0.005f), y + n(8f)) }
         val n = s.landmarks().firstOrNull() ?: return null
         val w = s.worldLandmarks().firstOrNull() ?: return null
         if (n.size < 33 || w.size < 33) return null
@@ -149,9 +153,9 @@ class Algilayici(private val context: Context) {
     fun yuz(b: Bitmap, t: Long, olcek: Float): Bakis? {
         yuz?.detectForVideo(BitmapImageBuilder(b).build(), t)
         if (ilk == 0L) ilk = android.os.SystemClock.uptimeMillis()
-        if (sn() > 400) { yuzKutusu = null; return null }
+        if (sn() > 4000) { yuzKutusu = null; return null }
         yuzKutusu = floatArrayOf(0.3f, 0.3f, 0.7f, 0.7f)
-        val k = if (sn() in 215f..345f) 34f else 0f
+        val k = if (sn() in 150f..290f) -30f else 0f
         return Bakis(n(4f) + k * 0.3f, -11f + n(3f) + k, 1f, -6f + k * 0.5f, 0.1f, 0.05f, 0.5f + n(0.003f), 0.4f + n(0.003f))
     }
     fun eskiYuz(b: Bitmap, t: Long, olcek: Float): Bakis? {
@@ -167,6 +171,8 @@ class Algilayici(private val context: Context) {
             if (ny[i] < y0) y0 = ny[i]; if (ny[i] > y1) y1 = ny[i]
         }
         yuzKutusu = floatArrayOf(x0, y0, x1, y1)
+        // 10 alın, 152 çene.
+        yuzTers = ny[10] - ny[152] > kotlin.math.abs(nx[10] - nx[152])
         val m = s.facialTransformationMatrixes().orElse(null)?.firstOrNull() ?: return null
         val ifadeler = HashMap<String, Float>()
         s.faceBlendshapes().orElse(null)?.firstOrNull()?.forEach { ifadeler[it.categoryName()] = it.score() }

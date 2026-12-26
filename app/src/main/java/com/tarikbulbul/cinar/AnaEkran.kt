@@ -40,6 +40,21 @@ class AnaEkran : Activity() {
         Sessizlik(this).let { if (!Merkez.calisiyor) it.ayarla(false) }
         Hatirlatici.kur(this)
         baslatIstegi = durum == null && intent?.action == BASLA
+        if (intent?.action == "DENE") Thread {
+            fun yaz(m: String) { android.util.Log.i("Cinar", "DENE " + m) }
+            try {
+                val m = Merkez
+                val y1 = m.depo.yedek(m.ayar.json(), m.isler.yedek())
+                val t = System.nanoTime(); val e1 = m.egitimJson(); yaz("egitim ${(System.nanoTime() - t) / 1_000_000} ms " + e1)
+                val i1 = m.islerJson(); yaz(i1); yaz(m.haftaJson())
+                m.kayitlariSil(); yaz("silindi: " + m.islerJson())
+                val n = m.yedekYukle(y1); val y2 = m.depo.yedek(m.ayar.json(), m.isler.yedek())
+                yaz("yedek: aralık $n, aynı ${y1 == y2}, egitim ${e1 == m.egitimJson()}, isler ${i1 == m.islerJson()}, boy ${y1.length}")
+                m.isEkle("Proje: \"A\" & <b>"); val no = m.isler.secili.id; m.alanEkle("Defter"); m.isSec(1); m.isSil(no); m.isEkle("İkinci"); yaz("iş no $no -> ${m.isler.secili.id}"); val k = m.isler.secili.id; m.isSec(1); m.isSil(k)
+                m.ayar.yaz(JSONObject().put("rahatsiz", true).put("uygulamaTani", true).put("olmayan", 1))
+                yaz("tamam " + m.ayar.json().getBoolean("rahatsiz"))
+            } catch (e: Throwable) { android.util.Log.e("Cinar", "DENE", e) }
+        }.start()
         web = WebView(this).apply {
             setBackgroundColor(ZEMIN)
             settings.javaScriptEnabled = true

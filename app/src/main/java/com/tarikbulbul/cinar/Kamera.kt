@@ -19,6 +19,7 @@ import android.util.Range
 import android.util.Size
 import android.view.Display
 import android.view.Surface
+import com.tarikbulbul.cinar.cekirdek.Donusum
 import java.util.concurrent.Executor
 
 /** Kamera2 ile sürekli kare akışı. Kamera başka uygulamaya geçerse, boşalınca kendiliğinden geri açılır. */
@@ -180,7 +181,6 @@ class Kamera(
             Surface.ROTATION_270 -> 270
             else -> 0
         }
-        val isaret = if (on) 1 else -1
-        return ((algilayiciAcisi - ekran * isaret) % 360 + 360 + ekDonus) % 360
+        return (Donusum.kameraDonusu(algilayiciAcisi, ekran, on) + ekDonus) % 360
     }
 }

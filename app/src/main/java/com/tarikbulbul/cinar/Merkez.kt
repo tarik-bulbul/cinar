@@ -154,8 +154,10 @@ object Merkez {
 
     private fun alanlariSakla() {
         haritalariSakla()
+        // Yarım kalan öğrenme sayılmaz. Sonraki oturum baştan öğrenir.
+        if (motor.evre != Evre.OLCUYOR) return
         ayar.sakla(SON_KULLANIM + isler.secili.id, simdi().toString())
-        if (motor.evre != Evre.OGRENIYOR) oturumHaritalari[isler.secili.id] = motor.yer to motor.alanlar
+        oturumHaritalari[isler.secili.id] = motor.yer to motor.alanlar
     }
 
     /** Gündelik bir iş için ara. Dağılma, dışarıda ya da mola olarak sayılmaz. */
@@ -170,6 +172,8 @@ object Merkez {
     fun devam() {
         if (takip.durum != Durum.DURAKLATILDI) return
         if (araBasi > 0) soyle("Ara: ${Metin.sure(simdi() - araBasi)}", 20)
+        // Öğrenme uzun bir arayla bölündüyse eski ve yeni oturuş karışmasın.
+        if (araBasi > 0 && simdi() - araBasi > 10 * 60_000L) motor.ogrenmeyiYinele()
         araBasi = 0
         takip.devam(simdi())
     }
@@ -251,7 +255,7 @@ object Merkez {
     }
 
     @Synchronized fun isEkle(ad: String) { isSec(isler.ekle(ad).id) }
-    @Synchronized fun isSil(id: Int) { isler.sil(id) }
+    @Synchronized fun isSil(id: Int) { if (isler.sil(id)) oturumHaritalari.remove(id) }
 
     @Synchronized
     fun alanEkle(ad: String) {
@@ -267,6 +271,7 @@ object Merkez {
     fun alanSil(id: Int) {
         if (isler.secili.alanlar.size < 2) return
         isler.alanSil(id)
+        oturumHaritalari.remove(isler.secili.id)
         motor.alanSil(id)
     }
 
@@ -314,7 +319,7 @@ object Merkez {
     fun egitimSil(ad: String) { depo.egitimSil(Senaryo.entries.firstOrNull { it.name == ad }); egitimler = depo.egitimler(); modeliKur() }
 
     @Synchronized fun yerAdla(id: Int, ad: String) = isler.yerAdla(id, ad)
-    @Synchronized fun yerSil(id: Int): Boolean { if (takip.durum != Durum.BOSTA && motor.yer == id) return false; isler.yerSil(id); return true }
+    @Synchronized fun yerSil(id: Int): Boolean { if (takip.durum != Durum.BOSTA && motor.yer == id) return false; isler.yerSil(id); oturumHaritalari.clear(); return true }
 
     fun egitimJson(): String {
         val (e, y) = synchronized(this) { egitimler to depo.yanitlar() }
@@ -545,6 +550,8 @@ object Merkez {
                 soyle(if (o.zayif) "Yüz az göründü. Işığı ya da tableti ayarla." else if (o.tur == Ogrenme.TAZELE) "Öğrenme tamam" else "${o.ad} öğrenildi", 60)
             }
             is DikkatMotoru.Olay.Egitildi -> {
+                // Not alınan yer kendi adıyla ayrı bir alan olur. Kalıcıdır, öteki alanlar tazelenince silinmez.
+                o.yeniAlan?.let { a -> motor.alanKoy(isler.secili.alanlar.firstOrNull { it.ad == NOT } ?: isler.alanEkle(NOT), a) }
                 haritalariSakla()
                 depo.egitimYaz(Egitim(t, o.senaryo, isler.secili.id, motor.yer, o.ornekler))
                 egitimler = depo.egitimler()
@@ -554,7 +561,7 @@ object Merkez {
             }
             is DikkatMotoru.Olay.Siradaki -> soyle("Şimdi: ${o.ad}", 60)
             is DikkatMotoru.Olay.AlanAyni -> { haritalariSakla(); isler.ayniSay(motor.yer, motor.hedef.id); soyle("${o.ad}: bilinen alanla aynı yerde", 60) }
-            DikkatMotoru.Olay.Uyum -> soyle("Yeni oturuşa ayarlandı", 15)
+            DikkatMotoru.Olay.Uyum -> { modeliKur(); soyle("Yeni oturuşa ayarlandı", 15) }
             DikkatMotoru.Olay.YeniYer -> if (uyari == null && ayar.ekranUyari) {
                 val u = Uyari(t, Tur.YER, Neden.YANDA, null, "Bakış yeri değişti", "Burada mı çalışıyorsun?", "")
                 uyari = u
@@ -703,6 +710,7 @@ object Merkez {
     private const val SON_KULLANIM = "sonKullanim"
     private const val SON_YER = "sonYer"
     private const val TABLET = "Tablet"
+    private const val NOT = "Not"
     private const val GUN = 86_400_000L
     private val DURAKLAR = intArrayOf(15, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360)
 }
