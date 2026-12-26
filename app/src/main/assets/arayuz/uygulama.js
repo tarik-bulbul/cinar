@@ -532,8 +532,9 @@ function ayarlariYenile() {
 
 function ayaraBagli() {
   const ac = (ad, acik) => { document.querySelector(`form[data-ayar] [name="${ad}"]`).disabled = !acik; };
-  for (const ad of ['ogrenme', 'duyarlilik', 'ekranUyari', 'sesUyari', 'uyariArasi', 'sor', 'telefon', 'uygulamaTani', 'yakinlik', 'bakisSn', 'dusunmeSn', 'sabirSn']) ac(ad, ayarlar.dikkat);
+  for (const ad of ['ogrenme', 'duyarlilik', 'ekranUyari', 'sesUyari', 'uyariArasi', 'telefon', 'uygulamaTani', 'yakinlik', 'bakisSn', 'dusunmeSn', 'sabirSn']) ac(ad, ayarlar.dikkat);
   for (const ad of ['sesTuru', 'sesDuzeyi']) ac(ad, ayarlar.dikkat && ayarlar.sesUyari);
+  ac('sor', ayarlar.dikkat && ayarlar.ekranUyari);
   for (const el of document.querySelectorAll('[data-dikkat]')) el.hidden = !ayarlar.dikkat;
   for (const b of document.querySelectorAll('[data-izin]')) b.hidden = !ayarlar[b.dataset.ayari] || Cinar.izin(b.dataset.izin);
   $('a-uygulamalar').hidden = !ayarlar.uygulamaTani || !Cinar.izin('kullanim');

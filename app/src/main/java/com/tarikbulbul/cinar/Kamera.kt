@@ -18,7 +18,10 @@ import android.os.SystemClock
 import android.util.Range
 import android.util.Size
 import android.view.Display
+import android.view.OrientationEventListener
 import android.view.Surface
+import com.tarikbulbul.cinar.cekirdek.Donusum
+import com.tarikbulbul.cinar.cekirdek.YonSuzgeci
 import java.util.concurrent.Executor
 
 /** Kamera2 ile sürekli kare akışı. Kamera başka uygulamaya geçerse, boşalınca kendiliğinden geri açılır. */
@@ -59,6 +62,7 @@ class Kamera(
         on = onKamera; enUzunKenar = kenar
         if (!istenen) yonetici.registerAvailabilityCallback(uygunluk, isci)
         istenen = true
+        if (yonDinleyici.canDetectOrientation()) yonDinleyici.enable()
         kapatCihaz()
         acmayiDene()
     }
@@ -66,6 +70,7 @@ class Kamera(
     fun kapat() {
         if (istenen) yonetici.unregisterAvailabilityCallback(uygunluk)
         istenen = false
+        yonDinleyici.disable()
         kapatCihaz()
     }
 
@@ -172,15 +177,21 @@ class Kamera(
         oturum = null; cihaz = null; okuyucu = null; sonKare = 0; aciliyor = false
     }
 
+    private val yon = YonSuzgeci()
+    /** Yön hareket algılayıcısından okunur. Ekran kapalıyken ekran yönü güncellenmez. */
+    private val yonDinleyici = object : OrientationEventListener(context, 1_000_000) {
+        override fun onOrientationChanged(derece: Int) = yon.isle(derece)
+    }
+
     /** Görüntüyü dik yapmak için saat yönünde dönüş. */
     private fun donus(): Int {
+        if (yon.yon >= 0) return (Donusum.kameraDonusu(algilayiciAcisi, (360 - yon.yon) % 360, on) + ekDonus) % 360
         val ekran = when (ekranlar.getDisplay(Display.DEFAULT_DISPLAY)?.rotation) {
             Surface.ROTATION_90 -> 90
             Surface.ROTATION_180 -> 180
             Surface.ROTATION_270 -> 270
             else -> 0
         }
-        val isaret = if (on) 1 else -1
-        return ((algilayiciAcisi - ekran * isaret) % 360 + 360 + ekDonus) % 360
+        return (Donusum.kameraDonusu(algilayiciAcisi, ekran, on) + ekDonus) % 360
     }
 }

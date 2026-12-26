@@ -81,6 +81,9 @@ object Merkez {
     @Volatile var sorun: String? = null
     @Volatile var kulaklik: String? = null
     @Volatile var hiz = 0f
+    /** Tabletin ekranı açık mı. Sorular ekran açılana kadar bekler. */
+    @Volatile var ekran = true
+    private var bekleyenYer: Uyari? = null
     private var kutu: Kutu? = null; private var goruldu = false; private var isik = 128f
 
     @Synchronized
@@ -126,7 +129,7 @@ object Merkez {
         if (takip.durum != Durum.BOSTA) return
         takip.tolerans = ayar.tolerans
         odakOmru = Analiz.odakOmru(Analiz.oturusEgrisi(depo.dakikalar(simdi() - 60 * GUN)))
-        degerlendirme = null; uyari = null; molaBitis = 0; puanlar.clear(); sonlar.clear()
+        degerlendirme = null; uyari = null; bekleyenYer = null; molaBitis = 0; puanlar.clear(); sonlar.clear()
         takip.basla(simdi())
         dikkatiKur(sonOgrenilen)
         // Baştan öğreniliyorsa yeni bir oturumdur, öncekinin örnekleri bırakılır.
@@ -154,8 +157,10 @@ object Merkez {
 
     private fun alanlariSakla() {
         haritalariSakla()
+        // Yarım kalan öğrenme sayılmaz. Sonraki oturum baştan öğrenir.
+        if (motor.evre != Evre.OLCUYOR) return
         ayar.sakla(SON_KULLANIM + isler.secili.id, simdi().toString())
-        if (motor.evre != Evre.OGRENIYOR) oturumHaritalari[isler.secili.id] = motor.yer to motor.alanlar
+        oturumHaritalari[isler.secili.id] = motor.yer to motor.alanlar
     }
 
     /** Gündelik bir iş için ara. Dağılma, dışarıda ya da mola olarak sayılmaz. */
@@ -170,6 +175,8 @@ object Merkez {
     fun devam() {
         if (takip.durum != Durum.DURAKLATILDI) return
         if (araBasi > 0) soyle("Ara: ${Metin.sure(simdi() - araBasi)}", 20)
+        // Öğrenme uzun bir arayla bölündüyse eski ve yeni oturuş karışmasın.
+        if (araBasi > 0 && simdi() - araBasi > 10 * 60_000L) motor.ogrenmeyiYinele()
         araBasi = 0
         takip.devam(simdi())
     }
@@ -251,7 +258,7 @@ object Merkez {
     }
 
     @Synchronized fun isEkle(ad: String) { isSec(isler.ekle(ad).id) }
-    @Synchronized fun isSil(id: Int) { isler.sil(id) }
+    @Synchronized fun isSil(id: Int) { if (isler.sil(id)) oturumHaritalari.remove(id) }
 
     @Synchronized
     fun alanEkle(ad: String) {
@@ -267,6 +274,7 @@ object Merkez {
     fun alanSil(id: Int) {
         if (isler.secili.alanlar.size < 2) return
         isler.alanSil(id)
+        oturumHaritalari.remove(isler.secili.id)
         motor.alanSil(id)
     }
 
@@ -314,7 +322,7 @@ object Merkez {
     fun egitimSil(ad: String) { depo.egitimSil(Senaryo.entries.firstOrNull { it.name == ad }); egitimler = depo.egitimler(); modeliKur() }
 
     @Synchronized fun yerAdla(id: Int, ad: String) = isler.yerAdla(id, ad)
-    @Synchronized fun yerSil(id: Int): Boolean { if (takip.durum != Durum.BOSTA && motor.yer == id) return false; isler.yerSil(id); return true }
+    @Synchronized fun yerSil(id: Int): Boolean { if (takip.durum != Durum.BOSTA && motor.yer == id) return false; isler.yerSil(id); oturumHaritalari.clear(); return true }
 
     fun egitimJson(): String {
         val (e, y) = synchronized(this) { egitimler to depo.yanitlar() }
@@ -409,7 +417,6 @@ object Merkez {
 
     val seriOturuyor: Boolean @Synchronized get() = takip.durum == Durum.MASADA
     val dikkatAcik: Boolean @Synchronized get() = motor.evre != Evre.KAPALI && motor.evre != Evre.OLCEMIYOR && molaBitis == 0L
-    val duzenli: Boolean @Synchronized get() = motor.duzenli && gozNoktalari == null
 
     @Synchronized
     fun yuz(b: Bakis?, telefon: Boolean, ortam: Boolean, uygulama: Boolean) {
@@ -460,7 +467,7 @@ object Merkez {
         if (sorSiniri == 0) sorSiniri = ayar.sor * 60 * 3 / 4 + kotlin.random.Random.nextInt(ayar.sor * 60 / 2)
         sorSn++
         val kararsiz = motor.dalgin in 0.3f..0.7f && sorSn > sorSiniri / 2
-        if (sorSn < sorSiniri && !kararsiz) return
+        if ((sorSn < sorSiniri && !kararsiz) || !ekran) return
         sorSn = 0; sorSiniri = 0
         val u = Uyari(t, Tur.SORU, Neden.SABIT, ortalama(sonlar.takeLast(60)), "Şu an odakta mıydın?", "", "")
         uyari = u
@@ -491,7 +498,15 @@ object Merkez {
             durdur()
             soyle("${Metin.sure(ayar.kendiDur * 60_000L)} dönülmedi. Durduruldu.", 86_400)
         }
-        uyari?.let { if (t - it.z > 90_000) yanitla(2) }
+        uyari?.let {
+            if (it.tur == Tur.YER && !ekran) { bekleyenYer = it; uyari = null; dinleyici?.uyariKapandi() }
+            else if (t - it.z > 90_000) yanitla(2)
+        }
+        // Ekran kapalıyken çıkan yer sorusu, ekran açılınca sorulur.
+        bekleyenYer?.let {
+            if (!motor.yeniYerVar) bekleyenYer = null
+            else if (ekran && uyari == null) { bekleyenYer = null; val u = Uyari(t, it.tur, it.neden, null, it.baslik, it.metin, it.oneri); uyari = u; dinleyici?.uyar(u) }
+        }
     }
 
     private fun odaklariYaz() {
@@ -545,6 +560,8 @@ object Merkez {
                 soyle(if (o.zayif) "Yüz az göründü. Işığı ya da tableti ayarla." else if (o.tur == Ogrenme.TAZELE) "Öğrenme tamam" else "${o.ad} öğrenildi", 60)
             }
             is DikkatMotoru.Olay.Egitildi -> {
+                // Not alınan yer kendi adıyla ayrı bir alan olur. Kalıcıdır, öteki alanlar tazelenince silinmez.
+                o.yeniAlan?.let { a -> motor.alanKoy(isler.secili.alanlar.firstOrNull { it.ad == NOT } ?: isler.alanEkle(NOT), a) }
                 haritalariSakla()
                 depo.egitimYaz(Egitim(t, o.senaryo, isler.secili.id, motor.yer, o.ornekler))
                 egitimler = depo.egitimler()
@@ -554,12 +571,9 @@ object Merkez {
             }
             is DikkatMotoru.Olay.Siradaki -> soyle("Şimdi: ${o.ad}", 60)
             is DikkatMotoru.Olay.AlanAyni -> { haritalariSakla(); isler.ayniSay(motor.yer, motor.hedef.id); soyle("${o.ad}: bilinen alanla aynı yerde", 60) }
-            DikkatMotoru.Olay.Uyum -> soyle("Yeni oturuşa ayarlandı", 15)
-            DikkatMotoru.Olay.YeniYer -> if (uyari == null && ayar.ekranUyari) {
-                val u = Uyari(t, Tur.YER, Neden.YANDA, null, "Bakış yeri değişti", "Burada mı çalışıyorsun?", "")
-                uyari = u
-                dinleyici?.uyar(u)
-            }
+            DikkatMotoru.Olay.Uyum -> { modeliKur(); soyle("Yeni oturuşa ayarlandı", 15) }
+            // Bekleyen soru olarak yazılır, saniyelik işte ekran açıksa hemen çıkar.
+            DikkatMotoru.Olay.YeniYer -> if (ayar.ekranUyari) bekleyenYer = Uyari(t, Tur.YER, Neden.YANDA, null, "Bakış yeri değişti", "Burada mı çalışıyorsun?", "")
             is DikkatMotoru.Olay.Dagildi -> if (t - sonUyari >= ayar.uyariArasi && uyari == null) {
                 val seri = takip.anlik(t).seri
                 uyariVer(t, Tur.DIKKAT, o.neden, o.belirtiler, "Dikkat dağıldı", Metin.neden(o.neden), Metin.oneri(o.neden, seri, ayar.mola))
@@ -703,6 +717,7 @@ object Merkez {
     private const val SON_KULLANIM = "sonKullanim"
     private const val SON_YER = "sonYer"
     private const val TABLET = "Tablet"
+    private const val NOT = "Not"
     private const val GUN = 86_400_000L
     private val DURAKLAR = intArrayOf(15, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360)
 }

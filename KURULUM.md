@@ -19,6 +19,12 @@
 | Ekran kapanınca ölçüm duruyor | Ayarlar > Pil kısıtlaması içinde Çınar'ı kısıtlama dışına al. |
 | "Yüz görünmüyor" | Sağ üstteki kamera simgesiyle görüntüye bak. Yüzün kadrajda ve aydınlık olmalı. |
 
+## Ekran kapalı kullanım
+
+Çınar'da Ayarlar > Pil kısıtlaması'nı aç, Çınar'ı kısıtlama dışına al. Ekran kapalıyken uyarı ancak kulaklıktan duyulur: Ayarlar > Kulaklık uyarısı.
+
+Görünürde kimse yoksa kamera açık kalır, kişi araması 2 dakika sonra 3, 10 dakika sonra 5, 1 saat sonra 10 saniyede bire iner.
+
 ## Sürüm 1.0'dan geçiş
 
 Eskisinin üstüne kurulur, kayıtlar kalır. Çalışma alanı ilk oturumda bir kez baştan öğrenilir.
@@ -51,6 +57,7 @@ Web sürümünde Ayarlar > Yedek indir. Android sürümünde Ayarlar > Yedek yü
 | `cekirdek/Belirtiler.kt` | Dalgınlık belirtileri |
 | `cekirdek/OdakModeli.kt` | Yanıtlardan ve bilinçli eğitimden öğrenen model |
 | `cekirdek/DikkatMotoru.kt` | Öğrenme, puan, uyarı kararı |
+| `cekirdek/Tempo.kt` | Kimse yokken arama sıklığı, tabletin yönü |
 | `cekirdek/Analiz.kt` | Gün, hafta, saat özetleri |
 | `Isler.kt` | İş türleri ve kalıcı haritalar |
 | `Metin.kt` | Uyarı ve öneri metinleri |

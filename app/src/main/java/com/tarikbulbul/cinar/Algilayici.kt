@@ -69,6 +69,10 @@ class Algilayici(private val context: Context) {
     var yuzKutusu: FloatArray? = null
         private set
 
+    /** Yüz baş aşağı mı görünüyor. */
+    var yuzTers = false
+        private set
+
     fun kisiBulucuKur() {
         if (nesne != null) return
         nesne = ObjectDetector.createFromOptions(
@@ -154,6 +158,8 @@ class Algilayici(private val context: Context) {
             if (ny[i] < y0) y0 = ny[i]; if (ny[i] > y1) y1 = ny[i]
         }
         yuzKutusu = floatArrayOf(x0, y0, x1, y1)
+        // 10 alın, 152 çene.
+        yuzTers = ny[10] - ny[152] > kotlin.math.abs(nx[10] - nx[152])
         val m = s.facialTransformationMatrixes().orElse(null)?.firstOrNull() ?: return null
         val ifadeler = HashMap<String, Float>()
         s.faceBlendshapes().orElse(null)?.firstOrNull()?.forEach { ifadeler[it.categoryName()] = it.score() }

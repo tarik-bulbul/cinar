@@ -46,6 +46,8 @@ class Isler(private val ayar: Ayarlar) {
     fun yerBul(govde: Float): Yer {
         yerler.firstOrNull { y -> kotlin.math.abs(y.govde - govde) < 25f && secili.alanlar.none { metin(secili.id, y.id, it.id) != null } }?.let { return it }
         val kok = if (govde > 35f) "Sağda" else if (govde < -35f) "Solda" else "Önde"
+        // En uzun süredir kullanılmayan açı yer açar.
+        if (yerler.size >= EN_COK_YER) yerSil(yerler.first().id)
         var ad = kok; var n = 2
         while (yerler.any { it.ad == ad }) ad = "$kok ${n++}"
         return Yer((yerler.maxOfOrNull { it.id } ?: 0) + 1, ad, govde).also { yerler.add(it); yerYaz() }
@@ -78,7 +80,10 @@ class Isler(private val ayar: Ayarlar) {
     }
 
     fun ekle(ad: String): Is {
-        val i = Is((liste.maxOfOrNull { it.id } ?: 0) + 1, temiz(ad), arrayListOf(AlanAdi(1, "Tablet")))
+        // Silinen işin numarası yeniden kullanılmaz, yoksa eski kayıtlar yeni işe karışır.
+        val no = maxOf(liste.maxOfOrNull { it.id } ?: 0, ayar.oku(SON_NO)?.toIntOrNull() ?: 0) + 1
+        ayar.sakla(SON_NO, no.toString())
+        val i = Is(no, temiz(ad), arrayListOf(AlanAdi(1, "Tablet")))
         liste.add(i); yaz()
         return i
     }
@@ -112,7 +117,10 @@ class Isler(private val ayar: Ayarlar) {
     fun ogretilecek(): List<AlanAdi> = secili.alanlar.filter { a -> yerler.none { metin(secili.id, it.id, a.id) == AYNI } }
 
     fun ogrenildi(isId: Int, alanId: Int, yer: Int = 0) = yerler.any { (yer == 0 || it.id == yer) && metin(isId, it.id, alanId) != null }
-    fun sakla(yer: Int, l: List<Alan>) { for (a in l) if ((a.goz != null || a.bas != null) && secili.alanlar.any { it.id == a.id }) ayar.sakla(anahtar(secili.id, yer, a.id), a.yaz()) }
+    fun sakla(yer: Int, l: List<Alan>) {
+        yerler.firstOrNull { it.id == yer }?.let { if (it !== yerler.last()) { yerler.remove(it); yerler.add(it); yerYaz() } }
+        for (a in l) if ((a.goz != null || a.bas != null) && secili.alanlar.any { it.id == a.id }) ayar.sakla(anahtar(secili.id, yer, a.id), a.yaz())
+    }
 
     fun haritalariSil() {
         for (y in yerler) for (i in liste) for (a in i.alanlar) ayar.sakla(anahtar(i.id, y.id, a.id), null)
@@ -139,5 +147,5 @@ class Isler(private val ayar: Ayarlar) {
     private fun anahtar(i: Int, y: Int, a: Int) = "harita_${i}_${y}_$a"
     private fun temiz(m: String) = m.trim().take(24).ifEmpty { "Adsız" }
 
-    private companion object { const val AD = "isler"; const val SECILI = "seciliIs"; const val YERLER = "yerler"; const val AYNI = "=" }
+    private companion object { const val AD = "isler"; const val SECILI = "seciliIs"; const val YERLER = "yerler"; const val AYNI = "="; const val SON_NO = "sonIsNo"; const val EN_COK_YER = 8 }
 }

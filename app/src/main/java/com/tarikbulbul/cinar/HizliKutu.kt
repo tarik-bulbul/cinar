@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.tarikbulbul.cinar.cekirdek.Durum
@@ -33,7 +35,8 @@ class HizliKutu : TileService() {
             Durum.DURAKLATILDI -> startService(OlcumServisi.niyet(this, OlcumServisi.DEVAM))
             else -> startService(OlcumServisi.niyet(this, OlcumServisi.DURAKLAT))
         }
-        qsTile?.let { it.label = "Çınar"; it.updateTile() }
+        // Komut serviste işlenir, kutucuk ardından yenilenir.
+        Handler(Looper.getMainLooper()).postDelayed({ if (qsTile != null) onStartListening() }, 500)
     }
 
     @SuppressLint("StartActivityAndCollapseDeprecated")

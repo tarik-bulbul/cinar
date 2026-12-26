@@ -34,6 +34,13 @@ class Donusum(private val w: Int, private val h: Int, private val donus: Int) {
     }
 
     companion object {
+        /**
+         * Kare kaç derece çevrilince dik durur. algilayici: SENSOR_ORIENTATION, ekran: Display.rotation derecesi.
+         * Ön kamera ekranla aynı yöne baktığı için ekran dönüşü eklenir, arka kamerada çıkarılır.
+         */
+        fun kameraDonusu(algilayici: Int, ekran: Int, onKamera: Boolean): Int =
+            ((if (onKamera) algilayici + ekran else algilayici - ekran) % 360 + 360) % 360
+
         /** YUV'den ARGB'ye, tam sayı hesabı (BT.601). */
         fun renk(y: Int, u: Int, v: Int): Int {
             val c = 298 * (y - 16).coerceAtLeast(0); val d = u - 128; val e = v - 128
