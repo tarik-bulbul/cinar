@@ -1,0 +1,59 @@
+package com.tarikbulbul.cinar
+
+import android.content.Context
+import com.tarikbulbul.cinar.cekirdek.DikkatAyari
+import org.json.JSONObject
+
+/** Ayarlar tek bir JSON olarak saklanır. Arayüz aynı adları kullanır. */
+class Ayarlar(context: Context) {
+    private val kutu = context.getSharedPreferences("cinar", Context.MODE_PRIVATE)
+    private var j = tamamla(runCatching { JSONObject(kutu.getString(AD, null) ?: "{}") }.getOrDefault(JSONObject()))
+
+    val hedef get() = j.getInt("hedef")
+    val tolerans get() = j.getInt("tolerans") * 1000L
+    val mola get() = j.getInt("mola")
+    val molaOner get() = j.getInt("molaOner")
+    val kendiDur get() = j.getInt("kendiDur")
+    val hassasiyet get() = when (j.getString("hassasiyet")) { "dusuk" -> 0.45f; "yuksek" -> 0.18f; else -> 0.25f }
+    val enAzAlan get() = when (j.getString("uzaklik")) { "yakin" -> 0.10f; "uzak" -> 0.015f; else -> 0.04f }
+    val onKamera get() = j.getString("yon") != "environment"
+    val dikkat get() = j.getBoolean("dikkat")
+    val ekranUyari get() = j.getBoolean("ekranUyari")
+    val sesUyari get() = j.getBoolean("sesUyari")
+    val sesTuru: String get() = j.getString("sesTuru")
+    val sesDuzeyi get() = j.getInt("sesDuzeyi") / 100f
+    val uyariArasi get() = j.getInt("uyariArasi") * 60_000L
+    val yuzen get() = j.getBoolean("yuzen")
+    val ekranAcik get() = j.getBoolean("ekranAcik")
+
+    fun dikkatAyari() = DikkatAyari(
+        ogrenmeMs = j.getInt("ogrenme") * 60_000L,
+        duyarlilik = j.getInt("duyarlilik").coerceIn(0, 2),
+        telefon = j.getBoolean("telefon"),
+        yakinlik = j.getBoolean("yakinlik"),
+    )
+
+    fun json() = JSONObject(j.toString())
+
+    fun yaz(yeni: JSONObject) {
+        for (k in yeni.keys()) if (VARSAYILAN.has(k) && yeni.get(k).javaClass == VARSAYILAN.get(k).javaClass) j.put(k, yeni.get(k))
+        kutu.edit().putString(AD, j.toString()).apply()
+    }
+
+    fun oku(ad: String): String? = kutu.getString(ad, null)
+    fun sakla(ad: String, deger: String?) = kutu.edit().putString(ad, deger).apply()
+
+    private fun tamamla(o: JSONObject): JSONObject {
+        for (k in VARSAYILAN.keys()) if (!o.has(k) || o.get(k).javaClass != VARSAYILAN.get(k).javaClass) o.put(k, VARSAYILAN.get(k))
+        return o
+    }
+
+    private companion object {
+        const val AD = "ayarlar"
+        val VARSAYILAN = JSONObject(
+            """{"hedef":50,"tolerans":60,"mola":10,"molaOner":-1,"kendiDur":120,"hassasiyet":"orta","uzaklik":"orta",
+            "yon":"user","sakin":false,"onizleme":false,"dikkat":true,"ekranUyari":true,"sesUyari":false,"sesTuru":"yaprak",
+            "sesDuzeyi":40,"uyariArasi":15,"ogrenme":10,"duyarlilik":1,"telefon":true,"yakinlik":false,"yuzen":false,"ekranAcik":true}""",
+        )
+    }
+}

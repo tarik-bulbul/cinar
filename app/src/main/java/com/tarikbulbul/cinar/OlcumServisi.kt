@@ -1,0 +1,309 @@
+package com.tarikbulbul.cinar
+
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.media.Image
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.IBinder
+import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
+import android.util.Base64
+import android.util.Log
+import com.tarikbulbul.cinar.cekirdek.Durum
+import com.tarikbulbul.cinar.cekirdek.KisiSecici
+import com.tarikbulbul.cinar.cekirdek.Kutu
+import java.io.ByteArrayOutputStream
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * Ölçümü yürüten ön plan servisi. Uygulama kapalıyken ve başka uygulama açıkken de çalışır.
+ * Android kuralı: Kamera servisi yalnızca uygulama ekrandayken başlatılabilir.
+ */
+class OlcumServisi : Service(), Merkez.Dinleyici {
+    private lateinit var is_: HandlerThread
+    private lateinit var isci: Handler
+    private val ana = Handler(Looper.getMainLooper())
+    private lateinit var kamera: Kamera
+    private lateinit var algi: Algilayici
+    private lateinit var ses: Ses
+    private lateinit var bildirim: Bildirim
+    private lateinit var yuzen: YuzenGosterge
+    private var kilit: PowerManager.WakeLock? = null
+
+    private val kesici = KareKesici()
+    private val secici = KisiSecici()
+    private var kisiResmi: Bitmap? = null
+    private val yuzResmi: Bitmap by lazy { Bitmap.createBitmap(YUZ_KENAR, YUZ_KENAR, Bitmap.Config.ARGB_8888) }
+
+    private var sonKisi = 0L; private var sonYuz = 0L; private var sonYuzGorulme = -100_000L
+    private var kutu: Kutu? = null
+    private var telefonSayac = 0
+    private var yuzArasi = 125L; private var ortalamaMs = 40f
+    private var hata = 0; private var kimseYok = 0
+    private var bolge: FloatArray? = null            // yüz kesiti: merkez x, merkez y, kenar (piksel)
+    private var basladi = false
+    private var sayac = 0
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        Merkez.kur(this)
+        Merkez.dinleyici = this
+        is_ = HandlerThread("olcum").also { it.start() }
+        isci = Handler(is_.looper)
+        algi = Algilayici(this)
+        ses = Ses(this)
+        bildirim = Bildirim(this)
+        yuzen = YuzenGosterge(this)
+        kamera = Kamera(this, isci, ::kareGeldi) { Merkez.sorun = it }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            BASLAT, BASLAT_SON -> baslat(intent.action == BASLAT_SON)
+            DURAKLAT -> { Merkez.duraklat(); isci.post { kamera.kapat() }; birakKilit() }
+            DEVAM -> { Merkez.devam(); kilitle(); isci.post { kamerayiAc() } }
+            DURDUR -> Merkez.durdur()
+            MOLA -> Merkez.mola(Merkez.ayar.mola)
+            CALISIYORDUM -> Merkez.yanitla(0)
+            KAMERA -> isci.post { if (Merkez.durum != Durum.BOSTA && Merkez.durum != Durum.DURAKLATILDI) kamerayiAc() }
+        }
+        if (!basladi && !Merkez.calisiyor) stopSelf()
+        return START_NOT_STICKY
+    }
+
+    private fun baslat(sonOgrenilen: Boolean) {
+        try {
+            startForeground(Bildirim.OLCUM_NO, bildirim.olcum(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)
+        } catch (e: RuntimeException) {
+            Log.e(ETIKET, "servis başlamadı", e)
+            Merkez.sorun = Metin.KAMERA_YOK
+            stopSelf()
+            return
+        }
+        if (basladi) return
+        basladi = true
+        kilitle()
+        Merkez.sorun = null
+        Merkez.hazirlik = true
+        isci.post {
+            try {
+                algi.kisiBulucuKur()
+                if (Merkez.ayar.dikkat) algi.yuzBulucuKur()
+            } catch (e: Exception) {
+                Log.e(ETIKET, "model kurulamadı", e)
+                Merkez.hazirlik = false
+                Merkez.sorun = Metin.MODEL_YOK
+                ana.post { bitir() }
+                return@post
+            }
+            Merkez.hazirlik = false
+            secici.sifirla(); kimseYok = 0; bolge = null
+            Merkez.basla(sonOgrenilen)
+            kamerayiAc()
+            isci.removeCallbacks(tik)
+            isci.post(tik)
+        }
+    }
+
+    private fun kamerayiAc() = kamera.ac(Merkez.ayar.onKamera, if (Merkez.ayar.dikkat) 1920 else 1280)
+
+    private val tik = object : Runnable {
+        override fun run() {
+            if (!basladi) return
+            try {
+                Merkez.tik()
+                if (Merkez.durum != Durum.DURAKLATILDI) kamera.denetle()
+                if (sayac % 5 == 0) Merkez.kulaklik = ses.kulaklikAdi()
+                if (sayac % 15 == 0) bildirimYenile()
+                sayac++
+            } catch (e: Exception) {
+                Log.e(ETIKET, "tik", e)
+            }
+            isci.postDelayed(this, 1000)
+        }
+    }
+
+    // ---- Kareler ----
+
+    private fun kareGeldi(g: Image, donus: Int) {
+        val t = SystemClock.uptimeMillis()
+        try {
+            if (t - sonKisi >= KISI_ARASI) {
+                sonKisi = t
+                kisiyeBak(g, donus, t)
+            } else if (t - sonYuz >= yuzArasi && Merkez.seriOturuyor && Merkez.dikkatAcik) {
+                sonYuz = t
+                yuzeBak(g, donus, t)
+            }
+            hata = 0
+        } catch (e: Exception) {
+            Log.e(ETIKET, "kare", e)
+            if (++hata >= 3) {          // model düştüyse yeniden kurulur
+                hata = 0
+                algi.kapat()
+                runCatching { algi.kisiBulucuKur(); if (Merkez.ayar.dikkat) algi.yuzBulucuKur() }
+            }
+        }
+    }
+
+    private fun resim(dikEn: Int, dikBoy: Int): Bitmap {
+        val k = KISI_KENAR.toFloat() / max(dikEn, dikBoy)
+        val e = (dikEn * k).toInt(); val b = (dikBoy * k).toInt()
+        kisiResmi?.let { if (it.width == e && it.height == b) return it }
+        return Bitmap.createBitmap(e, b, Bitmap.Config.ARGB_8888).also { kisiResmi = it }
+    }
+
+    private fun kisiyeBak(g: Image, donus: Int, t: Long) {
+        val yan = donus % 180 != 0
+        val r = resim(if (yan) g.height else g.width, if (yan) g.width else g.height)
+        kesici.kes(g, donus, 0f, 0f, 1f, 1f, r)
+        val parlaklik = kesici.parlaklik()
+        val n = algi.nesneler(r)
+        val oturuyor = Merkez.seriOturuyor
+        val esik = Merkez.ayar.hassasiyet * if (oturuyor) 0.7f else 1f
+        val k = secici.sec(n.kisiler.filter { it.puan >= esik }, Merkez.ayar.enAzAlan)
+        val yuzVar = oturuyor && t - sonYuzGorulme < 2_500
+        if (k != null) kutu = k else if (!yuzVar) kutu = null
+        val tel = kutu?.let { q -> n.telefonlar.any { it.puan >= 0.3f && it.ortusme(q) > 0.3f } } ?: false
+        telefonSayac = if (tel) min(3, telefonSayac + 1) else max(0, telefonSayac - 1)
+        Merkez.kisi(k != null || yuzVar, kutu, parlaklik)
+        onizlemeHazirla(r, t)
+
+        kimseYok = if (n.kisiler.isEmpty()) kimseYok + 1 else 0
+        if (Merkez.durum == Durum.ARANIYOR && kimseYok in 8..40 && kimseYok % 8 == 0) yonuDene(g, donus)
+    }
+
+    /** Kimse bulunamıyorsa görüntü yan ya da ters geliyor olabilir. Öteki yönler denenir. */
+    private fun yonuDene(g: Image, donus: Int) {
+        var iyi = 0; var puan = 0.5f
+        for (ek in intArrayOf(90, 180, 270)) {
+            val d = (donus + ek) % 360
+            val yan = d % 180 != 0
+            val r = resim(if (yan) g.height else g.width, if (yan) g.width else g.height)
+            kesici.kes(g, d, 0f, 0f, 1f, 1f, r)
+            val p = algi.nesneler(r).kisiler.maxOfOrNull { it.puan } ?: 0f
+            if (p > puan) { puan = p; iyi = ek }
+        }
+        if (iyi != 0) kamera.ekDonus = (kamera.ekDonus + iyi) % 360
+    }
+
+    private fun yuzeBak(g: Image, donus: Int, t: Long) {
+        algi.yuzBulucuKur()
+        val yan = donus % 180 != 0
+        val en = (if (yan) g.height else g.width).toFloat(); val boy = (if (yan) g.width else g.height).toFloat()
+        val b = bolge?.takeIf { t - sonYuzGorulme < 1_500 } ?: run {
+            val k = kutu ?: return
+            val s = min(k.en * en * 1.1f, k.boy * boy).coerceIn(160f, min(en, boy))
+            floatArrayOf((k.x + k.en / 2) * en, k.y * boy + s * 0.45f, s)
+        }
+        val s = min(b[2], min(en, boy))
+        val x = (b[0] - s / 2).coerceIn(0f, en - s); val y = (b[1] - s / 2).coerceIn(0f, boy - s)
+        kesici.kes(g, donus, x / en, y / boy, s / en, s / boy, yuzResmi)
+        val once = SystemClock.elapsedRealtimeNanos()
+        var bakis = algi.yuz(yuzResmi, t, s / en)
+        val q = algi.yuzKutusu
+        if (q != null) {
+            val ye = (q[2] - q[0]) * s; val yb = (q[3] - q[1]) * s
+            val k = kutu
+            if (k != null && ye < k.en * en * 0.12f) {
+                bakis = null                          // arkadaki birinin yüzü
+            } else {
+                sonYuzGorulme = t
+                val mx = x + (q[0] + q[2]) / 2 * s; val my = y + (q[1] + q[3]) / 2 * s
+                val hedef = (max(ye, yb) * 2.2f).coerceIn(160f, min(en, boy))
+                // Kesit sık oynarsa ölçüm titrer. Yüz kenara yaklaşmadıkça yerinde kalır.
+                bolge = if (abs(mx - b[0]) > s * 0.15f || abs(my - b[1]) > s * 0.15f || hedef / s !in 0.75f..1.35f) floatArrayOf(mx, my, hedef)
+                else floatArrayOf(b[0], b[1], s)
+            }
+        }
+        Merkez.yuz(bakis, telefonSayac >= 2)
+        ortalamaMs += ((SystemClock.elapsedRealtimeNanos() - once) / 1e6f - ortalamaMs) * 0.05f
+        yuzArasi = if (ortalamaMs > 90f) 250L else 125L
+        Merkez.hiz = 1000f / yuzArasi
+    }
+
+    private fun onizlemeHazirla(r: Bitmap, t: Long) {
+        if (t - onizlemeIstegi > 4_000) return
+        val c = ByteArrayOutputStream()
+        r.compress(Bitmap.CompressFormat.JPEG, 60, c)
+        onizleme = Base64.encodeToString(c.toByteArray(), Base64.NO_WRAP)
+    }
+
+    // ---- Merkez olayları ----
+
+    override fun uyar(u: Uyari) {
+        if (Merkez.ayar.ekranUyari && !AnaEkran.gorunur) ana.post { bildirim.uyari(u) }
+        if (Merkez.ayar.sesUyari) isci.post { ses.cal(Merkez.ayar.sesTuru, Merkez.ayar.sesDuzeyi) }
+    }
+
+    override fun uyariKapandi() { ana.post { bildirim.uyariyiKapat() } }
+
+    override fun molaBitti() {
+        if (!AnaEkran.gorunur) ana.post { bildirim.molaBitti() }
+        if (Merkez.ayar.sesUyari) isci.post { ses.cal("ahsap", Merkez.ayar.sesDuzeyi * 0.8f) }
+    }
+
+    override fun durduruldu() { ana.post { bitir() } }
+    override fun degisti() { isci.post { bildirimYenile() } }
+
+    private fun bildirimYenile() {
+        if (!basladi) return
+        bildirim.olcumYenile()
+        ana.post { yuzen.yenile() }
+    }
+
+    private fun bitir() {
+        basladi = false
+        isci.removeCallbacks(tik)
+        isci.post { kamera.kapat(); algi.kapat() }
+        birakKilit()
+        yuzen.kaldir()
+        bildirim.uyariyiKapat()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    private fun kilitle() {
+        if (kilit == null) {
+            kilit = getSystemService(PowerManager::class.java)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "cinar:olcum").apply { setReferenceCounted(false) }
+        }
+        kilit?.acquire(12 * 3_600_000L)
+    }
+
+    private fun birakKilit() { kilit?.let { if (it.isHeld) it.release() } }
+
+    override fun onDestroy() {
+        basladi = false
+        if (Merkez.dinleyici === this) Merkez.dinleyici = null
+        if (Merkez.calisiyor) Merkez.durdur()
+        isci.post { kamera.kapat(); algi.kapat() }
+        is_.quitSafely()
+        birakKilit()
+        yuzen.kaldir()
+        super.onDestroy()
+    }
+
+    companion object {
+        const val BASLAT = "baslat"; const val BASLAT_SON = "baslatSon"; const val DURAKLAT = "duraklat"; const val DEVAM = "devam"
+        const val DURDUR = "durdur"; const val MOLA = "mola"; const val CALISIYORDUM = "calisiyordum"; const val KAMERA = "kamera"
+        private const val ETIKET = "Cinar"
+        private const val KISI_ARASI = 1000L
+        private const val KISI_KENAR = 480
+        private const val YUZ_KENAR = 416
+
+        @Volatile var onizleme: String? = null
+        @Volatile var onizlemeIstegi = 0L
+
+        fun niyet(c: Context, eylem: String): Intent = Intent(c, OlcumServisi::class.java).setAction(eylem)
+    }
+}

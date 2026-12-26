@@ -1,0 +1,145 @@
+package com.tarikbulbul.cinar
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import com.tarikbulbul.cinar.cekirdek.Dakika
+import com.tarikbulbul.cinar.cekirdek.DakikaOzeti
+import com.tarikbulbul.cinar.cekirdek.Dilim
+import com.tarikbulbul.cinar.cekirdek.Yanit
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** Bütün kayıtlar tabletteki bu veritabanında durur. Görüntü ve ham göz verisi saklanmaz. */
+class Depo(context: Context) : SQLiteOpenHelper(context, "cinar.db", null, 1) {
+
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE dilim (b INTEGER PRIMARY KEY, s INTEGER NOT NULL, t TEXT NOT NULL)")
+        db.execSQL("CREATE TABLE odak (b INTEGER PRIMARY KEY, s INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE dakika (z INTEGER PRIMARY KEY, puan INTEGER, odak_sn INTEGER, oturus_dk INTEGER, neden INTEGER)")
+        db.execSQL("CREATE TABLE uyari (z INTEGER PRIMARY KEY, neden INTEGER, yanit INTEGER NOT NULL DEFAULT -1)")
+        db.execSQL("CREATE TABLE yanit (id INTEGER PRIMARY KEY AUTOINCREMENT, z INTEGER, y REAL, agirlik REAL, f TEXT)")
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, eski: Int, yeni: Int) = Unit
+
+    fun dilimYaz(d: Dilim) = koy("dilim", ContentValues().apply { put("b", d.b); put("s", d.s); put("t", d.t.toString()) })
+    fun dilimSil(b: Long) { writableDatabase.delete("dilim", "b = ?", arrayOf(b.toString())) }
+    fun odakYaz(d: Dilim) = koy("odak", ContentValues().apply { put("b", d.b); put("s", d.s) })
+
+    fun dakikaYaz(o: DakikaOzeti, oturusDk: Int) = koy("dakika", ContentValues().apply {
+        put("z", o.z); put("puan", o.puan); put("odak_sn", o.odakSn); put("oturus_dk", oturusDk); put("neden", o.neden)
+    })
+
+    fun uyariYaz(z: Long, neden: Int) = koy("uyari", ContentValues().apply { put("z", z); put("neden", neden) })
+    fun uyariYanit(z: Long, yanit: Int) {
+        writableDatabase.update("uyari", ContentValues().apply { put("yanit", yanit) }, "z = ?", arrayOf(z.toString()))
+    }
+
+    fun yanitYaz(z: Long, f: FloatArray, y: Float, agirlik: Float) {
+        koy("yanit", ContentValues().apply { put("z", z); put("y", y); put("agirlik", agirlik); put("f", f.joinToString(" ")) })
+    }
+
+    private fun koy(tablo: String, d: ContentValues) {
+        writableDatabase.insertWithOnConflict(tablo, null, d, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun dilimler(bas: Long = 0): List<Dilim> = oku("SELECT t, b, s FROM dilim WHERE s > ? ORDER BY b", bas) { Dilim(it.getString(0)[0], it.getLong(1), it.getLong(2)) }
+    fun odaklar(bas: Long = 0): List<Dilim> = oku("SELECT b, s FROM odak WHERE s > ? ORDER BY b", bas) { Dilim('o', it.getLong(0), it.getLong(1)) }
+    fun dakikalar(bas: Long = 0): List<Dakika> = oku("SELECT z, puan, odak_sn, oturus_dk, neden FROM dakika WHERE z >= ? ORDER BY z", bas) {
+        Dakika(it.getLong(0), it.getInt(1), it.getInt(2), it.getInt(3), it.getInt(4))
+    }
+
+    /** Doğrudan yanıtların son 300'ü, öğrenme sürelerinden gelen örneklerin son 120'si. */
+    fun yanitlar(): List<Yanit> = listOf("agirlik >= 0.3" to 300, "agirlik < 0.3" to 120).flatMap { (kosul, adet) ->
+        oku("SELECT z, f, y, agirlik FROM yanit WHERE $kosul AND z >= ? ORDER BY z DESC LIMIT $adet", 0) {
+            Yanit(it.getLong(0), it.getString(1).split(' ').map(String::toFloat).toFloatArray(), it.getFloat(2), it.getFloat(3))
+        }
+    }
+
+    /** [uyarı sayısı, yerinde, yersiz] */
+    fun uyariSayilari(bas: Long): IntArray {
+        val y = oku("SELECT yanit FROM uyari WHERE z >= ?", bas) { it.getInt(0) }
+        return intArrayOf(y.size, y.count { it == 1 }, y.count { it == 0 })
+    }
+
+    fun nedenler(bas: Long): Map<Int, Int> =
+        oku("SELECT neden, COUNT(*) FROM dakika WHERE neden >= 0 AND z >= ? GROUP BY neden", bas) { it.getInt(0) to it.getInt(1) }.toMap()
+
+    private fun <T> oku(sql: String, bas: Long, f: (android.database.Cursor) -> T): List<T> =
+        readableDatabase.rawQuery(sql, arrayOf(bas.toString())).use { c ->
+            val l = ArrayList<T>(c.count)
+            while (c.moveToNext()) l.add(f(c))
+            l
+        }
+
+    fun hepsiniSil() {
+        val db = writableDatabase
+        for (t in listOf("dilim", "odak", "dakika", "uyari", "yanit")) db.delete(t, null, null)
+    }
+
+    fun modeliSil() { writableDatabase.delete("yanit", null, null) }
+
+    // ---- Dışa ve içe aktarma ----
+
+    fun csv(): String {
+        val g = SimpleDateFormat("yyyy-MM-dd", Locale.US); val s = SimpleDateFormat("HH:mm:ss", Locale.US)
+        val b = StringBuilder("\uFEFFtarih;tur;baslangic;bitis;dakika;puan\r\n")
+        fun satir(tur: String, bas: Long, son: Long, puan: String) {
+            b.append(g.format(Date(bas))).append(';').append(tur).append(';').append(s.format(Date(bas))).append(';')
+                .append(s.format(Date(son))).append(';').append(String.format(Locale.US, "%.1f", (son - bas) / 60_000.0).replace('.', ','))
+                .append(';').append(puan).append("\r\n")
+        }
+        for (d in dilimler()) satir(if (d.t == 'm') "masada" else "dışarıda", d.b, d.s, "")
+        for (d in odaklar()) satir("odak", d.b, d.s, "")
+        for (d in dakikalar()) if (d.puan >= 0) satir("dakika", d.z, d.z + 60_000, d.puan.toString())
+        return b.toString()
+    }
+
+    fun yedek(ayarlar: JSONObject): String = JSONObject().apply {
+        put("program", "cinar"); put("surum", 2); put("ayarlar", ayarlar)
+        put("dilimler", JSONArray().also { a -> dilimler().forEach { a.put(JSONObject().put("t", it.t.toString()).put("b", it.b).put("s", it.s)) } })
+        put("odaklar", JSONArray().also { a -> odaklar().forEach { a.put(JSONArray().put(it.b).put(it.s)) } })
+        put("dakikalar", JSONArray().also { a -> dakikalar().forEach { a.put(JSONArray().put(it.z).put(it.puan).put(it.odakSn).put(it.oturusDk).put(it.neden)) } })
+        put("yanitlar", JSONArray().also { a ->
+            yanitlar().forEach { y -> a.put(JSONObject().put("z", y.z).put("y", y.y.toDouble()).put("a", y.agirlik.toDouble()).put("f", y.f.joinToString(" "))) }
+        })
+    }.toString()
+
+    /** Web sürümünün yedeğini de okur. Var olan zamanla çakışan aralık atlanır. */
+    fun yedekYukle(metin: String): Int {
+        val j = JSONObject(metin)
+        require(j.optString("program") == "cinar")
+        var adet = 0
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val eldeki = dilimler().toMutableList()
+            val a = j.optJSONArray("dilimler") ?: JSONArray()
+            for (i in 0 until a.length()) {
+                val o = a.getJSONObject(i)
+                val d = Dilim(o.getString("t")[0], o.getLong("b"), o.getLong("s"))
+                if (d.s <= d.b || (d.t != 'm' && d.t != 'd') || eldeki.any { it.b < d.s && d.b < it.s }) continue
+                dilimYaz(d); eldeki.add(d); adet++
+            }
+            j.optJSONArray("odaklar")?.let { o -> for (i in 0 until o.length()) o.getJSONArray(i).let { odakYaz(Dilim('o', it.getLong(0), it.getLong(1))) } }
+            j.optJSONArray("dakikalar")?.let { o ->
+                for (i in 0 until o.length()) o.getJSONArray(i).let { dakikaYaz(DakikaOzeti(it.getLong(0), it.getInt(1), it.getInt(2), it.getInt(4)), it.getInt(3)) }
+            }
+            j.optJSONArray("yanitlar")?.let { o ->
+                val var0 = yanitlar().map { it.z }.toSet()
+                for (i in 0 until o.length()) o.getJSONObject(i).let {
+                    if (it.getLong("z") !in var0) yanitYaz(it.getLong("z"), it.getString("f").split(' ').map(String::toFloat).toFloatArray(), it.getDouble("y").toFloat(), it.getDouble("a").toFloat())
+                }
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return adet
+    }
+}
