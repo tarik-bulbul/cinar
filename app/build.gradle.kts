@@ -1,0 +1,101 @@
+import java.net.URI
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    alias(libs.plugins.android.application)
+}
+
+android {
+    namespace = "com.tarikbulbul.cinar"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "com.tarikbulbul.cinar"
+        minSdk = 30
+        targetSdk = 36
+        versionCode = 1
+        versionName = "1.0"
+        ndk { abiFilters += providers.gradleProperty("abi").getOrElse("arm64-v8a") }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            // Kişisel kurulum için hata ayıklama anahtarıyla imzalanır.
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    // Modeller sıkıştırılmadan paketlenir, doğrudan bellekten okunur.
+    androidResources { noCompress += listOf("task", "tflite") }
+
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
+    packaging {
+        resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "META-INF/DEPENDENCIES")
+    }
+}
+
+kotlin {
+    compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+}
+
+dependencies {
+    implementation(libs.mediapipe.tasks.vision)
+}
+
+// ---- Yapay zekâ modelleri ----
+// İlk derlemede bir kez iner, sonra internet gerekmez.
+// Elle koymak istersen: aynı adlarla app/src/main/assets klasörüne kopyala.
+val modeller = mapOf(
+    "efficientdet_lite0_int8.tflite" to Triple(
+        4_602_795L,
+        "https://huggingface.co/litert-community/MediaPipe-ObjectDetector-EfficientDet-Lite0/resolve/main/efficientdet_lite0_int8.tflite",
+        "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite",
+    ),
+    "face_landmarker.task" to Triple(
+        3_758_596L,
+        "https://huggingface.co/litert-community/MediaPipe-FaceLandmarker/resolve/main/face_landmarker.task",
+        "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+    ),
+)
+val modelKlasoru = file("src/main/assets")
+
+val modelleriIndir = tasks.register("modelleriIndir") {
+    val klasor = modelKlasoru
+    val liste = modeller
+    doLast {
+        klasor.mkdirs()
+        for ((ad, m) in liste) {
+            val (boy, birinci, ikinci) = m
+            val hedef = File(klasor, ad)
+            if (hedef.length() == boy) continue
+            var hata: Exception? = null
+            for (adres in listOf(birinci, ikinci)) {
+                try {
+                    val gecici = File(klasor, "$ad.indiriliyor")
+                    val b = URI(adres).toURL().openConnection().apply { connectTimeout = 20_000; readTimeout = 60_000 }
+                    b.getInputStream().use { g -> gecici.outputStream().use { c -> g.copyTo(c) } }
+                    if (gecici.length() != boy) { gecici.delete(); error("$ad boyutu beklenenden farklı") }
+                    hedef.delete()
+                    gecici.renameTo(hedef)
+                    hata = null
+                    break
+                } catch (e: Exception) {
+                    hata = e
+                }
+            }
+            hata?.let { throw GradleException("$ad inmedi. İnterneti aç ve yeniden derle. (${it.message})") }
+        }
+    }
+}
+
+tasks.named("preBuild") { dependsOn(modelleriIndir) }
