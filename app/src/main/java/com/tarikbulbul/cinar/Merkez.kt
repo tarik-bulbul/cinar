@@ -402,6 +402,8 @@ object Merkez {
     fun yedekYukle(metin: String): Int {
         val n = depo.yedekYukle(metin); odakTaze = false
         JSONObject(metin).optJSONObject("isler")?.let { runCatching { isler.yukle(it) } }
+        // Uygulama kaldırılıp yeniden kurulduysa ayarlar da yedekten gelir.
+        JSONObject(metin).optJSONObject("ayarlar")?.let { ayar.yaz(it); motor.ayar = ayar.dikkatAyari() }
         egitimler = depo.egitimler(); oturumHaritalari.clear()
         takip.yukle(depo.dilimler()); modeliKur(); agac = -1
         return n

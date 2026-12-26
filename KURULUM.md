@@ -1,4 +1,14 @@
-# Çınar'ı Code On The Go ile derleme
+# Çınar'ı kurma
+
+## Hazır APK
+
+`cinar-2.0.apk` dosyasına dokun. Hep aynı anahtarla imzalanır, sonraki sürümler üstüne kurulur.
+
+GitHub Actions'taki `cinar-apk` her derlemede başka imza taşır, birbirinin üstüne kurulmaz. Yalnızca derlemenin denetimi içindir.
+
+`app/cinar.keystore` imza anahtarıdır. Sakla, herkese açık yere koyma.
+
+## Code On The Go ile derleme
 
 İlk derlemede internet açık olsun. Kitaplıklar ve üç yapay zekâ modeli bir kez iner (yaklaşık 14 MB model). Sonraki derlemeler internetsiz çalışır.
 
@@ -15,7 +25,7 @@
 |---|---|
 | `No cached version ... available for offline mode` | Preferences > Build & Run > Additional Gradle flags içinde `--offline` seçiliyse kaldır, yeniden derle. |
 | `efficientdet...`, `face_landmarker...` ya da `pose_landmarker... inmedi` | İnterneti aç, yeniden derle. Olmazsa üç dosyayı `app/build.gradle.kts` içindeki adreslerden indir, aynı adla `app/src/main/assets` klasörüne koy. |
-| `App signature conflict` | Başka bir bilgisayarda derlenmiş Çınar kurulu. Önce Ayarlar > Kayıtlar > Yedek al, sonra eskisini kaldır. |
+| `App signature conflict` ya da "Uygulama yüklenmedi" | Tabletteki sürüm 1.0'dır, imzası farklıdır. Ayarlar > Yedek al, eskisini kaldır, yenisini kur, Ayarlar > Yedek yükle. Bir kez gerekir. |
 | Ekran kapanınca ölçüm duruyor | Ayarlar > Pil kısıtlaması içinde Çınar'ı kısıtlama dışına al. |
 | "Yüz görünmüyor" | Sağ üstteki kamera simgesiyle görüntüye bak. Yüzün kadrajda ve aydınlık olmalı. |
 
@@ -27,7 +37,13 @@ Görünürde kimse yoksa kamera açık kalır, kişi araması 2 dakika sonra 3, 
 
 ## Sürüm 1.0'dan geçiş
 
-Eskisinin üstüne kurulur, kayıtlar kalır. Çalışma alanı ilk oturumda bir kez baştan öğrenilir.
+1.0'ın imzası farklıdır, üstüne kurulmaz. Bir kez şu sırayla geçilir:
+
+1. Eski Çınar'da Ayarlar > **Yedek al**.
+2. Eski Çınar'ı kaldır, yenisini kur.
+3. Ayarlar > **Yedek yükle**.
+
+Aynı anahtarla imzalanan sonraki sürümler eskisinin üstüne kurulur. Çalışma alanı ilk oturumda bir kez baştan öğrenilir.
 
 ## İzinler
 

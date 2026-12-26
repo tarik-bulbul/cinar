@@ -18,10 +18,21 @@ android {
         ndk { abiFilters += providers.gradleProperty("abi").getOrElse("arm64-v8a") }
     }
 
+    // Sabit imza dosyası varsa kullanılır. Bu dosya kişiseldir, depoya konmaz.
+    val imza = file("cinar.keystore")
+    if (imza.exists()) signingConfigs {
+        getByName("debug") {
+            storeFile = imza
+            storePassword = "android"
+            keyAlias = "cinar"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Kişisel kurulum için hata ayıklama anahtarıyla imzalanır.
+            // Kişisel kurulum için aynı anahtarla imzalanır.
             signingConfig = signingConfigs.getByName("debug")
         }
     }
