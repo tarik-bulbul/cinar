@@ -9,8 +9,11 @@ import com.google.mediapipe.tasks.core.Delegate
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker
 import com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector
+import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker
 import com.tarikbulbul.cinar.cekirdek.Bakis
 import com.tarikbulbul.cinar.cekirdek.BakisHesabi
+import com.tarikbulbul.cinar.cekirdek.Bas
+import com.tarikbulbul.cinar.cekirdek.BasHesabi
 import com.tarikbulbul.cinar.cekirdek.Donusum
 import com.tarikbulbul.cinar.cekirdek.Kutu
 import java.nio.ByteBuffer
@@ -53,12 +56,13 @@ class KareKesici {
     }
 }
 
-/** Yerel yapay zekâ modelleri: kişi ve telefon bulucu, yüz ve iris noktaları. */
+/** Yerel yapay zekâ modelleri: kişi ve telefon bulucu, yüz ve iris noktaları, vücut noktaları. */
 class Algilayici(private val context: Context) {
     class Nesneler(val kisiler: List<Kutu>, val telefonlar: List<Kutu>)
 
     private var nesne: ObjectDetector? = null
     private var yuz: FaceLandmarker? = null
+    private var vucut: PoseLandmarker? = null
     private var nx = FloatArray(478); private var ny = FloatArray(478)
 
     /** Yüzün kesit içindeki kutusu, bir sonraki kesimi ortalamak için. */
@@ -91,6 +95,35 @@ class Algilayici(private val context: Context) {
                 .setOutputFacialTransformationMatrixes(true)
                 .build(),
         )
+    }
+
+    fun vucutBulucuKur() {
+        if (vucut != null) return
+        vucut = PoseLandmarker.createFromOptions(
+            context,
+            PoseLandmarker.PoseLandmarkerOptions.builder()
+                .setBaseOptions(taban("pose_landmarker_lite.task"))
+                .setRunningMode(RunningMode.IMAGE)
+                .setNumPoses(1)
+                .setMinPoseDetectionConfidence(0.4f)
+                .setMinPosePresenceConfidence(0.4f)
+                .build(),
+        )
+    }
+
+    /** Baş yönü. x, y, kenar: kare kesitin yeri, bütün karenin genişliğinin payı olarak. */
+    fun bas(b: Bitmap, x: Float, y: Float, kenar: Float): Bas? {
+        val s = vucut?.detect(BitmapImageBuilder(b).build()) ?: return null
+        val n = s.landmarks().firstOrNull() ?: return null
+        val w = s.worldLandmarks().firstOrNull() ?: return null
+        if (n.size < 33 || w.size < 33) return null
+        val dunya = FloatArray(99); val kare = FloatArray(66); val gorunur = FloatArray(33)
+        for (i in 0 until 33) {
+            dunya[i * 3] = w[i].x(); dunya[i * 3 + 1] = w[i].y(); dunya[i * 3 + 2] = w[i].z()
+            kare[i * 2] = x + n[i].x() * kenar; kare[i * 2 + 1] = y + n[i].y() * kenar
+            gorunur[i] = n[i].visibility().orElse(0f)
+        }
+        return BasHesabi.hesapla(dunya, kare, gorunur)
     }
 
     private fun taban(dosya: String) = BaseOptions.builder().setModelAssetPath(dosya).setDelegate(Delegate.CPU).build()
@@ -130,6 +163,7 @@ class Algilayici(private val context: Context) {
     fun kapat() {
         runCatching { nesne?.close() }
         runCatching { yuz?.close() }
-        nesne = null; yuz = null
+        runCatching { vucut?.close() }
+        nesne = null; yuz = null; vucut = null
     }
 }

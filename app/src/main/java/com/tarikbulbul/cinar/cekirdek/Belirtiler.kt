@@ -17,15 +17,24 @@ class Taban(
     val boyut: Float = 0f,
     val yuzYok: Float = 0f,
     val kapaliEsik: Float = 0.6f,
+    val oynama: Float = 0f,            // bakışın saniyeden saniyeye yer değiştirmesi, derece
+    val basPay: Float = 0f,            // ölçümün ne kadarı baş yönünden geldi
 ) {
-    fun yaz() = listOf(disari, gecis, dagilma, hareket, kapali, kirpma, telefon, boyut, yuzYok, kapaliEsik).joinToString(" ")
+    fun yaz() = dizi().joinToString(" ")
+    private fun dizi() = listOf(disari, gecis, dagilma, hareket, kapali, kirpma, telefon, boyut, yuzYok, kapaliEsik, oynama, basPay)
+
+    fun karistir(y: Taban, oran: Float): Taban {
+        val a = dizi(); val b = y.dizi()
+        return kur(List(a.size) { if (a[it] == 0f && it == 10) b[it] else a[it] * (1 - oran) + b[it] * oran })
+    }
 
     companion object {
         fun oku(m: String): Taban? {
             val p = m.trim().split(' ').mapNotNull { it.toFloatOrNull() }
-            if (p.size != 10) return null
-            return Taban(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9])
+            return if (p.size == 12) kur(p) else null
         }
+
+        private fun kur(p: List<Float>) = Taban(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11])
     }
 }
 
@@ -35,14 +44,17 @@ class Taban(
  * Kurallar:
  *  - Kısa süre başka yere bakmak dalgınlık değildir. Yukarı bakışa daha uzun pay verilir,
  *    çünkü insan düşünürken ya da hatırlarken gözünü yukarı kaçırır.
+ *  - Bir sese ya da harekete dönüp bakmak dalgınlık değildir. Bakış payı içinde geri dönerse hiç sayılmaz.
  *  - Dikkat tamponu (AttenD yöntemi): alan dışına bakınca boşalır, alana dönünce dolar.
+ *  - Göz görünmüyorsa (yandan görünüş, tablet kenarda) aynı kurallar başın yönüyle işler.
  *  - Baş öne eğilip yüz kaybolduysa kişi yazıyor ya da okuyor sayılır.
  */
-class Belirtiler(private val bolge: Bolge, private val dusunmePayi: Float, private val tamponSuresi: Float) {
+class Belirtiler(private val bolge: AlanKumesi, private val etkin: BooleanArray, private val bakisPayi: Float, private val dusunmePayi: Float, private val tamponSuresi: Float) {
 
     private class Saniye(
         val yuz: Boolean, val disari: Float, val gecis: Int, val x: Float, val y: Float,
         val hareket: Float, val kapali: Float, val kirpma: Int, val telefon: Boolean, val donuk: Float,
+        val oynama: Float, val uygulama: Boolean, val bas: Boolean, val goz: Boolean,
     )
 
     private val sonlar = ArrayDeque<Saniye>()
@@ -57,10 +69,27 @@ class Belirtiler(private val bolge: Bolge, private val dusunmePayi: Float, priva
     var egik = false
         private set
 
-    // Posturdaki yavaş kayma. Sadece kişi odaktayken güncellenir.
-    var kaymaX = 0f; var kaymaY = 0f
+    // Oturuştan gelen kayma, göz ve baş uzayı için ayrı.
+    val kx = FloatArray(2); val ky = FloatArray(2)
+
+    /** Bu karede hangi uzay kullanılır. Ölçülemiyorsa -1. */
+    fun uzay(b: Bakis?): Int = when {
+        b == null -> -1
+        b.gozVar && etkin[Uzay.GOZ] && bolge.varMi(Uzay.GOZ) -> Uzay.GOZ
+        b.bas != null && etkin[Uzay.BAS] && bolge.varMi(Uzay.BAS) -> Uzay.BAS
+        else -> -1
+    }
+
+    private var sonGoz = -10_000L
+
+    /** Bakışın alan dışında kaldığı süre. */
+    fun disariSuresi(t: Long): Long = if (disariBasi < 0) 0 else t - disariBasi
 
     private var disariBasi = -1L
+    private var sayildi = false
+    private var oncekiX = Float.NaN; private var oncekiY = 0f; private var oncekiBas = false
+    private var nGoz = 0; private var nBas = 0; private var nKonum = 0; private var sonUzay = -1
+    private var hamX = 0f; private var hamY = 0f
     private var yuzKaybi = -1L
     private var sonT = -1L
     private var sonIyi: Bakis? = null
@@ -72,7 +101,9 @@ class Belirtiler(private val bolge: Bolge, private val dusunmePayi: Float, priva
     private var topDisari = 0f; private var topHareket = 0f; private var nKapali = 0
     private var gecisler = 0; private var kirpmalar = 0; private var topDonuk = 0f
 
-    fun kare(t: Long, b: Bakis?, taban: Taban) {
+    fun kare(t: Long, bakis: Bakis?, taban: Taban) {
+        val u = uzay(bakis)
+        val b = if (u < 0) null else bakis
         val dt = if (sonT < 0) 0.125f else ((t - sonT) / 1000f).coerceIn(0.02f, 1f)
         sonT = t
         n++
@@ -82,10 +113,10 @@ class Belirtiler(private val bolge: Bolge, private val dusunmePayi: Float, priva
             val son = sonIyi
             val disarida = konum != Konum.ICERIDE && disariBasi >= 0
             egik = son != null && !disarida &&
-                (son.y - kaymaY < bolge.ortaY - 6f || son.kafaY < -18f || taban.yuzYok > 0.15f)
+                ((son.gozVar && son.y - ky[Uzay.GOZ] < bolge.ortaY - 6f) || son.kafaY < -18f || taban.yuzYok > 0.15f)
             val donuk = when {
                 // Yüz, alan dışına bakarken kayboldu. Kişi hâlâ öteki yöne dönük.
-                disarida -> (((t - disariBasi) / 1000f - dusunmePayi) / 4f).coerceIn(0f, 1f)
+                disarida -> (((t - disariBasi) / 1000f - bakisPayi) / 4f).coerceIn(0f, 1f)
                 s < 3f || egik -> 0f
                 s > 20f -> 0.4f
                 else -> 0f
@@ -95,9 +126,13 @@ class Belirtiler(private val bolge: Bolge, private val dusunmePayi: Float, priva
         }
         yuzKaybi = -1; egik = false
         nYuz++
+        if (u == Uzay.GOZ) sonGoz = t
+        // Göz arada bir seçiliyorsa ölçüm göz haritasında kalır. İki harita arasında gidip gelinmez.
+        else if (t - sonGoz < 1500) return
 
         // Göz kapanması ve kırpma
-        val kapaliMi = b.kapali > taban.kapaliEsik
+        val kapaliMi = u == Uzay.GOZ && b.kapali > taban.kapaliEsik
+        if (u == Uzay.GOZ) nGoz++
         if (kapaliMi) {
             nKapali++
             if (!gozKapali) kapaliBasi = t
@@ -105,24 +140,31 @@ class Belirtiler(private val bolge: Bolge, private val dusunmePayi: Float, priva
         gozKapali = kapaliMi
 
         val onceki = sonIyi
-        if (onceki != null) topHareket += hypot(b.kafaX - onceki.kafaX, b.kafaY - onceki.kafaY) / dt
+        if (onceki != null && onceki.gozVar == b.gozVar) topHareket += hypot(b.kafaX - onceki.kafaX, b.kafaY - onceki.kafaY) / dt
         sonIyi = b
         if (kapaliMi) return                       // kapalı gözün bakışı ölçülmez
 
-        val x = b.x - kaymaX; val y = b.y - kaymaY
-        topX += x; topY += y
+        val x = Uzay.x(u, b) - kx[u]; val y = Uzay.y(u, b) - ky[u]
+        nKonum++
+        if (u == Uzay.BAS) nBas++
+        if (u != sonUzay) { sonKonumlar.clear(); sonUzay = u }
+        hamX += x; hamY += y
+        // Dağılma, bakılan alanın ortasına göre ölçülür. Tabletten kitaba geçmek dağılma sayılmaz.
+        val yer = bolge.enYakin(u, x, y)
+        topX += x - yer.ortaX; topY += y - yer.ortaY
 
         // Tek karelik sıçramayı ele: son üç karenin çoğunluğu.
-        sonKonumlar.addLast(bolge.konum(x, y))
+        sonKonumlar.addLast(bolge.konum(u, x, y))
         if (sonKonumlar.size > 3) sonKonumlar.removeFirst()
         val yeni = sonKonumlar.groupingBy { it }.eachCount().maxByOrNull { it.value }!!.key
-        if (yeni != Konum.ICERIDE && konum == Konum.ICERIDE) { disariBasi = t; gecisler++ }
+        if (yeni != Konum.ICERIDE && konum == Konum.ICERIDE) { disariBasi = t; sayildi = false }
         if (yeni == Konum.ICERIDE) disariBasi = -1
+        if (disariBasi >= 0 && !sayildi && t - disariBasi >= 700) { sayildi = true; gecisler++ }
         konum = yeni
         if (yeni != Konum.ICERIDE) sonDisari = yeni
 
         if (disariBasi >= 0) {
-            val pay = if (konum == Konum.USTTE) dusunmePayi * 1.5f else dusunmePayi
+            val pay = if (konum == Konum.USTTE) dusunmePayi else bakisPayi
             val s = (t - disariBasi) / 1000f
             val w = if (konum == Konum.ALTTA) 0.4f else 1f
             topDisari += w * ((s - pay) / 4f).coerceIn(0f, 1f)
@@ -130,24 +172,37 @@ class Belirtiler(private val bolge: Bolge, private val dusunmePayi: Float, priva
     }
 
     /** Her saniye bir kez. telefon: kişinin üzerinde telefon görülüyor mu. */
-    fun saniyeBitir(telefon: Boolean) {
+    fun saniyeBitir(telefon: Boolean, uygulama: Boolean = false) {
         val m = max(1, nYuz)
-        val acikN = max(1, nYuz - nKapali)
+        val acikN = max(1, nKonum)
+        val basAgir = nBas * 2 > nKonum
         val disari = if (nYuz > 0) topDisari / acikN else 0f
+        val gorunen = nKonum
+        val ox = hamX / acikN; val oy = hamY / acikN
+        val oynama = if (gorunen > 0 && !oncekiX.isNaN() && oncekiBas == basAgir) hypot(ox - oncekiX, oy - oncekiY) else -1f
+        if (gorunen > 0) { oncekiX = ox; oncekiY = oy; oncekiBas = basAgir } else oncekiX = Float.NaN
         val donuk = if (n > 0) topDonuk / n else 0f
         sonlar.addLast(
             Saniye(
                 yuz = nYuz * 2 >= max(1, n), disari = disari.coerceIn(0f, 1f), gecis = gecisler,
                 x = topX / acikN, y = topY / acikN, hareket = topHareket / m,
-                kapali = nKapali.toFloat() / m, kirpma = kirpmalar, telefon = telefon, donuk = donuk,
+                kapali = nKapali.toFloat() / max(1, nGoz), kirpma = kirpmalar, telefon = telefon, donuk = donuk,
+                oynama = oynama, uygulama = uygulama, bas = basAgir, goz = nGoz > 0,
             ),
         )
         while (sonlar.size > 180) sonlar.removeFirst()
         val kotu = max(disari, donuk)
         tampon = if (kotu > 0.05f) max(0f, tampon - kotu / tamponSuresi)
         else kotlin.math.min(1f, tampon + 1f / (tamponSuresi * 0.6f))
-        n = 0; nYuz = 0; topX = 0f; topY = 0f; topDisari = 0f; topHareket = 0f
-        nKapali = 0; gecisler = 0; kirpmalar = 0; topDonuk = 0f
+        sayaclariSil()
+    }
+
+    /** Bu saniye değerlendirilmez: oturuş değişiyor ya da biri geldi. */
+    fun saniyeAtla() = sayaclariSil()
+
+    private fun sayaclariSil() {
+        n = 0; nYuz = 0; topX = 0f; topY = 0f; topDisari = 0f; topHareket = 0f; hamX = 0f; hamY = 0f
+        nKapali = 0; gecisler = 0; kirpmalar = 0; topDonuk = 0f; nGoz = 0; nBas = 0; nKonum = 0
     }
 
     val doluluk: Int get() = sonlar.size
@@ -156,28 +211,36 @@ class Belirtiler(private val bolge: Bolge, private val dusunmePayi: Float, priva
 
     fun temizle() {
         sonlar.clear(); tampon = 1f; konum = Konum.ICERIDE; disariBasi = -1; yuzKaybi = -1
-        sonKonumlar.clear(); sonIyi = null; sonT = -1; gozKapali = false; egik = false
+        sonKonumlar.clear(); sonUzay = -1; sonIyi = null; sonT = -1; gozKapali = false; egik = false; oncekiX = Float.NaN
+        sayaclariSil()
     }
 
     /** Taban çıkarılmamış ölçümler. Sıra: OdakModeli ile aynı. */
     fun ham(): FloatArray {
         val s60 = sonlar.takeLast(60); val s120 = sonlar.takeLast(120); val s20 = sonlar.takeLast(20)
         fun ort(l: List<Saniye>, f: (Saniye) -> Float) = if (l.isEmpty()) 0f else l.sumOf { f(it).toDouble() }.toFloat() / l.size
-        val yuzlu = s60.filter { it.yuz }
+        val gorunen = s60.filter { it.yuz }
+        val basPay = if (gorunen.isEmpty()) 0f else gorunen.count { it.bas }.toFloat() / gorunen.size
+        // Göz ve baş uzayının ölçeği farklıdır. Yayılma, ağır basan uzayın saniyelerinden ölçülür.
+        val yuzlu = gorunen.filter { it.bas == basPay > 0.5f }
         val mx = ort(yuzlu) { it.x }; val my = ort(yuzlu) { it.y }
         val dag = if (yuzlu.size < 10) 0f else sqrt(ort(yuzlu) { (it.x - mx) * (it.x - mx) + (it.y - my) * (it.y - my) })
-        val y120 = s120.filter { it.yuz }
+        val y120 = s120.filter { it.yuz }; val g120 = s120.filter { it.goz }
         val dk = max(20, y120.size) / 60f
+        val oynayan = yuzlu.filter { it.oynama >= 0 }
         return floatArrayOf(
             ort(s60) { it.disari },
             1f - tampon,
             s120.sumOf { it.gecis } / dk,
             dag,
             ort(yuzlu) { it.hareket },
-            ort(y120) { it.kapali },
-            y120.sumOf { it.kirpma } / dk,
+            if (g120.size < 20) 0f else ort(g120) { it.kapali },
+            if (g120.size < 20) 0f else g120.sumOf { it.kirpma } / (g120.size / 60f),
             ort(s20) { if (it.telefon) 1f else 0f },
             ort(s60) { it.donuk },
+            if (oynayan.size < 30) -1f else ort(oynayan) { it.oynama },
+            ort(s20) { if (it.uygulama) 1f else 0f },
+            basPay,
         )
     }
 
@@ -186,16 +249,22 @@ class Belirtiler(private val bolge: Bolge, private val dusunmePayi: Float, priva
 
     companion object {
         /** Ham ölçümü kişinin olağanına göre 0-2 arası belirtiye çevirir. 0: olağan, 2: çok belirgin. */
-        fun olcekle(h: FloatArray, t: Taban, telefonAcik: Boolean): FloatArray = floatArrayOf(
+        fun olcekle(h: FloatArray, t: Taban, telefonAcik: Boolean): FloatArray {
+            // Öğrenmede göz, şimdi baş ölçülüyorsa yayılma ve hareket karşılaştırılamaz.
+            val ayni = kotlin.math.abs(h[11] - t.basPay) < 0.5f
+            return floatArrayOf(
             ((h[0] - t.disari) / 0.35f).coerceIn(0f, 2f),
             (h[1] * 2f).coerceIn(0f, 2f),
             ((h[2] - 1.3f * t.gecis - 1f) / max(3f, t.gecis)).coerceIn(0f, 2f),
-            (ln(max(1f, h[3]) / max(2.5f, t.dagilma)) / 0.7f).coerceIn(0f, 2f),
-            (ln((h[4] + 1f) / (t.hareket + 1f)) / 0.8f).coerceIn(0f, 2f),
+            if (!ayni) 0f else (ln(max(1f, h[3]) / max(2.5f, t.dagilma)) / 0.7f).coerceIn(0f, 2f),
+            if (!ayni) 0f else (ln((h[4] + 1f) / (t.hareket + 1f)) / 0.8f).coerceIn(0f, 2f),
             ((h[5] - t.kapali - 0.05f) / 0.15f).coerceIn(0f, 2f),
             (ln((h[6] + 5f) / (t.kirpma + 5f)) / 0.7f).coerceIn(0f, 2f),
             if (!telefonAcik || t.telefon > 0.2f) 0f else (h[7] / 0.5f).coerceIn(0f, 2f),
             (h[8] / 0.4f).coerceIn(0f, 2f),
-        )
+            if (!ayni || t.oynama <= 0f || h[9] < 0f) 0f else (ln((t.oynama + 0.3f) / (h[9] + 0.3f)) / 0.6f - 0.4f).coerceIn(0f, 2f),
+            (h[10] / 0.5f).coerceIn(0f, 2f),
+            )
+        }
     }
 }

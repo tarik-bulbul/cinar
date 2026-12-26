@@ -7,6 +7,9 @@ import android.database.sqlite.SQLiteOpenHelper
 import com.tarikbulbul.cinar.cekirdek.Dakika
 import com.tarikbulbul.cinar.cekirdek.DakikaOzeti
 import com.tarikbulbul.cinar.cekirdek.Dilim
+import com.tarikbulbul.cinar.cekirdek.Egitim
+import com.tarikbulbul.cinar.cekirdek.OdakModeli
+import com.tarikbulbul.cinar.cekirdek.Senaryo
 import com.tarikbulbul.cinar.cekirdek.Yanit
 import org.json.JSONArray
 import org.json.JSONObject
@@ -15,17 +18,24 @@ import java.util.Date
 import java.util.Locale
 
 /** Bütün kayıtlar tabletteki bu veritabanında durur. Görüntü ve ham göz verisi saklanmaz. */
-class Depo(context: Context) : SQLiteOpenHelper(context, "cinar.db", null, 1) {
+class Depo(context: Context) : SQLiteOpenHelper(context, "cinar.db", null, 2) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE dilim (b INTEGER PRIMARY KEY, s INTEGER NOT NULL, t TEXT NOT NULL)")
         db.execSQL("CREATE TABLE odak (b INTEGER PRIMARY KEY, s INTEGER NOT NULL)")
-        db.execSQL("CREATE TABLE dakika (z INTEGER PRIMARY KEY, puan INTEGER, odak_sn INTEGER, oturus_dk INTEGER, neden INTEGER)")
+        db.execSQL("CREATE TABLE dakika (z INTEGER PRIMARY KEY, puan INTEGER, odak_sn INTEGER, oturus_dk INTEGER, neden INTEGER, isi INTEGER NOT NULL DEFAULT 0)")
         db.execSQL("CREATE TABLE uyari (z INTEGER PRIMARY KEY, neden INTEGER, yanit INTEGER NOT NULL DEFAULT -1)")
-        db.execSQL("CREATE TABLE yanit (id INTEGER PRIMARY KEY AUTOINCREMENT, z INTEGER, y REAL, agirlik REAL, f TEXT)")
+        db.execSQL("CREATE TABLE yanit (id INTEGER PRIMARY KEY AUTOINCREMENT, z INTEGER, y REAL, agirlik REAL, f TEXT, isi INTEGER NOT NULL DEFAULT 0)")
+        db.execSQL(EGITIM_TABLOSU)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, eski: Int, yeni: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, eski: Int, yeni: Int) {
+        if (eski < 2) {
+            db.execSQL("ALTER TABLE dakika ADD COLUMN isi INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE yanit ADD COLUMN isi INTEGER NOT NULL DEFAULT 0")
+            db.execSQL(EGITIM_TABLOSU)
+        }
+    }
 
     fun dilimYaz(d: Dilim) = koy("dilim", ContentValues().apply { put("b", d.b); put("s", d.s); put("t", d.t.toString()) })
     fun dilimSil(b: Long) { writableDatabase.delete("dilim", "b = ?", arrayOf(b.toString())) }
@@ -39,8 +49,8 @@ class Depo(context: Context) : SQLiteOpenHelper(context, "cinar.db", null, 1) {
 
     fun odakYaz(d: Dilim) = koy("odak", ContentValues().apply { put("b", d.b); put("s", d.s) })
 
-    fun dakikaYaz(o: DakikaOzeti, oturusDk: Int) = koy("dakika", ContentValues().apply {
-        put("z", o.z); put("puan", o.puan); put("odak_sn", o.odakSn); put("oturus_dk", oturusDk); put("neden", o.neden)
+    fun dakikaYaz(o: DakikaOzeti, oturusDk: Int, isi: Int) = koy("dakika", ContentValues().apply {
+        put("z", o.z); put("puan", o.puan); put("odak_sn", o.odakSn); put("oturus_dk", oturusDk); put("neden", o.neden); put("isi", isi)
     })
 
     fun uyariYaz(z: Long, neden: Int) = koy("uyari", ContentValues().apply { put("z", z); put("neden", neden) })
@@ -48,8 +58,8 @@ class Depo(context: Context) : SQLiteOpenHelper(context, "cinar.db", null, 1) {
         writableDatabase.update("uyari", ContentValues().apply { put("yanit", yanit) }, "z = ?", arrayOf(z.toString()))
     }
 
-    fun yanitYaz(z: Long, f: FloatArray, y: Float, agirlik: Float) {
-        koy("yanit", ContentValues().apply { put("z", z); put("y", y); put("agirlik", agirlik); put("f", f.joinToString(" ")) })
+    fun yanitYaz(z: Long, f: FloatArray, y: Float, agirlik: Float, isi: Int) {
+        koy("yanit", ContentValues().apply { put("z", z); put("y", y); put("agirlik", agirlik); put("f", f.joinToString(" ")); put("isi", isi) })
     }
 
     private fun koy(tablo: String, d: ContentValues) {
@@ -58,16 +68,34 @@ class Depo(context: Context) : SQLiteOpenHelper(context, "cinar.db", null, 1) {
 
     fun dilimler(bas: Long = 0): List<Dilim> = oku("SELECT t, b, s FROM dilim WHERE s > ? ORDER BY b", bas) { Dilim(it.getString(0)[0], it.getLong(1), it.getLong(2)) }
     fun odaklar(bas: Long = 0): List<Dilim> = oku("SELECT b, s FROM odak WHERE s > ? ORDER BY b", bas) { Dilim('o', it.getLong(0), it.getLong(1)) }
-    fun dakikalar(bas: Long = 0): List<Dakika> = oku("SELECT z, puan, odak_sn, oturus_dk, neden FROM dakika WHERE z >= ? ORDER BY z", bas) {
-        Dakika(it.getLong(0), it.getInt(1), it.getInt(2), it.getInt(3), it.getInt(4))
+    fun dakikalar(bas: Long = 0): List<Dakika> = oku("SELECT z, puan, odak_sn, oturus_dk, neden, isi FROM dakika WHERE z >= ? ORDER BY z", bas) {
+        Dakika(it.getLong(0), it.getInt(1), it.getInt(2), it.getInt(3), it.getInt(4), it.getInt(5))
     }
 
     /** Doğrudan yanıtların son 300'ü, öğrenme sürelerinden gelen örneklerin son 120'si. */
     fun yanitlar(): List<Yanit> = listOf("agirlik >= 0.3" to 300, "agirlik < 0.3" to 120).flatMap { (kosul, adet) ->
-        oku("SELECT z, f, y, agirlik FROM yanit WHERE $kosul AND z >= ? ORDER BY z DESC LIMIT $adet", 0) {
-            Yanit(it.getLong(0), it.getString(1).split(' ').map(String::toFloat).toFloatArray(), it.getFloat(2), it.getFloat(3))
+        oku("SELECT z, f, y, agirlik, isi FROM yanit WHERE $kosul AND z >= ? ORDER BY z DESC LIMIT $adet", 0) {
+            Yanit(it.getLong(0), belirtiOku(it.getString(1)), it.getFloat(2), it.getFloat(3), it.getInt(4))
         }
     }
+
+    /** Eski sürümün kayıtlarında belirti sayısı azdır. Eksikler 0 sayılır. */
+    private fun belirtiOku(m: String): FloatArray = m.split(' ').map(String::toFloat).toFloatArray().copyOf(OdakModeli.ADET)
+
+    // Bilinçli eğitim: kalıcıdır, günlük yanıtlarla birlikte silinmez.
+    fun egitimYaz(e: Egitim) = koy("egitim", ContentValues().apply {
+        put("z", e.z); put("senaryo", e.senaryo.name); put("isi", e.isi); put("yer", e.yer); put("f", e.ornekler.joinToString(";") { it.joinToString(" ") })
+    })
+
+    fun egitimler(): List<Egitim> = oku("SELECT z, senaryo, isi, yer, f FROM egitim WHERE z >= ? ORDER BY z", 0) { c ->
+        val s = Senaryo.entries.firstOrNull { it.name == c.getString(1) } ?: return@oku null
+        Egitim(c.getLong(0), s, c.getInt(2), c.getInt(3), c.getString(4).split(';').filter { it.isNotBlank() }.map(::belirtiOku))
+    }.filterNotNull()
+
+    fun egitimSil(s: Senaryo?) { if (s == null) writableDatabase.delete("egitim", null, null) else writableDatabase.delete("egitim", "senaryo = ?", arrayOf(s.name)) }
+
+    /** Son yanıtlanan uyarılar, yeniden eskiye. 1 yerinde, 0 yersiz. */
+    fun sonUyariYanitlari(adet: Int): List<Int> = oku("SELECT yanit FROM uyari WHERE yanit IN (0, 1) AND z >= ? ORDER BY z DESC LIMIT $adet", 0) { it.getInt(0) }
 
     /** [uyarı sayısı, yerinde, yersiz] */
     fun uyariSayilari(bas: Long): IntArray {
@@ -87,7 +115,7 @@ class Depo(context: Context) : SQLiteOpenHelper(context, "cinar.db", null, 1) {
 
     fun hepsiniSil() {
         val db = writableDatabase
-        for (t in listOf("dilim", "odak", "dakika", "uyari", "yanit")) db.delete(t, null, null)
+        for (t in listOf("dilim", "odak", "dakika", "uyari", "yanit", "egitim")) db.delete(t, null, null)
     }
 
     fun modeliSil() { writableDatabase.delete("yanit", null, null) }
@@ -108,13 +136,14 @@ class Depo(context: Context) : SQLiteOpenHelper(context, "cinar.db", null, 1) {
         return b.toString()
     }
 
-    fun yedek(ayarlar: JSONObject): String = JSONObject().apply {
-        put("program", "cinar"); put("surum", 2); put("ayarlar", ayarlar)
+    fun yedek(ayarlar: JSONObject, isler: JSONObject): String = JSONObject().apply {
+        put("program", "cinar"); put("surum", 3); put("ayarlar", ayarlar); put("isler", isler)
+        put("egitim", JSONArray().also { a -> egitimler().forEach { e -> a.put(JSONObject().put("z", e.z).put("s", e.senaryo.name).put("i", e.isi).put("y", e.yer).put("f", e.ornekler.joinToString(";") { it.joinToString(" ") })) } })
         put("dilimler", JSONArray().also { a -> dilimler().forEach { a.put(JSONObject().put("t", it.t.toString()).put("b", it.b).put("s", it.s)) } })
         put("odaklar", JSONArray().also { a -> odaklar().forEach { a.put(JSONArray().put(it.b).put(it.s)) } })
-        put("dakikalar", JSONArray().also { a -> dakikalar().forEach { a.put(JSONArray().put(it.z).put(it.puan).put(it.odakSn).put(it.oturusDk).put(it.neden)) } })
+        put("dakikalar", JSONArray().also { a -> dakikalar().forEach { a.put(JSONArray().put(it.z).put(it.puan).put(it.odakSn).put(it.oturusDk).put(it.neden).put(it.isi)) } })
         put("yanitlar", JSONArray().also { a ->
-            yanitlar().forEach { y -> a.put(JSONObject().put("z", y.z).put("y", y.y.toDouble()).put("a", y.agirlik.toDouble()).put("f", y.f.joinToString(" "))) }
+            yanitlar().forEach { y -> a.put(JSONObject().put("z", y.z).put("y", y.y.toDouble()).put("a", y.agirlik.toDouble()).put("f", y.f.joinToString(" ")).put("i", y.isi)) }
         })
     }.toString()
 
@@ -136,12 +165,19 @@ class Depo(context: Context) : SQLiteOpenHelper(context, "cinar.db", null, 1) {
             }
             j.optJSONArray("odaklar")?.let { o -> for (i in 0 until o.length()) o.getJSONArray(i).let { odakYaz(Dilim('o', it.getLong(0), it.getLong(1))) } }
             j.optJSONArray("dakikalar")?.let { o ->
-                for (i in 0 until o.length()) o.getJSONArray(i).let { dakikaYaz(DakikaOzeti(it.getLong(0), it.getInt(1), it.getInt(2), it.getInt(4)), it.getInt(3)) }
+                for (i in 0 until o.length()) o.getJSONArray(i).let { dakikaYaz(DakikaOzeti(it.getLong(0), it.getInt(1), it.getInt(2), it.getInt(4)), it.getInt(3), it.optInt(5, 0)) }
             }
             j.optJSONArray("yanitlar")?.let { o ->
                 val var0 = yanitlar().map { it.z }.toSet()
                 for (i in 0 until o.length()) o.getJSONObject(i).let {
-                    if (it.getLong("z") !in var0) yanitYaz(it.getLong("z"), it.getString("f").split(' ').map(String::toFloat).toFloatArray(), it.getDouble("y").toFloat(), it.getDouble("a").toFloat())
+                    if (it.getLong("z") !in var0) yanitYaz(it.getLong("z"), belirtiOku(it.getString("f")), it.getDouble("y").toFloat(), it.getDouble("a").toFloat(), it.optInt("i", 0))
+                }
+            }
+            j.optJSONArray("egitim")?.let { o ->
+                for (i in 0 until o.length()) o.getJSONObject(i).let { q ->
+                    Senaryo.entries.firstOrNull { it.name == q.getString("s") }?.let { s ->
+                        egitimYaz(Egitim(q.getLong("z"), s, q.getInt("i"), q.getInt("y"), q.getString("f").split(';').filter { it.isNotBlank() }.map(::belirtiOku)))
+                    }
                 }
             }
             db.setTransactionSuccessful()
@@ -149,5 +185,9 @@ class Depo(context: Context) : SQLiteOpenHelper(context, "cinar.db", null, 1) {
             db.endTransaction()
         }
         return adet
+    }
+
+    private companion object {
+        const val EGITIM_TABLOSU = "CREATE TABLE egitim (z INTEGER PRIMARY KEY, senaryo TEXT NOT NULL, isi INTEGER, yer INTEGER, f TEXT)"
     }
 }

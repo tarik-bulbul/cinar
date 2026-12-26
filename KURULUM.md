@@ -1,6 +1,6 @@
 # Çınar'ı Code On The Go ile derleme
 
-İlk derlemede internet açık olsun. Kitaplıklar ve iki yapay zekâ modeli bir kez iner (yaklaşık 9 MB model). Sonraki derlemeler internetsiz çalışır.
+İlk derlemede internet açık olsun. Kitaplıklar ve üç yapay zekâ modeli bir kez iner (yaklaşık 14 MB model). Sonraki derlemeler internetsiz çalışır.
 
 1. `cinar-android.zip` dosyasını Dosyalarım uygulamasında aç, çıkar.
 2. `Cinar` klasörünü dahili depolamadaki `CodeOnTheGoProjects` klasörüne taşı.
@@ -14,10 +14,26 @@
 | Belirti | Yapılacak |
 |---|---|
 | `No cached version ... available for offline mode` | Preferences > Build & Run > Additional Gradle flags içinde `--offline` seçiliyse kaldır, yeniden derle. |
-| `efficientdet... inmedi` ya da `face_landmarker... inmedi` | İnterneti aç, yeniden derle. Olmazsa iki dosyayı `app/build.gradle.kts` içindeki adreslerden indir, aynı adla `app/src/main/assets` klasörüne koy. |
+| `efficientdet...`, `face_landmarker...` ya da `pose_landmarker... inmedi` | İnterneti aç, yeniden derle. Olmazsa üç dosyayı `app/build.gradle.kts` içindeki adreslerden indir, aynı adla `app/src/main/assets` klasörüne koy. |
 | `App signature conflict` | Başka bir bilgisayarda derlenmiş Çınar kurulu. Önce Ayarlar > Kayıtlar > Yedek al, sonra eskisini kaldır. |
 | Ekran kapanınca ölçüm duruyor | Ayarlar > Pil kısıtlaması içinde Çınar'ı kısıtlama dışına al. |
 | "Yüz görünmüyor" | Sağ üstteki kamera simgesiyle görüntüye bak. Yüzün kadrajda ve aydınlık olmalı. |
+
+## Sürüm 1.0'dan geçiş
+
+Eskisinin üstüne kurulur, kayıtlar kalır. Çalışma alanı ilk oturumda bir kez baştan öğrenilir.
+
+## İzinler
+
+Kamera dışındakiler isteğe bağlıdır, ilgili ayar açılınca sorulur.
+
+| Ayar | İzin |
+|---|---|
+| Yüzen gösterge | Diğer uygulamaların üstünde göster |
+| Oyalayan uygulamayı fark et | Kullanım verisi erişimi |
+| Ölçerken Rahatsız Etme | Rahatsız Etme erişimi. Tablete gelen aramalar da sessiz kalabilir. |
+
+Hızlı kutu: bildirim panelinde düzenle simgesine dokun, Çınar'ı panele sürükle.
 
 ## Web sürümündeki kayıtları taşıma
 
@@ -30,11 +46,14 @@ Web sürümünde Ayarlar > Yedek indir. Android sürümünde Ayarlar > Yedek yü
 | `cekirdek/Takip.kt` | Masada, dışarıda, mola süreleri |
 | `cekirdek/KisiSecici.kt` | En büyük silüeti kullanıcı sayar |
 | `cekirdek/Bakis.kt` | Baş ve iristen bakış yönü |
-| `cekirdek/Bolge.kt` | Öğrenilen çalışma alanı ve üst sınır |
+| `cekirdek/Bolge.kt` | Öğrenilen bakış alanının haritası |
+| `cekirdek/Alan.kt` | Bakış alanları, kamera açıları, oturuşa hizalama |
 | `cekirdek/Belirtiler.kt` | Dalgınlık belirtileri |
-| `cekirdek/OdakModeli.kt` | Yanıtlarından öğrenen model |
+| `cekirdek/OdakModeli.kt` | Yanıtlardan ve bilinçli eğitimden öğrenen model |
 | `cekirdek/DikkatMotoru.kt` | Öğrenme, puan, uyarı kararı |
+| `cekirdek/Analiz.kt` | Gün, hafta, saat özetleri |
+| `Isler.kt` | İş türleri ve kalıcı haritalar |
 | `Metin.kt` | Uyarı ve öneri metinleri |
 | `assets/arayuz/` | Ekran |
 
-Yazı tipi: National Park (SIL OFL). Modeller: MediaPipe EfficientDet-Lite0 ve Face Landmarker (Apache 2.0).
+Yazı tipi: National Park (SIL OFL). Modeller: MediaPipe EfficientDet-Lite0, Face Landmarker ve Pose Landmarker Lite (Apache 2.0).

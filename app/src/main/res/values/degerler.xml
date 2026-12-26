@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ad">Çınar</string>
+    <string name="baslat">Başlat</string>
     <color name="gece">#0E1A2C</color>
     <style name="Cinar" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/gece</item>

@@ -14,6 +14,9 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
+import com.tarikbulbul.cinar.cekirdek.Bakis
+import com.tarikbulbul.cinar.cekirdek.Bas
+import com.tarikbulbul.cinar.cekirdek.BasSuzgeci
 import com.tarikbulbul.cinar.cekirdek.Durum
 import com.tarikbulbul.cinar.cekirdek.KisiSecici
 import com.tarikbulbul.cinar.cekirdek.Kutu
@@ -35,6 +38,8 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     private lateinit var ses: Ses
     private lateinit var bildirim: Bildirim
     private lateinit var yuzen: YuzenGosterge
+    private lateinit var sessizlik: Sessizlik
+    private lateinit var uygulamalar: AcikUygulama
     private var kilit: PowerManager.WakeLock? = null
 
     private val kesici = KareKesici()
@@ -42,7 +47,16 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     private var kisiResmi: Bitmap? = null
     private val yuzResmi: Bitmap by lazy { Bitmap.createBitmap(YUZ_KENAR, YUZ_KENAR, Bitmap.Config.ARGB_8888) }
 
+    private val vucutResmi: Bitmap by lazy { Bitmap.createBitmap(VUCUT_KENAR, VUCUT_KENAR, Bitmap.Config.ARGB_8888) }
+
     private var sonKisi = 0L; private var sonYuz = 0L; private var sonYuzGorulme = -100_000L
+    // Göz seçilemediğinde baş yönü devreye girer.
+    private var sonGoz = -100_000L; private var sonBas = 0L; private var sonBasGorulme = -100_000L
+    private var bas: Bas? = null
+    private val basSuzgeci = BasSuzgeci()
+    private var ortamSayac = 0
+    @Volatile private var oyalayan = false
+    @Volatile private var sicak = false
     private var kutu: Kutu? = null
     private var telefonSayac = 0
     private var yuzArasi = 125L; private var ortalamaMs = 40f
@@ -63,6 +77,8 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         ses = Ses(this)
         bildirim = Bildirim(this)
         yuzen = YuzenGosterge(this)
+        sessizlik = Sessizlik(this)
+        uygulamalar = AcikUygulama(this)
         kamera = Kamera(this, isci, ::kareGeldi) { Merkez.sorun = it }
     }
 
@@ -70,10 +86,11 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         when (intent?.action) {
             BASLAT, BASLAT_SON -> baslat(intent.action == BASLAT_SON)
             DURAKLAT -> { Merkez.duraklat(); isci.post { kamera.kapat() }; birakKilit() }
-            DEVAM -> { Merkez.devam(); kilitle(); isci.post { kamerayiAc() } }
+            DEVAM -> { Merkez.devam(); kilitle(); isci.post { secici.sifirla(); kamerayiAc() } }
             DURDUR -> Merkez.durdur()
             MOLA -> Merkez.mola(Merkez.ayar.mola)
             CALISIYORDUM -> Merkez.yanitla(0)
+            DALMISTIM -> Merkez.yanitla(1)
             KAMERA -> isci.post { if (Merkez.durum != Durum.BOSTA && Merkez.durum != Durum.DURAKLATILDI) kamerayiAc() }
         }
         if (!basladi && !Merkez.calisiyor) stopSelf()
@@ -97,7 +114,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         isci.post {
             try {
                 algi.kisiBulucuKur()
-                if (Merkez.ayar.dikkat) algi.yuzBulucuKur()
+                if (Merkez.ayar.dikkat) { algi.yuzBulucuKur(); algi.vucutBulucuKur() }
             } catch (e: Exception) {
                 Log.e(ETIKET, "model kurulamadı", e)
                 Merkez.hazirlik = false
@@ -106,7 +123,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
                 return@post
             }
             Merkez.hazirlik = false
-            secici.sifirla(); kimseYok = 0; bolge = null
+            secici.sifirla(); kimseYok = 0; bolge = null; bas = null; oyalayan = false
             Merkez.basla(sonOgrenilen)
             kamerayiAc()
             isci.removeCallbacks(tik)
@@ -122,7 +139,8 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             try {
                 Merkez.tik()
                 if (Merkez.durum != Durum.DURAKLATILDI) kamera.denetle()
-                if (sayac % 5 == 0) Merkez.kulaklik = ses.kulaklikAdi()
+                if (sayac % 5 == 0) { Merkez.kulaklik = ses.kulaklikAdi(); oyalayan = uygulamalar.oyalayan() }
+                if (sayac % 20 == 0) sicak = guc.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE
                 if (sayac % 15 == 0) bildirimYenile()
                 sayac++
             } catch (e: Exception) {
@@ -132,6 +150,8 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         }
     }
 
+    private val guc by lazy { getSystemService(PowerManager::class.java) }
+
     // ---- Kareler ----
 
     private fun kareGeldi(g: Image, donus: Int) {
@@ -140,9 +160,14 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             if (t - sonKisi >= KISI_ARASI) {
                 sonKisi = t
                 kisiyeBak(g, donus, t)
-            } else if (t - sonYuz >= yuzArasi && Merkez.seriOturuyor && Merkez.dikkatAcik) {
-                sonYuz = t
-                yuzeBak(g, donus, t)
+            } else if (Merkez.seriOturuyor && Merkez.dikkatAcik) {
+                // Göz görünürken baş yönü saniyede bir, görünmezken dört kez ölçülür.
+                val gozVar = t - sonGoz < 1_200
+                val basArasi = if (gozVar) 1_000L else if (sicak) 500L else 250L
+                // Yüz uzun süredir yoksa (yandan görünüş) yüz modeli seyrek denenir.
+                val yuzAralik = if (t - sonYuzGorulme > 6_000 && t - sonBasGorulme < 2_000) 1_000L else yuzArasi
+                if (t - sonBas >= basArasi) { sonBas = t; basaBak(g, donus, t, gozVar) }
+                else if (t - sonYuz >= yuzAralik) { sonYuz = t; yuzeBak(g, donus, t) }
             }
             hata = 0
         } catch (e: Exception) {
@@ -150,7 +175,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             if (++hata >= 3) {          // model düştüyse yeniden kurulur
                 hata = 0
                 algi.kapat()
-                runCatching { algi.kisiBulucuKur(); if (Merkez.ayar.dikkat) algi.yuzBulucuKur() }
+                runCatching { algi.kisiBulucuKur(); if (Merkez.ayar.dikkat) { algi.yuzBulucuKur(); algi.vucutBulucuKur() } }
             }
         }
     }
@@ -171,10 +196,13 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         val oturuyor = Merkez.seriOturuyor
         val esik = Merkez.ayar.hassasiyet * if (oturuyor) 0.7f else 1f
         val k = secici.sec(n.kisiler.filter { it.puan >= esik }, Merkez.ayar.enAzAlan)
-        val yuzVar = oturuyor && t - sonYuzGorulme < 2_500
+        val yuzVar = oturuyor && (t - sonYuzGorulme < 2_500 || t - sonBasGorulme < 2_500)
         if (k != null) kutu = k else if (!yuzVar) kutu = null
         val tel = kutu?.let { q -> n.telefonlar.any { it.puan >= 0.3f && it.ortusme(q) > 0.3f } } ?: false
         telefonSayac = if (tel) min(3, telefonSayac + 1) else max(0, telefonSayac - 1)
+        // Yanına biri geldi mi: kullanıcıdan ayrı duran, yakındaki ikinci kişi.
+        val biri = kutu?.let { q -> n.kisiler.any { it !== k && it.puan >= 0.45f && it.alan > q.alan * 0.3f && it.ortusme(q) < 0.6f } } ?: false
+        ortamSayac = if (biri) min(3, ortamSayac + 1) else max(0, ortamSayac - 1)
         Merkez.kisi(k != null || yuzVar, kutu, parlaklik)
         onizlemeHazirla(r, t)
 
@@ -225,10 +253,35 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
                 else floatArrayOf(b[0], b[1], s)
             }
         }
-        Merkez.yuz(bakis, telefonSayac >= 2)
+        val taze = bas?.takeIf { t - sonBasGorulme < 1_300 }
+        if (bakis != null) {
+            val k = bolge!!
+            val b2 = bakis.ile(k[0] / en, k[1] / en, taze)
+            if (b2.gozVar) sonGoz = t
+            Merkez.yuz(b2, telefonSayac >= 2, ortamSayac >= 2, oyalayan)
+        } else if (taze == null && t - sonGoz > 300) {
+            Merkez.yuz(null, telefonSayac >= 2, ortamSayac >= 2, oyalayan)
+        }
         ortalamaMs += ((SystemClock.elapsedRealtimeNanos() - once) / 1e6f - ortalamaMs) * 0.05f
-        yuzArasi = if (ortalamaMs > 90f) 250L else 125L
+        yuzArasi = if (sicak) 330L else if (ortalamaMs > 90f || Merkez.duzenli) 250L else 125L
         Merkez.hiz = 1000f / yuzArasi
+    }
+
+    /** Vücut noktalarından baş yönü. Yandan görünüşte de çalışır. */
+    private fun basaBak(g: Image, donus: Int, t: Long, gozVar: Boolean) {
+        val k = kutu ?: return
+        algi.vucutBulucuKur()
+        val yan = donus % 180 != 0
+        val en = (if (yan) g.height else g.width).toFloat(); val boy = (if (yan) g.width else g.height).toFloat()
+        val s = max(k.en * en * 1.25f, k.boy * boy * 0.9f).coerceIn(min(240f, min(en, boy)), min(en, boy))
+        val x = ((k.x + k.en / 2) * en - s / 2).coerceIn(0f, en - s); val y = (k.y * boy - s * 0.06f).coerceIn(0f, boy - s)
+        kesici.kes(g, donus, x / en, y / boy, s / en, s / boy, vucutResmi)
+        val b = algi.bas(vucutResmi, x / en, y / en, s / en)
+        if (b != null) { bas = basSuzgeci.isle(b, t); sonBasGorulme = t }
+        // Göz ölçülüyorsa baş yönü bir sonraki göz karesine eklenir.
+        if (!gozVar && (b != null || t - sonBasGorulme > 900)) {
+            Merkez.yuz(b?.let { Bakis.yalnizBas(bas!!) }, telefonSayac >= 2, ortamSayac >= 2, oyalayan)
+        }
     }
 
     private fun onizlemeHazirla(r: Bitmap, t: Long) {
@@ -242,7 +295,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
 
     override fun uyar(u: Uyari) {
         if (Merkez.ayar.ekranUyari && !AnaEkran.gorunur) ana.post { bildirim.uyari(u) }
-        if (Merkez.ayar.sesUyari) isci.post { ses.cal(Merkez.ayar.sesTuru, Merkez.ayar.sesDuzeyi) }
+        if (Merkez.ayar.sesUyari && (u.tur == Tur.DIKKAT || u.tur == Tur.MOLA)) isci.post { ses.cal(Merkez.ayar.sesTuru, Merkez.ayar.sesDuzeyi) }
     }
 
     override fun uyariKapandi() { ana.post { bildirim.uyariyiKapat() } }
@@ -257,6 +310,8 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
 
     private fun bildirimYenile() {
         if (!basladi) return
+        val d = Merkez.durum
+        sessizlik.ayarla((d == Durum.MASADA || d == Durum.ARANIYOR) && Merkez.mola == 0L)
         bildirim.olcumYenile()
         ana.post { yuzen.yenile() }
     }
@@ -268,6 +323,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         birakKilit()
         yuzen.kaldir()
         bildirim.uyariyiKapat()
+        sessizlik.ayarla(false)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -290,16 +346,18 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         is_.quitSafely()
         birakKilit()
         yuzen.kaldir()
+        sessizlik.ayarla(false)
         super.onDestroy()
     }
 
     companion object {
         const val BASLAT = "baslat"; const val BASLAT_SON = "baslatSon"; const val DURAKLAT = "duraklat"; const val DEVAM = "devam"
-        const val DURDUR = "durdur"; const val MOLA = "mola"; const val CALISIYORDUM = "calisiyordum"; const val KAMERA = "kamera"
+        const val DURDUR = "durdur"; const val MOLA = "mola"; const val CALISIYORDUM = "calisiyordum"; const val DALMISTIM = "dalmistim"; const val KAMERA = "kamera"
         private const val ETIKET = "Cinar"
         private const val KISI_ARASI = 1000L
         private const val KISI_KENAR = 480
         private const val YUZ_KENAR = 416
+        private const val VUCUT_KENAR = 320
 
         @Volatile var onizleme: String? = null
         @Volatile var onizlemeIstegi = 0L

@@ -12,7 +12,7 @@
 <main>
   <section class="gok">
     <div class="sayac">
-      <p class="durum" id="durum"></p>
+      <p class="durum"><span id="durum"></span><button type="button" class="is-dugme" id="a-isler"><span id="is-ad"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button></p>
       <p class="sure" id="sure" role="timer"></p>
       <button type="button" class="odak" id="odak" hidden>
         <span class="odak-ad" id="odak-ad"></span><span class="odak-deger" id="odak-deger"></span>
@@ -77,16 +77,47 @@
     <button type="button" class="yan" data-komut="yanit" data-deger="1">Dalgındım</button>
     <button type="button" class="yan" data-komut="yanit" data-deger="0">Odaktaydım</button>
   </div>
+  <button type="button" class="yan genis" id="d-atla" data-komut="atla">Öğrenmeyi atla</button>
   <div class="ikili">
-    <button type="button" class="yan" id="d-ogren" data-komut="ogren" data-deger="0">Yeniden öğren</button>
-    <button type="button" class="yan" id="d-atla" data-komut="ogren" data-deger="1">Öğrenmeyi atla</button>
+    <button type="button" class="yan" id="d-egitim">Eğitim</button>
+    <button type="button" class="yan" id="d-goz">Göz ayarı</button>
   </div>
   <table class="ozet"><tbody>
+    <tr><th scope="row">Ölçüm</th><td id="d-kip"></td></tr>
+    <tr><th scope="row">Kamera açısı</th><td id="d-yer"></td></tr>
     <tr><th scope="row">Uyarı, 30 gün</th><td id="d-uyari"></td></tr>
     <tr><th scope="row">Yerinde</th><td id="d-yerinde"></td></tr>
     <tr><th scope="row">Yersiz</th><td id="d-yersiz"></td></tr>
     <tr><th scope="row">Modelin öğrendiği örnek</th><td id="d-ornek"></td></tr>
   </tbody></table>
+</dialog>
+
+<dialog id="isler">
+  <header><h2>İş türü</h2><button type="button" class="kapat" aria-label="Kapat">✕</button></header>
+  <div id="is-liste"></div>
+  <form class="ekle" id="is-ekle"><input type="text" name="ad" maxlength="24" autocomplete="off" aria-label="Yeni iş türü" placeholder="Yeni iş türü" required><button type="submit" class="yan">Ekle</button></form>
+</dialog>
+
+<dialog id="egitim">
+  <header><h2>Eğitim</h2><button type="button" class="kapat" aria-label="Kapat">✕</button></header>
+  <p class="egitim-yer" id="e-yer"></p>
+  <h3>Odak</h3>
+  <div id="e-odak"></div>
+  <h3>Dalgınlık</h3>
+  <div id="e-dalgin"></div>
+  <form data-ayar>
+    <h3>Sağlıklı odak koşulları</h3>
+    <label>Başka yere bakma payı<select name="bakisSn"><option value="0">Otomatik</option><option value="5">5 sn</option><option value="8">8 sn</option><option value="12">12 sn</option><option value="20">20 sn</option><option value="30">30 sn</option></select></label>
+    <label>Yukarı bakıp düşünme payı<select name="dusunmeSn"><option value="0">Otomatik</option><option value="8">8 sn</option><option value="12">12 sn</option><option value="20">20 sn</option><option value="30">30 sn</option><option value="40">40 sn</option></select></label>
+    <label>Uyarı eşiği, 5 dakikada<select name="sabirSn"><option value="0">Otomatik</option><option value="30">30 sn</option><option value="60">1 dk</option><option value="90">1 dk 30 sn</option><option value="120">2 dk</option><option value="180">3 dk</option></select></label>
+  </form>
+  <div id="e-yer-bolum"><h3>Kamera açıları</h3><div id="e-yerler"></div></div>
+  <button type="button" class="yan genis" id="e-sil">Eğitimi sil</button>
+</dialog>
+
+<dialog id="uygulamalar">
+  <header><h2>Oyalayan uygulamalar</h2><button type="button" class="kapat" aria-label="Kapat">✕</button></header>
+  <div id="u-liste"></div>
 </dialog>
 
 <dialog id="gecmis">
@@ -99,6 +130,14 @@
     <thead><tr><th scope="col">Gün</th><th scope="col">Masada</th><th scope="col">Odak</th><th scope="col">Dışarıda</th><th scope="col">En uzun odak</th></tr></thead>
     <tbody id="g-satirlar"></tbody>
   </table>
+  <div id="g-karsi-bolum"><h3>Haftalık karşılaştırma</h3><table>
+    <thead><tr><th scope="col"></th><th scope="col">Bu hafta</th><th scope="col">Geçen hafta</th></tr></thead>
+    <tbody id="g-karsi"></tbody>
+  </table></div>
+  <div id="g-is-bolum"><h3>İş türüne göre, bu hafta</h3><table>
+    <thead><tr><th scope="col">İş</th><th scope="col">Süre</th><th scope="col">Odak puanı</th></tr></thead>
+    <tbody id="g-is"></tbody>
+  </table></div>
   <div id="g-saat-bolum"><h3>Saate göre odak puanı</h3><div class="grafik" id="g-saat"></div></div>
   <div id="g-egri-bolum"><h3>Oturuş boyunca odak puanı</h3><div class="grafik" id="g-egri"></div><p class="ipucu" id="g-omur"></p></div>
   <div id="g-neden-bolum"><h3>Dağılma nedeni, 30 gün</h3><table><tbody id="g-neden"></tbody></table></div>
@@ -107,7 +146,7 @@
 
 <dialog id="ayarlar">
   <header><h2>Ayarlar</h2><button type="button" class="kapat" aria-label="Kapat">✕</button></header>
-  <form id="form">
+  <form data-ayar>
     <h3>Dikkat</h3>
     <label>Göz takibi<input type="checkbox" name="dikkat"></label>
     <label>Öğrenme süresi<select name="ogrenme"><option value="5">5 dk</option><option value="10">10 dk</option><option value="15">15 dk</option></select></label>
@@ -118,7 +157,13 @@
     <label>Ses düzeyi<input type="range" name="sesDuzeyi" min="10" max="100" step="5"></label>
     <button type="button" class="yan genis" data-komut="sesDene" id="ses-dene">Sesi dene</button>
     <label>Uyarılar arası en az<select name="uyariArasi"><option value="5">5 dk</option><option value="10">10 dk</option><option value="15">15 dk</option><option value="30">30 dk</option></select></label>
+    <label>Kısa soru<select name="sor"><option value="0">Kapalı</option><option value="30">30 dk</option><option value="60">1 sa</option><option value="120">2 sa</option></select></label>
     <label>Telefonu fark et<input type="checkbox" name="telefon"></label>
+    <label>Oyalayan uygulamayı fark et<input type="checkbox" name="uygulamaTani"></label>
+    <button type="button" class="yan genis" data-izin="kullanim" data-ayari="uygulamaTani" data-komut="kullanimIzin">Kullanım erişimi izni ver</button>
+    <button type="button" class="yan genis" id="a-uygulamalar">Uygulamaları seç</button>
+    <label>Ölçerken Rahatsız Etme<input type="checkbox" name="rahatsiz"></label>
+    <button type="button" class="yan genis" data-izin="sessiz" data-ayari="rahatsiz" data-komut="sessizIzin">Rahatsız Etme izni ver</button>
     <label>Ekrana yakınlık<input type="checkbox" name="yakinlik"></label>
 
     <h3>Süreler</h3>
@@ -135,6 +180,8 @@
 
     <h3>Görünüm</h3>
     <label>Yüzen gösterge<input type="checkbox" name="yuzen"></label>
+    <button type="button" class="yan genis" data-izin="ust" data-ayari="yuzen" data-komut="ustIzin">Üstte gösterme izni ver</button>
+    <label>Haftalık özet<input type="checkbox" name="haftalik"></label>
     <label>Ekran açık kalsın<input type="checkbox" name="ekranAcik"></label>
     <label>Sakin görüntü<input type="checkbox" name="sakin"></label>
   </form>
@@ -147,6 +194,11 @@
   <button type="button" class="yan genis" data-onay="modelSil">Yanıtları sil</button>
   <button type="button" class="yan genis" data-onay="sil">Tüm kayıtları sil</button>
 </dialog>
+
+<div id="goz" role="dialog" aria-label="Göz ayarı" hidden>
+  <i id="goz-nokta"></i>
+  <button type="button" class="yan" id="goz-vazgec">Vazgeç</button>
+</div>
 
 <div id="bilgi" popover="manual" role="status"></div>
 <script src="agac.js"></script>

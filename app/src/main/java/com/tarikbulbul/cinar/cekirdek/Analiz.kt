@@ -3,7 +3,7 @@ package com.tarikbulbul.cinar.cekirdek
 import java.util.Calendar
 import java.util.TimeZone
 
-class Dakika(val z: Long, val puan: Int, val odakSn: Int, val oturusDk: Int, val neden: Int)
+class Dakika(val z: Long, val puan: Int, val odakSn: Int, val oturusDk: Int, val neden: Int, val isi: Int = 0)
 
 class GunOzeti(val gun: Long) {
     var masada = 0L; var disarida = 0L; var odak = 0L
@@ -11,7 +11,37 @@ class GunOzeti(val gun: Long) {
     val parcalar = ArrayList<Dilim>()
 }
 
+/** Pazartesiden pazara bir haftanın özeti. Ölçülmeyen değerler -1. */
+class HaftaOzeti(
+    val bas: Long, val masada: Long, val odak: Long, val disarida: Long, val enUzunOdak: Long,
+    val puan: Int, val enIyiSaat: Int, val gunSayisi: Int,
+    /** iş -> [dakika, ortalama puan] */
+    val isler: Map<Int, IntArray>,
+)
+
 object Analiz {
+    fun haftaBasi(z: Long): Long = Calendar.getInstance().run {
+        timeInMillis = gunBasi(z)
+        add(Calendar.DAY_OF_MONTH, -((get(Calendar.DAY_OF_WEEK) + 5) % 7))
+        timeInMillis
+    }
+
+    fun hafta(dilimler: List<Dilim>, odaklar: List<Dilim>, dakikalar: List<Dakika>, bas: Long): HaftaOzeti {
+        val gunler = (0 until 7).map { gun(dilimler, odaklar, gunEkle(bas, it)) }
+        val son = gunEkle(bas, 7)
+        val dk = dakikalar.filter { it.z in bas until son }
+        val olculen = dk.filter { it.puan >= 0 }
+        val c = Calendar.getInstance()
+        val saat = olculen.groupBy { c.timeInMillis = it.z; c.get(Calendar.HOUR_OF_DAY) }.filter { it.value.size >= 20 }
+        return HaftaOzeti(
+            bas, gunler.sumOf { it.masada }, gunler.sumOf { it.odak }, gunler.sumOf { it.disarida }, gunler.maxOf { it.enUzunOdak },
+            if (olculen.size < 10) -1 else olculen.sumOf { it.puan } / olculen.size,
+            saat.maxByOrNull { (_, l) -> l.sumOf { it.puan }.toFloat() / l.size }?.key ?: -1,
+            gunler.count { it.masada > 0 },
+            dk.groupBy { it.isi }.mapValues { (_, l) -> val p = l.filter { it.puan >= 0 }; intArrayOf(l.size, if (p.size < 10) -1 else p.sumOf { it.puan } / p.size) },
+        )
+    }
+
     fun gunBasi(z: Long, dilim: TimeZone = TimeZone.getDefault()): Long = Calendar.getInstance(dilim).run {
         timeInMillis = z
         set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)

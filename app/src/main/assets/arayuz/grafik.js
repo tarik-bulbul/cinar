@@ -105,31 +105,50 @@ function cizgiCiz(yer, puanlar, etiketler, omurYeri) {
   return true;
 }
 
+/** Haritanın görünen aralığı: alanlar ve gerekiyorsa ekran, oran 6:5. */
+function haritaAraligi(alan, ekran) {
+  let x0 = Infinity; let x1 = -Infinity; let y0 = Infinity; let y1 = -Infinity;
+  const kat = (a, b, c, e) => { x0 = Math.min(x0, a); x1 = Math.max(x1, b); y0 = Math.min(y0, c); y1 = Math.max(y1, e); };
+  if (ekran) kat(-16, 16, -19.6, 0);
+  if (alan) {
+    const enCok = Math.max(1, ...alan.yogunluk);
+    for (let i = 0; i < alan.yogunluk.length; i += 1) {
+      if (alan.maske[i] !== '1' && alan.yogunluk[i] < enCok * 0.03) continue;
+      const x = alan.x0 + (i % alan.sutun) * alan.adim; const y = alan.y0 + Math.floor(i / alan.sutun) * alan.adim;
+      kat(x, x + alan.adim, y, y + alan.adim);
+    }
+  }
+  const boy = Math.max(48, (y1 - y0) + 12, ((x1 - x0) + 12) / 1.2);
+  const ox = (x0 + x1) / 2; const oy = (y0 + y1) / 2;
+  return { x: ox, y: oy, en: boy * 1.2, boy };
+}
+
 /**
  * Bakış haritası, kullanıcının gözünden. Yoğun bakılan yerler parlak, çalışma alanı çerçeveli.
- * Tablet, 55 cm uzaktaki Galaxy Tab S11 Ultra ekranı olarak çizilir (314 x 196 mm).
+ * Göz haritasında tablet, 55 cm uzaktaki Galaxy Tab S11 Ultra ekranı olarak çizilir (314 x 196 mm).
  */
 function haritaCiz(tuval, alan, bakis) {
   const c = tuval.getContext('2d');
   const W = tuval.width; const H = tuval.height;
-  const S = 60; const T = 50; const ADIM = 2;
-  const px = (x) => (42 - x) / 84 * W;           // kamera karşıdan görür, yatay ters çevrilir
-  const py = (y) => (22 - y) / 70 * H;
+  const ekran = (!alan || alan.u === 0) && screen.width >= screen.height;
+  const a = haritaAraligi(alan, ekran || !alan);
+  const px = (x) => (a.x + a.en / 2 - x) / a.en * W;           // kamera karşıdan görür, yatay ters çevrilir
+  const py = (y) => (a.y + a.boy / 2 - y) / a.boy * H;
   c.clearRect(0, 0, W, H);
   if (alan) {
     const enCok = Math.max(1, ...alan.yogunluk);
-    for (let t = 0; t < T; t += 1) for (let s = 0; s < S; s += 1) {
-      const i = t * S + s;
-      const x = px(-60 + (s + 1) * ADIM); const y = py(-60 + (t + 1) * ADIM);
-      const w = ADIM / 84 * W + 0.6; const h = ADIM / 70 * H + 0.6;
-      if (alan.maske[i] === '1') { c.fillStyle = 'rgba(157,184,101,.16)'; c.fillRect(x, y, w, h); }
-      const v = alan.yogunluk[i] / enCok;
+    const w = alan.adim / a.en * W + 0.6; const h = alan.adim / a.boy * H + 0.6;
+    for (let i = 0; i < alan.yogunluk.length; i += 1) {
+      const ic = alan.maske[i] === '1'; const v = alan.yogunluk[i] / enCok;
+      if (!ic && v <= 0.02) continue;
+      const x = px(alan.x0 + (i % alan.sutun + 1) * alan.adim); const y = py(alan.y0 + (Math.floor(i / alan.sutun) + 1) * alan.adim);
+      if (ic) { c.fillStyle = 'rgba(157,184,101,.16)'; c.fillRect(x, y, w, h); }
       if (v > 0.02) { c.fillStyle = `rgba(242,207,134,${Math.sqrt(v) * 0.85})`; c.fillRect(x, y, w, h); }
     }
   }
   c.strokeStyle = 'rgba(237,227,211,.55)';
   c.lineWidth = 3;
-  if (screen.width >= screen.height) {
+  if (ekran) {
     c.beginPath();
     c.roundRect(px(16), py(0), px(-16) - px(16), py(-19.6) - py(0), 12);
     c.stroke();
@@ -137,19 +156,20 @@ function haritaCiz(tuval, alan, bakis) {
     c.beginPath(); c.arc(px(0), py(0), 6, 0, 7); c.fill();
   }
   if (alan) {
-    c.strokeStyle = '#EDE3D3';
-    c.setLineDash([14, 10]);
-    c.beginPath(); c.moveTo(px(alan.sag), py(alan.ust)); c.lineTo(px(alan.sol), py(alan.ust)); c.stroke();
-    c.setLineDash([]);
-    c.fillStyle = '#EDE3D3';
-    c.font = '28px "National Park"';
-    c.textAlign = 'left';
-    c.fillText('Üst sınır', Math.min(W - 130, px(alan.sol) + 12), py(alan.ust) + 9);
+    c.font = '30px "National Park"';
+    c.textAlign = 'center';
+    c.lineJoin = 'round';
+    for (const [ad, x, y] of alan.adlar) {
+      const g = c.measureText(ad).width / 2 + 10;
+      const X = Math.max(g, Math.min(W - g, px(x)));
+      c.strokeStyle = '#16110F'; c.lineWidth = 8; c.strokeText(ad, X, py(y) + 52);
+      c.fillStyle = '#F1F3EA'; c.fillText(ad, X, py(y) + 52);
+    }
   }
   if (bakis) {
     c.fillStyle = '#F1F3EA';
     c.beginPath();
-    c.arc(px(Math.max(-41, Math.min(41, bakis.x))), py(Math.max(-47, Math.min(21, bakis.y))), 11, 0, 7);
+    c.arc(Math.max(12, Math.min(W - 12, px(bakis.x))), Math.max(12, Math.min(H - 12, py(bakis.y))), 11, 0, 7);
     c.fill();
   }
 }
