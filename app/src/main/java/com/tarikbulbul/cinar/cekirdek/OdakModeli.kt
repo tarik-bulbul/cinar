@@ -4,13 +4,23 @@ import kotlin.math.exp
 import kotlin.math.ln
 
 /** Kullanıcının bir yanıtı. y: 1 = dalgındı, 0 = odaktaydı. */
-class Yanit(val z: Long, val f: FloatArray, val y: Float, val agirlik: Float)
+class Yanit(val z: Long, val f: FloatArray, val y: Float, val agirlik: Float, val isi: Int = 0)
+
+/**
+ * Bilinçli eğitim. Kullanıcı bir senaryoyu seçip oynar, belirtiler etiketiyle kalıcı saklanır.
+ * dalgin: senaryonun etiketi.
+ */
+enum class Senaryo(val dalgin: Boolean) { CALISMA(false), DUSUNME(false), NOT_ALMA(false), TELEFON(true), ETRAF(true), DALMA(true), YORGUNLUK(true) }
+
+/** Tek bir eğitim kaydı. yer: kamera açısı. */
+class Egitim(val z: Long, val senaryo: Senaryo, val isi: Int, val yer: Int, val ornekler: List<FloatArray>)
 
 /**
  * Belirtileri tek olasılığa çeviren model.
  *
  * Başlangıç ağırlıkları araştırmalardaki mantıktan gelir. Kullanıcının her yanıtından sonra
  * ağırlıklar bütün yanıtlarla yeniden hesaplanır (başlangıca bağlı lojistik regresyon).
+ * Öncelik sırası: bu oturumun ilk dakikaları, sonra günlük yanıtlar ve bilinçli eğitim, en son eski oturumlar.
  * Ağırlıklar eksiye inmez: Dalgınlık belirtisi artınca puan hiçbir zaman yükselmez.
  */
 class OdakModeli {
@@ -30,25 +40,51 @@ class OdakModeli {
     /** Puanı en çok yükselten belirti. */
     fun neden(f: FloatArray): Int = f.indices.maxByOrNull { agirlik[it] * f[it] } ?: 0
 
-    fun ogren(yanitlar: List<Yanit>, simdi: Long) {
+    private class Ornek(val f: FloatArray, val y: Float, val w: Float)
+
+    /**
+     * isi, yer: şimdiki iş türü ve kamera açısı. Başka iş ve açıdan gelen örnekler daha az sayılır.
+     * oturum: bu oturumun öğrenme süresindeki odaklı hâlin belirtileri. Payı hepsinden büyüktür.
+     */
+    fun ogren(yanitlar: List<Yanit>, simdi: Long, isi: Int = 0, yer: Int = 0, egitimler: List<Egitim> = emptyList(), oturum: List<FloatArray> = emptyList()) {
         yanitSayisi = yanitlar.size
+        val l = ArrayList<Ornek>()
+        // Günlük yanıtların etkisi 60 günde yarıya iner.
+        fun esk(z: Long) = exp(-(simdi - z).coerceAtLeast(0) / YARI_OMUR * 0.6931f)
+        fun yakin(i: Int) = if (isi == 0 || i == 0 || i == isi) 1f else 0.5f
+        for (y in yanitlar) if (y.agirlik >= 0.3f) l.add(Ornek(y.f, y.y, y.agirlik * esk(y.z) * yakin(y.isi) * (if (gorunmez(y.f, y.y)) 0.4f else 1f)))
+        // Eski oturumların öğrenme örnekleri yalnızca zayıf bir hatırlatmadır.
+        ekle(l, yanitlar.filter { it.agirlik < 0.3f }.map { Ornek(it.f, 0f, it.agirlik * esk(it.z) * yakin(it.isi)) }, ESKI_SINIR)
+        // Bilinçli eğitim eskimez. Her kaydın payı eşittir.
+        for (dalgin in listOf(false, true)) ekle(l, egitimler.filter { it.senaryo.dalgin == dalgin && it.ornekler.isNotEmpty() }.flatMap { e ->
+            val w = KAYIT_PAYI / e.ornekler.size * yakin(e.isi) * (if (yer == 0 || e.yer == 0 || e.yer == yer) 1f else 0.6f)
+            e.ornekler.map { f -> Ornek(f, if (dalgin) 1f else 0f, w) }
+        }, if (dalgin) EGITIM_DALGIN else EGITIM_ODAK)
+        if (oturum.isNotEmpty()) l.addAll(oturum.map { Ornek(it, 0f, OTURUM_PAYI / oturum.size) })
+        uydur(l)
+    }
+
+    /** Toplam ağırlığı sınıra indirip ekler. */
+    private fun ekle(l: MutableList<Ornek>, yeni: List<Ornek>, sinir: Float) {
+        val t = yeni.sumOf { it.w.toDouble() }.toFloat()
+        val k = if (t > sinir) sinir / t else 1f
+        yeni.forEach { l.add(Ornek(it.f, it.y, it.w * k)) }
+    }
+
+    private fun uydur(l: List<Ornek>) {
         ONCUL.copyInto(agirlik)
         sapma = ONCUL_SAPMA
-        if (yanitlar.isEmpty()) return
-        // Eski yanıtın etkisi 60 günde yarıya iner.
-        val w = FloatArray(yanitlar.size) {
-            yanitlar[it].agirlik * exp(-(simdi - yanitlar[it].z).coerceAtLeast(0) / YARI_OMUR * 0.6931f)
-        }
+        if (l.isEmpty()) return
         val g = FloatArray(agirlik.size)
-        val adim = 0.4f / (1f + w.sum())
+        val adim = 0.4f / (1f + l.sumOf { it.w.toDouble() }.toFloat())
         repeat(400) {
             g.fill(0f)
             var gb = 0f
-            for (k in yanitlar.indices) {
-                val y = yanitlar[k]
-                val hata = (sigmoid(puan(y.f)) - y.y) * w[k]
-                for (i in g.indices) g[i] += hata * y.f[i]
-                gb += hata
+            for (o in l) {
+                val hata = (sigmoid(puan(o.f)) - o.y) * o.w
+                for (i in g.indices) g[i] += hata * o.f[i]
+                // Belirtisi olmayan dalgınlık genel eşiği düşürmez, yoksa herkesin odağı şüpheli olur.
+                if (!gorunmez(o.f, o.y)) gb += hata
             }
             for (i in g.indices) {
                 g[i] += BAGLILIK * (agirlik[i] - ONCUL[i])
@@ -58,13 +94,41 @@ class OdakModeli {
         }
     }
 
+    private fun gorunmez(f: FloatArray, y: Float) = y > 0.5f && f.max() < 0.5f
+
     companion object {
+        /**
+         * Eğitimin sınanması: her kayıt sırayla dışarıda bırakılır, model onu görmeden tahmin eder.
+         * Sonuç, senaryo başına doğru tanıma yüzdesidir. Veri azsa boş.
+         */
+        fun sina(egitimler: List<Egitim>, yanitlar: List<Yanit>, simdi: Long): Map<Senaryo, Int> {
+            val l = egitimler.filter { it.ornekler.isNotEmpty() }
+            if (l.count { !it.senaryo.dalgin } < 1 || l.count { it.senaryo.dalgin } < 1 || l.size < 3) return emptyMap()
+            val dogru = IntArray(Senaryo.entries.size); val top = IntArray(Senaryo.entries.size)
+            for (e in l.takeLast(24)) {
+                val m = OdakModeli()
+                // Oturumun ilk dakikaları yerine öteki çalışma kayıtları konur. Gerçek ölçümdeki ağırlık böyle taklit edilir.
+                val obur = l.filter { it !== e }
+                m.ogren(yanitlar, simdi, e.isi, e.yer, obur, obur.filter { it.senaryo == Senaryo.CALISMA && it.yer == e.yer }.flatMap { it.ornekler })
+                val k = e.senaryo.ordinal
+                // Tek örneğe değil, 15 saniyelik ortalamaya bakılır.
+                val ort = e.ornekler.map { m.puan(it) }.windowed(3, 1, true) { it.average() }
+                for (q in ort) { top[k]++; if ((q > 0.0) == e.senaryo.dalgin) dogru[k]++ }
+            }
+            return Senaryo.entries.filter { top[it.ordinal] > 0 }.associateWith { dogru[it.ordinal] * 100 / top[it.ordinal] }
+        }
+
         // Sıra: alan dışı, dikkat tamponu, geçiş sıklığı, dağılma, baş hareketi,
-        //       göz kapanması, kırpma, telefon, yüzün dönmesi
-        const val ADET = 9
-        val ONCUL = floatArrayOf(2.2f, 1.4f, 1.2f, 0.6f, 0.5f, 1.6f, 0.4f, 2.0f, 2.0f)
+        //       göz kapanması, kırpma, telefon, yüzün dönmesi, gözün donması, oyalayan uygulama
+        const val ADET = 11
+        val ONCUL = floatArrayOf(2.2f, 1.4f, 1.2f, 0.6f, 0.5f, 1.6f, 0.4f, 2.0f, 2.0f, 0.3f, 2.0f)
         const val ONCUL_SAPMA = -2.2f
         private const val BAGLILIK = 0.6f
+        private const val OTURUM_PAYI = 8f
+        private const val EGITIM_ODAK = 4f
+        private const val EGITIM_DALGIN = 6f
+        private const val KAYIT_PAYI = 1.5f
+        private const val ESKI_SINIR = 2f
         private const val YARI_OMUR = 60f * 86_400_000f
 
         fun sigmoid(x: Float) = 1f / (1f + exp(-x.coerceIn(-30f, 30f)))

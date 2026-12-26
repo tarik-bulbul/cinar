@@ -16,6 +16,11 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew assembleDebug -Pabi=x86_64 --stacktrace 2>&1 | tee derleme.txt
+          cp app/build/outputs/apk/debug/app-debug.apk yeni.apk
+          git fetch -q --depth 1 origin 58419139b146ef4f961bda01892ed8dfbd24ef8f
+          git worktree add -q /tmp/eski 58419139b146ef4f961bda01892ed8dfbd24ef8f
+          cp app/src/main/assets/*.tflite app/src/main/assets/face_landmarker.task /tmp/eski/app/src/main/assets/
+          (cd /tmp/eski && ./gradlew assembleDebug -Pabi=x86_64 2>&1 | tail -5) && cp /tmp/eski/app/build/outputs/apk/debug/app-debug.apk eski.apk
       - name: KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

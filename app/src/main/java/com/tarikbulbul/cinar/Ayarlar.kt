@@ -25,12 +25,19 @@ class Ayarlar(context: Context) {
     val uyariArasi get() = j.getInt("uyariArasi") * 60_000L
     val yuzen get() = j.getBoolean("yuzen")
     val ekranAcik get() = j.getBoolean("ekranAcik")
+    val sor get() = j.getInt("sor")
+    val uygulamaTani get() = j.getBoolean("uygulamaTani")
+    val rahatsiz get() = j.getBoolean("rahatsiz")
+    val haftalik get() = j.getBoolean("haftalik")
 
     fun dikkatAyari() = DikkatAyari(
         ogrenmeMs = j.getInt("ogrenme") * 60_000L,
         duyarlilik = j.getInt("duyarlilik").coerceIn(0, 2),
         telefon = j.getBoolean("telefon"),
         yakinlik = j.getBoolean("yakinlik"),
+        bakisSn = j.getInt("bakisSn"),
+        dusunmeSn = j.getInt("dusunmeSn"),
+        sabirSn = j.getInt("sabirSn"),
     )
 
     fun json() = JSONObject(j.toString())
@@ -52,8 +59,10 @@ class Ayarlar(context: Context) {
         const val AD = "ayarlar"
         val VARSAYILAN = JSONObject(
             """{"hedef":50,"tolerans":60,"mola":10,"molaOner":-1,"kendiDur":120,"hassasiyet":"orta","uzaklik":"orta",
-            "yon":"user","sakin":false,"onizleme":false,"dikkat":true,"ekranUyari":true,"sesUyari":true,"sesTuru":"yaprak",
-            "sesDuzeyi":40,"uyariArasi":1,"ogrenme":1,"duyarlilik":1,"telefon":true,"yakinlik":false,"yuzen":true,"ekranAcik":true}""",
+            "yon":"user","sakin":false,"onizleme":false,"dikkat":true,"ekranUyari":true,"sesUyari":false,"sesTuru":"yaprak",
+            "sesDuzeyi":40,"uyariArasi":1,"ogrenme":1,"duyarlilik":1,"telefon":true,"yakinlik":false,"yuzen":false,"ekranAcik":true,
+            "sor":60,"uygulamaTani":false,"rahatsiz":false,"haftalik":true,
+            "bakisSn":0,"dusunmeSn":0,"sabirSn":0}""",
         )
     }
 }

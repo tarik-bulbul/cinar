@@ -9,8 +9,11 @@ import com.google.mediapipe.tasks.core.Delegate
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker
 import com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector
+import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker
 import com.tarikbulbul.cinar.cekirdek.Bakis
 import com.tarikbulbul.cinar.cekirdek.BakisHesabi
+import com.tarikbulbul.cinar.cekirdek.Bas
+import com.tarikbulbul.cinar.cekirdek.BasHesabi
 import com.tarikbulbul.cinar.cekirdek.Donusum
 import com.tarikbulbul.cinar.cekirdek.Kutu
 import java.nio.ByteBuffer
@@ -53,12 +56,13 @@ class KareKesici {
     }
 }
 
-/** Yerel yapay zekâ modelleri: kişi ve telefon bulucu, yüz ve iris noktaları. */
+/** Yerel yapay zekâ modelleri: kişi ve telefon bulucu, yüz ve iris noktaları, vücut noktaları. */
 class Algilayici(private val context: Context) {
     class Nesneler(val kisiler: List<Kutu>, val telefonlar: List<Kutu>)
 
     private var nesne: ObjectDetector? = null
     private var yuz: FaceLandmarker? = null
+    private var vucut: PoseLandmarker? = null
     private var nx = FloatArray(478); private var ny = FloatArray(478)
 
     /** Yüzün kesit içindeki kutusu, bir sonraki kesimi ortalamak için. */
@@ -93,6 +97,36 @@ class Algilayici(private val context: Context) {
         )
     }
 
+    fun vucutBulucuKur() {
+        if (vucut != null) return
+        vucut = PoseLandmarker.createFromOptions(
+            context,
+            PoseLandmarker.PoseLandmarkerOptions.builder()
+                .setBaseOptions(taban("pose_landmarker_lite.task"))
+                .setRunningMode(RunningMode.IMAGE)
+                .setNumPoses(1)
+                .setMinPoseDetectionConfidence(0.4f)
+                .setMinPosePresenceConfidence(0.4f)
+                .build(),
+        )
+    }
+
+    /** Baş yönü. x, y, kenar: kare kesitin yeri, bütün karenin genişliğinin payı olarak. */
+    fun bas(b: Bitmap, x: Float, y: Float, kenar: Float): Bas? {
+        val s = vucut?.detect(BitmapImageBuilder(b).build()) ?: return null
+        if (ilk > 0) { val y = if (sn() > 400) 75f else 0f; return Bas(1f + y + n(4f), -4f + n(4f), 0.05f, 0.5f + n(0.005f), 0.4f + n(0.005f), y + n(8f)) }
+        val n = s.landmarks().firstOrNull() ?: return null
+        val w = s.worldLandmarks().firstOrNull() ?: return null
+        if (n.size < 33 || w.size < 33) return null
+        val dunya = FloatArray(99); val kare = FloatArray(66); val gorunur = FloatArray(33)
+        for (i in 0 until 33) {
+            dunya[i * 3] = w[i].x(); dunya[i * 3 + 1] = w[i].y(); dunya[i * 3 + 2] = w[i].z()
+            kare[i * 2] = x + n[i].x() * kenar; kare[i * 2 + 1] = y + n[i].y() * kenar
+            gorunur[i] = n[i].visibility().orElse(0f)
+        }
+        return BasHesabi.hesapla(dunya, kare, gorunur)
+    }
+
     private fun taban(dosya: String) = BaseOptions.builder().setModelAssetPath(dosya).setDelegate(Delegate.CPU).build()
 
     fun nesneler(b: Bitmap): Nesneler {
@@ -109,17 +143,19 @@ class Algilayici(private val context: Context) {
     }
 
     /** olcek: kesitin genişliğinin bütün kareye oranı. */
+    private var ilk = 0L; private val g = java.util.Random()
+    private fun sn() = if (ilk == 0L) 0f else (android.os.SystemClock.uptimeMillis() - ilk) / 1000f
+    private fun n(k: Float) = g.nextGaussian().toFloat() * k
     fun yuz(b: Bitmap, t: Long, olcek: Float): Bakis? {
-        yuzKutusu = null
         yuz?.detectForVideo(BitmapImageBuilder(b).build(), t)
-        if (ilk == 0L) ilk = t
-        val k = if (t - ilk in 130_000..260_000 || t - ilk > 330_000) 34f else 0f
+        if (ilk == 0L) ilk = android.os.SystemClock.uptimeMillis()
+        if (sn() > 400) { yuzKutusu = null; return null }
         yuzKutusu = floatArrayOf(0.3f, 0.3f, 0.7f, 0.7f)
-        val g = java.util.Random()
-        return Bakis(g.nextGaussian().toFloat() * 4 + k * 0.3f, -11f + g.nextGaussian().toFloat() * 3 + k, 1f, -6f + k * 0.5f, 0.1f, 0.05f)
+        val k = if (sn() in 215f..345f) 34f else 0f
+        return Bakis(n(4f) + k * 0.3f, -11f + n(3f) + k, 1f, -6f + k * 0.5f, 0.1f, 0.05f, 0.5f + n(0.003f), 0.4f + n(0.003f))
     }
-    private var ilk = 0L
     fun eskiYuz(b: Bitmap, t: Long, olcek: Float): Bakis? {
+        yuzKutusu = null
         val s = yuz?.detectForVideo(BitmapImageBuilder(b).build(), t) ?: return null
         val n = s.faceLandmarks().firstOrNull() ?: return null
         if (n.size < 478) return null
@@ -140,6 +176,7 @@ class Algilayici(private val context: Context) {
     fun kapat() {
         runCatching { nesne?.close() }
         runCatching { yuz?.close() }
-        nesne = null; yuz = null
+        runCatching { vucut?.close() }
+        nesne = null; yuz = null; vucut = null
     }
 }

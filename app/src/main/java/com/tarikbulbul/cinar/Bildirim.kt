@@ -19,6 +19,13 @@ class Bildirim(private val c: Context) {
                 setSound(null, null); enableVibration(false); setShowBadge(false)
             },
         )
+        // Rahatsız Etme açıkken de görünen kanal. Bu özellik ancak izin verildikten sonra kurulan kanalda geçerlidir.
+        if (y.isNotificationPolicyAccessGranted) y.createNotificationChannel(
+            NotificationChannel(UYARI_ACIK, "Dikkat uyarısı (Rahatsız Etme)", NotificationManager.IMPORTANCE_HIGH).apply {
+                setSound(null, null); enableVibration(false); setShowBadge(false); setBypassDnd(true)
+            },
+        )
+        y.createNotificationChannel(NotificationChannel(OZET, "Haftalık özet", NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null) })
     }
 
     fun olcum(): Notification {
@@ -32,31 +39,43 @@ class Bildirim(private val c: Context) {
             mola > 0 -> b.setContentTitle("Mola").setUsesChronometer(true).setChronometerCountDown(true).setWhen(simdi + mola)
             an.durum == Durum.MASADA -> b.setContentTitle("Masada").setUsesChronometer(true).setWhen(simdi - an.seri)
             an.durum == Durum.DISARIDA -> b.setContentTitle("Dışarıda").setUsesChronometer(true).setWhen(simdi - an.disarida)
-            an.durum == Durum.DURAKLATILDI -> b.setContentTitle("Duraklatıldı")
+            an.durum == Durum.DURAKLATILDI -> b.setContentTitle("Ara").setUsesChronometer(true).setWhen(simdi - Merkez.ara)
             else -> b.setContentTitle("Aranıyor")
         }
         b.setShowWhen(true)
         b.setContentText("Bugün odak ${Metin.sure(odak)}" + if (puan >= 0 && mola == 0L) ", puan $puan" else "")
-        if (an.durum == Durum.DURAKLATILDI) b.addAction(eylem("Devam", OlcumServisi.DEVAM)) else b.addAction(eylem("Duraklat", OlcumServisi.DURAKLAT))
+        if (an.durum == Durum.DURAKLATILDI) b.addAction(eylem("Devam et", OlcumServisi.DEVAM)) else b.addAction(eylem("Ara ver", OlcumServisi.DURAKLAT))
         b.addAction(eylem("Durdur", OlcumServisi.DURDUR))
         return b.build()
     }
 
     fun olcumYenile() = y.notify(OLCUM_NO, olcum())
 
+    private val uyariKanali get() = if (y.getNotificationChannel(UYARI_ACIK) != null && Merkez.ayar.rahatsiz) UYARI_ACIK else UYARI
+
     fun uyari(u: Uyari) {
-        val b = Notification.Builder(c, UYARI).setSmallIcon(R.drawable.bildirim).setColor(RENK)
-            .setContentTitle(u.baslik).setContentText("${u.metin}. ${u.oneri}".replace("..", "."))
-            .setStyle(Notification.BigTextStyle().bigText("${u.metin}. ${u.oneri}".replace("..", ".")))
-            .setContentIntent(ac()).setAutoCancel(true).setTimeoutAfter(90_000).setCategory(Notification.CATEGORY_REMINDER)
-            .addAction(eylem("Mola ver", OlcumServisi.MOLA))
-        if (u.f != null) b.addAction(eylem("Çalışıyordum", OlcumServisi.CALISIYORDUM))
+        val metin = listOf(u.metin.let { if (it.isEmpty() || it.last() in ".?!") it else "$it." }, u.oneri).filter { it.isNotEmpty() }.joinToString(" ")
+        val b = Notification.Builder(c, uyariKanali).setSmallIcon(R.drawable.bildirim).setColor(RENK)
+            .setContentTitle(u.baslik).setContentIntent(ac()).setAutoCancel(true).setTimeoutAfter(90_000).setCategory(Notification.CATEGORY_REMINDER)
+        if (metin.isNotEmpty()) b.setContentText(metin).setStyle(Notification.BigTextStyle().bigText(metin))
+        when (u.tur) {
+            Tur.DIKKAT -> b.addAction(eylem("Mola ver", OlcumServisi.MOLA)).addAction(eylem("Dalmıştım", OlcumServisi.DALMISTIM)).addAction(eylem("Çalışıyordum", OlcumServisi.CALISIYORDUM))
+            Tur.MOLA -> b.addAction(eylem("Mola ver", OlcumServisi.MOLA))
+            Tur.SORU -> b.addAction(eylem("Odaktaydım", OlcumServisi.CALISIYORDUM)).addAction(eylem("Dalmıştım", OlcumServisi.DALMISTIM))
+            Tur.YER -> b.addAction(eylem("Evet", OlcumServisi.CALISIYORDUM)).addAction(eylem("Hayır", OlcumServisi.DALMISTIM))
+        }
         y.notify(UYARI_NO, b.build())
     }
 
+    fun hafta(m: String) = y.notify(
+        OZET_NO,
+        Notification.Builder(c, OZET).setSmallIcon(R.drawable.bildirim).setColor(RENK).setContentTitle("Bu hafta")
+            .setContentText(m.substringBefore('\n')).setStyle(Notification.BigTextStyle().bigText(m)).setContentIntent(ac()).setAutoCancel(true).build(),
+    )
+
     fun molaBitti() = y.notify(
         UYARI_NO,
-        Notification.Builder(c, UYARI).setSmallIcon(R.drawable.bildirim).setColor(RENK).setContentTitle("Mola bitti")
+        Notification.Builder(c, uyariKanali).setSmallIcon(R.drawable.bildirim).setColor(RENK).setContentTitle("Mola bitti")
             .setContentIntent(ac()).setAutoCancel(true).setTimeoutAfter(120_000).build(),
     )
 
@@ -74,6 +93,8 @@ class Bildirim(private val c: Context) {
     companion object {
         const val OLCUM_NO = 1
         private const val UYARI_NO = 2
+        private const val OZET_NO = 3
+        private const val UYARI_ACIK = "uyariAcik"; private const val OZET = "ozet"
         private const val OLCUM = "olcum"; private const val UYARI = "uyari"
         private const val RENK = 0xFF88A84A.toInt()
     }
