@@ -57,6 +57,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         super.onCreate()
         Merkez.kur(this)
         Merkez.dinleyici = this
+        DenemeSahne.resim = android.graphics.BitmapFactory.decodeStream(assets.open("portre.jpg"))
         is_ = HandlerThread("olcum").also { it.start() }
         isci = Handler(is_.looper)
         algi = Algilayici(this)
@@ -138,7 +139,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         val t = SystemClock.uptimeMillis()
         try {
             if (t - sonKisi >= KISI_ARASI) {
-                sonKisi = t
+                sonKisi = t; Log.i(ETIKET, "kare ${g.width}x${g.height} donus=$donus yuzMs=$ortalamaMs")
                 kisiyeBak(g, donus, t)
             } else if (t - sonYuz >= yuzArasi && Merkez.seriOturuyor && Merkez.dikkatAcik) {
                 sonYuz = t

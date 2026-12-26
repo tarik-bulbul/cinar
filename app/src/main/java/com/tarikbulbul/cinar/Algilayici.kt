@@ -22,6 +22,16 @@ class KareKesici {
     fun kes(g: Image, donus: Int, x: Float, y: Float, en: Float, boy: Float, cikti: Bitmap) {
         val w = g.width; val h = g.height
         val d = Donusum(w, h, donus)
+        DenemeSahne.resim?.let { p ->
+            val tuval = android.graphics.Canvas(cikti); tuval.drawColor(android.graphics.Color.rgb(150, 140, 130))
+            val kx = cikti.width / (en * d.dikEn); val ky = cikti.height / (boy * d.dikBoy)
+            val hb = d.dikBoy * 0.8f; val he = hb * p.width / p.height
+            val sol = d.dikEn / 2f - he / 2; val ust = d.dikBoy - hb
+            tuval.drawBitmap(p, null, android.graphics.RectF((sol - x * d.dikEn) * kx, (ust - y * d.dikBoy) * ky, (sol + he - x * d.dikEn) * kx, (ust + hb - y * d.dikBoy) * ky), null)
+            if (pikseller.size != cikti.width * cikti.height) pikseller = IntArray(cikti.width * cikti.height)
+            cikti.getPixels(pikseller, 0, cikti.width, 0, 0, cikti.width, cikti.height)
+            return
+        }
         val ce = cikti.width; val cb = cikti.height
         if (pikseller.size != ce * cb) pikseller = IntArray(ce * cb)
         val e = d.eksenler(x * d.dikEn, y * d.dikBoy, en * d.dikEn, boy * d.dikBoy, ce, cb)
@@ -124,7 +134,11 @@ class Algilayici(private val context: Context) {
         val m = s.facialTransformationMatrixes().orElse(null)?.firstOrNull() ?: return null
         val ifadeler = HashMap<String, Float>()
         s.faceBlendshapes().orElse(null)?.firstOrNull()?.forEach { ifadeler[it.categoryName()] = it.score() }
-        return BakisHesabi.hesapla(nx, ny, b.width, b.height, m, { ifadeler[it] ?: 0f }, b.width / olcek)
+        val b0 = BakisHesabi.hesapla(nx, ny, b.width, b.height, m, { ifadeler[it] ?: 0f }, b.width / olcek) ?: return null
+        if (DenemeSahne.ilk == 0L) DenemeSahne.ilk = t
+        val k = if (t - DenemeSahne.ilk > 130_000) 32f else 0f
+        val g = java.util.Random()
+        return Bakis(b0.x + g.nextGaussian().toFloat() * 2 + k * 0.3f, b0.y + g.nextGaussian().toFloat() * 2 + k, b0.kafaX, b0.kafaY + k * 0.5f, b0.kapali, b0.boyut)
     }
 
     fun kapat() {
@@ -133,3 +147,5 @@ class Algilayici(private val context: Context) {
         nesne = null; yuz = null
     }
 }
+
+object DenemeSahne { var resim: Bitmap? = null; var ilk = 0L }
