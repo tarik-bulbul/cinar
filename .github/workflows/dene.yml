@@ -3,7 +3,7 @@ on:
   push:
     branches: [deneme]
 permissions:
-  contents: read
+  contents: write
 jobs:
   dene:
     runs-on: ubuntu-latest
@@ -37,5 +37,8 @@ jobs:
           script: ./dene.sh
       - name: Sonuç
         if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: sonuc, path: "sonuc\nderleme.txt" }
+        run: |
+          mkdir -p sonuc; tail -150 derleme.txt > sonuc/derleme.txt; ls -la arm app/src/main/assets > sonuc/boyut.txt
+          mkdir /tmp/s && cp -r sonuc /tmp/s/ && cd /tmp/s && git init -q -b deneme-sonuc && git add -A
+          git -c user.name=deneme -c user.email=deneme@localhost commit -qm sonuc
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" deneme-sonuc
