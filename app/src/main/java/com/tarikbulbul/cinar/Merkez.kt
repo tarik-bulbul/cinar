@@ -77,6 +77,10 @@ object Merkez {
             if (p.size == 3) depo.dilimYaz(Dilim(p[0][0], p[1].toLong(), p[2].toLong()))
             ayar.sakla(ACIK, null)
         }
+        ayar.oku(ACIK_ODAK)?.split(' ')?.let { p ->
+            if (p.size == 2) depo.odakYaz(Dilim('o', p[0].toLong(), p[1].toLong()))
+            ayar.sakla(ACIK_ODAK, null)
+        }
         takip.yukle(depo.dilimler())
         model.ogren(depo.yanitlar(), simdi())
         hazir = true
@@ -116,7 +120,7 @@ object Merkez {
         motor.kapat(simdi())
         odaklariYaz()
         uyari = null; molaBitis = 0; kutu = null; goruldu = false; sorun = null
-        ayar.sakla(ACIK, null)
+        ayar.sakla(ACIK, null); ayar.sakla(ACIK_ODAK, null)
         dinleyici?.durduruldu()
     }
 
@@ -143,7 +147,16 @@ object Merkez {
         } else if (y < 2 && sonlar.isNotEmpty()) {
             depo.yanitYaz(t, ortalama(sonlar), y.toFloat(), 0.8f)
         }
-        if (y == 0) { motor.calisiyordu(); sonUyari = t }
+        if (y == 0) {
+            val dagilma = motor.dagilmaAni
+            motor.calisiyordu()
+            odaklariYaz()
+            if (dagilma >= 0) {
+                depo.dakikaGecersiz(dagilma / 60_000 * 60_000)
+                if (motor.odakBasi >= 0) { depo.odakSil(motor.odakBasi); odakTaze = false }
+            }
+            sonUyari = t
+        }
         if (y < 2) model.ogren(depo.yanitlar(), t)
         dinleyici?.degisti()
     }
@@ -181,7 +194,7 @@ object Merkez {
 
     @Synchronized
     fun kayitlariSil() {
-        depo.hepsiniSil(); takip.yukle(emptyList()); motor.odaklar.clear(); yazilanOdak = 0
+        depo.hepsiniSil(); odakTaze = false; takip.yukle(emptyList()); motor.odaklar.clear(); yazilanOdak = 0
         model.ogren(emptyList(), simdi()); agac = -1; degerlendirme = null
     }
 
@@ -189,7 +202,7 @@ object Merkez {
 
     @Synchronized
     fun yedekYukle(metin: String): Int {
-        val n = depo.yedekYukle(metin)
+        val n = depo.yedekYukle(metin); odakTaze = false
         takip.yukle(depo.dilimler()); model.ogren(depo.yanitlar(), simdi()); agac = -1
         return n
     }
@@ -239,6 +252,7 @@ object Merkez {
         if (t - sonKayit > 10_000) {
             sonKayit = t
             ayar.sakla(ACIK, takip.suren(t)?.takeIf { it.sure > 0 }?.let { "${it.t} ${it.b} ${it.s}" })
+            ayar.sakla(ACIK_ODAK, if (motor.odakBasi in 0 until t - 30_000) "${motor.odakBasi} $t" else null)
         }
     }
 
@@ -270,8 +284,8 @@ object Merkez {
     }
 
     private fun odaklariYaz() {
-        while (yazilanOdak < motor.odaklar.size) depo.odakYaz(motor.odaklar[yazilanOdak++])
         if (motor.odaklar.size < yazilanOdak) yazilanOdak = motor.odaklar.size
+        while (yazilanOdak < motor.odaklar.size) { depo.odakYaz(motor.odaklar[yazilanOdak++]); odakTaze = false }
     }
 
     // ---- Olaylar ----
@@ -348,13 +362,12 @@ object Merkez {
     private fun bugun(t: Long, suren: Boolean = true) =
         Analiz.gun(if (suren) takip.hepsi(t) else takip.kapanan, odakHepsi(t), Analiz.gunBasi(t))
 
-    private var odakOnbellek: List<Dilim> = emptyList(); private var odakZamani = 0L; private var odakAdet = -1
+    private var odakOnbellek: List<Dilim> = emptyList(); private var odakZamani = 0L; private var odakTaze = false
 
     private fun odakHepsi(t: Long): List<Dilim> {
         val gun = Analiz.gunBasi(t)
-        if (odakAdet != motor.odaklar.size || odakZamani != gun) {
-            odakOnbellek = depo.odaklar(gun); odakZamani = gun; odakAdet = motor.odaklar.size
-        }
+        odaklariYaz()
+        if (!odakTaze || odakZamani != gun) { odakOnbellek = depo.odaklar(gun); odakZamani = gun; odakTaze = true }
         return if (motor.odakBasi in 0 until t) odakOnbellek + Dilim('o', motor.odakBasi, t) else odakOnbellek
     }
 
@@ -427,6 +440,7 @@ object Merkez {
     }
 
     private const val ACIK = "acik"
+    private const val ACIK_ODAK = "acikOdak"
     private const val OGRENILEN = "ogrenilen"
     private const val GUN = 86_400_000L
     private val DURAKLAR = intArrayOf(15, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360)

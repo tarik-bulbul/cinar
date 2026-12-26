@@ -29,6 +29,14 @@ class Depo(context: Context) : SQLiteOpenHelper(context, "cinar.db", null, 1) {
 
     fun dilimYaz(d: Dilim) = koy("dilim", ContentValues().apply { put("b", d.b); put("s", d.s); put("t", d.t.toString()) })
     fun dilimSil(b: Long) { writableDatabase.delete("dilim", "b = ?", arrayOf(b.toString())) }
+    /** Uzayan aralığın eski parçaları çıkar. Bütünü kapanınca yazılır. */
+    fun odakSil(bas: Long) { writableDatabase.delete("odak", "b >= ?", arrayOf(bas.toString())) }
+
+    /** Kullanıcı "çalışıyordum" dediyse o dakikaların puanı geçersizdir. */
+    fun dakikaGecersiz(bas: Long) {
+        writableDatabase.update("dakika", ContentValues().apply { put("puan", -1); put("neden", -1) }, "z >= ?", arrayOf(bas.toString()))
+    }
+
     fun odakYaz(d: Dilim) = koy("odak", ContentValues().apply { put("b", d.b); put("s", d.s) })
 
     fun dakikaYaz(o: DakikaOzeti, oturusDk: Int) = koy("dakika", ContentValues().apply {

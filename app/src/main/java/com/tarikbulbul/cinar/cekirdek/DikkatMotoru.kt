@@ -68,7 +68,9 @@ class DikkatMotoru(
     private var sonSaniye = -1L
     private var esikUstu = 0
     private var yukselisAni = -1L
-    private var dagilmaAni = -1L
+    /** Dağılmanın başladığı an. Odaktayken -1. */
+    var dagilmaAni = -1L
+        private set
     private var yorgunSn = 0
     private var yakinSn = 0
     private val sonNoktalar = ArrayDeque<FloatArray>()
@@ -155,7 +157,9 @@ class DikkatMotoru(
         val eski = belirtiler
         belirtilerKur()
         eski?.let { belirtiler?.kaymaX = it.kaymaX; belirtiler?.kaymaY = it.kaymaY }
-        dalgin = 0.05f; esikUstu = 0; yukselisAni = -1
+        dalgin = 0.05f; esikUstu = 0; yukselisAni = -1; puan = 95
+        // Yanlış ölçülen saniyeler dakikanın ortalamasına girmez.
+        dkTop = 0f; dkN = 0; dkNeden.fill(0)
         if (!odakta) {
             odakta = true
             // Yanlış uyarıyla bölünen odak aralığı geri birleşir.

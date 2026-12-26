@@ -52,8 +52,8 @@ class Ayarlar(context: Context) {
         const val AD = "ayarlar"
         val VARSAYILAN = JSONObject(
             """{"hedef":50,"tolerans":60,"mola":10,"molaOner":-1,"kendiDur":120,"hassasiyet":"orta","uzaklik":"orta",
-            "yon":"user","sakin":false,"onizleme":true,"dikkat":true,"ekranUyari":true,"sesUyari":false,"sesTuru":"yaprak",
-            "sesDuzeyi":40,"uyariArasi":15,"ogrenme":1,"duyarlilik":1,"telefon":true,"yakinlik":false,"yuzen":true,"ekranAcik":true}""",
+            "yon":"user","sakin":false,"onizleme":false,"dikkat":true,"ekranUyari":true,"sesUyari":true,"sesTuru":"yaprak",
+            "sesDuzeyi":40,"uyariArasi":1,"ogrenme":1,"duyarlilik":1,"telefon":true,"yakinlik":false,"yuzen":true,"ekranAcik":true}""",
         )
     }
 }
