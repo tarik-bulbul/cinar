@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Bu kural, sayfanın aşağıdaki adresler dışında hiçbir yere veri göndermesine izin vermez. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; connect-src 'self' data: blob: https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co https://storage.googleapis.com; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; style-src 'self' 'unsafe-inline'; font-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Çınar</title>
+<meta name="description" content="Masada kaldığın süreyi sayar. Sen oturdukça ağacın büyür.">
+<meta name="theme-color" content="#16293E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="ikon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="ikon-192.png">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body data-durum="bosta">
+<canvas id="sahne" aria-hidden="true"></canvas>
+
+<main>
+  <section class="gok" aria-label="Şu an">
+    <div class="sayac" id="sayac">
+      <p class="durum" id="durum">Başlamaya hazır</p>
+      <p class="sure" id="sure" role="timer"></p>
+      <p class="mesaj" id="mesaj" aria-live="polite"></p>
+    </div>
+
+    <div class="araclar">
+      <button type="button" class="arac" id="dugme-onizleme" aria-pressed="true" aria-label="Kamera görüntüsünü göster veya gizle">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h9A2.5 2.5 0 0 1 17 8.5v7a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 3 15.5z"/><path d="m17 10.5 4-2.5v8l-4-2.5"/></svg>
+      </button>
+      <button type="button" class="arac" id="dugme-gecmis" aria-label="Geçmiş">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>
+      </button>
+      <button type="button" class="arac" id="dugme-ayarlar" aria-label="Ayarlar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17.5 7H20M4 17h2.5M11 17h9"/><circle cx="15.2" cy="7" r="2.3"/><circle cx="8.7" cy="17" r="2.3"/></svg>
+      </button>
+    </div>
+
+    <figure class="onizleme" id="onizleme" data-acik="false">
+      <div class="goruntu" id="goruntu">
+        <video id="video" playsinline muted></video>
+        <div class="kutu" id="kutu" hidden></div>
+      </div>
+      <figcaption id="onizleme-yazi">Kamera kapalı</figcaption>
+    </figure>
+  </section>
+
+  <section class="toprak" id="toprak" aria-label="Bugün">
+    <div class="serit-bolumu">
+      <div class="serit-ust">
+        <span id="serit-aralik">Bugün</span>
+        <span class="aciklama"><i class="nokta masada"></i>masada <i class="nokta disarida"></i>dışarıda</span>
+      </div>
+      <div class="serit" id="serit" role="img" aria-label="Bugünün zaman çizgisi"></div>
+    </div>
+
+    <dl class="sayilar">
+      <div><dt>Bugün masada</dt><dd id="s-masada">0 dk</dd></div>
+      <div><dt>Bugün dışarıda</dt><dd id="s-disarida">0 dk</dd></div>
+      <div><dt>En uzun oturuş</dt><dd id="s-enuzun">0 dk</dd></div>
+      <div><dt>Büyüyen ağaç</dt><dd id="s-agac">%0</dd></div>
+    </dl>
+
+    <div class="dugmeler">
+      <button type="button" class="ana" id="dugme-basla">Başlat</button>
+      <button type="button" class="yan" id="dugme-duraklat" hidden>Duraklat</button>
+      <button type="button" class="yan" id="dugme-durdur" hidden>Durdur</button>
+    </div>
+  </section>
+</main>
+
+<div class="deneme" id="deneme" hidden>
+  <strong>Deneme modu</strong>
+  <button type="button" id="deneme-kisi" aria-pressed="true">Masada biri var</button>
+  <label>Hız <select id="deneme-hiz"><option value="1">1×</option><option value="60" selected>60×</option><option value="300">300×</option></select></label>
+</div>
+
+<dialog id="gecmis" aria-labelledby="gecmis-baslik">
+  <header><h2 id="gecmis-baslik">Geçmiş</h2><button type="button" class="kapat" aria-label="Kapat">✕</button></header>
+  <h3 id="grafik-baslik">Son 7 gün, masada geçen süre</h3>
+  <div class="grafik" id="grafik"></div>
+  <p class="ipucu" id="grafik-ipucu" aria-live="polite">Ayrıntı için bir güne dokun.</p>
+  <table>
+    <thead><tr><th scope="col">Gün</th><th scope="col">Masada</th><th scope="col">Dışarıda</th><th scope="col">En uzun</th></tr></thead>
+    <tbody id="gecmis-satirlar"></tbody>
+  </table>
+  <p class="not" id="gecmis-toplam"></p>
+  <button type="button" class="yan genis" id="dugme-csv">Tüm kayıtları CSV olarak indir</button>
+</dialog>
+
+<dialog id="ayarlar" aria-labelledby="ayarlar-baslik">
+  <header><h2 id="ayarlar-baslik">Ayarlar</h2><button type="button" class="kapat" aria-label="Kapat">✕</button></header>
+  <form id="ayar-formu">
+    <h3>Süreler</h3>
+    <label>Bir ağacın büyüme süresi
+      <select name="hedef"><option value="25">25 dakika</option><option value="40">40 dakika</option><option value="50">50 dakika</option><option value="60">1 saat</option><option value="90">1 saat 30 dakika</option></select></label>
+    <label>Kısa ayrılma payı<small>Bundan kısa ayrılık, oturuşu bölmez.</small>
+      <select name="tolerans"><option value="15">15 saniye</option><option value="30">30 saniye</option><option value="60">1 dakika</option><option value="120">2 dakika</option><option value="180">3 dakika</option><option value="300">5 dakika</option></select></label>
+    <label>Mola süresi
+      <select name="mola"><option value="5">5 dakika</option><option value="10">10 dakika</option><option value="15">15 dakika</option><option value="20">20 dakika</option></select></label>
+    <label>Dönmezsem kendini durdur
+      <select name="kendiDur"><option value="0">Kapalı</option><option value="60">1 saat sonra</option><option value="120">2 saat sonra</option><option value="240">4 saat sonra</option></select></label>
+
+    <h3>Mesajlar ve hareket</h3>
+    <label>Mesaj sıklığı
+      <select name="siklik"><option value="5">5 dakikada bir</option><option value="10">10 dakikada bir</option><option value="20">20 dakikada bir</option><option value="0">Sadece önemli anlarda</option></select></label>
+    <label>Uzun oturunca mola öner
+      <select name="molaOner"><option value="0">Kapalı</option><option value="60">1 saat sonra</option><option value="90">1 saat 30 dakika sonra</option><option value="120">2 saat sonra</option></select></label>
+    <label class="onay"><span>Sakin görüntü<small>Yapraklar kıpırdamaz. Ağaç yine büyür.</small></span><input type="checkbox" name="sakin"></label>
+
+    <h3>Kamera</h3>
+    <label>Tablet senden ne kadar uzakta?<small>Uzak seçilirse arkadan geçenler de sayılabilir.</small>
+      <select name="uzaklik"><option value="yakin">Yakın</option><option value="orta">Orta</option><option value="uzak">Uzak</option></select></label>
+    <label>Algılama hassasiyeti<small>Seni kaçırıyorsa yükselt. Boş sandalyeyi sayıyorsa düşür.</small>
+      <select name="hassasiyet"><option value="dusuk">Düşük</option><option value="orta">Orta</option><option value="yuksek">Yüksek</option></select></label>
+    <label>Kullanılan kamera
+      <select name="yon"><option value="user">Ön kamera</option><option value="environment">Arka kamera</option></select></label>
+  </form>
+
+  <h3>Kayıtlar</h3>
+  <p class="not" id="cevrimdisi">İnternetsiz çalışma: ilk başlatmadan sonra hazır olur.</p>
+  <div class="ikili">
+    <button type="button" class="yan" id="dugme-yedek">Yedek indir</button>
+    <button type="button" class="yan" id="dugme-yukle">Yedek yükle</button>
+  </div>
+  <input type="file" id="yedek-dosya" accept=".json,application/json" hidden>
+  <button type="button" class="yan genis tehlike" id="dugme-sil">Tüm kayıtları sil</button>
+  <p class="not" id="kayit-sonuc" aria-live="polite"></p>
+</dialog>
+
+<script type="module" src="uygulama.js"></script>
+</body>
+</html>
