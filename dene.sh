@@ -2,6 +2,7 @@
 set +x
 mkdir -p sonuc; P=com.tarikbulbul.cinar
 adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell settings put global hide_error_dialogs 1; sleep 45
 adb shell pm grant $P android.permission.CAMERA; adb shell pm grant $P android.permission.POST_NOTIFICATIONS
 adb logcat -c
 dokun() { # metin
@@ -19,7 +20,7 @@ P
 cek() { adb exec-out screencap -p > sonuc/$1.png; }
 adb shell appops set $P SYSTEM_ALERT_WINDOW allow
 veri() { adb shell "run-as $P ls -la databases" ; adb exec-out run-as $P cat databases/cinar.db > sonuc/$1.db; adb exec-out run-as $P cat databases/cinar.db-wal > sonuc/$1.db-wal; }
-adb shell am start -W -n $P/.AnaEkran; sleep 10; adb shell uiautomator dump /sdcard/u.xml; sleep 2
+adb shell am start -W -n $P/.AnaEkran; sleep 10; for i in 1 2 3 4 5 6; do adb shell uiautomator dump /sdcard/u.xml; adb shell cat /sdcard/u.xml | grep -q 'Başlat' && break; sleep 4; done
 bekle() { while [ $((SECONDS-T)) -lt $1 ]; do sleep 1; done; }
 uyaribekle() { for i in $(seq 1 20); do sleep 4; adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb pull /sdcard/u.xml u.xml >/dev/null; grep -q "Dikkat da" u.xml && break; done; echo "uyari $((SECONDS-T)) sn" >> sonuc/dokun.txt; }
 dokun "Başlat" a >> sonuc/dokun.txt 2>&1; T=$SECONDS; bekle 115; dokun "Dikkat" b >> sonuc/dokun.txt 2>&1; sleep 4; cek 1-dikkat; adb shell input keyevent BACK
