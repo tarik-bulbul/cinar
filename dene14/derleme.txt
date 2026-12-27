@@ -19,22 +19,22 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:checkReleaseDuplicateClasses
 > Task :app:generateReleaseResources
 > Task :app:packageReleaseResources
+> Task :app:processReleaseNavigationResources
 
 > Task :app:stripReleaseDebugSymbols
 Unable to strip the following libraries, packaging them as they are: libLiteRt.so, libLiteRtClGlAccelerator.so, liblitert_jni.so, libmediapipe_tasks_jni.so. Run with --info option to learn more.
 
-> Task :app:processReleaseNavigationResources
 > Task :app:extractReleaseNativeSymbolTables
-> Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
 > Task :app:javaPreCompileRelease
-> Task :app:checkReleaseAarMetadata
-> Task :app:mapReleaseSourceSetPaths
 > Task :app:parseReleaseLocalResources
-> Task :app:compileReleaseNavigationResources
+> Task :app:checkReleaseAarMetadata
+> Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :app:mapReleaseSourceSetPaths
 > Task :app:generateReleaseRFile
-> Task :app:mergeReleaseResources
+> Task :app:compileReleaseNavigationResources
 > Task :app:createReleaseCompatibleScreenManifests
 > Task :app:extractDeepLinksRelease
+> Task :app:mergeReleaseResources
 > Task :app:processReleaseMainManifest
 > Task :app:processReleaseManifest
 > Task :app:desugarReleaseFileDependencies
@@ -60,7 +60,7 @@ w: file:///home/runner/work/cinar/cinar/app/src/main/java/com/tarikbulbul/cinar/
 w: file:///home/runner/work/cinar/cinar/app/src/main/java/com/tarikbulbul/cinar/Sessizlik.kt:18:23 Return in function with expression body and without explicit return type. Use block body '{...}' or add an explicit return type. This will become an error in language version 2.5. See https://youtrack.jetbrains.com/issue/KTLC-288.
 w: file:///home/runner/work/cinar/cinar/app/src/main/java/com/tarikbulbul/cinar/Sessizlik.kt:22:102 Return in function with expression body and without explicit return type. Use block body '{...}' or add an explicit return type. This will become an error in language version 2.5. See https://youtrack.jetbrains.com/issue/KTLC-288.
 w: file:///home/runner/work/cinar/cinar/app/src/main/java/com/tarikbulbul/cinar/Yuk.kt:49:67 This class is not recommended for use in Kotlin. Use 'kotlin.Any' instead.
-w: file:///home/runner/work/cinar/cinar/app/src/main/java/com/tarikbulbul/cinar/cekirdek/Hafiza.kt:325:66 Unnecessary non-null assertion (!!) on a non-null receiver of type 'FloatArray'.
+w: file:///home/runner/work/cinar/cinar/app/src/main/java/com/tarikbulbul/cinar/cekirdek/Hafiza.kt:346:66 Unnecessary non-null assertion (!!) on a non-null receiver of type 'FloatArray'.
 
 > Task :app:compileReleaseJavaWithJavac
 > Task :app:dexBuilderRelease
@@ -73,6 +73,6 @@ w: file:///home/runner/work/cinar/cinar/app/src/main/java/com/tarikbulbul/cinar/
 > Task :app:createReleaseApkListingFileRedirect
 > Task :app:assembleRelease
 
-BUILD SUCCESSFUL in 2m 22s
+BUILD SUCCESSFUL in 2m 14s
 45 actionable tasks: 45 executed
 Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.6.1/userguide/configuration_cache_enabling.html
