@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Imza ve izinler
         run: |
-          mkdir -p sonuc; B=$(ls -d $ANDROID_HOME/build-tools/* | tail -1)
+          python3 -m pip -q install --break-system-packages numpy || pip -q install numpy; mkdir -p sonuc; B=$(ls -d $ANDROID_HOME/build-tools/* | tail -1)
           { $B/apksigner verify --verbose --print-certs horoz.apk; $B/zipalign -c -v 4 horoz.apk | tail -1; $B/aapt2 dump badging horoz.apk | grep -E "package|sdkVersion|uses-permission|native"; ls -la *.apk; $B/apksigner verify -v horoz-telefon.apk | head -6; $B/zipalign -c -v 4 horoz-telefon.apk | tail -1; $B/aapt2 dump badging horoz-telefon.apk | grep -E "native|uses-permission|sdkV"; } > sonuc/apk.txt 2>&1; cat sonuc/apk.txt
       - name: KVM
         run: |
