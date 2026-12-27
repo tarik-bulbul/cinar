@@ -19,6 +19,7 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
@@ -28,6 +29,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.tarikbulbul.cinar.cekirdek.Derin
 import kotlin.math.hypot
 import kotlin.random.Random
 
@@ -38,7 +40,7 @@ class DerinPencere(private val c: Context, private val uyg: DerinUygulamalar) {
     private val ana = Handler(Looper.getMainLooper())
     private val k = c.resources.displayMetrics.density
     private val kalin = yazi("kalin"); private val normal = yazi("normal")
-    private var hap: Hap? = null
+    private var hap: Hap? = null; private var kalan = 0L
     private var perde: View? = null; private var perdePaket = ""
     private var sureYazi: TextView? = null
     // Perde açıkken arkadaki video ya da müzik durur.
@@ -46,8 +48,9 @@ class DerinPencere(private val c: Context, private val uyg: DerinUygulamalar) {
 
     private fun yazi(ad: String) = runCatching { Typeface.createFromAsset(c.assets, "arayuz/yazi-$ad.ttf") }.getOrDefault(Typeface.DEFAULT)
 
-    /** engel: şu an açık olan kapalı uygulama. Ana iş parçacığında çağrılır. */
-    fun yenile(engel: String?) {
+    /** engel: şu an açık olan kapalı uygulama. kalan: yine de açılan uygulamanın kalan süresi. Ana iş parçacığında çağrılır. */
+    fun yenile(engel: String?, kalan: Long = 0) {
+        this.kalan = kalan
         if (!Merkez.derinde || !Settings.canDrawOverlays(c)) { kaldir(); return }
         if (engel != null) { hapKaldir(); if (perdePaket != engel) { perdeKaldir(); perdeAc(engel) } }
         else { perdeKaldir(); if (AnaEkran.gorunur) hapKaldir() else hapGoster() }
@@ -93,7 +96,7 @@ class DerinPencere(private val c: Context, private val uyg: DerinUygulamalar) {
     @SuppressLint("ViewConstructor")
     private inner class Hap(private val p: WindowManager.LayoutParams) : View(c) {
         var kucuk = false
-        private val boy = (60 * k).toInt()
+        private val boy = (64 * k).toInt()
         private val zemin = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xF21A1310.toInt() }
         private val kenar = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.5f * k; color = 0xFF5A4334.toInt() }
         private val iz = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4 * k; color = 0xFF3A2B23.toInt() }
@@ -101,16 +104,23 @@ class DerinPencere(private val c: Context, private val uyg: DerinUygulamalar) {
         private val yazi = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = KEMIK; typeface = kalin }
         private val ok = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.4f * k; color = 0xFFC9B7A0.toInt(); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
         private val yol = Path(); private val kutu = RectF()
-        private var metin = ""; private var oran = 0f
+        private var metin = ""; private var oran = 0f; private var kayX = 0f; private var kayY = 0f
         private var dx = 0f; private var dy = 0f; private var ilkX = 0f; private var ilkY = 0f; private var surukle = false
 
         init { contentDescription = "Çınar'a dön" }
 
         fun goster() {
             val dk = Merkez.derinSure / 60_000
-            val m = if (kucuk) (if (dk < 60) "$dk" else "${dk / 60}:${"%02d".format(dk % 60)}") else Metin.sure(Merkez.derinSure)
-            val o = Merkez.derinOran
+            // Yine de açılan uygulamada kalan süre görünür ki perde habersiz inmesin.
+            val geri = kalan > 0
+            val m = if (geri) ((kalan + 999) / 1000).let { "${it / 60}:${"%02d".format(it % 60)}" }
+                else if (kucuk) (if (dk < 60) "$dk" else "${dk / 60}:${"%02d".format(dk % 60)}") else Metin.sure(Merkez.derinSure)
+            val o = if (geri) kalan / Derin.GECICI_SURE.toFloat() else Merkez.derinOran
+            // Aynı pikseller saatlerce yanmasın diye içerik iki dakikada bir hafifçe kayar.
+            val a = SystemClock.elapsedRealtime() / 120_000 % 8 * Math.PI / 4
+            kayX = (Math.cos(a) * 2 * k).toFloat(); kayY = (Math.sin(a) * 2 * k).toFloat()
             if (m == metin && o == oran) return
+            yazi.color = if (geri) KEHRIBAR else KEMIK
             val boyDegisti = m.length != metin.length
             metin = m; oran = o
             if (boyDegisti) requestLayout()
@@ -124,9 +134,10 @@ class DerinPencere(private val c: Context, private val uyg: DerinUygulamalar) {
 
         override fun onDraw(cv: Canvas) {
             val r = height / 2f
-            kutu.set(k, k, width - k, height - k)
+            cv.translate(kayX, kayY)
+            kutu.set(3 * k, 3 * k, width - 3 * k, height - 3 * k)
             cv.drawRoundRect(kutu, r, r, zemin); cv.drawRoundRect(kutu, r, r, kenar)
-            val h = if (kucuk) r - 6 * k else 13 * k
+            val h = if (kucuk) r - 8 * k else 13 * k
             val mx = if (kucuk) r else 32 * k
             kutu.set(mx - h, r - h, mx + h, r + h)
             cv.drawOval(kutu, iz)

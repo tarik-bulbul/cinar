@@ -59,6 +59,9 @@ class Derin {
     /** Bekleme doldu, kullanıcı yine de açtı. */
     fun yineAc(paket: String, t: Long) { acilan++; gecici[paket] = t + GECICI_SURE; sonEngel = "" }
 
+    /** Yine de açılan uygulamalardan ekranda olanın kalan süresi. Yoksa 0. */
+    fun kalan(acik: List<String>, t: Long): Long = acik.maxOfOrNull { (gecici[it] ?: 0L) - t }?.coerceAtLeast(0) ?: 0
+
     /** Perde kısa süre kalkar ki üstteki pencere kapatılabilsin. */
     fun arala(paket: String, t: Long) { gecici[paket] = maxOf(gecici[paket] ?: 0L, t + 8_000L) }
 

@@ -13,8 +13,10 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
 import android.os.Looper
+import android.os.Message
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.Base64
 import android.util.Log
 import com.tarikbulbul.cinar.cekirdek.Bakis
@@ -71,6 +73,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     private var kutu: Kutu? = null
     private var sonInsan = 0L                        // kişinin son görüldüğü an
     private var telefonSayac = 0
+    private var karanlik = 0L                       // karelerin simsiyah gelmeye başladığı an
     private var yuzArasi = 125L; private var ortalamaMs = 40f
     private var hata = 0; private var kimseYok = 0
     private var bolge: FloatArray? = null            // yüz kesiti: merkez x, merkez y, kenar (piksel)
@@ -79,12 +82,19 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    /** İşçideki tek bir hata bütün uygulamayı, dolayısıyla süren ölçümü kapatmasın. */
+    private class Guvenli(l: Looper) : Handler(l) {
+        override fun dispatchMessage(m: Message) {
+            try { super.dispatchMessage(m) } catch (e: Exception) { Log.e(ETIKET, "işçi", e) }
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         Merkez.kur(this)
         Merkez.dinleyici = this
         is_ = HandlerThread("olcum").also { it.start() }
-        isci = Handler(is_.looper)
+        isci = Guvenli(is_.looper)
         algi = Algilayici(this)
         ses = Ses(this)
         bildirim = Bildirim(this)
@@ -117,7 +127,8 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             DERIN -> { derinSayac = 0; derinBaslat() }
             KAMERA -> isci.post { if (Merkez.durum != Durum.BOSTA && Merkez.durum != Durum.DURAKLATILDI) kamerayiAc() }
         }
-        if (!basladi && !Merkez.calisiyor) stopSelf()
+        // Numarasız durdurma, sırada bekleyen yeni bir başlatmayı da iptal eder ve sistem uygulamayı kapatır.
+        if (!basladi && !Merkez.calisiyor) stopSelf(startId)
         return START_NOT_STICKY
     }
 
@@ -128,10 +139,15 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             Log.e(ETIKET, "servis başlamadı", e)
             Merkez.sorun = Metin.KAMERA_YOK
             Merkez.derinBitir()
-            stopSelf()
+            stopSelf(sonNo)
             return
         }
-        if (basladi) return
+        if (basladi) {
+            if (Merkez.calisiyor || Merkez.hazirlik) return
+            // Durdurma daha işlenirken yeniden başlatıldı. Eskisi hemen toplanır.
+            ana.removeCallbacks(bitirIs)
+            topla()
+        }
         basladi = true
         kilitle()
         Merkez.sorun = null
@@ -144,7 +160,8 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
                 Log.e(ETIKET, "model kurulamadı", e)
                 Merkez.hazirlik = false
                 Merkez.sorun = Metin.MODEL_YOK
-                ana.post { bitir() }
+                Merkez.derinBitir()
+                durduruldu()
                 return@post
             }
             Merkez.hazirlik = false
@@ -168,6 +185,8 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
                 Merkez.tik()
                 if (Merkez.durum != Durum.DURAKLATILDI) kamera.denetle()
                 if (sayac % 5 == 0) { Merkez.kulaklik = ses.kulaklikAdi(); oyalayan = Merkez.seriOturuyor && uygulamalar.oyalayan(); Merkez.ekran = guc.isInteractive }
+                // Kilit 12 saatte kendiliğinden düşer. Saatte bir yenilenir ki uzun ölçüm ekran kapalıyken durmasın.
+                if (sayac % 3600 == 3599 && Merkez.durum != Durum.DURAKLATILDI) kilitle()
                 if (sayac % 20 == 0) sicak = guc.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE
                 if (sayac % (if (SystemClock.uptimeMillis() - sonInsan > 120_000) 60 else 15) == 0) bildirimYenile()
                 sayac++
@@ -187,8 +206,11 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
                 var acik = if (guc.isInteractive) uygulamalar.acikPaketler() else emptyList()
                 // Çınar tam ekrandayken yalnızca onun üstünde sonradan açılan pencereler sayılır.
                 if (AnaEkran.gorunur && !AnaEkran.bolunmus) acik = acik.subList(acik.lastIndexOf(packageName).let { if (it < 0) acik.size else it }, acik.size)
-                val engel = Merkez.derinEngel(acik.filterNot(derinUyg::izinli))
-                ana.post { derinPencere.yenile(engel) }
+                val izinsiz = acik.filterNot(derinUyg::izinli)
+                val engel = Merkez.derinEngel(izinsiz)
+                val kalan = if (engel == null) Merkez.derinKalan(izinsiz) else 0L
+                ana.post { derinPencere.yenile(engel, kalan) }
+                if (derinSayac % 10 == 0) Merkez.derinIzinsiz = !uygulamalar.izinVar() || !Settings.canDrawOverlays(this@OlcumServisi)
                 if (kulaklikCikti > 0) {
                     val dondu = SystemClock.elapsedRealtime() - kulaklikCikti > 4_000 && derinSayac % 5 == 0 && ses.kulaklik() != null
                     if (dondu || susturulan != Merkez.ayar.ortam to Merkez.ayar.ortamDuzeyi) kulaklikCikti = 0
@@ -251,6 +273,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         val r = resim(if (yan) g.height else g.width, if (yan) g.width else g.height)
         kesici.kes(g, donus, 0f, 0f, 1f, 1f, r)
         val parlaklik = kesici.parlaklik()
+        karanligaBak(parlaklik, t)
         val n = algi.nesneler(r)
         val oturuyor = Merkez.seriOturuyor
         val esik = Merkez.ayar.hassasiyet * if (oturuyor) 0.7f else 1f
@@ -268,6 +291,13 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
 
         kimseYok = if (n.kisiler.isEmpty()) kimseYok + 1 else 0
         if (Merkez.durum == Durum.ARANIYOR && kimseYok in 8..40 && kimseYok % 8 == 0) yonuDene(g, donus)
+    }
+
+    /** Kamera gizlilik ayarından kapatıldıysa ya da örtülüyse kareler simsiyah gelir, hata gelmez. Ekranda yazılır. */
+    private fun karanligaBak(parlaklik: Float, t: Long) {
+        if (parlaklik > 6f) { karanlik = 0L; if (Merkez.sorun == Metin.KARANLIK) Merkez.sorun = null; return }
+        if (karanlik == 0L) karanlik = t
+        if (t - karanlik > 20_000 && Merkez.sorun == null) Merkez.sorun = Metin.KARANLIK
     }
 
     /** Kimse bulunamıyorsa görüntü yan ya da ters geliyor olabilir. Öteki yönler denenir. */
@@ -368,7 +398,8 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         if (Merkez.ayar.sesUyari) isci.post { ses.cal("ahsap", Merkez.ayar.sesDuzeyi * 0.8f) }
     }
 
-    override fun durduruldu() { ana.post { bitir() } }
+    private val bitirIs = Runnable { bitir() }
+    override fun durduruldu() { ana.removeCallbacks(bitirIs); ana.post(bitirIs) }
     override fun degisti() { isci.post { bildirimYenile() }; if (basladi) derinBaslat() }
 
     override fun derinHedef() {
@@ -388,9 +419,16 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     }
 
     private fun bitir() {
-        Merkez.derinBitir()
+        topla()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        // Bu arada yeni bir başlatma geldiyse servis kapanmaz.
+        stopSelf(sonNo)
+    }
+
+    /** Ölçümün kullandığı her şeyi bırakır. */
+    private fun topla() {
         basladi = false
-        isci.removeCallbacks(tik)
+        isci.removeCallbacks(tik); isci.removeCallbacks(derinTik)
         isci.post { kamera.kapat(); algi.kapat() }
         birakKilit()
         yuzen.kaldir()
@@ -398,9 +436,6 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         ortam.kapat()
         bildirim.uyariyiKapat()
         sessizlik.ayarla(false)
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        // Bu arada yeni bir başlatma geldiyse servis kapanmaz.
-        stopSelf(sonNo)
     }
 
     private fun kilitle() {

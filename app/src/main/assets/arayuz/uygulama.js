@@ -30,7 +30,7 @@ function buyukSure(ms) {
 
 function durumYazisi() {
   if (d.hazirlik) return 'Hazırlanıyor';
-  if (d.sorun) return d.sorun;
+  if (d.sorun || d.depo) return d.sorun || d.depo;
   if (d.mola > 0) return 'Mola';
   if (d.durum === 'masada') return d.kayip ? 'Masada, görünmüyorsun' : 'Masada';
   if (d.durum === 'disarida') return 'Dışarıda';
@@ -113,6 +113,13 @@ function kartCiz() {
     };
   } else if (yerelKart) {
     k = yerelKart;
+  } else if (d.kesinti && !d.derin) {
+    const b = d.kesinti;
+    const kapat = () => komut('kesintiKapat');
+    k = {
+      anahtar: `s${b.z}`, baslik: `Ölçüm ${saatYaz(b.z)} saatinde kesildi`, metin: b.neden, kapat, esit: true,
+      dugmeler: [...(b.pil ? [['Pil kısıtlaması', () => komut('pilAyari')]] : []), ...(b.kayit ? [['Hata kaydını paylaş', () => komut('hataPaylas')]] : []), ['Kapat', kapat]],
+    };
   } else if (d.derinBitti && !d.derin) {
     const b = d.derinBitti;
     const kapat = () => komut('derinOzetKapat');
@@ -327,13 +334,19 @@ function derinGec(acik) {
 function derinCiz() {
   const v = d.derin;
   if (!v) return;
-  const yer = d.durum === 'bosta' && !d.sorun ? 'Hazırlanıyor' : durumYazisi();
+  const yer = v.izinsiz ? 'Engelleme kapalı, izin eksik' : d.durum === 'bosta' && !d.sorun ? 'Hazırlanıyor' : durumYazisi();
   yaz('v-durum', d.is === 'Genel' ? yer : `${d.is}, ${yer.toLocaleLowerCase('tr')}`);
   const dk = Math.floor(v.sure / DK);
   const html = (dk >= 60 ? birim(Math.floor(dk / 60), 'sa') : '') + birim(dk % 60, 'dk');
   // Masadan kalkınca süre duraklar.
   $('v-sure').classList.toggle('duruyor', d.durum !== 'masada');
-  if (html !== sonDerinSure) { $('v-sure').innerHTML = html; sonDerinSure = html; }
+  if (html !== sonDerinSure) {
+    $('v-sure').innerHTML = html;
+    sonDerinSure = html;
+    // Aynı pikseller saatlerce yanmasın diye yazılar dakikada bir hafifçe kayar.
+    const a = dk % 8 * Math.PI / 4;
+    $('derin').style.setProperty('--kay', `${Math.round(Math.cos(a) * 4)}px ${Math.round(Math.sin(a) * 4)}px`);
+  }
   const kalan = v.hedef * DK - v.sure;
   yaz('v-hedef', !v.hedef ? '' : kalan > 0 ? `Hedef ${sureYaz(v.hedef * DK)}, kalan ${sureYaz(Math.ceil(kalan / DK) * DK)}` : `${sureYaz(v.hedef * DK)} hedef doldu`);
   $('v-hedef').hidden = !v.hedef;
@@ -853,15 +866,16 @@ function yenile() {
 }
 
 (function dongu() {
-  if (document.visibilityState === 'visible' && d) yenile();
-  setTimeout(dongu, $('dikkat').open ? 350 : 500);
+  // Tek bir hata ekranı dondurmasın: döngü her durumda sürer.
+  try { if (document.visibilityState === 'visible' && d) yenile(); } finally { setTimeout(dongu, $('dikkat').open ? 350 : 500); }
 }());
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { ayaraBagli(); if ($('derin-kur').open) derinKurCiz(); yenile(); } else gozVazgec(); });
 
 let sonCizim = 0;
 function cizimDongusu(z) {
   requestAnimationFrame(cizimDongusu);
-  if (z - sonCizim < (ayarlar.sakin ? 500 : 45)) return;
+  // Derin çalışma saatlerce sürer, sahnesi daha seyrek çizilir.
+  if (z - sonCizim < (ayarlar.sakin ? 500 : derinHali ? 66 : 45)) return;
   sonCizim = z;
   // Toprağın altındayken yukarıdaki sahne çizilmez.
   if (!$('derin').hidden) { derinSahne.olcule(innerWidth, innerHeight); derinSahne.ciz(z); }
