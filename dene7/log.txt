@@ -1,2 +1,0 @@
-12-27 11:30:02.644 I/Cinar   ( 4235): komut baslat, durum BOSTA, sürüyor false
-12-27 11:57:39.529 I/Cinar   ( 4235): YUK sure 1652 sn, durum MASADA, derinde true

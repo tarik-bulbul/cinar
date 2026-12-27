@@ -1,0 +1,94 @@
+== API 36
+dokundu Derin çalışma [2088, 1384, 2480, 1496]
+dokundu Uygulama seç [1648, 648, 2512, 762]
+dokundu Calendar [1760, 362, 1894, 408]
+dokundu Yağmur [2022, 982, 2210, 1080]
+dokundu 1 sa [1648, 302, 1780, 400]
+dokundu Başla [1648, 1484, 2512, 1536]
+  zen derinde: 1
+  başta: I/Cinar   ( 4139): YUK sure 10 sn, durum MASADA, derinde true
+dokundu Calendar [1648, 1168, 1852, 1368]
+  üstte: com.google.android.gms/.auth.uiflows.minutemaid.MinuteMaidActivity
+  üstte: com.tarikbulbul.cinar/.AnaEkran
+== com.google.android.contacts
+  14 sn sonra var: Derin çalışmada kapalı
+dokundu Çınar'a dön [980, 840, 1580, 956]
+  üstte: com.tarikbulbul.cinar/.AnaEkran
+    11:53:50.763 I/Cinar   ( 4139): liste [] görünür false
+    11:53:51.225 I/Cinar   ( 4139): liste [com.google.android.contacts] görünür false
+    11:53:51.628 I/Cinar   ( 4139): perde açıldı: com.google.android.contacts
+    11:53:53.022 I/Cinar   ( 4139): liste [com.google.android.permissioncontroller] görünür false
+    11:53:54.380 I/Cinar   ( 4139): liste [com.google.android.contacts] görünür false
+    11:53:55.794 I/Cinar   ( 4139): perde kapandı
+    11:53:56.244 I/Cinar   ( 4139): perde açıldı: com.google.android.contacts
+    11:54:09.569 I/Cinar   ( 4139): liste [com.tarikbulbul.cinar] görünür true
+    11:54:09.867 I/Cinar   ( 4139): perde kapandı
+== com.android.chrome
+  14 sn sonra var: Derin çalışmada kapalı
+dokundu Çınar'a dön [980, 840, 1580, 956]
+  üstte: com.tarikbulbul.cinar/.AnaEkran
+    11:54:15.783 I/Cinar   ( 4139): liste [com.android.chrome] görünür false
+    11:54:16.245 I/Cinar   ( 4139): perde açıldı: com.android.chrome
+    11:54:35.247 I/Cinar   ( 4139): liste [com.tarikbulbul.cinar] görünür true
+    11:54:35.450 I/Cinar   ( 4139): perde kapandı
+== com.google.android.youtube
+  14 sn sonra yok: Derin çalışmada kapalı
+BULUNAMADI Çınar'a dön
+  üstte: com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.GrantPermissionsActivity
+    11:54:42.205 I/Cinar   ( 4139): liste [] görünür false
+    11:54:43.055 I/Cinar   ( 4139): liste [com.google.android.youtube] görünür false
+    11:54:43.077 I/Cinar   ( 4139): perde açıldı: com.google.android.youtube
+    11:54:45.142 I/Cinar   ( 4139): liste [com.google.android.permissioncontroller] görünür false
+    11:54:45.148 I/Cinar   ( 4139): perde kapandı
+== com.google.android.apps.photos
+  14 sn sonra var: Derin çalışmada kapalı
+dokundu Çınar'a dön [980, 840, 1580, 956]
+  üstte: com.tarikbulbul.cinar/.AnaEkran
+    11:55:06.017 I/Cinar   ( 4139): liste [com.google.android.apps.photos] görünür false
+    11:55:06.481 I/Cinar   ( 4139): perde açıldı: com.google.android.apps.photos
+    11:55:24.812 I/Cinar   ( 4139): liste [] görünür true
+    11:55:24.934 I/Cinar   ( 4139): perde kapandı
+    11:55:25.305 I/Cinar   ( 4139): liste [com.tarikbulbul.cinar] görünür true
+== com.google.android.apps.maps
+  14 sn sonra var: Derin çalışmada kapalı
+dokundu Çınar'a dön [980, 840, 1580, 956]
+  üstte: com.tarikbulbul.cinar/.AnaEkran
+    11:55:31.226 I/Cinar   ( 4139): liste [] görünür false
+    11:55:31.635 I/Cinar   ( 4139): liste [com.google.android.apps.maps] görünür false
+    11:55:32.049 I/Cinar   ( 4139): perde açıldı: com.google.android.apps.maps
+    11:55:50.005 I/Cinar   ( 4139): liste [com.tarikbulbul.cinar] görünür true
+    11:55:50.213 I/Cinar   ( 4139): perde kapandı
+== com.google.android.apps.messaging
+  14 sn sonra var: Derin çalışmada kapalı
+dokundu Çınar'a dön [980, 840, 1580, 956]
+  üstte: com.tarikbulbul.cinar/.AnaEkran
+    11:55:56.693 I/Cinar   ( 4139): liste [com.google.android.apps.messaging] görünür false
+    11:55:57.113 I/Cinar   ( 4139): perde açıldı: com.google.android.apps.messaging
+    11:56:14.995 I/Cinar   ( 4139): liste [com.tarikbulbul.cinar] görünür true
+    11:56:15.223 I/Cinar   ( 4139): perde kapandı
+== com.google.android.gm
+  14 sn sonra var: Derin çalışmada kapalı
+dokundu Çınar'a dön [980, 840, 1580, 956]
+  üstte: com.tarikbulbul.cinar/.AnaEkran
+    11:56:21.733 I/Cinar   ( 4139): liste [com.google.android.gm] görünür false
+    11:56:22.036 I/Cinar   ( 4139): perde açıldı: com.google.android.gm
+    11:56:40.228 I/Cinar   ( 4139): liste [com.tarikbulbul.cinar] görünür true
+    11:56:40.516 I/Cinar   ( 4139): perde kapandı
+== ana ekrana çıkınca
+  ana ekranda yok: Derin çalışmada kapalı
+    11:56:46.843 I/Cinar   ( 4139): liste [com.google.android.contacts] görünür false
+    11:56:47.266 I/Cinar   ( 4139): perde açıldı: com.google.android.contacts
+    11:56:52.705 I/Cinar   ( 4139): liste [com.google.android.apps.nexuslauncher] görünür false
+    11:56:52.713 I/Cinar   ( 4139): perde kapandı
+== yine de aç
+dokundu Yine de aç [980, 1160, 1580, 1264]
+text="Contacts" text="Derin çalışmada kapalı" text="4 dk" text="Çınar'a dön" text="3 dakika aç" 
+dokundu 3 dakika aç [980, 1160, 1580, 1264]
+  3 dk sonra var: Derin çalışmada kapalı
+    11:57:00.423 I/Cinar   ( 4139): liste [com.google.android.contacts] görünür false
+    11:57:00.913 I/Cinar   ( 4139): perde açıldı: com.google.android.contacts
+    11:57:36.260 I/Cinar   ( 4139): perde kapandı
+    12:00:36.577 I/Cinar   ( 4139): perde açıldı: com.google.android.contacts
+== bitiş
+dokundu Bitir [2150, 1406, 2486, 1514]
+text="Odak 7 dk, en uzun 7 dk. Kapalı uygulama denemesi 8."
