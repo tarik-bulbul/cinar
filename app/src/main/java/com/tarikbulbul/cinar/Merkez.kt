@@ -610,7 +610,7 @@ object Merkez {
         ileriSoru?.let { if (t - ileriSoruAni > ILERI_SORU) ileriYanitla(2) }
         when (e.asama) {
             Ileri.Asama.CALISMA -> {
-                if (t - ileriKayit > 20_000) ileriYarimSakla(t)
+                if (t - ileriKayit > 300_000) ileriYarimSakla(t)
                 if (!ileriDoldu && e.sureMs >= Ileri.HEDEF) { ileriDoldu = true; soyle("İleri eğitim süresi doldu", 600); dinleyici?.fotoCekildi() }
                 // Aday aramak uzun sürebilir, seyrek yapılır. Ekrana bakılmıyorken sorulmaz.
                 if (ileriSoru == null && t / 1000 % 15 == 0L && ekran && AnaEkran.gorunur && durum == Durum.MASADA) e.soru(ileriResimler.keys)?.let { g ->
@@ -714,7 +714,7 @@ object Merkez {
     private fun ileriYarimSakla(t: Long) {
         ileriKayit = t
         val e = motor.ileri ?: return
-        if (e.asama != Ileri.Asama.KOTU && e.sureMs >= 30_000 && motor.yer != 0 && !motor.ileriKoptu) ayar.sakla(ILERI_YARIM, "${isler.secili.id} ${motor.yer}\n${e.yaz()}")
+        if (e.asama != Ileri.Asama.KOTU && e.sureMs >= 300_000 && motor.yer != 0 && !motor.ileriKoptu) ayar.sakla(ILERI_YARIM, "${isler.secili.id} ${motor.yer}\n${e.yaz()}")
     }
 
     /** Bölüm yarıda kalıyor. Görüntüler silinir, sayılar sonra sürdürmek için kalır. */
@@ -920,7 +920,6 @@ object Merkez {
             sor(t)
             sonlar.addLast(f); while (sonlar.size > 180) sonlar.removeFirst()
         }
-        if (t / 1000 % 5 == 0L) android.util.Log.i("Cinar", "MOTOR ${motor.evre} uyum ${motor.uyumda} konum ${motor.konum} kip ${motor.kip} kay ${motor.kayX(0)},${motor.kayY(0)} / ${motor.kayX(1)},${motor.kayY(1)} etkin ${motor.etkinMi(0)},${motor.etkinMi(1)} alan ${motor.alanlar.map { "${it.id}:${it.goz != null}/${it.bas != null}" }} yeni ${motor.yeniYerVar} yer ${motor.yer} bakis ${motor.sonBakis?.let { "%.0f,%.0f %b".format(it.x, it.y, it.gozVar) }} dal ${Yuk.dal} dalgin ${"%.2f".format(motor.dalgin)} f ${motor.sonBelirtiler.joinToString(" ") { "%.1f".format(it) }} w ${model.agirlik.joinToString(" ") { "%.1f".format(it) }} s ${"%.1f".format(model.sapma)}")
         motor.dakikaAl(t)?.let { o ->
             depo.dakikaYaz(o, (an.seri / 60_000).toInt(), isler.secili.id)
             puanlar.addLast(o.puan); while (puanlar.size > 60) puanlar.removeFirst()

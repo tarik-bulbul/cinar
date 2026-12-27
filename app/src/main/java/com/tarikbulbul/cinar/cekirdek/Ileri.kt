@@ -44,6 +44,8 @@ class Ileri(val hibrit: Boolean, private val bilinen: List<FloatArray> = emptyLi
     var bilinenSayi = 0
         private set
     private var no = 0
+    /** Yarıdan sürdürüldüyse önceki oturumun son grubu. */
+    private var ilkNo = 0
     private var haric = 0L
     private var sonSoruMs = 0L
     private class Atama(val t: Long, val g: Grup, val yeniDk: Int, val ic: Boolean)
@@ -84,6 +86,9 @@ class Ileri(val hibrit: Boolean, private val bilinen: List<FloatArray> = emptyLi
         val g = enYakin(kotuGruplar, z) ?: if (kotuGruplar.size >= EN_COK_KOTU) return else Grup(++no, z, (kotuMs / BOLUM_KOTU).toInt()).also { kotuGruplar.add(it) }
         g.sayi++
     }
+
+    /** İlk hiza yanlışmış. Bu oturumda açılan gruplar düzeltilir. */
+    fun kaydir(u: Int, dx: Float, dy: Float) { for (g in gruplar) if (g.no > ilkNo) Kare.kaydir(g.z, u, dx, dy) }
 
     // ---- Soru ----
 
@@ -192,14 +197,14 @@ class Ileri(val hibrit: Boolean, private val bilinen: List<FloatArray> = emptyLi
         private const val BOLUM_KOTU = 20_000L
         private const val RESIM_SAYISI = 3
         private const val ONCE = 3_000L; private const val SONRA = 5_000L
-        private const val ILK_SORU = DAKIKA; private const val SORU = DAKIKA; private const val SORU_HIBRIT = 6 * DAKIKA
-        const val HEDEF = 6 * DAKIKA; const val EN_AZ_SURE = 2 * DAKIKA; const val HEDEF_KOTU = 40_000L
+        private const val ILK_SORU = 10 * DAKIKA; private const val SORU = 10 * DAKIKA; private const val SORU_HIBRIT = 6 * DAKIKA
+        const val HEDEF = 60 * DAKIKA; const val EN_AZ_SURE = 20 * DAKIKA; const val HEDEF_KOTU = 3 * DAKIKA
         private const val EN_COK_GRUP = 2_000; private const val EN_COK_IYI = 600; private const val EN_COK_KOTU = 200
 
         fun oku(m: String, bilinen: List<FloatArray>): Ileri? {
             val s = m.split('\n'); val b = s[0].split(' ').map { it.toLongOrNull() ?: return null }
             if (b.size != 5 || b[0] != 1L) return null
-            val i = Ileri(b[1] == 1L, bilinen); i.sureMs = b[2]; i.bilinenSayi = b[3].toInt(); i.no = b[4].toInt(); i.sonSoruMs = b[2]
+            val i = Ileri(b[1] == 1L, bilinen); i.sureMs = b[2]; i.bilinenSayi = b[3].toInt(); i.no = b[4].toInt(); i.ilkNo = i.no; i.sonSoruMs = b[2]
             for (k in 1 until s.size) { val p = s[k].split(' '); if (p.size != 8) return null
                 i.gruplar.add(Grup(p[0].toIntOrNull() ?: return null, Kare.oku(p[7])?.singleOrNull() ?: return null, p[1].toIntOrNull() ?: return null).also { g ->
                     val n = p[2].split(',').map { it.toIntOrNull() ?: return null }; if (n.size != 3) return null; g.sayi = n[0]; g.icSayi = n[1]; g.enUzunDis = n[2]; g.etiket = when (p[3]) { "2" -> true; "1" -> false; else -> null }; g.dogrudan = p[4] == "1"; g.soruldu = p[5] == "1"

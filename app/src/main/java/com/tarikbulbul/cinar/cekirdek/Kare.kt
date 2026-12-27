@@ -57,6 +57,12 @@ object Kare {
         return t
     }
 
+    /** Hiza düzeltilince eski hizayla ölçülmüş kare de aynı kadar kayar. u: düzeltmenin yapıldığı uzay. */
+    fun kaydir(z: FloatArray, u: Int, dx: Float, dy: Float) {
+        val x = if (u == Uzay.GOZ) dx else dx / Uzay.BAS_X; val y = if (u == Uzay.GOZ) dy else dy / Uzay.BAS_Y
+        z[0] -= x / BIRIM[0]; z[1] -= y / BIRIM[1]; z[2] -= x / BIRIM[2]; z[3] -= y / BIRIM[3]
+    }
+
     /** Yalnız bakış yönünün farkı. */
     fun bakisUzakligi2(a: FloatArray, b: FloatArray): Float = (a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1])
 

@@ -916,7 +916,6 @@ class DikkatMotoru(
 
     /** Hareket algılayıcısı tabletin yerinden oynatılıp bırakıldığını gördü. g: yeni eğim. oynadi false: yalnız ilk ölçüm. */
     fun tabletYeri(g: FloatArray, oynadi: Boolean) {
-        android.util.Log.i("Cinar", "MOTOR YERI ${g.joinToString()} $oynadi")
         egim = g
         if (!oynadi) return
         when (evre) {
@@ -1177,7 +1176,7 @@ class DikkatMotoru(
         ogretimSuruyor = false
         // Yarım kalan örnek de bir buçuk dakikayı geçtiyse değerlendirilir.
         if (ogretimKotu) { kotuBitir(sonKare); odakta = true }
-        else if (evre == Evre.OLCUYOR && blokGecerli >= 30_000) blokBitir(sonKare)
+        else if (evre == Evre.OLCUYOR && blokGecerli >= 90_000) blokBitir(sonKare)
         else if (evre == Evre.OGRENIYOR && gecenMs >= EN_AZ_OGRENME) ogrenmeyiBitir()
         ogretim = false; ogretimKotu = false
         belirtiler?.temizle(); pencere.clear(); kotuler.clear(); puan = -1; anlikPuan = -1; dalgin = 0.05f; blokSil()
@@ -1232,14 +1231,36 @@ class DikkatMotoru(
         if (u >= 0 && gecici.isEmpty()) {
             val l = dogrulama[u]; val x = FloatArray(l.size) { l[it][0] }; val y = FloatArray(l.size) { l[it][1] }
             val su = Hizalama.bul(hiza(u), x, y, kx[u], ky[u], 1, 1); val en = Hizalama.bul(hiza(u), x, y, 0f, 0f, 14, 8)
-            if (en.uyum >= 0.6f && en.uyum > su.uyum + 0.1f) {
+            // İlk saniyelerdeki bir bakış, yanlış kamera açısını da tanıtmış olabilir.
+            val oteki = if (en.uyum >= 0.75f || ogretim) null else yerler.filter { it.id != yer }.map { it to yerPuani(it, u, x, y) }.maxByOrNull { it.second }
+            if (oteki != null && oteki.second >= 0.6f && oteki.second > en.uyum + 0.15f) {
+                oturumBloklari.clear(); blokSil(); yereGec(oteki.first); gecici = emptyList()
+                val h = Hizalama.bul(hiza(u), x, y, 0f, 0f, 14, 8)
+                kx.fill(0f); ky.fill(0f); etkin.fill(true); kumeKur(); kaydir(u, h.x, h.y)
+                if (u == Uzay.GOZ) kaydir(1, h.x * Uzay.BAS_X, h.y * Uzay.BAS_Y) else kaydir(0, h.x / Uzay.BAS_X, h.y / Uzay.BAS_Y)
+                etkin[1 - u] = kume!!.varMi(1 - u)
+                pencere.clear(); kotuler.clear(); puan = -1; anlikPuan = -1; dalgin = 0.05f; esikUstu = 0
+                uzun.forEach { it.clear() }; sonNoktalar.clear(); sonKareler.clear(); hizalamaSn = 0
+                if (!odakta) { odakta = true; dagilmaAni = -1; odakBasi = t }
+                bildir(Olay.Tanidi(oteki.first.ad, true))
+            } else if (en.uyum >= 0.6f && en.uyum > su.uyum + 0.1f) {
                 // İlk hiza yanlışmış. O hizayla ölçülen saniyeler de geçersizdir.
                 val dx = en.x - kx[u]; val dy = en.y - ky[u]
+                hafiza.duruslar.removeAll { it.n == 1 && abs(it.kay[u * 2] - kx[u]) < 1f && abs(it.kay[u * 2 + 1] - ky[u]) < 1f }
                 kaydir(u, en.x, en.y)
                 if (u == Uzay.GOZ) kaydir(1, kx[1] + dx * Uzay.BAS_X, ky[1] + dy * Uzay.BAS_Y) else kaydir(0, kx[0] + dx / Uzay.BAS_X, ky[0] + dy / Uzay.BAS_Y)
                 belirtiler?.temizle(); pencere.clear(); kotuler.clear(); puan = -1; anlikPuan = -1; dalgin = 0.05f; esikUstu = 0
                 uzun.forEach { it.clear() }; sonNoktalar.clear(); sonKareler.clear(); blokSil(); hizalamaSn = 0
                 if (!odakta) { odakta = true; dagilmaAni = -1; odakBasi = t }
+                // O hizayla alınan örneklerin karesi kaydırılır, haritası kaydırılamadığı için yanıt örnekleri atılır.
+                ileri?.kaydir(u, dx, dy)
+                val yeni = hafiza.bloklar.filter { it.son >= dogrulaBasi && it.tur != Blok.Tur.CALISMA && it.tur != Blok.Tur.OLCUM && !it.ileri }
+                if (yeni.isNotEmpty()) {
+                    yeni.filter { it.foto }.forEach { b -> b.kareler?.forEach { Kare.kaydir(it, u, dx, dy) } }
+                    hafiza.bloklar.removeAll { b -> !b.foto && yeni.any { it === b } }
+                    hafiza.kareAyari = null; if (hafiza.etiketVar) kareEski = true else kareBirak()
+                    kaliciYenile(); kumeDegis()
+                }
             }
         }
         if (dogrulaAsama < 0) { dogrulaBasi = -1; dogrulama.forEach { it.clear() } }
@@ -1268,7 +1289,6 @@ class DikkatMotoru(
 
     private fun uyumBasla(t: Long, zorunlu: Boolean) {
         uyumGovde = !zorunlu && govdeDegisti(); uyumOnce = dalgin
-        android.util.Log.i("Cinar", "MOTOR UYUM zorunlu $zorunlu oynadi $oynatildi govde $govde/${sonGovde.joinToString(" ") { "%.0f".format(it) }} yuz ${durusOrta()?.joinToString()} once ${durus[durusKaynak]?.joinToString()} kaynak $durusKaynak")
         uyumBasi = t; uyumDenetim = t + if (hafiza.duruslar.isEmpty()) UYUM_ILK else 12_000L; uyumZorunlu = zorunlu; uyumTelefon = 0; uyumIste = false
         uyumOrnek.forEach { it.clear() }
     }
@@ -1514,7 +1534,7 @@ class DikkatMotoru(
         val PAY = floatArrayOf(6f, 4f, 3f)              // alanın kenar payı, derece
         const val BAS_PAY = 3f
         val BAKIS = floatArrayOf(12f, 8f, 5f)           // başka yere bakma payı, saniye
-        const val BLOK_MS = 60_000L                    // bir eğitim örneğinin süresi
+        const val BLOK_MS = 300_000L                    // bir eğitim örneğinin süresi
         const val BLOK_KOTU_MS = 60_000L                // bir dağılma örneğinin süresi
         const val KOTU_KENAR = 4_000L                   // dağılma örneğinin başından ve sonundan atılan süre
         const val KARE_SAYISI = 40                      // bir örnekten kare modeline giden en çok kare
