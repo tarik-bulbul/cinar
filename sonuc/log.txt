@@ -1,0 +1,170 @@
+12-27 22:30:01.748 I/tflite  ( 2155): Initialized TensorFlow Lite runtime.
+12-27 22:30:01.750 E/tflite  ( 2155): third_party/tensorflow/lite/core/subgraph.cc:1059 tensor.data.raw != nullptr was not true.
+12-27 22:30:05.103 I/tflite  ( 2155): Created TensorFlow Lite XNNPACK delegate for CPU.
+12-27 22:30:05.103 W/tflite  ( 2155): Attempting to use a delegate that only supports static-sized tensors with a graph that has dynamic-sized tensors (tensor#26 is a dynamic-sized tensor).
+12-27 22:30:05.911 I/ModuleSetMgr( 1353): Download of container feature tflite_dynamite is disabled.
+12-27 22:30:05.912 I/ModuleSetMgr( 1353): Download of container feature tflite_delegate_edgetpu is disabled.
+12-27 22:30:05.912 I/ModuleSetMgr( 1353): Download of container feature tflite_delegate_test is disabled.
+12-27 22:30:05.912 I/ModuleSetMgr( 1353): Download of container feature tflite_gpu_dynamite is disabled.
+12-27 22:30:08.717 I/Horoz   ( 2611): olay android.intent.action.BOOT_COMPLETED
+12-27 22:30:09.253 D/nativeloader( 3026):   com_android_adservices: libhpke_jni.so:libtflite_support_classifiers_native.so
+12-27 22:30:09.583 I/ModuleSetMgr( 1353): Download of container feature tflite_dynamite is disabled.
+12-27 22:30:09.583 I/ModuleSetMgr( 1353): Download of container feature tflite_delegate_edgetpu is disabled.
+12-27 22:30:09.583 I/ModuleSetMgr( 1353): Download of container feature tflite_delegate_test is disabled.
+12-27 22:30:09.583 I/ModuleSetMgr( 1353): Download of container feature tflite_gpu_dynamite is disabled.
+12-27 22:30:09.715 D/nativeloader( 3098):   com_android_adservices: libhpke_jni.so:libtflite_support_classifiers_native.so
+12-27 22:30:10.303 D/AndroidRuntime( 3198): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-27 22:30:10.306 I/AndroidRuntime( 3198): Using default boot image
+12-27 22:30:10.306 I/AndroidRuntime( 3198): Leaving lock profiling enabled
+12-27 22:30:10.414 D/AndroidRuntime( 3198): Calling main entry com.android.commands.uiautomator.Launcher
+12-27 22:30:10.616 D/nativeloader( 3214):   com_android_adservices: libhpke_jni.so:libtflite_support_classifiers_native.so
+12-27 22:30:10.806 D/nativeloader( 3242):   com_android_adservices: libhpke_jni.so:libtflite_support_classifiers_native.so
+12-27 22:30:11.085 D/nativeloader( 3278):   com_android_adservices: libhpke_jni.so:libtflite_support_classifiers_native.so
+12-27 22:30:11.578 D/AndroidRuntime( 3198): Shutting down VM
+12-27 22:30:11.942 I/ModuleSetMgr( 1353): Download of container feature tflite_dynamite is disabled.
+12-27 22:30:11.942 I/ModuleSetMgr( 1353): Download of container feature tflite_delegate_edgetpu is disabled.
+12-27 22:30:11.942 I/ModuleSetMgr( 1353): Download of container feature tflite_delegate_test is disabled.
+12-27 22:30:11.942 I/ModuleSetMgr( 1353): Download of container feature tflite_gpu_dynamite is disabled.
+12-27 22:30:12.196 D/nativeloader( 3359):   com_android_adservices: libhpke_jni.so:libtflite_support_classifiers_native.so
+12-27 22:30:13.017 D/nativeloader( 3455):   com_android_adservices: libhpke_jni.so:libtflite_support_classifiers_native.so
+12-27 22:30:13.139 I/ModuleSetMgr( 1353): Download of container feature tflite_dynamite is disabled.
+12-27 22:30:13.159 I/ModuleSetMgr( 1353): Download of container feature tflite_delegate_edgetpu is disabled.
+12-27 22:30:13.159 I/ModuleSetMgr( 1353): Download of container feature tflite_delegate_test is disabled.
+12-27 22:30:13.159 I/ModuleSetMgr( 1353): Download of container feature tflite_gpu_dynamite is disabled.
+12-27 22:30:13.882 I/ModuleSetMgr( 1353): Download of container feature tflite_dynamite is disabled.
+12-27 22:30:13.884 I/ModuleSetMgr( 1353): Download of container feature tflite_delegate_edgetpu is disabled.
+12-27 22:30:13.884 I/ModuleSetMgr( 1353): Download of container feature tflite_delegate_test is disabled.
+12-27 22:30:13.884 I/ModuleSetMgr( 1353): Download of container feature tflite_gpu_dynamite is disabled.
+12-27 22:30:14.150 D/AndroidRuntime( 3617): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-27 22:30:14.155 I/AndroidRuntime( 3617): Using default boot image
+12-27 22:30:14.155 I/AndroidRuntime( 3617): Leaving lock profiling enabled
+12-27 22:30:14.267 I/GmsDebugLogger( 1353): [53] +tflite_dynamite:-1
+12-27 22:30:14.314 D/AndroidRuntime( 3617): Calling main entry com.android.commands.uiautomator.Launcher
+12-27 22:30:15.422 D/AndroidRuntime( 3617): Shutting down VM
+12-27 22:30:19.705 D/AndroidRuntime( 3773): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-27 22:30:19.709 I/AndroidRuntime( 3773): Using default boot image
+12-27 22:30:19.709 I/AndroidRuntime( 3773): Leaving lock profiling enabled
+12-27 22:30:19.801 D/AndroidRuntime( 3773): Calling main entry com.android.commands.uiautomator.Launcher
+12-27 22:30:20.451 I/ModuleSetMgr( 1353): Download of container feature tflite_dynamite is disabled.
+12-27 22:30:20.452 I/ModuleSetMgr( 1353): Download of container feature tflite_delegate_edgetpu is disabled.
+12-27 22:30:20.452 I/ModuleSetMgr( 1353): Download of container feature tflite_delegate_test is disabled.
+12-27 22:30:20.452 I/ModuleSetMgr( 1353): Download of container feature tflite_gpu_dynamite is disabled.
+12-27 22:30:20.565 I/ModuleSetMgr( 1353): Download of container feature tflite_dynamite is disabled.
+12-27 22:30:20.565 I/ModuleSetMgr( 1353): Download of container feature tflite_delegate_edgetpu is disabled.
+12-27 22:30:20.565 I/ModuleSetMgr( 1353): Download of container feature tflite_delegate_test is disabled.
+12-27 22:30:20.565 I/ModuleSetMgr( 1353): Download of container feature tflite_gpu_dynamite is disabled.
+12-27 22:30:20.852 I/tflite  ( 1669): Initialized TensorFlow Lite runtime.
+12-27 22:30:20.899 D/AndroidRuntime( 3773): Shutting down VM
+12-27 22:30:29.120 D/AndroidRuntime( 3950): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-27 22:30:29.128 I/AndroidRuntime( 3950): Using default boot image
+12-27 22:30:29.128 I/AndroidRuntime( 3950): Leaving lock profiling enabled
+12-27 22:30:29.227 D/AndroidRuntime( 3950): Calling main entry com.android.commands.uiautomator.Launcher
+12-27 22:30:30.472 D/AndroidRuntime( 3950): Shutting down VM
+12-27 22:30:31.524 I/Horoz   ( 2611): kuruldu 2026-12-28T04:00:00Z
+12-27 22:30:34.253 I/HandwritingSlicingStrategy( 1330): HandwritingSlicingStrategy.getSlices():103 getSlices(): result {slices=[{handwriting_recognition:pack_mapping_v1_lstm_20231127, m:*:*:*, fg}, {handwriting_recognition:transformer_latin_tflite_20231010_zip, m:*:*:*, fg}, {handwriting_recognition:qrnn_en_us_reco_20231010_fst_20230613_recospec_zip, m:*:*:*, fg}, {handwriting_recognition:transformer_latin_conf_tflite_20231010_zip, m:*:*:*, fg}, {handwriting_recognition:transformer_latin_seg_tflite_20231010_zip, m:*:*:*, fg}, {handwriting_recognition:en_us_20230613_compact_fst_zip, m:*:*:*, fg}, {handwriting_recognition:scribe_latin_20231123_tflite_zip, m:*:*:*, fg}, {handwriting_recognition
+12-27 22:30:34.258 I/SP      ( 1330): Syncing handwriting_recognition (86) with slices: [{pack_mapping_v1_lstm_20231127, m:*:*:*, fg}, {transformer_latin_tflite_20231010_zip, m:*:*:*, fg}, {qrnn_en_us_reco_20231010_fst_20230613_recospec_zip, m:*:*:*, fg}, {transformer_latin_conf_tflite_20231010_zip, m:*:*:*, fg}, {transformer_latin_seg_tflite_20231010_zip, m:*:*:*, fg}, {en_us_20230613_compact_fst_zip, m:*:*:*, fg}, {scribe_latin_20231123_tflite_zip, m:*:*:*, fg}, {scribe_latin_20231123_recospec_zip, m:*:*:*, fg}], metadata: false
+12-27 22:30:34.695 I/SP      ( 1330): Scheduling: download registered, 0 started, 0 paused, 1 scheduled, 2 pending: manifests:emoticon_content_description-2022081613 {W:b:u:l, bg}, handwriting_recognition:transformer_latin_tflite_20231010_zip * {m:b:u:l, fg}
+12-27 22:30:34.798 I/SP      ( 1330): Scheduling: download registered, 0 started, 0 paused, 2 scheduled, 3 pending: manifests:emoticon_content_description-2022081613 {W:b:u:l, bg}, handwriting_recognition:transformer_latin_tflite_20231010_zip * {m:b:u:l, fg}, handwriting_recognition:qrnn_en_us_reco_20231010_fst_20230613_recospec_zip * {m:b:u:l, fg}
+12-27 22:30:34.819 I/SP      ( 1330): Scheduling: download registered, 0 started, 0 paused, 3 scheduled, 4 pending: manifests:emoticon_content_description-2022081613 {W:b:u:l, bg}, handwriting_recognition:transformer_latin_tflite_20231010_zip * {m:b:u:l, fg}, handwriting_recognition:qrnn_en_us_reco_20231010_fst_20230613_recospec_zip * {m:b:u:l, fg}, handwriting_recognition:transformer_latin_conf_tflite_20231010_zip * {m:b:u:l, fg}
+12-27 22:30:34.843 I/SP      ( 1330): Scheduling: download registered, 0 started, 0 paused, 4 scheduled, 5 pending: manifests:emoticon_content_description-2022081613 {W:b:u:l, bg}, handwriting_recognition:transformer_latin_tflite_20231010_zip * {m:b:u:l, fg}, handwriting_recognition:qrnn_en_us_reco_20231010_fst_20230613_recospec_zip * {m:b:u:l, fg}, handwriting_recognition:transformer_latin_conf_tflite_20231010_zip * {m:b:u:l, fg}, handwriting_recognition:transformer_latin_seg_tflite_20231010_zip * {m:b:u:l, fg}
+12-27 22:30:34.908 I/SP      ( 1330): Scheduling: download registered, 0 started, 0 paused, 5 scheduled, 6 pending: manifests:emoticon_content_description-2022081613 {W:b:u:l, bg}, handwriting_recognition:transformer_latin_tflite_20231010_zip * {m:b:u:l, fg}, handwriting_recognition:qrnn_en_us_reco_20231010_fst_20230613_recospec_zip * {m:b:u:l, fg}, handwriting_recognition:transformer_latin_conf_tflite_20231010_zip * {m:b:u:l, fg}, handwriting_recognition:transformer_latin_seg_tflite_20231010_zip * {m:b:u:l, fg}, handwriting_recognition:en_us_20230613_compact_fst_zip * {m:b:u:l, fg}
+12-27 22:30:34.946 I/SP      ( 1330): Scheduling: download registered, 0 started, 0 paused, 6 scheduled, 7 pending: manifests:emoticon_content_description-2022081613 {W:b:u:l, bg}, handwriting_recognition:transformer_latin_tflite_20231010_zip * {m:b:u:l, fg}, handwriting_recognition:qrnn_en_us_reco_20231010_fst_20230613_recospec_zip * {m:b:u:l, fg}, handwriting_recognition:transformer_latin_conf_tflite_20231010_zip * {m:b:u:l, fg}, handwriting_recognition:transformer_latin_seg_tflite_20231010_zip * {m:b:u:l, fg}, handwriting_recognition:en_us_20230613_compact_fst_zip * {m:b:u:l, fg}, handwriting_recognition:scribe_latin_20231123_tflite_zip * {m:b:u:l, fg}
+12-27 22:30:35.027 I/SP      ( 1330): Scheduling: download registered, 0 started, 0 paused, 7 scheduled, 8 pending: manifests:emoticon_content_description-2022081613 {W:b:u:l, bg}, handwriting_recognition:transformer_latin_tflite_20231010_zip * {m:b:u:l, fg}, handwriting_recognition:qrnn_en_us_reco_20231010_fst_20230613_recospec_zip * {m:b:u:l, fg}, handwriting_recognition:transformer_latin_conf_tflite_20231010_zip * {m:b:u:l, fg}, handwriting_recognition:transformer_latin_seg_tflite_20231010_zip * {m:b:u:l, fg}, handwriting_recognition:en_us_20230613_compact_fst_zip * {m:b:u:l, fg}, handwriting_recognition:scribe_latin_20231123_tflite_zip * {m:b:u:l, fg}, handwriting_recognition:scribe_lati
+12-27 22:30:35.073 I/SP      ( 1330): Scheduling: job start ({m:b:u:l, fg}), 7 started, 0 paused, 0 scheduled, 8 pending: manifests:emoticon_content_description-2022081613 {W:b:u:l, bg}, handwriting_recognition:transformer_latin_tflite_20231010_zip @ * {m:b:u:l, fg}, handwriting_recognition:qrnn_en_us_reco_20231010_fst_20230613_recospec_zip @ * {m:b:u:l, fg}, handwriting_recognition:transformer_latin_conf_tflite_20231010_zip @ * {m:b:u:l, fg}, handwriting_recognition:transformer_latin_seg_tflite_20231010_zip @ * {m:b:u:l, fg}, handwriting_recognition:en_us_20230613_compact_fst_zip @ * {m:b:u:l, fg}, handwriting_recognition:scribe_latin_20231123_tflite_zip @ * {m:b:u:l, fg}, handwriting_recog
+12-27 22:30:35.103 I/SP      ( 1330): Requesting download of URL https://dl.google.com/handwriting/models/transformer.latin.tflite.20231010.zip to transformer_latin_tflite_20231010_zip.zip.fetched (constraints: m:b:u:l)
+12-27 22:30:35.104 I/SP      ( 1330): Requesting download of URL https://dl.google.com/handwriting/models/transformer.latin.conf.tflite.20231010.zip to transformer_latin_conf_tflite_20231010_zip.zip.fetched (constraints: m:b:u:l)
+12-27 22:30:35.104 I/SP      ( 1330): Requesting download of URL https://dl.google.com/handwriting/models/transformer.latin.seg.tflite.20231010.zip to transformer_latin_seg_tflite_20231010_zip.zip.fetched (constraints: m:b:u:l)
+12-27 22:30:35.104 I/SP      ( 1330): Requesting download of URL https://dl.google.com/handwriting/models/scribe.latin.20231123.tflite.zip to scribe_latin_20231123_tflite_zip.zip.fetched (constraints: m:b:u:l)
+12-27 22:30:35.200 D/AndroidRuntime( 4126): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-27 22:30:35.208 I/AndroidRuntime( 4126): Using default boot image
+12-27 22:30:35.208 I/AndroidRuntime( 4126): Leaving lock profiling enabled
+12-27 22:30:35.310 D/AndroidRuntime( 4126): Calling main entry com.android.commands.uiautomator.Launcher
+12-27 22:30:36.323 I/SP      ( 1330): Download stopped: handwriting_recognition:transformer_latin_tflite_20231010_zip, succeeded foreground, size: 11108262
+12-27 22:30:36.349 I/SP      ( 1330): Scheduling: download stopped, 0 started, 0 paused, 0 scheduled, 7 pending: manifests:emoticon_content_description-2022081613 {W:b:u:l, bg}, handwriting_recognition:qrnn_en_us_reco_20231010_fst_20230613_recospec_zip @ {m:b:u:l, fg}, handwriting_recognition:transformer_latin_conf_tflite_20231010_zip @ {m:b:u:l, fg}, handwriting_recognition:transformer_latin_seg_tflite_20231010_zip @ {m:b:u:l, fg}, handwriting_recognition:en_us_20230613_compact_fst_zip @ {m:b:u:l, fg}, handwriting_recognition:scribe_latin_20231123_tflite_zip @ {m:b:u:l, fg}, handwriting_recognition:scribe_latin_20231123_recospec_zip @ {m:b:u:l, fg}
+12-27 22:30:36.385 D/AndroidRuntime( 4126): Shutting down VM
+12-27 22:30:36.514 I/SP      ( 1330): Scheduling: download stopped, 0 started, 0 paused, 0 scheduled, 6 pending: manifests:emoticon_content_description-2022081613 {W:b:u:l, bg}, handwriting_recognition:transformer_latin_conf_tflite_20231010_zip @ {m:b:u:l, fg}, handwriting_recognition:transformer_latin_seg_tflite_20231010_zip @ {m:b:u:l, fg}, handwriting_recognition:en_us_20230613_compact_fst_zip @ {m:b:u:l, fg}, handwriting_recognition:scribe_latin_20231123_tflite_zip @ {m:b:u:l, fg}, handwriting_recognition:scribe_latin_20231123_recospec_zip @ {m:b:u:l, fg}
+12-27 22:30:36.538 I/SP      ( 1330): Download stopped: handwriting_recognition:transformer_latin_conf_tflite_20231010_zip, succeeded foreground, size: 866
+12-27 22:30:36.700 I/SP      ( 1330): Scheduling: download stopped, 0 started, 0 paused, 0 scheduled, 5 pending: manifests:emoticon_content_description-2022081613 {W:b:u:l, bg}, handwriting_recognition:transformer_latin_seg_tflite_20231010_zip @ {m:b:u:l, fg}, handwriting_recognition:en_us_20230613_compact_fst_zip @ {m:b:u:l, fg}, handwriting_recognition:scribe_latin_20231123_tflite_zip @ {m:b:u:l, fg}, handwriting_recognition:scribe_latin_20231123_recospec_zip @ {m:b:u:l, fg}
+12-27 22:30:36.745 I/SP      ( 1330): Download stopped: handwriting_recognition:transformer_latin_seg_tflite_20231010_zip, succeeded foreground, size: 402290
+12-27 22:30:36.815 I/SP      ( 1330): Scheduling: download stopped, 0 started, 0 paused, 0 scheduled, 4 pending: manifests:emoticon_content_description-2022081613 {W:b:u:l, bg}, handwriting_recognition:en_us_20230613_compact_fst_zip @ {m:b:u:l, fg}, handwriting_recognition:scribe_latin_20231123_tflite_zip @ {m:b:u:l, fg}, handwriting_recognition:scribe_latin_20231123_recospec_zip @ {m:b:u:l, fg}
+12-27 22:30:37.539 I/SP      ( 1330): Scheduling: download stopped, 0 started, 0 paused, 0 scheduled, 3 pending: manifests:emoticon_content_description-2022081613 {W:b:u:l, bg}, handwriting_recognition:scribe_latin_20231123_tflite_zip @ {m:b:u:l, fg}, handwriting_recognition:scribe_latin_20231123_recospec_zip @ {m:b:u:l, fg}
+12-27 22:30:37.764 I/SP      ( 1330): Download stopped: handwriting_recognition:scribe_latin_20231123_tflite_zip, succeeded foreground, size: 273180
+12-27 22:30:38.000 I/SP      ( 1330): Sync for handwriting_recognition succeeded in 3750 ms: {added: [en_us_20230613_compact_fst_zip, qrnn_en_us_reco_20231010_fst_20230613_recospec_zip, scribe_latin_20231123_recospec_zip, scribe_latin_20231123_tflite_zip, transformer_latin_conf_tflite_20231010_zip, transformer_latin_seg_tflite_20231010_zip, transformer_latin_tflite_20231010_zip], metadata: false
+12-27 22:30:38.022 I/HandwritingOnlineSuperpacks( 1330): HandwritingOnlineSuperpacks$3.onSyncSuccess():252 syncInternal(): complete {old=[pack_mapping_v1_lstm_20231127], new=[en_us_20230613_compact_fst_zip, pack_mapping_v1_lstm_20231127, qrnn_en_us_reco_20231010_fst_20230613_recospec_zip, scribe_latin_20231123_recospec_zip, scribe_latin_20231123_tflite_zip, transformer_latin_conf_tflite_20231010_zip, transformer_latin_seg_tflite_20231010_zip, transformer_latin_tflite_20231010_zip], metadata=false, last batch=true}
+12-27 22:30:38.179 W/SP      ( 1330): File ref is being finalized but wasn't closed, file: transformer_latin_tflite_20231010_zip[3]
+12-27 22:30:38.179 W/SP      ( 1330): File ref is being finalized but wasn't closed, file: scribe_latin_20231123_tflite_zip[3]
+12-27 22:30:38.179 W/SP      ( 1330): File ref is being finalized but wasn't closed, file: transformer_latin_conf_tflite_20231010_zip[3]
+12-27 22:30:38.179 W/SP      ( 1330): File ref is being finalized but wasn't closed, file: transformer_latin_seg_tflite_20231010_zip[3]
+12-27 22:30:38.179 W/SP      ( 1330): File ref is being finalized but wasn't closed, file: transformer_latin_tflite_20231010_zip[3]
+12-27 22:30:38.179 W/SP      ( 1330): File ref is being finalized but wasn't closed, file: scribe_latin_20231123_tflite_zip[3]
+12-27 22:30:38.180 W/SP      ( 1330): File ref is being finalized but wasn't closed, file: transformer_latin_conf_tflite_20231010_zip[3]
+12-27 22:30:38.180 W/SP      ( 1330): File ref is being finalized but wasn't closed, file: transformer_latin_seg_tflite_20231010_zip[3]
+12-27 22:30:38.181 W/SP      ( 1330): File ref is being finalized but wasn't closed, file: scribe_latin_20231123_tflite_zip[3]
+12-27 22:30:38.181 W/SP      ( 1330): File ref is being finalized but wasn't closed, file: transformer_latin_conf_tflite_20231010_zip[3]
+12-27 22:30:38.181 W/SP      ( 1330): File ref is being finalized but wasn't closed, file: transformer_latin_seg_tflite_20231010_zip[3]
+12-27 22:30:38.181 W/SP      ( 1330): File ref is being finalized but wasn't closed, file: transformer_latin_tflite_20231010_zip[3]
+12-27 22:30:39.820 I/Horoz   ( 4184): olay android.intent.action.LOCKED_BOOT_COMPLETED
+12-27 22:30:39.831 I/Horoz   ( 4184): kuruldu 2026-12-28T04:00:00Z
+12-27 22:30:39.836 I/Horoz   ( 4184): olay android.intent.action.BOOT_COMPLETED
+12-27 22:30:39.838 I/Horoz   ( 4184): kuruldu 2026-12-28T04:00:00Z
+12-27 22:30:40.116 I/Horoz   ( 4184): kuruldu 2026-12-28T04:00:00Z
+12-27 22:30:46.155 I/ModuleSetMgr( 1353): Download of container feature tflite_dynamite is disabled.
+12-27 22:30:46.155 I/ModuleSetMgr( 1353): Download of container feature tflite_delegate_edgetpu is disabled.
+12-27 22:30:46.155 I/ModuleSetMgr( 1353): Download of container feature tflite_delegate_test is disabled.
+12-27 22:30:46.155 I/ModuleSetMgr( 1353): Download of container feature tflite_gpu_dynamite is disabled.
+12-27 22:30:46.528 I/ChimeraConfigurator( 1353): Detected pending changes for urgent request: []. Pending module sets: container:2423359190800+mlkit.barcode.ui+vision.barcode,maps_core:2643207015100800+maps_core,tflite_dynamite:2640104055100800+tflite_dynamite
+12-27 22:30:46.657 I/ChimeraConfigurator( 1353): Starting update, reason: 4 urgentFeatures: tflite_dynamite:-1
+12-27 22:30:46.664 I/ChimeraConfigurator( 1353): Detected pending changes for urgent request: [tflite_dynamite]. Pending module sets: container:2423359190800,tflite_dynamite:2640104055100800+tflite_dynamite
+12-27 22:30:46.669 I/GmsDebugLogger( 1353): [83] 1 [tflite_dynamite]
+12-27 22:30:46.705 I/ChimeraConfigurator( 1353): Detected pending changes for urgent request: [mlkit.barcode.ui]. Pending module sets: container:2423359190800+mlkit.barcode.ui+vision.barcode,tflite_dynamite:2640104055100800+tflite_dynamite
+12-27 22:30:46.725 I/ChimeraConfigurator( 1353): Starting update, reason: 4 urgentFeatures: tflite_dynamite:-1
+12-27 22:30:46.736 I/ChimeraConfigurator( 1353): Detected pending changes for urgent request: [tflite_dynamite]. Pending module sets: container:2423359190800,tflite_dynamite:2640104055100800+tflite_dynamite
+12-27 22:30:46.743 I/GmsDebugLogger( 1353): [83] 1 [tflite_dynamite]
+12-27 22:30:47.649 D/AndroidRuntime( 4334): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-27 22:30:47.651 I/AndroidRuntime( 4334): Using default boot image
+12-27 22:30:47.652 I/AndroidRuntime( 4334): Leaving lock profiling enabled
+12-27 22:30:47.723 D/AndroidRuntime( 4334): Calling main entry com.android.commands.uiautomator.Launcher
+12-27 22:30:48.857 D/AndroidRuntime( 4334): Shutting down VM
+12-27 22:30:49.214 E/tflite  ( 2155): third_party/tensorflow/lite/core/subgraph.cc:1059 tensor.data.raw != nullptr was not true.
+12-27 22:30:49.421 I/tflite  (  911): Initialized TensorFlow Lite runtime.
+12-27 22:30:50.975 D/dasx    ( 3451): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_emotive_models/emotion_reply_model_replicate_extended.tflite
+12-27 22:30:50.975 V/dasx    ( 3451): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_emotive_models/emotion_reply_model_replicate_extended.tflite)
+12-27 22:30:51.578 D/dasx    ( 3451): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_emotive_models/emotion_complete_model_replicate.tflite_1589263783992
+12-27 22:30:51.578 V/dasx    ( 3451): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_emotive_models/emotion_complete_model_replicate.tflite_1589263783992)
+12-27 22:30:51.683 D/dasx    ( 3451): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_emotive_models/emotion_complete_model_replicate_extended.tflite
+12-27 22:30:51.685 V/dasx    ( 3451): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_emotive_models/emotion_complete_model_replicate_extended.tflite)
+12-27 22:30:51.731 D/dasx    ( 3451): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_emotive_models/emotion_complete_model_replicate_winter.tflite
+12-27 22:30:51.732 V/dasx    ( 3451): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_emotive_models/emotion_complete_model_replicate_winter.tflite)
+12-27 22:30:51.861 D/dasx    ( 3451): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_ml_models//emotions_tflite_model_1579310142.tflite
+12-27 22:30:51.861 V/dasx    ( 3451): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_ml_models//emotions_tflite_model_1579310142.tflite)
+12-27 22:30:55.306 D/AndroidRuntime( 4456): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-27 22:30:55.317 I/AndroidRuntime( 4456): Using default boot image
+12-27 22:30:55.318 I/AndroidRuntime( 4456): Leaving lock profiling enabled
+12-27 22:30:55.487 D/AndroidRuntime( 4456): Calling main entry com.android.commands.uiautomator.Launcher
+12-27 22:30:56.584 D/AndroidRuntime( 4456): Shutting down VM
+12-27 22:30:59.049 D/AndroidRuntime( 4495): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-27 22:30:59.052 I/AndroidRuntime( 4495): Using default boot image
+12-27 22:30:59.052 I/AndroidRuntime( 4495): Leaving lock profiling enabled
+12-27 22:30:59.130 D/AndroidRuntime( 4495): Calling main entry com.android.commands.uiautomator.Launcher
+12-27 22:31:00.160 D/AndroidRuntime( 4495): Shutting down VM
+12-27 22:31:05.429 D/dasx    ( 3451): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/multi_lite_9head_20200301_model.tflite_1584573658696
+12-27 22:31:05.429 V/dasx    ( 3451): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/multi_lite_9head_20200301_model.tflite_1584573658696)
+12-27 22:31:05.875 D/dasx    ( 3451): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/multi_lite_9heads_plus_photo_suggest_20201118.tflite_1605907326457
+12-27 22:31:05.875 V/dasx    ( 3451): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/multi_lite_9heads_plus_photo_suggest_20201118.tflite_1605907326457)
+12-27 22:31:10.914 D/dasx    ( 3451): Starting download: https://www.gstatic.com/messages/smarts/nudge/nudge_question_classifier_v2.tflite_1639164115205
+12-27 22:31:10.914 V/dasx    ( 3451): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/nudge/nudge_question_classifier_v2.tflite_1639164115205)
+12-27 22:31:14.058 D/dasx    ( 3451): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_sensitive_classifier_models/en_sensitive_model_pqrnn_hobbes.tflite_1702409662028
+12-27 22:31:14.058 V/dasx    ( 3451): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_sensitive_classifier_models/en_sensitive_model_pqrnn_hobbes.tflite_1702409662028)
+12-27 22:31:14.073 D/dasx    ( 3451): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_sensitive_classifier_models/sgnn.w31c31.tflite_20211012
+12-27 22:31:14.073 V/dasx    ( 3451): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_sensitive_classifier_models/sgnn.w31c31.tflite_20211012)
+12-27 22:31:23.983 D/dasx    ( 3451): Starting download: https://www.gstatic.com/messages/smarts/smart_suggestion_reranker_models/smart_suggestion_reranker_models/tff_suggestion_triggering_2022_03_30d_train_s1.0c1.0.10_examples_optimized_checkpoint_03570.tflite_1651164981810
+12-27 22:31:23.983 V/dasx    ( 3451): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_suggestion_reranker_models/smart_suggestion_reranker_models/tff_suggestion_triggering_2022_03_30d_train_s1.0c1.0.10_examples_optimized_checkpoint_03570.tflite_1651164981810)
+12-27 22:32:12.841 I/ChimeraConfigurator( 1353): Detected pending changes for urgent request: [mlkit.barcode.ui]. Pending module sets: container:2423359190800+mlkit.barcode.ui+vision.barcode,tflite_dynamite:2640104055100800+tflite_dynamite
+12-27 22:32:13.035 I/ChimeraConfigurator( 1353): Starting update, reason: 4 urgentFeatures: tflite_dynamite:-1
+12-27 22:32:13.106 I/ChimeraConfigurator( 1353): Detected pending changes for urgent request: [tflite_dynamite]. Pending module sets: container:2423359190800,tflite_dynamite:2640104055100800+tflite_dynamite
+12-27 22:32:13.143 I/GmsDebugLogger( 1353): [83] 1 [tflite_dynamite]
+12-27 22:32:42.839 D/AndroidRuntime( 5767): >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-27 22:32:42.842 I/AndroidRuntime( 5767): Using default boot image
+12-27 22:32:42.842 I/AndroidRuntime( 5767): Leaving lock profiling enabled
+12-27 22:32:42.914 D/AndroidRuntime( 5767): Calling main entry com.android.commands.uiautomator.Launcher
+12-27 22:32:43.935 D/AndroidRuntime( 5767): Shutting down VM

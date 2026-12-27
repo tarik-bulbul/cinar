@@ -1,0 +1,135 @@
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::loadLibrary has been called by org.conscrypt.NativeLibraryUtil in an unnamed module (file:/usr/local/lib/android/sdk/build-tools/37.0.0/lib/apksigner.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v3.2 scheme (APK Signature Scheme v3.2): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+V2 Signer: certificate DN: CN=Horoz, C=TR
+V2 Signer: certificate SHA-256 digest: b769ea4fbe72843a2741d9e1ed65e3bfe78e2bcf7b9ecc517d7d0fa6a0a2dd36
+V2 Signer: certificate SHA-1 digest: b55cc86e9d59d475da5a1458dc5870bc00f9f348
+V2 Signer: certificate MD5 digest: a344477ad26cf0f8abe6d0d86cac9e67
+V2 Signer: key algorithm: RSA
+V2 Signer: key size (bits): 2048
+V2 Signer: public key SHA-256 digest: bba460e8ce75c78dc0d56a05990b26c19f69be7146394ced6fde21f14a6e9058
+V2 Signer: public key SHA-1 digest: 91e8a056730c39b68cb0bfd84a0ddb5e4d2f36e3
+V2 Signer: public key MD5 digest: ceb1d3289af65aa17daecc7f4ab79582
+Verification successful
+package: name='com.tarikbulbul.horoz' versionCode='1' versionName='1.0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+uses-permission: name='android.permission.USE_EXACT_ALARM'
+uses-permission: name='android.permission.SCHEDULE_EXACT_ALARM' maxSdkVersion='32'
+uses-permission: name='android.permission.POST_NOTIFICATIONS'
+uses-permission: name='android.permission.USE_FULL_SCREEN_INTENT'
+uses-permission: name='android.permission.FOREGROUND_SERVICE'
+uses-permission: name='android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK'
+uses-permission: name='android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED'
+uses-permission: name='android.permission.RECEIVE_BOOT_COMPLETED'
+uses-permission: name='android.permission.WAKE_LOCK'
+uses-permission: name='android.permission.VIBRATE'
+uses-permission: name='android.permission.CAMERA'
+uses-permission: name='android.permission.ACTIVITY_RECOGNITION'
+uses-permission: name='android.permission.SYSTEM_ALERT_WINDOW'
+uses-permission: name='android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS'
+uses-permission: name='android.permission.FOREGROUND_SERVICE_DATA_SYNC'
+uses-permission: name='com.tarikbulbul.horoz.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+uses-native-library-not-required:'libOpenCL.so'
+uses-native-library-not-required:'libOpenCL-car.so'
+uses-native-library-not-required:'libOpenCL-pixel.so'
+uses-native-library-not-required:'libvndksupport.so'
+uses-native-library-not-required:'libcdsprpc.so'
+uses-native-library-not-required:'libedgetpu_util.so'
+uses-native-library-not-required:'libedgetpu_litert.so'
+uses-native-library-not-required:'libneuron_sys_util.mtk.so'
+uses-native-library-not-required:'libneuronusdk_adapter.mtk.so'
+uses-native-library-not-required:'libneuronusdk_adapter.9.mtk.so'
+uses-native-library-not-required:'libneuron_adapter_mgvi.so'
+uses-native-library-not-required:'libapuwareutils_v2.mtk.so'
+uses-native-library-not-required:'libapuwareutils.mtk.so'
+uses-native-library-not-required:'libapuwareapusys_v2.mtk.so'
+uses-native-library-not-required:'libmvpuop_mtk_nn.mtk.so'
+uses-native-library-not-required:'libmvpuop_mtk_cv.mtk.so'
+uses-native-library-not-required:'libmvpu_runtime_pub.mtk.so'
+uses-native-library-not-required:'libmvpu_engine_pub.mtk.so'
+uses-native-library-not-required:'libmvpu_pattern_pub.mtk.so'
+uses-native-library-not-required:'libmvpuop25_mtk_nn.mtk.so'
+uses-native-library-not-required:'libmvpuop25_mtk_cv.mtk.so'
+uses-native-library-not-required:'libmvpu_runtime_25_pub.mtk.so'
+uses-native-library-not-required:'libmvpu_engine_25_pub.mtk.so'
+uses-native-library-not-required:'libmvpu_pattern_25_pub.mtk.so'
+uses-native-library-not-required:'libmvpu_config.mtk.so'
+uses-native-library-not-required:'libmvpup30_mtk_nn.mtk.so'
+uses-native-library-not-required:'libmvpup30_mtk_cv.mtk.so'
+uses-native-library-not-required:'libmvpu_runtime_30.mtk.so'
+uses-native-library-not-required:'libmvpu_engine_30.mtk.so'
+uses-native-library-not-required:'libmvpu_pattern_30.mtk.so'
+uses-native-library-not-required:'libmvpuop30_mtk_nn.mtk.so'
+native-code: 'arm64-v8a' 'x86_64'
+-rw-r--r-- 1 runner runner 37508575 Dec 27 04:00 horoz-telefon.apk
+-rw-r--r-- 1 runner runner 62183355 Dec 27 04:00 horoz.apk
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::loadLibrary has been called by org.conscrypt.NativeLibraryUtil in an unnamed module (file:/usr/local/lib/android/sdk/build-tools/37.0.0/lib/apksigner.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v3.2 scheme (APK Signature Scheme v3.2): false
+Verification successful
+uses-permission: name='android.permission.USE_EXACT_ALARM'
+uses-permission: name='android.permission.SCHEDULE_EXACT_ALARM' maxSdkVersion='32'
+uses-permission: name='android.permission.POST_NOTIFICATIONS'
+uses-permission: name='android.permission.USE_FULL_SCREEN_INTENT'
+uses-permission: name='android.permission.FOREGROUND_SERVICE'
+uses-permission: name='android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK'
+uses-permission: name='android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED'
+uses-permission: name='android.permission.RECEIVE_BOOT_COMPLETED'
+uses-permission: name='android.permission.WAKE_LOCK'
+uses-permission: name='android.permission.VIBRATE'
+uses-permission: name='android.permission.CAMERA'
+uses-permission: name='android.permission.ACTIVITY_RECOGNITION'
+uses-permission: name='android.permission.SYSTEM_ALERT_WINDOW'
+uses-permission: name='android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS'
+uses-permission: name='android.permission.FOREGROUND_SERVICE_DATA_SYNC'
+uses-permission: name='com.tarikbulbul.horoz.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+uses-native-library-not-required:'libOpenCL.so'
+uses-native-library-not-required:'libOpenCL-car.so'
+uses-native-library-not-required:'libOpenCL-pixel.so'
+uses-native-library-not-required:'libvndksupport.so'
+uses-native-library-not-required:'libcdsprpc.so'
+uses-native-library-not-required:'libedgetpu_util.so'
+uses-native-library-not-required:'libedgetpu_litert.so'
+uses-native-library-not-required:'libneuron_sys_util.mtk.so'
+uses-native-library-not-required:'libneuronusdk_adapter.mtk.so'
+uses-native-library-not-required:'libneuronusdk_adapter.9.mtk.so'
+uses-native-library-not-required:'libneuron_adapter_mgvi.so'
+uses-native-library-not-required:'libapuwareutils_v2.mtk.so'
+uses-native-library-not-required:'libapuwareutils.mtk.so'
+uses-native-library-not-required:'libapuwareapusys_v2.mtk.so'
+uses-native-library-not-required:'libmvpuop_mtk_nn.mtk.so'
+uses-native-library-not-required:'libmvpuop_mtk_cv.mtk.so'
+uses-native-library-not-required:'libmvpu_runtime_pub.mtk.so'
+uses-native-library-not-required:'libmvpu_engine_pub.mtk.so'
+uses-native-library-not-required:'libmvpu_pattern_pub.mtk.so'
+uses-native-library-not-required:'libmvpuop25_mtk_nn.mtk.so'
+uses-native-library-not-required:'libmvpuop25_mtk_cv.mtk.so'
+uses-native-library-not-required:'libmvpu_runtime_25_pub.mtk.so'
+uses-native-library-not-required:'libmvpu_engine_25_pub.mtk.so'
+uses-native-library-not-required:'libmvpu_pattern_25_pub.mtk.so'
+uses-native-library-not-required:'libmvpu_config.mtk.so'
+uses-native-library-not-required:'libmvpup30_mtk_nn.mtk.so'
+uses-native-library-not-required:'libmvpup30_mtk_cv.mtk.so'
+uses-native-library-not-required:'libmvpu_runtime_30.mtk.so'
+uses-native-library-not-required:'libmvpu_engine_30.mtk.so'
+uses-native-library-not-required:'libmvpu_pattern_30.mtk.so'
+uses-native-library-not-required:'libmvpuop30_mtk_nn.mtk.so'
+native-code: 'arm64-v8a'
