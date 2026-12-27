@@ -46,7 +46,7 @@ object Merkez {
     lateinit var isler: Isler
         private set
     private var hazir = false
-    var dinleyici: Dinleyici? = null
+    @Volatile var dinleyici: Dinleyici? = null
 
     private val model = OdakModeli()
     private lateinit var takip: Takip
@@ -193,10 +193,11 @@ object Merkez {
     // ---- Derin çalışma ----
 
     val derinde: Boolean @Synchronized get() = derin.surer
-    val derinSure: Long @Synchronized get() = derin.sure(simdi())
-    val derinBasi: Long @Synchronized get() = derin.basi
+    /** Derin çalışma başladığından beri masada geçen süre. */
+    val derinSure: Long @Synchronized get() = derinSuresi(simdi())
+    private fun derinSuresi(t: Long) = if (derin.surer) takip.masada(derin.basi, t) else 0L
     /** Hedefin dolan payı. Hedef yoksa her saat bir tur. */
-    val derinOran: Float @Synchronized get() = derin.sure(simdi()).let { if (derin.hedef > 0) it / (derin.hedef * 60_000f) else it % 3_600_000 / 3_600_000f }
+    val derinOran: Float @Synchronized get() = derinSure.let { if (derin.hedef > 0) it / (derin.hedef * 60_000f) else it % 3_600_000 / 3_600_000f }
     val derinBekleme: Int @Synchronized get() = derin.bekleme
 
     @Synchronized
@@ -215,20 +216,24 @@ object Merkez {
         if (!derin.surer) return
         odaklariYaz()
         val b = derin.basi
-        val m = Derin.icindeki(takip.hepsi(son).filter { it.t == 'm' }, b, son)
+        val m = takip.masada(b, son)
         val o = Derin.icindeki(depo.odaklar(b) + (if (motor.odakBasi in 0 until son) listOf(Dilim('o', motor.odakBasi, son)) else emptyList()), b, son)
         val durmali = !derin.olcumVardi
         val k = derin.bitir(son, isler.secili.id, m, o)
-        if (k.sure >= Derin.EN_KISA) { depo.derinYaz(k); derinOzet = k }
+        if (k.masada >= Derin.EN_KISA) { depo.derinYaz(k); derinOzet = k }
         ayar.sakla(DERIN_ACIK, null)
-        if (durmali) durdur()
+        if (durmali) {
+            // Modeller yüklenirken vazgeçildiyse ölçüm daha başlamamıştır, servis yine de kapanır.
+            if (takip.durum == Durum.BOSTA) dinleyici?.durduruldu() else durdur()
+        }
         dinleyici?.degisti()
     }
 
     @Synchronized fun derinOzetKapat() { derinOzet = null }
 
-    /** Açık uygulamalardan kapalı olan ilki. */
-    @Synchronized fun derinEngel(acik: Collection<String>, izinli: (String) -> Boolean): String? = derin.engellenecek(acik, simdi(), izinli)
+    /** Ekrandaki izinsiz uygulamalardan engellenecek ilki. */
+    @Synchronized fun derinEngel(izinsiz: List<String>): String? = derin.engellenecek(izinsiz, simdi()) { false }
+    @Synchronized fun derinArala(paket: String) { derin.arala(paket, simdi()) }
     @Synchronized fun derinYineAc(paket: String) { derin.yineAc(paket, simdi()) }
 
     @Synchronized
@@ -514,7 +519,7 @@ object Merkez {
             ayar.sakla(ACIK_ODAK, if (motor.odakBasi in 0 until t - 30_000) "${motor.odakBasi} $t" else null)
             if (derin.surer) ayar.sakla(DERIN_ACIK, derin.yaz(t))
         }
-        if (derin.hedefDoldu(t)) dinleyici?.derinHedef()
+        if (derin.hedefDoldu(derinSuresi(t))) dinleyici?.derinHedef()
     }
 
     /** Arada bir sorulan kısa soru. Model kararsızsa erken, değilse süre dolunca sorar. */
@@ -702,8 +707,8 @@ object Merkez {
             .put("kip", motor.kip).put("uyum", motor.uyumda).put("tur", motor.tur.name.lowercase()).put("hedef", motor.hedef.ad)
             .put("bitebilir", motor.bitebilir).put("yer", isler.yerAdi(motor.yer)).put("egitim", motor.egitim?.name ?: JSONObject.NULL).put("egitimOran", motor.egitimOrani.toDouble()).put("puanlar", JSONArray(puanlar.toList())))
         uyari?.let { j.put("uyari", JSONObject().put("z", it.z).put("baslik", it.baslik).put("metin", it.metin).put("oneri", it.oneri).put("tur", it.tur.name.lowercase())) }
-        if (derin.surer) j.put("derin", JSONObject().put("sure", derin.sure(t)).put("hedef", derin.hedef).put("basi", derin.basi).put("basis", derin.bitirmeBasisi(t)).put("engel", derin.engel))
-        derinOzet?.let { j.put("derinBitti", JSONObject().put("b", it.b).put("sure", it.sure).put("hedef", it.hedef).put("masada", it.masada).put("odak", it.odak).put("engel", it.engel).put("acilan", it.acilan)) }
+        if (derin.surer) j.put("derin", JSONObject().put("sure", derinSuresi(t)).put("hedef", derin.hedef).put("basi", derin.basi).put("basis", derin.bitirmeBasisi(derinSuresi(t))).put("engel", derin.engel))
+        derinOzet?.let { j.put("derinBitti", JSONObject().put("b", it.b).put("sure", it.masada).put("hedef", it.hedef).put("ara", it.ara).put("odak", it.odak).put("engel", it.engel).put("acilan", it.acilan)) }
         degerlendirme?.let { j.put("degerlendirme", JSONObject().put("sure", it.s - it.b).put("puan", it.puan)) }
         kutu?.let { j.put("kutu", JSONArray(listOf(it.x.toDouble(), it.y.toDouble(), it.en.toDouble(), it.boy.toDouble()))).put("kisiPuan", it.puan.toDouble()) }
         return j.put("goruldu", goruldu).put("isik", isik.toDouble()).put("hiz", hiz.toDouble()).toString()
@@ -725,7 +730,7 @@ object Merkez {
         return JSONObject()
             .put("gunler", JSONArray().also { a -> for (i in 0 until gunSayisi) a.put(gunJson(Analiz.gun(d, o, Analiz.gunEkle(ilk, i)))) })
             .put("saatler", JSONArray(Analiz.saatler(dk).toList())).put("egri", JSONArray(egri.toList())).put("omur", Analiz.odakOmru(egri))
-            .put("derin", JSONArray().also { a -> depo.derinler(t - 60 * GUN).takeLast(10).reversed().forEach { a.put(JSONArray(listOf(it.b, it.sure, it.masada, it.odak, isler.ad(it.isi)))) } })
+            .put("derin", JSONArray().also { a -> depo.derinler(t - 60 * GUN).takeLast(10).reversed().forEach { a.put(JSONArray(listOf(it.b, it.masada, it.odak, it.ara, isler.ad(it.isi)))) } })
             .put("uyari", JSONArray(u.toList())).put("yanit", model.yanitSayisi).put("toplam", tum)
             .put("nedenler", JSONObject().also { n -> depo.nedenler(t - 30 * GUN).forEach { (k, v) -> n.put(Metin.neden(Neden.entries[k]), v) } })
             .toString()
@@ -746,7 +751,7 @@ object Merkez {
         val t = simdi()
         fun j(h: com.tarikbulbul.cinar.cekirdek.HaftaOzeti) = JSONObject().put("bas", h.bas).put("masada", h.masada).put("odak", h.odak).put("disarida", h.disarida)
             .put("enUzunOdak", h.enUzunOdak).put("puan", h.puan).put("saat", h.enIyiSaat).put("gun", h.gunSayisi)
-            .put("derin", depo.derinler(h.bas).filter { it.b < Analiz.gunEkle(h.bas, 7) }.sumOf { it.sure } + if (derin.surer && derin.basi in h.bas until Analiz.gunEkle(h.bas, 7)) derin.sure(t) else 0L)
+            .put("derin", depo.derinler(h.bas).filter { it.b < Analiz.gunEkle(h.bas, 7) }.sumOf { it.masada } + if (derin.surer && derin.basi in h.bas until Analiz.gunEkle(h.bas, 7)) derinSuresi(t) else 0L)
             .put("isler", JSONArray().also { a -> h.isler.entries.sortedByDescending { it.value[0] }.forEach { a.put(JSONArray().put(isler.ad(it.key)).put(it.value[0]).put(it.value[1])) } })
         return JSONObject().put("bu", j(hafta(t, 0))).put("gecen", j(hafta(t, 1))).toString()
     }

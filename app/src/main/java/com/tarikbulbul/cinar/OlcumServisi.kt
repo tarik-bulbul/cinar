@@ -1,10 +1,13 @@
 package com.tarikbulbul.cinar
 
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
+import android.media.AudioManager
 import android.media.Image
 import android.os.Handler
 import android.os.HandlerThread
@@ -44,7 +47,9 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     private lateinit var derinUyg: DerinUygulamalar
     private lateinit var derinPencere: DerinPencere
     private lateinit var ortam: OrtamSesi
-    private var derinSayac = 0
+    @Volatile private var derinSayac = 0
+    @Volatile private var kulaklikCikti = 0L         // 0: çıkmadı
+    private var sonNo = 0
     private var kilit: PowerManager.WakeLock? = null
 
     private val kesici = KareKesici()
@@ -69,7 +74,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     private var yuzArasi = 125L; private var ortalamaMs = 40f
     private var hata = 0; private var kimseYok = 0
     private var bolge: FloatArray? = null            // yüz kesiti: merkez x, merkez y, kenar (piksel)
-    private var basladi = false
+    @Volatile private var basladi = false
     private var sayac = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -89,10 +94,18 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         derinUyg = DerinUygulamalar(this)
         derinPencere = DerinPencere(this, derinUyg)
         ortam = OrtamSesi(this)
+        registerReceiver(kulaklikAlici, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
         kamera = Kamera(this, isci, ::kareGeldi) { Merkez.sorun = it }
     }
 
+    /** Kulaklık çıkınca ortam sesi hoparlörden sürmez. Kulaklık dönünce ya da ses yeniden seçilince açılır. */
+    private val kulaklikAlici = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) { kulaklikCikti = SystemClock.elapsedRealtime(); susturulan = Merkez.ayar.ortam to Merkez.ayar.ortamDuzeyi }
+    }
+    @Volatile private var susturulan: Pair<String, Float>? = null
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        sonNo = startId
         when (intent?.action) {
             BASLAT, BASLAT_SON -> baslat(intent.action == BASLAT_SON)
             DURAKLAT -> { Merkez.duraklat(); isci.post { kamera.kapat() }; birakKilit() }
@@ -135,6 +148,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
                 return@post
             }
             Merkez.hazirlik = false
+            if (!basladi) return@post                 // modeller yüklenirken vazgeçildi
             secici.sifirla(); sonInsan = SystemClock.uptimeMillis(); kimseYok = 0; bolge = null; bas = null; oyalayan = false
             Merkez.basla(sonOgrenilen)
             kamerayiAc()
@@ -170,11 +184,16 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             if (!basladi || !Merkez.derinde) { ana.post { derinPencere.kaldir() }; ortam.kapat(); return }
             try {
                 if (derinSayac++ % 150 == 0) derinUyg.yenile()
-                // Çınar tek başına ekrandaysa ya da ekran kapalıysa engellenecek bir şey yoktur.
-                val bak = guc.isInteractive && !(AnaEkran.gorunur && !AnaEkran.bolunmus)
-                val engel = Merkez.derinEngel(if (bak) uygulamalar.acikPaketler() else emptyList(), derinUyg::izinli)
+                var acik = if (guc.isInteractive) uygulamalar.acikPaketler() else emptyList()
+                // Çınar tam ekrandayken yalnızca onun üstünde sonradan açılan pencereler sayılır.
+                if (AnaEkran.gorunur && !AnaEkran.bolunmus) acik = acik.subList(acik.lastIndexOf(packageName).let { if (it < 0) acik.size else it }, acik.size)
+                val engel = Merkez.derinEngel(acik.filterNot(derinUyg::izinli))
                 ana.post { derinPencere.yenile(engel) }
-                ortam.ayarla(Merkez.ayar.ortam, if (Merkez.durum == Durum.DISARIDA) 0f else Merkez.ayar.ortamDuzeyi)
+                if (kulaklikCikti > 0) {
+                    val dondu = SystemClock.elapsedRealtime() - kulaklikCikti > 4_000 && derinSayac % 5 == 0 && ses.kulaklik() != null
+                    if (dondu || susturulan != Merkez.ayar.ortam to Merkez.ayar.ortamDuzeyi) kulaklikCikti = 0
+                }
+                ortam.ayarla(Merkez.ayar.ortam, if (Merkez.durum == Durum.DISARIDA || kulaklikCikti > 0) 0f else Merkez.ayar.ortamDuzeyi)
             } catch (e: Exception) {
                 Log.e(ETIKET, "derin", e)
             }
@@ -360,8 +379,10 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
 
     private fun bildirimYenile() {
         if (!basladi) return
-        val d = Merkez.durum
-        sessizlik.ayarla(Merkez.derinde || Merkez.ayar.rahatsiz && (d == Durum.MASADA || d == Durum.ARANIYOR) && Merkez.mola == 0L)
+        sessizlik.ayarla {
+            val d = Merkez.durum
+            basladi && (Merkez.derinde || Merkez.ayar.rahatsiz && (d == Durum.MASADA || d == Durum.ARANIYOR) && Merkez.mola == 0L)
+        }
         bildirim.olcumYenile()
         ana.post { yuzen.yenile() }
     }
@@ -378,7 +399,8 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         bildirim.uyariyiKapat()
         sessizlik.ayarla(false)
         stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        // Bu arada yeni bir başlatma geldiyse servis kapanmaz.
+        stopSelf(sonNo)
     }
 
     private fun kilitle() {
@@ -393,6 +415,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
 
     override fun onDestroy() {
         basladi = false
+        unregisterReceiver(kulaklikAlici)
         if (Merkez.dinleyici === this) Merkez.dinleyici = null
         if (Merkez.calisiyor) Merkez.durdur() else Merkez.derinBitir()
         isci.post { kamera.kapat(); algi.kapat() }
@@ -400,7 +423,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         birakKilit()
         yuzen.kaldir()
         derinPencere.kaldir()
-        ortam.kapat()
+        ortam.son()
         sessizlik.ayarla(false)
         super.onDestroy()
     }

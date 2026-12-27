@@ -118,7 +118,7 @@ function kartCiz() {
     const kapat = () => komut('derinOzetKapat');
     k = {
       anahtar: `b${b.b}`, baslik: `Derin çalışma: ${sureYaz(b.sure)}`, kapat,
-      metin: `Masada ${sureYaz(b.masada)}, odak ${sureYaz(b.odak)}.${b.engel ? ` Kapalı uygulama denemesi ${b.engel}.` : ''}`,
+      metin: `Odak ${sureYaz(b.odak)}${b.ara >= DK ? `, masadan uzakta ${sureYaz(b.ara)}` : ''}.${b.engel ? ` Kapalı uygulama denemesi ${b.engel}.` : ''}`,
       dugmeler: [['Tamam', kapat]],
     };
   } else if (d.degerlendirme && d.durum !== 'masada' && !d.derin) {
@@ -327,10 +327,12 @@ function derinGec(acik) {
 function derinCiz() {
   const v = d.derin;
   if (!v) return;
-  const yer = durumYazisi();
+  const yer = d.durum === 'bosta' && !d.sorun ? 'Hazırlanıyor' : durumYazisi();
   yaz('v-durum', d.is === 'Genel' ? yer : `${d.is}, ${yer.toLocaleLowerCase('tr')}`);
   const dk = Math.floor(v.sure / DK);
   const html = (dk >= 60 ? birim(Math.floor(dk / 60), 'sa') : '') + birim(dk % 60, 'dk');
+  // Masadan kalkınca süre duraklar.
+  $('v-sure').classList.toggle('duruyor', d.durum !== 'masada');
   if (html !== sonDerinSure) { $('v-sure').innerHTML = html; sonDerinSure = html; }
   const kalan = v.hedef * DK - v.sure;
   yaz('v-hedef', !v.hedef ? '' : kalan > 0 ? `Hedef ${sureYaz(v.hedef * DK)}, kalan ${sureYaz(Math.ceil(kalan / DK) * DK)}` : `${sureYaz(v.hedef * DK)} hedef doldu`);
@@ -673,7 +675,7 @@ function gecmisCiz() {
   haftaCiz($('g-hafta'), $('g-ipucu'), g.gunler);
   $('g-satirlar').replaceChildren(...[...g.gunler].reverse().map((x) => satir([gunAdi(x.gun, bugun, true), sureYaz(x.masada), sureYaz(x.odak), sureYaz(x.disarida), sureYaz(x.enUzunOdak)])));
   $('g-derin-bolum').hidden = !g.derin.length;
-  $('g-derin').replaceChildren(...g.derin.map(([b, sure, masada, odak]) => satir([`${gunAdi(new Date(b).setHours(0, 0, 0, 0), bugun, true)} ${saatYaz(b)}`, sureYaz(sure), sureYaz(masada), sureYaz(odak)])));
+  $('g-derin').replaceChildren(...g.derin.map(([b, sure, odak, ara]) => satir([`${gunAdi(new Date(b).setHours(0, 0, 0, 0), bugun, true)} ${saatYaz(b)}`, sureYaz(sure), sureYaz(odak), sureYaz(ara)])));
   haftayiCiz();
   $('g-saat-bolum').hidden = !saatCiz($('g-saat'), g.saatler);
   // Eğri 5 dakikalık dilimlerdir.

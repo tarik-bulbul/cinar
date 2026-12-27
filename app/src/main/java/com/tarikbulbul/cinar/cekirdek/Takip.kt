@@ -132,6 +132,17 @@ class Takip(var tolerans: Long = 60_000L, private val bildir: (Olay, Long) -> Un
         return Dilim(a.t, a.b, maxOf(s, a.b))
     }
 
+    /** b anından bu yana masada geçen toplam süre. */
+    fun masada(b: Long, simdi: Long): Long {
+        var top = suren(simdi)?.takeIf { it.t == 'm' }?.let { minOf(it.s, simdi) - maxOf(it.b, b) }?.coerceAtLeast(0) ?: 0
+        for (i in kapanan.indices.reversed()) {
+            val k = kapanan[i]
+            if (k.s <= b) break
+            if (k.t == 'm') top += (minOf(k.s, simdi) - maxOf(k.b, b)).coerceAtLeast(0)
+        }
+        return top
+    }
+
     fun hepsi(simdi: Long): List<Dilim> = suren(simdi)?.let { kapanan + it } ?: kapanan.toList()
 
     private fun aramayaBasla(simdi: Long) {

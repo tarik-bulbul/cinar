@@ -7,7 +7,8 @@ import org.json.JSONObject
 /** Ayarlar tek bir JSON olarak saklanır. Arayüz aynı adları kullanır. */
 class Ayarlar(context: Context) {
     private val kutu = context.getSharedPreferences("cinar", Context.MODE_PRIVATE)
-    private var j = tamamla(runCatching { JSONObject(kutu.getString(AD, null) ?: "{}") }.getOrDefault(JSONObject()))
+    // Birden çok iş parçacığı okur. Yazarken kopyası değiştirilir, okuyan yarım hâlini görmez.
+    @Volatile private var j = tamamla(runCatching { JSONObject(kutu.getString(AD, null) ?: "{}") }.getOrDefault(JSONObject()))
 
     val hedef get() = j.getInt("hedef")
     val tolerans get() = j.getInt("tolerans") * 1000L
@@ -44,9 +45,12 @@ class Ayarlar(context: Context) {
 
     fun json() = JSONObject(j.toString())
 
+    @Synchronized
     fun yaz(yeni: JSONObject) {
-        for (k in yeni.keys()) if (VARSAYILAN.has(k) && yeni.get(k).javaClass == VARSAYILAN.get(k).javaClass) j.put(k, yeni.get(k))
-        kutu.edit().putString(AD, j.toString()).apply()
+        val o = json()
+        for (k in yeni.keys()) if (VARSAYILAN.has(k) && yeni.get(k).javaClass == VARSAYILAN.get(k).javaClass) o.put(k, yeni.get(k))
+        j = o
+        kutu.edit().putString(AD, o.toString()).apply()
     }
 
     fun oku(ad: String): String? = kutu.getString(ad, null)
@@ -61,7 +65,7 @@ class Ayarlar(context: Context) {
         const val AD = "ayarlar"
         val VARSAYILAN = JSONObject(
             """{"hedef":50,"tolerans":60,"mola":10,"molaOner":-1,"kendiDur":120,"hassasiyet":"orta","uzaklik":"orta",
-            "yon":"user","sakin":false,"onizleme":false,"dikkat":true,"ekranUyari":true,"sesUyari":false,"sesTuru":"yaprak",
+            "yon":"environment","sakin":false,"onizleme":false,"dikkat":true,"ekranUyari":true,"sesUyari":false,"sesTuru":"yaprak",
             "sesDuzeyi":40,"uyariArasi":1,"ogrenme":1,"duyarlilik":1,"telefon":true,"yakinlik":false,"yuzen":false,"ekranAcik":true,
             "sor":60,"uygulamaTani":false,"rahatsiz":false,"haftalik":true,"derinHedef":120,"ortam":"sessiz","ortamDuzeyi":50,
             "bakisSn":0,"dusunmeSn":0,"sabirSn":0}""",

@@ -8,6 +8,9 @@ jobs:
   dene:
     runs-on: ubuntu-latest
     timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix: { t: [dene, dene2] }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -18,7 +21,6 @@ jobs:
           set -o pipefail
           ./gradlew assembleDebug -Pabi=x86_64 --stacktrace 2>&1 | tee derleme.txt
           cp app/build/outputs/apk/debug/app-debug.apk yeni.apk
-          git worktree add /tmp/eski ce31ac6 && (cd /tmp/eski && ./gradlew assembleDebug -Pabi=x86_64 >/dev/null 2>&1) && cp /tmp/eski/app/build/outputs/apk/debug/app-debug.apk eski.apk
       - name: KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -32,11 +34,16 @@ jobs:
           profile: pixel_tablet
           ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
-          script: ./dene.sh
+          script: ./${{ matrix.t }}.sh
       - name: Sonuç
         if: always()
         run: |
           mkdir -p sonuc; tail -150 derleme.txt > sonuc/derleme.txt; true
-          mkdir /tmp/s && cp -r sonuc /tmp/s/ && cd /tmp/s && git init -q -b deneme-sonuc && git add -A
-          git -c user.name=deneme -c user.email=deneme@localhost commit -qm sonuc
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" deneme-sonuc
+          U="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          for i in 1 2 3 4 5; do
+            rm -rf /tmp/s; git clone -q --depth 1 -b deneme-sonuc "$U" /tmp/s && cd /tmp/s
+            [ "$(cat sha 2>/dev/null)" = "${{ github.sha }}" ] || { git rm -rqf . ; echo "${{ github.sha }}" > sha; }
+            rm -rf ${{ matrix.t }}; cp -r $GITHUB_WORKSPACE/sonuc ${{ matrix.t }}; git add -A
+            git -c user.name=deneme -c user.email=deneme@localhost commit -qm sonuc && git push -q origin deneme-sonuc && break
+            sleep 5
+          done

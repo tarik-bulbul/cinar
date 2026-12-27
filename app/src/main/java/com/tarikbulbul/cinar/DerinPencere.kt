@@ -74,8 +74,10 @@ class DerinPencere(private val c: Context, private val uyg: DerinUygulamalar) {
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT,
             ).apply {
                 gravity = Gravity.TOP or Gravity.START
-                x = Merkez.ayar.oku("hapX")?.toIntOrNull() ?: (24 * k).toInt()
-                y = Merkez.ayar.oku("hapY")?.toIntOrNull() ?: (96 * k).toInt()
+                // İlk yeri sağ kenarın ortası. Menüler çoğunlukla solda ve üsttedir.
+                val e = pencere.currentWindowMetrics.bounds
+                x = Merkez.ayar.oku("hapX")?.toIntOrNull() ?: (e.width() - (190 * k).toInt())
+                y = Merkez.ayar.oku("hapY")?.toIntOrNull() ?: (e.height() * 0.45f).toInt()
             }
             val v = Hap(p)
             v.kucuk = Merkez.ayar.oku("hapKucuk") != null
@@ -193,7 +195,11 @@ class DerinPencere(private val c: Context, private val uyg: DerinUygulamalar) {
         ic.addView(metin(uyg.ad(paket), 27f, KEMIK, kalin), aralik(dp(14)))
         ic.addView(metin("Derin çalışmada kapalı", 18f, SOLUK, normal), aralik(dp(2)))
         ic.addView(metin(Metin.sure(Merkez.derinSure), 44f, KEMIK, kalin).also { sureYazi = it }, aralik(dp(26)))
-        ic.addView(dugme("Çınar'a dön", true) { cinaraDon() }, LinearLayout.LayoutParams(dp(300), dp(58)).apply { topMargin = dp(26) })
+        ic.addView(dugme("Çınar'a dön", true) {
+            // Çınar'ın üstünde açılır pencere varsa kapatılabilsin.
+            if (AnaEkran.gorunur && !AnaEkran.bolunmus) Merkez.derinArala(paket)
+            cinaraDon()
+        }, LinearLayout.LayoutParams(dp(300), dp(58)).apply { topMargin = dp(26) })
         val secili = uyg.secilenler()
         if (secili.isNotEmpty()) ic.addView(LinearLayout(c).apply {
             gravity = Gravity.CENTER

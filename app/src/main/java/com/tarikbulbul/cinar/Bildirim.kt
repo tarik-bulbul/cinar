@@ -36,7 +36,8 @@ class Bildirim(private val c: Context) {
             .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         val simdi = System.currentTimeMillis()
         when {
-            Merkez.derinde -> b.setContentTitle("Derin çalışma").setUsesChronometer(true).setWhen(Merkez.derinBasi)
+            Merkez.derinde && an.durum == Durum.MASADA -> b.setContentTitle("Derin çalışma").setUsesChronometer(true).setWhen(simdi - Merkez.derinSure)
+            Merkez.derinde -> b.setContentTitle("Derin çalışma, ${Metin.sure(Merkez.derinSure)}")
             mola > 0 -> b.setContentTitle("Mola").setUsesChronometer(true).setChronometerCountDown(true).setWhen(simdi + mola)
             an.durum == Durum.MASADA -> b.setContentTitle("Masada").setUsesChronometer(true).setWhen(simdi - an.seri)
             an.durum == Durum.DISARIDA -> b.setContentTitle("Dışarıda").setUsesChronometer(true).setWhen(simdi - an.disarida)

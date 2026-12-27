@@ -12,32 +12,36 @@ import org.json.JSONObject
 /** Ekranda hangi uygulama açık. Yalnızca uygulama adı okunur, içeriği görülmez. */
 class AcikUygulama(private val c: Context) {
     private val yonetici = c.getSystemService(UsageStatsManager::class.java)
-    /** Görünen ekranlar: sınıf -> paket. Aynı uygulamanın bir ekranı kapanıp öteki açılabilir. */
-    private val acik = LinkedHashMap<String, String>()
+    /** Görünen ekranlar, açılış sırasıyla: sınıf -> açılma anı. Aynı uygulamanın bir ekranı kapanıp öteki açılabilir. */
+    private val acik = LinkedHashMap<String, Pair<String, Long>>()
     private var son = 0L
 
     fun izinVar(): Boolean = c.getSystemService(AppOpsManager::class.java)
         .unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), c.packageName) == AppOpsManager.MODE_ALLOWED
 
-    /** Şu an açık uygulamalar. Bölünmüş ekranda birden çok olabilir. */
-    fun acikPaketler(): Set<String> {
-        if (!izinVar()) { acik.clear(); son = 0; return emptySet() }
+    /** Şu an açık uygulamalar, son açılan en sonda. Bölünmüş ekranda ve açılır pencerede birden çok olabilir. */
+    fun acikPaketler(): List<String> {
+        if (!izinVar()) { acik.clear(); son = 0; return emptyList() }
         val t = System.currentTimeMillis()
         // Olaylar biraz geç yazılabilir. Son iki saniye yeniden okunur, sonuç değişmez.
-        val olaylar = yonetici.queryEvents(if (son == 0L) t - 3_600_000 else son - 2_000, t + 1_000) ?: return acik.values.toSet()
+        val olaylar = yonetici.queryEvents(if (son == 0L) t - 3_600_000 else son - 2_000, t + 1_000) ?: return paketler()
         son = t
         val e = UsageEvents.Event()
         while (olaylar.hasNextEvent()) {
             olaylar.getNextEvent(e)
             when (e.eventType) {
-                // STOPPED olayına bakılmaz: aynı sınıfın yeni ekranı açıldıktan sonra da gelebilir.
-                UsageEvents.Event.ACTIVITY_RESUMED -> { acik.remove(anahtar(e)); acik[anahtar(e)] = e.packageName }
+                UsageEvents.Event.ACTIVITY_RESUMED -> { acik.remove(anahtar(e)); acik[anahtar(e)] = e.packageName to e.timeStamp }
+                // Çöken uygulama PAUSED yazmaz, yalnızca kapandığı yazılır. Aynı sınıfın yeni ekranı açıldıktan
+                // hemen sonra gelen kapanma ise eskisine aittir, sayılmaz.
+                UsageEvents.Event.ACTIVITY_STOPPED, KAPANDI -> acik[anahtar(e)]?.let { if (e.timeStamp - it.second > 10_000) acik.remove(anahtar(e)) }
                 UsageEvents.Event.ACTIVITY_PAUSED -> acik.remove(anahtar(e))
                 UsageEvents.Event.SCREEN_NON_INTERACTIVE, UsageEvents.Event.DEVICE_STARTUP -> acik.clear()
             }
         }
-        return acik.values.toSet()
+        return paketler()
     }
+
+    private fun paketler() = acik.values.map { it.first }
 
     private fun anahtar(e: UsageEvents.Event) = "${e.packageName}/${e.className}"
 
@@ -75,6 +79,8 @@ class AcikUygulama(private val c: Context) {
 
     private companion object {
         const val AD = "oyalayanlar"
+        /** UsageEvents.Event.ACTIVITY_DESTROYED. Belgelerde gizlidir. */
+        const val KAPANDI = 24
         val OYALAYICI = setOf(ApplicationInfo.CATEGORY_SOCIAL, ApplicationInfo.CATEGORY_GAME)
     }
 }

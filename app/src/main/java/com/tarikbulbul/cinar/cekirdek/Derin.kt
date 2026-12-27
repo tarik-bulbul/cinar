@@ -1,12 +1,12 @@
 package com.tarikbulbul.cinar.cekirdek
 
-/** Biten bir derin çalışma. Süre, kişi kalksa da kesilmez. masada ve odak bunun içindeki ölçülen süreler. */
+/** Biten bir derin çalışma. Süresi masada geçen toplamdır. ara: masadan uzakta geçen süre. */
 class DerinKayit(val b: Long, val s: Long, val hedef: Int, val isi: Int, val masada: Long, val odak: Long, val engel: Int, val acilan: Int) {
-    val sure: Long get() = s - b
+    val ara: Long get() = (s - b - masada).coerceAtLeast(0)
 }
 
 /**
- * Derin çalışma modu. Süre başlangıçtan bitişe kesintisiz sayılır.
+ * Derin çalışma modu. Masadan kalkınca süre duraklar, dönünce kaldığı yerden sürer. Sıfırlanmaz.
  * Yalnızca seçilen uygulamalar açılır. Ötekiler için bekleme gerekir ve her açışta bekleme iki katına çıkar.
  */
 class Derin {
@@ -33,17 +33,15 @@ class Derin {
         engel = 0; acilan = 0; hedefSoylendi = false; gecici.clear(); sonEngel = ""
     }
 
-    fun sure(t: Long): Long = if (surer) (t - basi).coerceAtLeast(0) else 0
-
     /** Hedef ilk kez dolduğunda bir kez true. Çalışma kendiliğinden bitmez. */
-    fun hedefDoldu(t: Long): Boolean {
-        if (!surer || hedef == 0 || hedefSoylendi || sure(t) < hedef * 60_000L) return false
+    fun hedefDoldu(sure: Long): Boolean {
+        if (!surer || hedef == 0 || hedefSoylendi || sure < hedef * 60_000L) return false
         hedefSoylendi = true
         return true
     }
 
     /** Bitirmek için düğmeye kaç milisaniye basılmalı. Hedef dolmadan bitirmek daha zordur. */
-    fun bitirmeBasisi(t: Long): Int = if (hedef == 0) 3_000 else if (sure(t) >= hedef * 60_000L) 1_200 else 5_000
+    fun bitirmeBasisi(sure: Long): Int = if (hedef == 0) 3_000 else if (sure >= hedef * 60_000L) 1_200 else 5_000
 
     /** Kapalı bir uygulamayı açmadan önce beklenecek süre, saniye. */
     val bekleme: Int get() = (ILK_BEKLEME shl acilan.coerceAtMost(4)).coerceAtMost(EN_COK_BEKLEME)
@@ -60,6 +58,9 @@ class Derin {
 
     /** Bekleme doldu, kullanıcı yine de açtı. */
     fun yineAc(paket: String, t: Long) { acilan++; gecici[paket] = t + GECICI_SURE; sonEngel = "" }
+
+    /** Perde kısa süre kalkar ki üstteki pencere kapatılabilsin. */
+    fun arala(paket: String, t: Long) { gecici[paket] = maxOf(gecici[paket] ?: 0L, t + 8_000L) }
 
     fun bitir(son: Long, isi: Int, masada: Long, odak: Long): DerinKayit {
         val k = DerinKayit(basi, maxOf(son, basi), hedef, isi, masada, odak, engel, acilan)
@@ -78,11 +79,13 @@ class Derin {
         /** yaz() ile saklanan yarım kaydı okur. masada ve odak dışarıdan hesaplanır. */
         fun oku(m: String, isi: Int, olc: (Long, Long) -> Pair<Long, Long>): DerinKayit? {
             val p = m.split(' ').mapNotNull { it.toLongOrNull() }
-            if (p.size != 5 || p[1] - p[0] < EN_KISA) return null
+            if (p.size != 5) return null
             val (ma, od) = olc(p[0], p[1])
+            if (ma < EN_KISA) return null
             return DerinKayit(p[0], p[1], p[2].toInt(), isi, ma, od, p[3].toInt(), p[4].toInt())
         }
 
+        /** Bundan kısa süren kaydedilmez. */
         const val EN_KISA = 60_000L
 
         /** Aralıkların [b, s] içinde kalan toplamı. */
