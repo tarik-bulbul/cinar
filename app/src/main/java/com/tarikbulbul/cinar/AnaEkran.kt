@@ -85,7 +85,6 @@ class AnaEkran : Activity() {
 
     override fun onNewIntent(i: Intent) {
         super.onNewIntent(i)
-        Yuk.niyet(this, i.action)
         if (i.action == BASLA) { baslatIstegi = true; istegiYap() }
     }
 
