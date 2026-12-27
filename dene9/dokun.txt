@@ -1,0 +1,28 @@
+== 2.2 kurulu:     versionName=2.2
+dokundu Derin çalışma [2088, 1384, 2480, 1496]
+dokundu Yağmur [2022, 878, 2210, 976]
+dokundu 1 sa [1648, 302, 1780, 400]
+dokundu Başla [1648, 1380, 2512, 1494]
+  ilk oturum: I/Cinar   ( 4096): YUK sure 192 sn, durum MASADA, derinde true
+dokundu Bitir [2138, 1418, 2474, 1526]
+dokundu Tamam [120, 1016, 920, 1118]
+  2.2 kayıt: I/Cinar   ( 4096): YUK kayit dilim 1 masada 209 sn, derin 91109:209
+dokundu Derin çalışma [2088, 1384, 2480, 1496]
+dokundu Başla [1648, 1380, 2512, 1494]
+  güncelleme öncesi: I/Cinar   ( 4096): YUK sure 97 sn, durum MASADA, derinde true
+  zen önce: 1
+== güncelleme
+Performing Streamed Install
+Success
+      versionName=2.3
+  zen güncellenince: 0
+  2.3 kayıt: I/Cinar   ( 5942): YUK kayit dilim 2 masada 302 sn, derin 91109:209, 32619:93
+dokundu Devam et [120, 1016, 542, 1118]
+  devam: I/Cinar   ( 5942): YUK sure 153 sn, durum MASADA, derinde true
+  zen devam: 1
+BULUNAMADI Dalmıştım
+dokundu Bitir [2152, 1412, 2488, 1520]
+dokundu Tamam [120, 1016, 920, 1118]
+  sonunda: I/Cinar   ( 5942): YUK kayit dilim 2 masada 723 sn, derin 91109:209, 32619:514
+dokundu Geçmiş [2308, 116, 2404, 212]
+  çökme: 0
