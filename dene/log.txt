@@ -1,7 +1,0 @@
-12-27 09:21:02.586 I/Cinar   ( 3874): YUK sure 3 sn, durum MASADA, derinde true
-12-27 09:21:21.042 I/Cinar   ( 3874): YUK sure 22 sn, durum MASADA, derinde true
-12-27 09:22:38.203 I/Cinar   ( 3874): YUK sure 24 sn, durum DISARIDA, derinde true
-12-27 09:23:09.584 I/Cinar   ( 3874): YUK sure 24 sn, durum DISARIDA, derinde true
-12-27 09:23:18.118 I/Cinar   ( 3874): YUK sure 30 sn, durum MASADA, derinde true
-12-27 09:23:39.038 I/Cinar   ( 3874): YUK sure 51 sn, durum MASADA, derinde true
-12-27 09:29:04.258 I/Cinar   ( 3874): YUK sure 376 sn, durum MASADA, derinde true

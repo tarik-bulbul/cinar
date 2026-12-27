@@ -1,0 +1,87 @@
+12-27 09:37:05.127 I/Cinar   ( 3905): YUK once {olcum=1, ortam=1}
+12-27 09:37:10.829 I/Cinar   ( 3905): YUK baska ses calarken {olcum=1, ortam=1}
+12-27 09:37:15.840 I/Cinar   ( 3905): YUK sonra {olcum=1, ortam=1}
+12-27 09:37:28.091 I/Cinar   ( 3905): YUK once {olcum=1}
+12-27 09:37:33.652 I/Cinar   ( 3905): YUK baska ses calarken {olcum=1}
+12-27 09:37:38.660 I/Cinar   ( 3905): YUK sonra {olcum=1}
+12-27 09:37:56.675 E/AndroidRuntime( 4894): FATAL EXCEPTION: main
+12-27 09:37:56.675 E/AndroidRuntime( 4894): Process: com.google.android.contacts, PID: 4894
+12-27 09:37:56.675 E/AndroidRuntime( 4894): android.app.RemoteServiceException$CrashedByAdbException: shell-induced crash
+12-27 09:37:56.675 E/AndroidRuntime( 4894): 	at android.app.ActivityThread.throwRemoteServiceException(ActivityThread.java:2257)
+12-27 09:37:56.675 E/AndroidRuntime( 4894): 	at android.app.ActivityThread.-$$Nest$mthrowRemoteServiceException(Unknown Source:0)
+12-27 09:37:56.675 E/AndroidRuntime( 4894): 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:2557)
+12-27 09:37:56.675 E/AndroidRuntime( 4894): 	at android.os.Handler.dispatchMessage(Handler.java:107)
+12-27 09:37:56.675 E/AndroidRuntime( 4894): 	at android.os.Looper.loopOnce(Looper.java:232)
+12-27 09:37:56.675 E/AndroidRuntime( 4894): 	at android.os.Looper.loop(Looper.java:317)
+12-27 09:37:56.675 E/AndroidRuntime( 4894): 	at android.app.ActivityThread.main(ActivityThread.java:8705)
+12-27 09:37:56.675 E/AndroidRuntime( 4894): 	at java.lang.reflect.Method.invoke(Native Method)
+12-27 09:37:56.675 E/AndroidRuntime( 4894): 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+12-27 09:37:56.675 E/AndroidRuntime( 4894): 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+12-27 09:42:12.150 E/AndroidRuntime( 6001): FATAL EXCEPTION: UiAutomation
+12-27 09:42:12.150 E/AndroidRuntime( 6001): PID: 6001
+12-27 09:42:12.150 E/AndroidRuntime( 6001): java.lang.RuntimeException: Bad file descriptor
+12-27 09:42:12.150 E/AndroidRuntime( 6001): 	at android.os.BinderProxy.transactNative(Native Method)
+12-27 09:42:12.150 E/AndroidRuntime( 6001): 	at android.os.BinderProxy.transact(BinderProxy.java:586)
+12-27 09:42:12.150 E/AndroidRuntime( 6001): 	at android.accessibilityservice.IAccessibilityServiceConnection$Stub$Proxy.findAccessibilityNodeInfoByAccessibilityId(IAccessibilityServiceConnection.java:1229)
+12-27 09:42:12.150 E/AndroidRuntime( 6001): 	at android.view.accessibility.AccessibilityInteractionClient.findAccessibilityNodeInfoByAccessibilityId(AccessibilityInteractionClient.java:671)
+12-27 09:42:12.150 E/AndroidRuntime( 6001): 	at android.view.accessibility.AccessibilityNodeInfo.refresh(AccessibilityNodeInfo.java:1202)
+12-27 09:42:12.150 E/AndroidRuntime( 6001): 	at android.view.accessibility.AccessibilityCache$AccessibilityNodeRefresher.refreshNode(AccessibilityCache.java:914)
+12-27 09:42:12.150 E/AndroidRuntime( 6001): 	at android.view.accessibility.AccessibilityCache.onAccessibilityEvent(AccessibilityCache.java:296)
+12-27 09:42:12.150 E/AndroidRuntime( 6001): 	at android.view.accessibility.AccessibilityInteractionClient.onAccessibilityEvent(AccessibilityInteractionClient.java:1173)
+12-27 09:42:12.150 E/AndroidRuntime( 6001): 	at android.accessibilityservice.AccessibilityService$IAccessibilityServiceClientWrapper.lambda$onAccessibilityEvent$2(AccessibilityService.java:2980)
+12-27 09:42:12.150 E/AndroidRuntime( 6001): 	at android.accessibilityservice.AccessibilityService$IAccessibilityServiceClientWrapper.$r8$lambda$BK9U4O9uTvtOrxe1k6nU74w4nWg(Unknown Source:0)
+12-27 09:42:12.150 E/AndroidRuntime( 6001): 	at android.accessibilityservice.AccessibilityService$IAccessibilityServiceClientWrapper$$ExternalSyntheticLambda8.run(D8$$SyntheticClass:0)
+12-27 09:42:12.150 E/AndroidRuntime( 6001): 	at android.os.Handler.handleCallback(Handler.java:959)
+12-27 09:42:12.150 E/AndroidRuntime( 6001): 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-27 09:42:12.150 E/AndroidRuntime( 6001): 	at android.os.Looper.loopOnce(Looper.java:232)
+12-27 09:42:12.150 E/AndroidRuntime( 6001): 	at android.os.Looper.loop(Looper.java:317)
+12-27 09:42:12.150 E/AndroidRuntime( 6001): 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-27 09:42:12.151 E/AndroidRuntime( 6001): Error reporting crash
+12-27 09:42:12.151 E/AndroidRuntime( 6001): java.lang.RuntimeException: Bad file descriptor
+12-27 09:42:12.151 E/AndroidRuntime( 6001): 	at android.os.BinderProxy.transactNative(Native Method)
+12-27 09:42:12.151 E/AndroidRuntime( 6001): 	at android.os.BinderProxy.transact(BinderProxy.java:586)
+12-27 09:42:12.151 E/AndroidRuntime( 6001): 	at android.os.IServiceManager$Stub$Proxy.checkService(IServiceManager.java:441)
+12-27 09:42:12.151 E/AndroidRuntime( 6001): 	at android.os.ServiceManagerProxy.getService(ServiceManagerNative.java:63)
+12-27 09:42:12.151 E/AndroidRuntime( 6001): 	at android.os.ServiceManager.rawGetService(ServiceManager.java:428)
+12-27 09:42:12.151 E/AndroidRuntime( 6001): 	at android.os.ServiceManager.getService(ServiceManager.java:175)
+12-27 09:42:12.151 E/AndroidRuntime( 6001): 	at android.app.ActivityManager$3.create(ActivityManager.java:5692)
+12-27 09:42:12.151 E/AndroidRuntime( 6001): 	at android.app.ActivityManager$3.create(ActivityManager.java:5689)
+12-27 09:42:12.151 E/AndroidRuntime( 6001): 	at android.util.Singleton.get(Singleton.java:44)
+12-27 09:42:12.151 E/AndroidRuntime( 6001): 	at android.app.ActivityManager.getService(ActivityManager.java:5680)
+12-27 09:42:12.151 E/AndroidRuntime( 6001): 	at com.android.internal.os.RuntimeInit$KillApplicationHandler.uncaughtException(RuntimeInit.java:170)
+12-27 09:42:12.151 E/AndroidRuntime( 6001): 	at java.lang.ThreadGroup.uncaughtException(ThreadGroup.java:1071)
+12-27 09:42:12.151 E/AndroidRuntime( 6001): 	at java.lang.ThreadGroup.uncaughtException(ThreadGroup.java:1066)
+12-27 09:42:12.151 E/AndroidRuntime( 6001): 	at java.lang.Thread.dispatchUncaughtException(Thread.java:2306)
+12-27 09:43:05.447 I/Cinar   ( 5915): YUK ana iş parçacığı 847 ms bekledi
+12-27 09:43:10.403 I/Cinar   ( 5915): YUK ana iş parçacığı 804 ms bekledi
+12-27 09:43:14.216 I/Cinar   ( 5915): YUK ana iş parçacığı 1111 ms bekledi
+12-27 09:43:17.589 I/Cinar   ( 5915): YUK ana iş parçacığı 1596 ms bekledi
+12-27 09:43:25.871 I/Cinar   ( 5915): YUK ana iş parçacığı 871 ms bekledi
+12-27 09:43:27.501 I/Cinar   ( 5915): YUK ana iş parçacığı 706 ms bekledi
+12-27 09:43:29.025 I/Cinar   ( 5915): YUK ana iş parçacığı 707 ms bekledi
+12-27 09:43:32.880 I/Cinar   ( 5915): YUK ana iş parçacığı 774 ms bekledi
+12-27 09:43:34.315 I/Cinar   ( 5915): YUK ana iş parçacığı 720 ms bekledi
+12-27 09:43:38.787 I/Cinar   ( 5915): YUK ana iş parçacığı 940 ms bekledi
+12-27 09:43:40.791 I/Cinar   ( 5915): YUK ana iş parçacığı 866 ms bekledi
+12-27 09:43:42.936 I/Cinar   ( 5915): YUK ana iş parçacığı 1543 ms bekledi
+12-27 09:43:43.936 I/Cinar   ( 5915): YUK ana iş parçacığı 965 ms bekledi
+12-27 09:43:47.617 I/Cinar   ( 5915): YUK ana iş parçacığı 755 ms bekledi
+12-27 09:43:50.829 I/Cinar   ( 5915): YUK ana iş parçacığı 961 ms bekledi
+12-27 09:43:54.546 I/Cinar   ( 5915): YUK ana iş parçacığı 891 ms bekledi
+12-27 09:43:59.324 I/Cinar   ( 5915): YUK ana iş parçacığı 1033 ms bekledi
+12-27 09:44:06.958 I/Cinar   ( 5915): YUK ana iş parçacığı 843 ms bekledi
+12-27 09:44:26.182 I/Cinar   ( 5915): YUK ana iş parçacığı 712 ms bekledi
+12-27 09:44:35.451 E/AndroidRuntime( 5915): FATAL EXCEPTION: main
+12-27 09:44:35.451 E/AndroidRuntime( 5915): Process: com.tarikbulbul.cinar, PID: 5915
+12-27 09:44:35.451 E/AndroidRuntime( 5915): android.app.RemoteServiceException$ForegroundServiceDidNotStartInTimeException: Context.startForegroundService() did not then call Service.startForeground(): ServiceRecord{cc56527 u0 com.tarikbulbul.cinar/.OlcumServisi c:com.tarikbulbul.cinar}
+12-27 09:44:35.451 E/AndroidRuntime( 5915): 	at android.app.ActivityThread.generateForegroundServiceDidNotStartInTimeException(ActivityThread.java:2271)
+12-27 09:44:35.451 E/AndroidRuntime( 5915): 	at android.app.ActivityThread.throwRemoteServiceException(ActivityThread.java:2239)
+12-27 09:44:35.451 E/AndroidRuntime( 5915): 	at android.app.ActivityThread.-$$Nest$mthrowRemoteServiceException(Unknown Source:0)
+12-27 09:44:35.451 E/AndroidRuntime( 5915): 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:2557)
+12-27 09:44:35.451 E/AndroidRuntime( 5915): 	at android.os.Handler.dispatchMessage(Handler.java:107)
+12-27 09:44:35.451 E/AndroidRuntime( 5915): 	at android.os.Looper.loopOnce(Looper.java:232)
+12-27 09:44:35.451 E/AndroidRuntime( 5915): 	at android.os.Looper.loop(Looper.java:317)
+12-27 09:44:35.451 E/AndroidRuntime( 5915): 	at android.app.ActivityThread.main(ActivityThread.java:8705)
+12-27 09:44:35.451 E/AndroidRuntime( 5915): 	at java.lang.reflect.Method.invoke(Native Method)
+12-27 09:44:35.451 E/AndroidRuntime( 5915): 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+12-27 09:44:35.451 E/AndroidRuntime( 5915): 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)

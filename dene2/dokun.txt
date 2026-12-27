@@ -1,0 +1,56 @@
+== başlangıç
+== kamera çakışması
+dokundu Başlat [1680, 1384, 2064, 1496]
+  kamera ölçerken: (PID 3905) Client package: com.tarikbulbul.cinar 
+  üstte: com.android.camera2/com.android.camera.CameraActivity
+  kamera kamera uygulaması açıkken: (PID 3002) (PID 3002, score 0, state 2) (PID 3905) (PID 3905, score 50, state 2) 
+  kamera Çınar'a dönünce: (PID 3002) (PID 3002, score 0, state 2) (PID 3905) (PID 3905, score 50, state 2) 
+== derin çalışma ve ses
+dokundu Derin çalışma [1456, 1384, 1786, 1496]
+dokundu Yağmur [2022, 878, 2210, 976]
+dokundu Başla [1648, 1142, 2512, 1256]
+== çöken uygulama
+  perde var: Derin çalışmada kapalı
+  üstte: com.tarikbulbul.cinar/.AnaEkran
+  çökünce perde yok: Derin çalışmada kapalı
+== alarm, ekran kapalı
+  alarm 09:40, saat 09:38:12
+  saat 09:40:05,   mWakefulness=Awake
+  üstte: com.tarikbulbul.cinar/.AnaEkran
+  alarmda perde yok: Derin çalışmada kapalı
+dokundu Bitir [2144, 1412, 2480, 1520]
+dokundu Tamam [120, 1016, 920, 1118]
+  zen derin bitince: 0
+== Rahatsız Etme çakışması
+dokundu Durdur [2262, 1384, 2480, 1496]
+  zen kullanıcı açtı: 1
+dokundu Derin çalışma [2088, 1384, 2480, 1496]
+dokundu Başla [1648, 1142, 2512, 1256]
+dokundu Bitir [2144, 1412, 2480, 1520]
+BULUNAMADI Tamam
+  zen derin bitti, kullanıcınınki sürmeli: 1
+  zen kullanıcı kapattı: 0
+dokundu Derin çalışma [2088, 1384, 2480, 1496]
+dokundu Başla [1648, 1142, 2512, 1256]
+  zen derinde: 1
+dokundu Bitir [2144, 1412, 2480, 1520]
+BULUNAMADI Tamam
+  zen ikisi de bitti, 0 olmalı: 0
+== yüklenirken vazgeçme
+dokundu Derin çalışma [2088, 1384, 2480, 1496]
+dokundu Başla [1648, 1142, 2512, 1256]
+dokundu Bitir [2144, 1412, 2480, 1520]
+BULUNAMADI Tamam
+== yük testi
+  kamera yükte: (PID 3002) (PID 3002, score 0, state 2) (PID 3905) (PID 3905, score 50, state 2) 
+  zen yükten sonra: 0
+  üstte: com.google.android.apps.nexuslauncher/.NexusLauncherActivity
+  servis: 0
+== sonra çalışıyor mu
+BULUNAMADI Başlat
+  kamera : (PID 3002) (PID 3002, score 0, state 2) (PID 3905) (PID 3905, score 50, state 2) 
+BULUNAMADI Durdur
+Unknown command: anr
+Bad activity command, or no activities match: anr
+Use -h for help.
+anr_2026-12-27-09-35-03-283
