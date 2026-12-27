@@ -1,0 +1,32 @@
+name: Musluk egitimi
+on:
+  push:
+    branches: [alarm-egitim]
+permissions:
+  contents: write
+env:
+  TOKEN: ${{ github.token }}
+jobs:
+  bilgi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./bilgi.sh; ./gonder.sh alarm-bilgi
+  veri:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - id: k
+        uses: actions/cache@v4
+        with: { path: veri, key: "veri-${{ hashFiles('veri.py') }}" }
+      - if: steps.k.outputs.cache-hit != 'true'
+        run: |
+          df -h . | tail -1
+          pip -q install requests numpy opencv-python-headless
+          python veri.py
+          du -sh veri
+          ./gonder.sh alarm-veri
