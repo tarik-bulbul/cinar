@@ -7,11 +7,27 @@ permissions:
 env:
   TOKEN: ${{ github.token }}
 jobs:
-  olc:
+  goz:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip -q install datasets pillow mediapipe opencv-python-headless && python olc.py 2>&1 | tee gunluk.txt; mkdir -p sonuc; tail -40 gunluk.txt > sonuc/gunluk.txt; ./gonder.sh alarm-bilgi
+      - run: |
+          sudo apt-get -qq update; sudo apt-get -qq install -y libegl1 libgles2 libgl1 > /dev/null
+          pip -q install datasets pillow mediapipe opencv-python-headless hsemotion-onnx
+          python olc.py 2>&1 | tee gunluk.txt
+          mkdir -p sonuc; tail -40 gunluk.txt > sonuc/gunluk.txt; ./gonder.sh alarm-bilgi
+  ifade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          sudo apt-get -qq update; sudo apt-get -qq install -y libegl1 libgles2 libgl1 > /dev/null
+          pip -q install datasets pillow mediapipe opencv-python-headless hsemotion-onnx
+          python ifade.py 2>&1 | tee gunluk.txt
+          mkdir -p sonuc; tail -40 gunluk.txt > sonuc/gunluk.txt; ./gonder.sh alarm-ifade
