@@ -29,6 +29,9 @@ class AnaEkran : Activity() {
     private var yazilacak: String? = null
     private var baslatIstegi = false
     private lateinit var uygulamalar: AcikUygulama
+    private lateinit var derinUyg: DerinUygulamalar
+    private lateinit var dinleme: OrtamSesi
+    private var derinHali = false
     /** Sayfanın ekrandaki yeri, ekran oranı: sol, üst, en, boy. Göz ayarı için. */
     @Volatile private var sayfaYeri = floatArrayOf(0f, 0f, 1f, 1f)
 
@@ -37,24 +40,11 @@ class AnaEkran : Activity() {
         super.onCreate(durum)
         Merkez.kur(this)
         uygulamalar = AcikUygulama(this)
+        derinUyg = DerinUygulamalar(this)
+        dinleme = OrtamSesi(this)
         Sessizlik(this).let { if (!Merkez.calisiyor) it.ayarla(false) }
         Hatirlatici.kur(this)
         baslatIstegi = durum == null && intent?.action == BASLA
-        if (intent?.action == "DENE") Thread {
-            fun yaz(m: String) { android.util.Log.i("Cinar", "DENE " + m) }
-            try {
-                val m = Merkez
-                val y1 = m.depo.yedek(m.ayar.json(), m.isler.yedek())
-                val t = System.nanoTime(); val e1 = m.egitimJson(); yaz("egitim ${(System.nanoTime() - t) / 1_000_000} ms " + e1)
-                val i1 = m.islerJson(); yaz(i1); yaz(m.haftaJson())
-                m.kayitlariSil(); yaz("silindi: " + m.islerJson())
-                val n = m.yedekYukle(y1); val y2 = m.depo.yedek(m.ayar.json(), m.isler.yedek())
-                yaz("yedek: aralık $n, aynı ${y1 == y2}, egitim ${e1 == m.egitimJson()}, isler ${i1 == m.islerJson()}, boy ${y1.length}")
-                m.isEkle("Proje: \"A\" & <b>"); val no = m.isler.secili.id; m.alanEkle("Defter"); m.isSec(1); m.isSil(no); m.isEkle("İkinci"); yaz("iş no $no -> ${m.isler.secili.id}"); val k = m.isler.secili.id; m.isSec(1); m.isSil(k)
-                m.ayar.yaz(JSONObject().put("rahatsiz", true).put("uygulamaTani", true).put("olmayan", 1))
-                yaz("tamam " + m.ayar.json().getBoolean("rahatsiz"))
-            } catch (e: Throwable) { android.util.Log.e("Cinar", "DENE", e) }
-        }.start()
         web = WebView(this).apply {
             setBackgroundColor(ZEMIN)
             settings.javaScriptEnabled = true
@@ -109,18 +99,38 @@ class AnaEkran : Activity() {
     override fun onBackPressed() = geri()
 
     /** Açık pencere varsa onu kapatır, yoksa uygulamayı arkaya alır. Ölçüm sürer. */
-    private fun geri() = web.evaluateJavascript("window.geri ? geri() : false") { if (it != "true") moveTaskToBack(true) }
+    private fun geri() = web.evaluateJavascript("window.geri ? geri() : false") { if (it != "true" && !Merkez.derinde) moveTaskToBack(true) }
+
+    /** Derin çalışmada durum ve gezinme çubukları gizlenir. Kenardan çekince kısa süre görünür. */
+    private fun derinGorunum() {
+        val derin = Merkez.derinde
+        if (derin == derinHali) return
+        derinHali = derin
+        window.insetsController?.let {
+            it.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (derin) it.hide(WindowInsets.Type.systemBars()) else it.show(WindowInsets.Type.systemBars())
+        }
+        ekraniTut()
+    }
+
+    override fun onMultiWindowModeChanged(b: Boolean, y: android.content.res.Configuration) {
+        super.onMultiWindowModeChanged(b, y)
+        bolunmus = b
+    }
 
     override fun onResume() {
         super.onResume()
         gorunur = true
+        bolunmus = isInMultiWindowMode
         web.onResume()
         ekraniTut()
+        derinGorunum()
         Merkez.dinleyici?.degisti()
     }
 
     override fun onPause() {
         gorunur = false
+        dinleme.kapat()
         web.onPause()
         Merkez.dinleyici?.degisti()
         super.onPause()
@@ -140,13 +150,15 @@ class AnaEkran : Activity() {
 
     private fun servis(eylem: String) { startService(OlcumServisi.niyet(this, eylem)) }
 
-    private fun baslat(son: Boolean) {
+    /** once: servis başlamadan hemen önce, izinler tamamsa çalışır. */
+    private fun baslat(son: Boolean, once: () -> Unit = {}) {
         val istenecek = ArrayList<String>()
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) istenecek.add(Manifest.permission.CAMERA)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
             Merkez.ayar.oku("bildirimSoruldu") == null
         ) { istenecek.add(Manifest.permission.POST_NOTIFICATIONS); Merkez.ayar.sakla("bildirimSoruldu", "1") }
         val git = {
+            once()
             startForegroundService(OlcumServisi.niyet(this, if (son) OlcumServisi.BASLAT_SON else OlcumServisi.BASLAT))
             web.postDelayed(::ekraniTut, 1500)
             Unit
@@ -214,6 +226,39 @@ class AnaEkran : Activity() {
             else -> false
         }
 
+        // ---- Derin çalışma ----
+
+        @JavascriptInterface
+        fun derinHazirlik(): String = JSONObject().put("secili", derinUyg.secilenJson())
+            .put("izinler", JSONObject().put("kullanim", izin("kullanim")).put("ust", izin("ust")).put("sessiz", izin("sessiz"))).toString()
+
+        @JavascriptInterface fun derinUygulamalar(): String = derinUyg.liste(uygulamalar.kullanim())
+        @JavascriptInterface fun derinUygSec(paket: String, evet: Boolean): Boolean = derinUyg.sec(paket, evet)
+        @JavascriptInterface fun simge(paket: String): String = derinUyg.simgeVerisi(paket)
+
+        @JavascriptInterface
+        fun derinBasla(hedef: Int): String {
+            if (!izin("kullanim") || !izin("ust") || !izin("sessiz")) return "Önce izinleri tamamla"
+            Merkez.ayar.yaz(JSONObject().put("derinHedef", hedef))
+            runOnUiThread {
+                dinleme.kapat()
+                val surdu = Merkez.durum
+                if (surdu == com.tarikbulbul.cinar.cekirdek.Durum.BOSTA) baslat(false) { Merkez.derinBasla(hedef); derinGorunum() }
+                else {
+                    if (surdu == com.tarikbulbul.cinar.cekirdek.Durum.DURAKLATILDI) servis(OlcumServisi.DEVAM)
+                    Merkez.derinBasla(hedef); servis(OlcumServisi.DERIN); derinGorunum()
+                }
+            }
+            return ""
+        }
+
+        @JavascriptInterface
+        fun uygulamaAc(paket: String) = runOnUiThread { if (!DerinUygulamalar(this@AnaEkran).ac(paket)) bilgi("Uygulama açılamadı") }
+
+        /** Seçerken kısa dinleme. Sessiz gelirse susar. */
+        @JavascriptInterface
+        fun ortamDinle(tur: String, duzey: Int) { if (!Merkez.derinde) dinleme.ayarla(tur, duzey / 100f) }
+
         @JavascriptInterface fun egitim(): String = Merkez.egitimJson()
         @JavascriptInterface fun egitimBasla(ad: String): String = Merkez.egitimBasla(ad)
         @JavascriptInterface fun gozBasla(): String { runOnUiThread { yeriOlc() }; return Merkez.gozBasla() }
@@ -261,6 +306,9 @@ class AnaEkran : Activity() {
                 "durdur" -> servis(OlcumServisi.DURDUR)
                 "mola" -> Merkez.mola(if (deger > 0) deger else Merkez.ayar.mola)
                 "molaBitir" -> Merkez.molayiBitir()
+                "derinBitir" -> { Merkez.derinBitir(); derinGorunum() }
+                "derinOzetKapat" -> Merkez.derinOzetKapat()
+                "derinGorunum" -> derinGorunum()
                 "yanit" -> Merkez.yanitla(deger)
                 "degerlendir" -> Merkez.degerlendir(deger)
                 "atla" -> Merkez.ogrenmeyiAtla()
@@ -288,6 +336,7 @@ class AnaEkran : Activity() {
 
     companion object {
         @Volatile var gorunur = false
+        @Volatile var bolunmus = false
         const val BASLA = "com.tarikbulbul.cinar.BASLA"
         private const val ZEMIN = Color.BLACK or 0x0E1A2C
         private const val YAZ = 10; private const val OKU = 11

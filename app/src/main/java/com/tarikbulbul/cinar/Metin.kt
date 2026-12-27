@@ -35,6 +35,14 @@ object Metin {
         else -> "Kaldığın yere dön ya da 5 dk mola ver."
     }
 
+    /** Derin çalışmada mola yoktur, öneri işe döndürür. */
+    fun derinOneri(n: Neden): String = when (n) {
+        Neden.TELEFON -> "Telefonu uzağa koy."
+        Neden.YORGUN -> "Uzağa bak, gözlerini dinlendir."
+        Neden.GECIS -> "Tek işe dön."
+        else -> "Kaldığın yere dön."
+    }
+
     private fun fark(ms: Long) = if (kotlin.math.abs(ms) < 60_000) "" else if (ms > 0) " (+${sure(ms)})" else " (−${sure(-ms)})"
 
     /** Sayılardan oluşan kısa özet. */

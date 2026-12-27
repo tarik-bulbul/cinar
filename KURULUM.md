@@ -1,0 +1,82 @@
+# Çınar'ı kurma
+
+## Hazır APK
+
+`cinar-2.0.apk` dosyasına dokun. Hep aynı anahtarla imzalanır, sonraki sürümler üstüne kurulur.
+
+GitHub Actions'taki `cinar-apk` her derlemede başka imza taşır, birbirinin üstüne kurulmaz. Yalnızca derlemenin denetimi içindir.
+
+`app/cinar.keystore` imza anahtarıdır. Sakla, herkese açık yere koyma.
+
+## Code On The Go ile derleme
+
+İlk derlemede internet açık olsun. Kitaplıklar ve üç yapay zekâ modeli bir kez iner (yaklaşık 14 MB model). Sonraki derlemeler internetsiz çalışır.
+
+1. `cinar-android.zip` dosyasını Dosyalarım uygulamasında aç, çıkar.
+2. `Cinar` klasörünü dahili depolamadaki `CodeOnTheGoProjects` klasörüne taşı.
+3. Code On The Go'da **Open a saved project** ("Mevcut projeyi aç") seç, `Cinar` projesini aç.
+4. Üstte eşitleme isterse **Sync project** ("Projeyi eşitle") seç. Bitmesini bekle.
+5. **Quick run** ("Hızlı başlat") düğmesine dokun. Kurulum sorusunu onayla.
+6. Çınar'ı aç, **Başlat**'a dokun, kamera iznini ver.
+
+## Bir şey takılırsa
+
+| Belirti | Yapılacak |
+|---|---|
+| `No cached version ... available for offline mode` | Preferences > Build & Run > Additional Gradle flags içinde `--offline` seçiliyse kaldır, yeniden derle. |
+| `efficientdet...`, `face_landmarker...` ya da `pose_landmarker... inmedi` | İnterneti aç, yeniden derle. Olmazsa üç dosyayı `app/build.gradle.kts` içindeki adreslerden indir, aynı adla `app/src/main/assets` klasörüne koy. |
+| `App signature conflict` ya da "Uygulama yüklenmedi" | Tabletteki sürüm 1.0'dır, imzası farklıdır. Ayarlar > Yedek al, eskisini kaldır, yenisini kur, Ayarlar > Yedek yükle. Bir kez gerekir. |
+| Ekran kapanınca ölçüm duruyor | Ayarlar > Pil kısıtlaması içinde Çınar'ı kısıtlama dışına al. |
+| "Yüz görünmüyor" | Sağ üstteki kamera simgesiyle görüntüye bak. Yüzün kadrajda ve aydınlık olmalı. |
+
+## Ekran kapalı kullanım
+
+Çınar'da Ayarlar > Pil kısıtlaması'nı aç, Çınar'ı kısıtlama dışına al. Ekran kapalıyken uyarı ancak kulaklıktan duyulur: Ayarlar > Kulaklık uyarısı.
+
+Görünürde kimse yoksa kamera açık kalır, kişi araması 2 dakika sonra 3, 10 dakika sonra 5, 1 saat sonra 10 saniyede bire iner.
+
+## Sürüm 1.0'dan geçiş
+
+1.0'ın imzası farklıdır, üstüne kurulmaz. Bir kez şu sırayla geçilir:
+
+1. Eski Çınar'da Ayarlar > **Yedek al**.
+2. Eski Çınar'ı kaldır, yenisini kur.
+3. Ayarlar > **Yedek yükle**.
+
+Aynı anahtarla imzalanan sonraki sürümler eskisinin üstüne kurulur. Çalışma alanı ilk oturumda bir kez baştan öğrenilir.
+
+## İzinler
+
+Kamera dışındakiler isteğe bağlıdır, ilgili ayar açılınca sorulur.
+
+| Ayar | İzin |
+|---|---|
+| Yüzen gösterge | Diğer uygulamaların üstünde göster |
+| Oyalayan uygulamayı fark et | Kullanım verisi erişimi |
+| Ölçerken Rahatsız Etme | Rahatsız Etme erişimi. Tablete gelen aramalar da sessiz kalabilir. |
+
+Hızlı kutu: bildirim panelinde düzenle simgesine dokun, Çınar'ı panele sürükle.
+
+## Web sürümündeki kayıtları taşıma
+
+Web sürümünde Ayarlar > Yedek indir. Android sürümünde Ayarlar > Yedek yükle.
+
+## Dosyalar
+
+| Yer | İş |
+|---|---|
+| `cekirdek/Takip.kt` | Masada, dışarıda, mola süreleri |
+| `cekirdek/KisiSecici.kt` | En büyük silüeti kullanıcı sayar |
+| `cekirdek/Bakis.kt` | Baş ve iristen bakış yönü |
+| `cekirdek/Bolge.kt` | Öğrenilen bakış alanının haritası |
+| `cekirdek/Alan.kt` | Bakış alanları, kamera açıları, oturuşa hizalama |
+| `cekirdek/Belirtiler.kt` | Dalgınlık belirtileri |
+| `cekirdek/OdakModeli.kt` | Yanıtlardan ve bilinçli eğitimden öğrenen model |
+| `cekirdek/DikkatMotoru.kt` | Öğrenme, puan, uyarı kararı |
+| `cekirdek/Tempo.kt` | Kimse yokken arama sıklığı, tabletin yönü |
+| `cekirdek/Analiz.kt` | Gün, hafta, saat özetleri |
+| `Isler.kt` | İş türleri ve kalıcı haritalar |
+| `Metin.kt` | Uyarı ve öneri metinleri |
+| `assets/arayuz/` | Ekran |
+
+Yazı tipi: National Park (SIL OFL). Modeller: MediaPipe EfficientDet-Lite0, Face Landmarker ve Pose Landmarker Lite (Apache 2.0).

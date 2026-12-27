@@ -6,3 +6,4 @@ local.properties
 *.apk
 app/src/main/assets/*.task
 app/src/main/assets/*.tflite
+*.keystore

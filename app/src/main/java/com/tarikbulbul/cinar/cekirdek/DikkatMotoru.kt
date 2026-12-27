@@ -119,9 +119,6 @@ class DikkatMotoru(
     /** Yersiz uyarı alan kişide sistem daha sabırlı olur. 1-2. */
     var sabir = 1f
 
-    /** Bakış uzun süredir düzenli. Ölçüm seyrekleşebilir. */
-    val duzenli: Boolean get() = evre == Evre.OLCUYOR && duzenliSn >= 120
-
     /** Süren odak aralığının başı. Yoksa -1. */
     var odakBasi = -1L
         private set
@@ -140,7 +137,7 @@ class DikkatMotoru(
         private set
     private var yorgunSn = 0
     private var yakinSn = 0
-    private var duzenliSn = 0; private var icerideSn = 0
+    private var icerideSn = 0
     private val sonNoktalar = ArrayDeque<FloatArray>()
 
     private val pencere = ArrayDeque<Int>()            // son 5 dakikanın saniyelik puanları
@@ -330,7 +327,7 @@ class DikkatMotoru(
         belirtiler?.temizle()
         sonKare = -1; sonSaniye = -1
         dalgin = 0.05f; odakta = true; esikUstu = 0; yukselisAni = -1; dagilmaAni = -1
-        yorgunSn = 0; yakinSn = 0; duzenliSn = 0; icerideSn = 0; sonNoktalar.clear(); uzun.forEach { it.clear() }; sonDurus.clear()
+        yorgunSn = 0; yakinSn = 0; icerideSn = 0; sonNoktalar.clear(); uzun.forEach { it.clear() }; sonDurus.clear()
         pencere.clear(); kotuler.clear(); puan = -1; anlikPuan = -1
         uyumBasi = -1; durus.fill(null); govde = Float.NaN; sonGovde.clear(); ortamSn = 0
         // Dönünce oturuş farklı olabilir. Önce hizalanır, sonra ölçer.
@@ -367,6 +364,9 @@ class DikkatMotoru(
 
     /** Geçici kabul edilen yer çalışma alanı değilmiş. */
     fun yeniYeriReddet() { gecici = emptyList(); geciciYerlesim = false; if (alanlar.isNotEmpty()) kumeKur() }
+
+    /** Geçici kabul edilmiş, henüz sorulmamış yer var mı. */
+    val yeniYerVar: Boolean get() = gecici.isNotEmpty()
 
     /** Tablet yer değiştirdiyse yeni bir kamera açısı, değiştirmediyse yeni bir bakış alanı olur. */
     val yeniAciMi: Boolean get() = geciciYerlesim
@@ -836,7 +836,6 @@ class DikkatMotoru(
         puan = (pencere.sum().toFloat() / pencere.size).roundToInt()
 
         if (gecici.isEmpty()) sessizHizala()
-        duzenliSn = if (dalgin < 0.15f && d.disariSuresi(t) < 2000) duzenliSn + 1 else 0
 
         if (dalgin > 0.5f) { if (yukselisAni < 0) yukselisAni = t } else yukselisAni = -1
         if (odakta) {

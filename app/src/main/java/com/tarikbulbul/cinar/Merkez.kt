@@ -4,6 +4,8 @@ import android.content.Context
 import com.tarikbulbul.cinar.cekirdek.Analiz
 import com.tarikbulbul.cinar.cekirdek.Bakis
 import com.tarikbulbul.cinar.cekirdek.Bolge
+import com.tarikbulbul.cinar.cekirdek.Derin
+import com.tarikbulbul.cinar.cekirdek.DerinKayit
 import com.tarikbulbul.cinar.cekirdek.DikkatMotoru
 import com.tarikbulbul.cinar.cekirdek.Dilim
 import com.tarikbulbul.cinar.cekirdek.Durum
@@ -34,6 +36,7 @@ object Merkez {
         fun molaBitti()
         fun durduruldu()
         fun degisti()
+        fun derinHedef()
     }
 
     lateinit var ayar: Ayarlar
@@ -81,6 +84,11 @@ object Merkez {
     @Volatile var sorun: String? = null
     @Volatile var kulaklik: String? = null
     @Volatile var hiz = 0f
+    /** Tabletin ekranı açık mı. Sorular ekran açılana kadar bekler. */
+    @Volatile var ekran = true
+    private var bekleyenYer: Uyari? = null
+    private val derin = Derin()
+    private var derinOzet: DerinKayit? = null
     private var kutu: Kutu? = null; private var goruldu = false; private var isik = 128f
 
     @Synchronized
@@ -102,6 +110,10 @@ object Merkez {
             ayar.sakla(ACIK_ODAK, null)
         }
         takip.yukle(depo.dilimler())
+        ayar.oku(DERIN_ACIK)?.let { m ->
+            Derin.oku(m, isler.secili.id) { b, s -> Derin.icindeki(depo.dilimler(b).filter { it.t == 'm' }, b, s) to Derin.icindeki(depo.odaklar(b), b, s) }?.let { depo.derinYaz(it); derinOzet = it }
+            ayar.sakla(DERIN_ACIK, null)
+        }
         egitimler = depo.egitimler()
         modeliKur()
         hazir = true
@@ -126,7 +138,7 @@ object Merkez {
         if (takip.durum != Durum.BOSTA) return
         takip.tolerans = ayar.tolerans
         odakOmru = Analiz.odakOmru(Analiz.oturusEgrisi(depo.dakikalar(simdi() - 60 * GUN)))
-        degerlendirme = null; uyari = null; molaBitis = 0; puanlar.clear(); sonlar.clear()
+        degerlendirme = null; uyari = null; bekleyenYer = null; molaBitis = 0; puanlar.clear(); sonlar.clear()
         takip.basla(simdi())
         dikkatiKur(sonOgrenilen)
         // Baştan öğreniliyorsa yeni bir oturumdur, öncekinin örnekleri bırakılır.
@@ -163,7 +175,7 @@ object Merkez {
     /** Gündelik bir iş için ara. Dağılma, dışarıda ya da mola olarak sayılmaz. */
     @Synchronized
     fun duraklat() {
-        if (takip.durum == Durum.BOSTA || takip.durum == Durum.DURAKLATILDI) return
+        if (takip.durum == Durum.BOSTA || takip.durum == Durum.DURAKLATILDI || derin.surer) return
         alanlariSakla()
         takip.duraklat(simdi()); molaBitis = 0; araBasi = simdi()
     }
@@ -178,8 +190,50 @@ object Merkez {
         takip.devam(simdi())
     }
 
+    // ---- Derin çalışma ----
+
+    val derinde: Boolean @Synchronized get() = derin.surer
+    val derinSure: Long @Synchronized get() = derin.sure(simdi())
+    val derinBasi: Long @Synchronized get() = derin.basi
+    /** Hedefin dolan payı. Hedef yoksa her saat bir tur. */
+    val derinOran: Float @Synchronized get() = derin.sure(simdi()).let { if (derin.hedef > 0) it / (derin.hedef * 60_000f) else it % 3_600_000 / 3_600_000f }
+    val derinBekleme: Int @Synchronized get() = derin.bekleme
+
+    @Synchronized
+    fun derinBasla(hedefDk: Int) {
+        if (derin.surer) return
+        derinOzet = null; molaBitis = 0
+        if (uyari != null) yanitla(2)
+        derin.basla(simdi(), hedefDk, takip.durum != Durum.BOSTA)
+        ayar.sakla(DERIN_ACIK, derin.yaz(simdi()))
+        dinleyici?.degisti()
+    }
+
+    /** son: sayılacak bitiş anı. Ölçüm derin çalışmayla başladıysa onunla birlikte durur. */
+    @Synchronized
+    fun derinBitir(son: Long = simdi()) {
+        if (!derin.surer) return
+        odaklariYaz()
+        val b = derin.basi
+        val m = Derin.icindeki(takip.hepsi(son).filter { it.t == 'm' }, b, son)
+        val o = Derin.icindeki(depo.odaklar(b) + (if (motor.odakBasi in 0 until son) listOf(Dilim('o', motor.odakBasi, son)) else emptyList()), b, son)
+        val durmali = !derin.olcumVardi
+        val k = derin.bitir(son, isler.secili.id, m, o)
+        if (k.sure >= Derin.EN_KISA) { depo.derinYaz(k); derinOzet = k }
+        ayar.sakla(DERIN_ACIK, null)
+        if (durmali) durdur()
+        dinleyici?.degisti()
+    }
+
+    @Synchronized fun derinOzetKapat() { derinOzet = null }
+
+    /** Açık uygulamalardan kapalı olan ilki. */
+    @Synchronized fun derinEngel(acik: Collection<String>, izinli: (String) -> Boolean): String? = derin.engellenecek(acik, simdi(), izinli)
+    @Synchronized fun derinYineAc(paket: String) { derin.yineAc(paket, simdi()) }
+
     @Synchronized
     fun durdur() {
+        if (derin.surer) derinBitir()
         if (takip.durum == Durum.BOSTA) return
         if (motor.alanlar.isNotEmpty()) alanlariSakla()
         takip.durdur(simdi())
@@ -192,6 +246,7 @@ object Merkez {
 
     @Synchronized
     fun mola(dk: Int) {
+        if (derin.surer) return
         molaBitis = simdi() + dk * 60_000L
         motor.ara(simdi()); odaklariYaz()
         if (uyari?.tur == Tur.DIKKAT) yanitla(1) else if (uyari != null) yanitla(2)
@@ -399,6 +454,8 @@ object Merkez {
     fun yedekYukle(metin: String): Int {
         val n = depo.yedekYukle(metin); odakTaze = false
         JSONObject(metin).optJSONObject("isler")?.let { runCatching { isler.yukle(it) } }
+        // Uygulama kaldırılıp yeniden kurulduysa ayarlar da yedekten gelir.
+        JSONObject(metin).optJSONObject("ayarlar")?.let { ayar.yaz(it); motor.ayar = ayar.dikkatAyari() }
         egitimler = depo.egitimler(); oturumHaritalari.clear()
         takip.yukle(depo.dilimler()); modeliKur(); agac = -1
         return n
@@ -414,7 +471,6 @@ object Merkez {
 
     val seriOturuyor: Boolean @Synchronized get() = takip.durum == Durum.MASADA
     val dikkatAcik: Boolean @Synchronized get() = motor.evre != Evre.KAPALI && motor.evre != Evre.OLCEMIYOR && molaBitis == 0L
-    val duzenli: Boolean @Synchronized get() = motor.duzenli && gozNoktalari == null
 
     @Synchronized
     fun yuz(b: Bakis?, telefon: Boolean, ortam: Boolean, uygulama: Boolean) {
@@ -456,16 +512,19 @@ object Merkez {
             sonKayit = t
             ayar.sakla(ACIK, takip.suren(t)?.takeIf { it.sure > 0 }?.let { "${it.t} ${it.b} ${it.s}" })
             ayar.sakla(ACIK_ODAK, if (motor.odakBasi in 0 until t - 30_000) "${motor.odakBasi} $t" else null)
+            if (derin.surer) ayar.sakla(DERIN_ACIK, derin.yaz(t))
         }
+        if (derin.hedefDoldu(t)) dinleyici?.derinHedef()
     }
 
     /** Arada bir sorulan kısa soru. Model kararsızsa erken, değilse süre dolunca sorar. */
     private fun sor(t: Long) {
-        if (ayar.sor == 0 || uyari != null || t - sonUyari < 10 * 60_000L || !ayar.ekranUyari) return
+        // Derin çalışma bölünmez.
+        if (derin.surer || ayar.sor == 0 || uyari != null || t - sonUyari < 10 * 60_000L || !ayar.ekranUyari) return
         if (sorSiniri == 0) sorSiniri = ayar.sor * 60 * 3 / 4 + kotlin.random.Random.nextInt(ayar.sor * 60 / 2)
         sorSn++
         val kararsiz = motor.dalgin in 0.3f..0.7f && sorSn > sorSiniri / 2
-        if (sorSn < sorSiniri && !kararsiz) return
+        if ((sorSn < sorSiniri && !kararsiz) || !ekran) return
         sorSn = 0; sorSiniri = 0
         val u = Uyari(t, Tur.SORU, Neden.SABIT, ortalama(sonlar.takeLast(60)), "Şu an odakta mıydın?", "", "")
         uyari = u
@@ -486,17 +545,27 @@ object Merkez {
             if (d > durak) { durak = d; soyle("${Metin.sure(d * 60_000L)} aralıksız", 40) }
             if (!rekorSoylendi && gunEnUzun >= 600_000 && an.seri > gunEnUzun) { rekorSoylendi = true; soyle("Bugünün en uzun oturuşu", 40) }
             val sinir = when (ayar.molaOner) { 0 -> 0; -1 -> if (odakOmru > 0) odakOmru else 90; else -> ayar.molaOner }
-            if (sinir > 0 && dk >= sinir && (molaSoz == 0 || dk - molaSoz >= 45) && molaBitis == 0L && uyari == null) {
+            if (!derin.surer && sinir > 0 && dk >= sinir && (molaSoz == 0 || dk - molaSoz >= 45) && molaBitis == 0L && uyari == null) {
                 molaSoz = dk
                 val neden = if (ayar.molaOner == -1 && odakOmru > 0) "Odağın genelde $odakOmru. dakikadan sonra düşüyor." else "Kalk, biraz hareket et."
                 uyariVer(t, Tur.MOLA, Neden.YORGUN, null, "${Metin.sure(an.seri)} aralıksız", neden, "${ayar.mola} dk mola ver.")
             }
         }
         if (an.durum == Durum.DISARIDA && ayar.kendiDur > 0 && an.disarida >= ayar.kendiDur * 60_000L) {
+            // Dönülmediyse derin çalışma, masadan kalkılan anda bitmiş sayılır.
+            if (derin.surer) derinBitir(t - an.disarida)
             durdur()
             soyle("${Metin.sure(ayar.kendiDur * 60_000L)} dönülmedi. Durduruldu.", 86_400)
         }
-        uyari?.let { if (t - it.z > 90_000) yanitla(2) }
+        uyari?.let {
+            if (it.tur == Tur.YER && !ekran) { bekleyenYer = it; uyari = null; dinleyici?.uyariKapandi() }
+            else if (t - it.z > 90_000) yanitla(2)
+        }
+        // Ekran kapalıyken çıkan yer sorusu, ekran açılınca sorulur.
+        bekleyenYer?.let {
+            if (!motor.yeniYerVar) bekleyenYer = null
+            else if (ekran && uyari == null) { bekleyenYer = null; val u = Uyari(t, it.tur, it.neden, null, it.baslik, it.metin, it.oneri); uyari = u; dinleyici?.uyar(u) }
+        }
     }
 
     private fun odaklariYaz() {
@@ -562,14 +631,11 @@ object Merkez {
             is DikkatMotoru.Olay.Siradaki -> soyle("Şimdi: ${o.ad}", 60)
             is DikkatMotoru.Olay.AlanAyni -> { haritalariSakla(); isler.ayniSay(motor.yer, motor.hedef.id); soyle("${o.ad}: bilinen alanla aynı yerde", 60) }
             DikkatMotoru.Olay.Uyum -> { modeliKur(); soyle("Yeni oturuşa ayarlandı", 15) }
-            DikkatMotoru.Olay.YeniYer -> if (uyari == null && ayar.ekranUyari) {
-                val u = Uyari(t, Tur.YER, Neden.YANDA, null, "Bakış yeri değişti", "Burada mı çalışıyorsun?", "")
-                uyari = u
-                dinleyici?.uyar(u)
-            }
+            // Bekleyen soru olarak yazılır, saniyelik işte ekran açıksa hemen çıkar.
+            DikkatMotoru.Olay.YeniYer -> if (ayar.ekranUyari) bekleyenYer = Uyari(t, Tur.YER, Neden.YANDA, null, "Bakış yeri değişti", "Burada mı çalışıyorsun?", "")
             is DikkatMotoru.Olay.Dagildi -> if (t - sonUyari >= ayar.uyariArasi && uyari == null) {
                 val seri = takip.anlik(t).seri
-                uyariVer(t, Tur.DIKKAT, o.neden, o.belirtiler, "Dikkat dağıldı", Metin.neden(o.neden), Metin.oneri(o.neden, seri, ayar.mola))
+                uyariVer(t, Tur.DIKKAT, o.neden, o.belirtiler, "Dikkat dağıldı", Metin.neden(o.neden), if (derin.surer) Metin.derinOneri(o.neden) else Metin.oneri(o.neden, seri, ayar.mola))
             }
             is DikkatMotoru.Olay.Toparlandi -> soyle("Odağa dönüş: ${maxOf(1, o.sure / 60_000)} dk sonra", 15)
             DikkatMotoru.Olay.Yorgun -> if (t - sonYorgun > 20 * 60_000L && t - sonUyari > 5 * 60_000L && uyari == null) {
@@ -636,6 +702,8 @@ object Merkez {
             .put("kip", motor.kip).put("uyum", motor.uyumda).put("tur", motor.tur.name.lowercase()).put("hedef", motor.hedef.ad)
             .put("bitebilir", motor.bitebilir).put("yer", isler.yerAdi(motor.yer)).put("egitim", motor.egitim?.name ?: JSONObject.NULL).put("egitimOran", motor.egitimOrani.toDouble()).put("puanlar", JSONArray(puanlar.toList())))
         uyari?.let { j.put("uyari", JSONObject().put("z", it.z).put("baslik", it.baslik).put("metin", it.metin).put("oneri", it.oneri).put("tur", it.tur.name.lowercase())) }
+        if (derin.surer) j.put("derin", JSONObject().put("sure", derin.sure(t)).put("hedef", derin.hedef).put("basi", derin.basi).put("basis", derin.bitirmeBasisi(t)).put("engel", derin.engel))
+        derinOzet?.let { j.put("derinBitti", JSONObject().put("b", it.b).put("sure", it.sure).put("hedef", it.hedef).put("masada", it.masada).put("odak", it.odak).put("engel", it.engel).put("acilan", it.acilan)) }
         degerlendirme?.let { j.put("degerlendirme", JSONObject().put("sure", it.s - it.b).put("puan", it.puan)) }
         kutu?.let { j.put("kutu", JSONArray(listOf(it.x.toDouble(), it.y.toDouble(), it.en.toDouble(), it.boy.toDouble()))).put("kisiPuan", it.puan.toDouble()) }
         return j.put("goruldu", goruldu).put("isik", isik.toDouble()).put("hiz", hiz.toDouble()).toString()
@@ -657,6 +725,7 @@ object Merkez {
         return JSONObject()
             .put("gunler", JSONArray().also { a -> for (i in 0 until gunSayisi) a.put(gunJson(Analiz.gun(d, o, Analiz.gunEkle(ilk, i)))) })
             .put("saatler", JSONArray(Analiz.saatler(dk).toList())).put("egri", JSONArray(egri.toList())).put("omur", Analiz.odakOmru(egri))
+            .put("derin", JSONArray().also { a -> depo.derinler(t - 60 * GUN).takeLast(10).reversed().forEach { a.put(JSONArray(listOf(it.b, it.sure, it.masada, it.odak, isler.ad(it.isi)))) } })
             .put("uyari", JSONArray(u.toList())).put("yanit", model.yanitSayisi).put("toplam", tum)
             .put("nedenler", JSONObject().also { n -> depo.nedenler(t - 30 * GUN).forEach { (k, v) -> n.put(Metin.neden(Neden.entries[k]), v) } })
             .toString()
@@ -677,6 +746,7 @@ object Merkez {
         val t = simdi()
         fun j(h: com.tarikbulbul.cinar.cekirdek.HaftaOzeti) = JSONObject().put("bas", h.bas).put("masada", h.masada).put("odak", h.odak).put("disarida", h.disarida)
             .put("enUzunOdak", h.enUzunOdak).put("puan", h.puan).put("saat", h.enIyiSaat).put("gun", h.gunSayisi)
+            .put("derin", depo.derinler(h.bas).filter { it.b < Analiz.gunEkle(h.bas, 7) }.sumOf { it.sure } + if (derin.surer && derin.basi in h.bas until Analiz.gunEkle(h.bas, 7)) derin.sure(t) else 0L)
             .put("isler", JSONArray().also { a -> h.isler.entries.sortedByDescending { it.value[0] }.forEach { a.put(JSONArray().put(isler.ad(it.key)).put(it.value[0]).put(it.value[1])) } })
         return JSONObject().put("bu", j(hafta(t, 0))).put("gecen", j(hafta(t, 1))).toString()
     }
@@ -706,6 +776,7 @@ object Merkez {
     }
 
     private const val ACIK = "acik"
+    private const val DERIN_ACIK = "derinAcik"
     private const val ACIK_ODAK = "acikOdak"
     private const val SON_KULLANIM = "sonKullanim"
     private const val SON_YER = "sonYer"

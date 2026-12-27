@@ -18,7 +18,7 @@ class HizliKutu : TileService() {
         val (an, _, _) = Merkez.ozet()
         k.label = "Çınar"
         k.state = if (an.durum == Durum.BOSTA || an.durum == Durum.DURAKLATILDI) Tile.STATE_INACTIVE else Tile.STATE_ACTIVE
-        k.subtitle = when (an.durum) {
+        k.subtitle = if (Merkez.derinde) "Derin çalışma" else when (an.durum) {
             Durum.BOSTA -> "Başlat"
             Durum.DURAKLATILDI -> "Devam et"
             Durum.MASADA -> Metin.sure(an.seri)
@@ -29,6 +29,7 @@ class HizliKutu : TileService() {
 
     override fun onClick() {
         Merkez.kur(this)
+        if (Merkez.derinde) { uygulamayiAc(); return }
         when (Merkez.durum) {
             // Kamera servisi yalnızca uygulama ekrandayken başlayabilir.
             Durum.BOSTA -> uygulamayiAc()

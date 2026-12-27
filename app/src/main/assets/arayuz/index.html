@@ -68,6 +68,67 @@
   </section>
 </main>
 
+<section id="derin" aria-label="Derin çalışma" hidden>
+  <canvas id="derin-sahne" aria-hidden="true"></canvas>
+  <div class="v-ust">
+    <p class="v-durum" id="v-durum"></p>
+    <div class="v-araclar">
+      <button type="button" class="arac" id="v-ses" aria-label="Ortam sesi">
+        <svg viewBox="0 0 24 24"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z"/><path class="dalga" d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.6a7.6 7.6 0 0 1 0 10.8"/><path class="sus" d="m16 9.5 5 5M21 9.5l-5 5"/></svg>
+      </button>
+      <button type="button" class="arac" id="v-dikkat" aria-label="Dikkat">
+        <svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="v-alt">
+    <div class="v-sayac">
+      <p class="sure" id="v-sure" role="timer"></p>
+      <p class="v-hedef" id="v-hedef"></p>
+      <button type="button" class="odak" id="v-odak" hidden>
+        <span class="odak-ad" id="v-odak-ad"></span><span class="odak-deger" id="v-odak-deger"></span>
+        <span class="odak-cubuk"><i id="v-odak-dolu"></i></span>
+      </button>
+    </div>
+    <div class="v-sag">
+      <div class="v-uygulamalar" id="v-uygulamalar"></div>
+      <button type="button" class="yan v-bitir" id="v-bitir"><i></i><span>Bitir</span></button>
+    </div>
+  </div>
+</section>
+
+<dialog id="derin-kur">
+  <header><h2>Derin çalışma</h2><button type="button" class="kapat" aria-label="Kapat">✕</button></header>
+  <h3>Hedef</h3>
+  <div class="secenekler" id="k-hedef"></div>
+  <h3>Açık kalacak uygulamalar</h3>
+  <div class="k-uygulamalar" id="k-uygulamalar"></div>
+  <button type="button" class="yan genis" id="k-sec">Uygulama seç</button>
+  <h3>Ortam sesi</h3>
+  <div class="secenekler" data-ortam></div>
+  <label class="duzey">Düzey<input type="range" min="10" max="100" step="5" data-ortam-duzeyi></label>
+  <div id="k-izin-bolum">
+    <h3>Gerekli izinler</h3>
+    <div class="satir" data-gerekli="kullanim"><span>Kullanım erişimi<small>açık uygulamayı görmek için</small></span><button type="button" class="yan kucuk" data-komut="kullanimIzin">İzin ver</button></div>
+    <div class="satir" data-gerekli="ust"><span>Üstte gösterme<small>küçük Çınar ve engel için</small></span><button type="button" class="yan kucuk" data-komut="ustIzin">İzin ver</button></div>
+    <div class="satir" data-gerekli="sessiz"><span>Rahatsız Etme<small>bildirimleri susturmak için</small></span><button type="button" class="yan kucuk" data-komut="sessizIzin">İzin ver</button></div>
+    <div class="satir"><span>İzin gri görünüyorsa<small>sağ üstteki ⋮ menüsünde kısıtlı ayarlara izin ver</small></span><button type="button" class="yan kucuk" data-komut="izinAyari">Uygulama bilgisi</button></div>
+  </div>
+  <button type="button" class="ana genis" id="k-basla">Başla</button>
+</dialog>
+
+<dialog id="derin-uyg">
+  <header><h2>Açık kalacak uygulamalar</h2><button type="button" class="kapat" aria-label="Kapat">✕</button></header>
+  <input type="text" id="x-ara" autocomplete="off" placeholder="Uygulama ara" aria-label="Uygulama ara">
+  <div class="uyg-liste" id="x-liste"></div>
+</dialog>
+
+<dialog id="ortam">
+  <header><h2>Ortam sesi</h2><button type="button" class="kapat" aria-label="Kapat">✕</button></header>
+  <div class="secenekler" data-ortam></div>
+  <label class="duzey">Düzey<input type="range" min="10" max="100" step="5" data-ortam-duzeyi></label>
+</dialog>
+
 <dialog id="dikkat">
   <header><h2>Dikkat</h2><button type="button" class="kapat" aria-label="Kapat">✕</button></header>
   <div class="buyuk"><strong id="d-puan">–</strong><span id="d-durum"></span></div>
@@ -133,6 +194,10 @@
   <div id="g-karsi-bolum"><h3>Haftalık karşılaştırma</h3><table>
     <thead><tr><th scope="col"></th><th scope="col">Bu hafta</th><th scope="col">Geçen hafta</th></tr></thead>
     <tbody id="g-karsi"></tbody>
+  </table></div>
+  <div id="g-derin-bolum"><h3>Derin çalışma</h3><table>
+    <thead><tr><th scope="col">Başlangıç</th><th scope="col">Süre</th><th scope="col">Masada</th><th scope="col">Odak</th></tr></thead>
+    <tbody id="g-derin"></tbody>
   </table></div>
   <div id="g-is-bolum"><h3>İş türüne göre, bu hafta</h3><table>
     <thead><tr><th scope="col">İş</th><th scope="col">Süre</th><th scope="col">Odak puanı</th></tr></thead>
@@ -203,6 +268,7 @@
 <div id="bilgi" popover="manual" role="status"></div>
 <script src="agac.js"></script>
 <script src="grafik.js"></script>
+<script src="derin.js"></script>
 <script src="uygulama.js"></script>
 </body>
 </html>

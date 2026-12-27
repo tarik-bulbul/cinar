@@ -36,6 +36,7 @@ class Bildirim(private val c: Context) {
             .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         val simdi = System.currentTimeMillis()
         when {
+            Merkez.derinde -> b.setContentTitle("Derin çalışma").setUsesChronometer(true).setWhen(Merkez.derinBasi)
             mola > 0 -> b.setContentTitle("Mola").setUsesChronometer(true).setChronometerCountDown(true).setWhen(simdi + mola)
             an.durum == Durum.MASADA -> b.setContentTitle("Masada").setUsesChronometer(true).setWhen(simdi - an.seri)
             an.durum == Durum.DISARIDA -> b.setContentTitle("Dışarıda").setUsesChronometer(true).setWhen(simdi - an.disarida)
@@ -44,6 +45,8 @@ class Bildirim(private val c: Context) {
         }
         b.setShowWhen(true)
         b.setContentText("Bugün odak ${Metin.sure(odak)}" + if (puan >= 0 && mola == 0L) ", puan $puan" else "")
+        // Derin çalışma bildirimden bölünmez.
+        if (Merkez.derinde) return b.build()
         if (an.durum == Durum.DURAKLATILDI) b.addAction(eylem("Devam et", OlcumServisi.DEVAM)) else b.addAction(eylem("Ara ver", OlcumServisi.DURAKLAT))
         b.addAction(eylem("Durdur", OlcumServisi.DURDUR))
         return b.build()
@@ -51,7 +54,7 @@ class Bildirim(private val c: Context) {
 
     fun olcumYenile() = y.notify(OLCUM_NO, olcum())
 
-    private val uyariKanali get() = if (y.getNotificationChannel(UYARI_ACIK) != null && Merkez.ayar.rahatsiz) UYARI_ACIK else UYARI
+    private val uyariKanali get() = if (y.getNotificationChannel(UYARI_ACIK) != null && (Merkez.ayar.rahatsiz || Merkez.derinde)) UYARI_ACIK else UYARI
 
     fun uyari(u: Uyari) {
         val metin = listOf(u.metin.let { if (it.isEmpty() || it.last() in ".?!") it else "$it." }, u.oneri).filter { it.isNotEmpty() }.joinToString(" ")
@@ -59,7 +62,7 @@ class Bildirim(private val c: Context) {
             .setContentTitle(u.baslik).setContentIntent(ac()).setAutoCancel(true).setTimeoutAfter(90_000).setCategory(Notification.CATEGORY_REMINDER)
         if (metin.isNotEmpty()) b.setContentText(metin).setStyle(Notification.BigTextStyle().bigText(metin))
         when (u.tur) {
-            Tur.DIKKAT -> b.addAction(eylem("Mola ver", OlcumServisi.MOLA)).addAction(eylem("Dalmıştım", OlcumServisi.DALMISTIM)).addAction(eylem("Çalışıyordum", OlcumServisi.CALISIYORDUM))
+            Tur.DIKKAT -> (if (Merkez.derinde) b else b.addAction(eylem("Mola ver", OlcumServisi.MOLA))).addAction(eylem("Dalmıştım", OlcumServisi.DALMISTIM)).addAction(eylem("Çalışıyordum", OlcumServisi.CALISIYORDUM))
             Tur.MOLA -> b.addAction(eylem("Mola ver", OlcumServisi.MOLA))
             Tur.SORU -> b.addAction(eylem("Odaktaydım", OlcumServisi.CALISIYORDUM)).addAction(eylem("Dalmıştım", OlcumServisi.DALMISTIM))
             Tur.YER -> b.addAction(eylem("Evet", OlcumServisi.CALISIYORDUM)).addAction(eylem("Hayır", OlcumServisi.DALMISTIM))
@@ -76,6 +79,12 @@ class Bildirim(private val c: Context) {
     fun molaBitti() = y.notify(
         UYARI_NO,
         Notification.Builder(c, uyariKanali).setSmallIcon(R.drawable.bildirim).setColor(RENK).setContentTitle("Mola bitti")
+            .setContentIntent(ac()).setAutoCancel(true).setTimeoutAfter(120_000).build(),
+    )
+
+    fun derinHedef(sure: Long) = y.notify(
+        UYARI_NO,
+        Notification.Builder(c, uyariKanali).setSmallIcon(R.drawable.bildirim).setColor(RENK).setContentTitle("Hedef doldu: ${Metin.sure(sure)}")
             .setContentIntent(ac()).setAutoCancel(true).setTimeoutAfter(120_000).build(),
     )
 

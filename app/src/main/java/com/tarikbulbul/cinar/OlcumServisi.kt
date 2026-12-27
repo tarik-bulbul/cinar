@@ -20,6 +20,7 @@ import com.tarikbulbul.cinar.cekirdek.BasSuzgeci
 import com.tarikbulbul.cinar.cekirdek.Durum
 import com.tarikbulbul.cinar.cekirdek.KisiSecici
 import com.tarikbulbul.cinar.cekirdek.Kutu
+import com.tarikbulbul.cinar.cekirdek.Tempo
 import java.io.ByteArrayOutputStream
 import kotlin.math.abs
 import kotlin.math.max
@@ -40,6 +41,10 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     private lateinit var yuzen: YuzenGosterge
     private lateinit var sessizlik: Sessizlik
     private lateinit var uygulamalar: AcikUygulama
+    private lateinit var derinUyg: DerinUygulamalar
+    private lateinit var derinPencere: DerinPencere
+    private lateinit var ortam: OrtamSesi
+    private var derinSayac = 0
     private var kilit: PowerManager.WakeLock? = null
 
     private val kesici = KareKesici()
@@ -59,6 +64,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     @Volatile private var oyalayan = false
     @Volatile private var sicak = false
     private var kutu: Kutu? = null
+    private var sonInsan = 0L                        // kişinin son görüldüğü an
     private var telefonSayac = 0
     private var yuzArasi = 125L; private var ortalamaMs = 40f
     private var hata = 0; private var kimseYok = 0
@@ -80,6 +86,9 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         yuzen = YuzenGosterge(this)
         sessizlik = Sessizlik(this)
         uygulamalar = AcikUygulama(this)
+        derinUyg = DerinUygulamalar(this)
+        derinPencere = DerinPencere(this, derinUyg)
+        ortam = OrtamSesi(this)
         kamera = Kamera(this, isci, ::kareGeldi) { Merkez.sorun = it }
     }
 
@@ -87,11 +96,12 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         when (intent?.action) {
             BASLAT, BASLAT_SON -> baslat(intent.action == BASLAT_SON)
             DURAKLAT -> { Merkez.duraklat(); isci.post { kamera.kapat() }; birakKilit() }
-            DEVAM -> { Merkez.devam(); kilitle(); isci.post { secici.sifirla(); kamerayiAc() } }
+            DEVAM -> { Merkez.devam(); kilitle(); isci.post { secici.sifirla(); sonInsan = SystemClock.uptimeMillis(); kamerayiAc() } }
             DURDUR -> Merkez.durdur()
             MOLA -> Merkez.mola(Merkez.ayar.mola)
             CALISIYORDUM -> Merkez.yanitla(0)
             DALMISTIM -> Merkez.yanitla(1)
+            DERIN -> { derinSayac = 0; derinBaslat() }
             KAMERA -> isci.post { if (Merkez.durum != Durum.BOSTA && Merkez.durum != Durum.DURAKLATILDI) kamerayiAc() }
         }
         if (!basladi && !Merkez.calisiyor) stopSelf()
@@ -104,6 +114,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         } catch (e: RuntimeException) {
             Log.e(ETIKET, "servis başlamadı", e)
             Merkez.sorun = Metin.KAMERA_YOK
+            Merkez.derinBitir()
             stopSelf()
             return
         }
@@ -124,11 +135,13 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
                 return@post
             }
             Merkez.hazirlik = false
-            secici.sifirla(); kimseYok = 0; bolge = null; bas = null; oyalayan = false
+            secici.sifirla(); sonInsan = SystemClock.uptimeMillis(); kimseYok = 0; bolge = null; bas = null; oyalayan = false
             Merkez.basla(sonOgrenilen)
             kamerayiAc()
             isci.removeCallbacks(tik)
             isci.post(tik)
+            derinSayac = 0
+            derinBaslat()
         }
     }
 
@@ -140,15 +153,38 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             try {
                 Merkez.tik()
                 if (Merkez.durum != Durum.DURAKLATILDI) kamera.denetle()
-                if (sayac % 5 == 0) { Merkez.kulaklik = ses.kulaklikAdi(); oyalayan = uygulamalar.oyalayan() }
+                if (sayac % 5 == 0) { Merkez.kulaklik = ses.kulaklikAdi(); oyalayan = Merkez.seriOturuyor && uygulamalar.oyalayan(); Merkez.ekran = guc.isInteractive }
                 if (sayac % 20 == 0) sicak = guc.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE
-                if (sayac % 15 == 0) bildirimYenile()
+                if (sayac % (if (SystemClock.uptimeMillis() - sonInsan > 120_000) 60 else 15) == 0) bildirimYenile()
                 sayac++
             } catch (e: Exception) {
                 Log.e(ETIKET, "tik", e)
             }
             isci.postDelayed(this, 1000)
         }
+    }
+
+    /** Derin çalışmada hangi uygulamanın açık olduğuna sık bakılır. */
+    private val derinTik = object : Runnable {
+        override fun run() {
+            if (!basladi || !Merkez.derinde) { ana.post { derinPencere.kaldir() }; ortam.kapat(); return }
+            try {
+                if (derinSayac++ % 150 == 0) derinUyg.yenile()
+                // Çınar tek başına ekrandaysa ya da ekran kapalıysa engellenecek bir şey yoktur.
+                val bak = guc.isInteractive && !(AnaEkran.gorunur && !AnaEkran.bolunmus)
+                val engel = Merkez.derinEngel(if (bak) uygulamalar.acikPaketler() else emptyList(), derinUyg::izinli)
+                ana.post { derinPencere.yenile(engel) }
+                ortam.ayarla(Merkez.ayar.ortam, if (Merkez.durum == Durum.DISARIDA) 0f else Merkez.ayar.ortamDuzeyi)
+            } catch (e: Exception) {
+                Log.e(ETIKET, "derin", e)
+            }
+            isci.postDelayed(this, 400)
+        }
+    }
+
+    private fun derinBaslat() {
+        isci.removeCallbacks(derinTik)
+        if (Merkez.derinde) isci.post(derinTik) else { ana.post { derinPencere.kaldir() }; ortam.kapat() }
     }
 
     private val guc by lazy { getSystemService(PowerManager::class.java) }
@@ -158,10 +194,13 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     private fun kareGeldi(g: Image, donus: Int) {
         val t = SystemClock.uptimeMillis()
         try {
-            if (t - sonKisi >= KISI_ARASI) {
+            // Kimse yoksa kişi araması seyrekleşir. İlk görüldüğü karede eski hızına döner.
+            val yok = t - sonInsan
+            if (t - sonKisi >= Tempo.kisiArasi(yok)) {
                 sonKisi = t
                 kisiyeBak(g, donus, t)
-            } else if (Merkez.seriOturuyor && Merkez.dikkatAcik) {
+            } else if (yok < Tempo.KISA_KAYIP && Merkez.seriOturuyor && Merkez.dikkatAcik) {
+                // Birkaç saniyelik kayıpta son görülen yerde tam hızda aramak sürer, ölçüm kopmaz.
                 // Göz görünürken baş yönü saniyede bir, görünmezken dört kez ölçülür.
                 val gozVar = t - sonGoz < 1_200
                 val basArasi = if (gozVar) 1_000L else if (sicak) 500L else 250L
@@ -198,7 +237,8 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         val esik = Merkez.ayar.hassasiyet * if (oturuyor) 0.7f else 1f
         val k = secici.sec(n.kisiler.filter { it.puan >= esik }, Merkez.ayar.enAzAlan)
         val yuzVar = oturuyor && (t - sonYuzGorulme < 2_500 || t - sonBasGorulme < 2_500)
-        if (k != null) kutu = k else if (!yuzVar) kutu = null
+        if (k != null || yuzVar) sonInsan = t
+        if (k != null) kutu = k else if (t - sonInsan >= Tempo.KISA_KAYIP) kutu = null
         val tel = kutu?.let { q -> n.telefonlar.any { it.puan >= 0.3f && it.ortusme(q) > 0.3f } } ?: false
         telefonSayac = if (tel) min(3, telefonSayac + 1) else max(0, telefonSayac - 1)
         // Yanına biri geldi mi: kullanıcıdan ayrı duran, yakındaki ikinci kişi.
@@ -267,7 +307,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             Merkez.yuz(null, telefonSayac >= 2, ortamSayac >= 2, oyalayan)
         }
         ortalamaMs += ((SystemClock.elapsedRealtimeNanos() - once) / 1e6f - ortalamaMs) * 0.05f
-        yuzArasi = if (sicak) 330L else if (ortalamaMs > 90f || Merkez.duzenli) 250L else 125L
+        yuzArasi = if (sicak) 330L else if (ortalamaMs > 90f) 250L else 125L
         Merkez.hiz = 1000f / yuzArasi
     }
 
@@ -310,22 +350,31 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     }
 
     override fun durduruldu() { ana.post { bitir() } }
-    override fun degisti() { isci.post { bildirimYenile() } }
+    override fun degisti() { isci.post { bildirimYenile() }; if (basladi) derinBaslat() }
+
+    override fun derinHedef() {
+        val s = Merkez.derinSure
+        if (!AnaEkran.gorunur) ana.post { bildirim.derinHedef(s) }
+        isci.post { ses.cal("ahsap", maxOf(0.3f, Merkez.ayar.sesDuzeyi)) }
+    }
 
     private fun bildirimYenile() {
         if (!basladi) return
         val d = Merkez.durum
-        sessizlik.ayarla((d == Durum.MASADA || d == Durum.ARANIYOR) && Merkez.mola == 0L)
+        sessizlik.ayarla(Merkez.derinde || Merkez.ayar.rahatsiz && (d == Durum.MASADA || d == Durum.ARANIYOR) && Merkez.mola == 0L)
         bildirim.olcumYenile()
         ana.post { yuzen.yenile() }
     }
 
     private fun bitir() {
+        Merkez.derinBitir()
         basladi = false
         isci.removeCallbacks(tik)
         isci.post { kamera.kapat(); algi.kapat() }
         birakKilit()
         yuzen.kaldir()
+        derinPencere.kaldir()
+        ortam.kapat()
         bildirim.uyariyiKapat()
         sessizlik.ayarla(false)
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -345,20 +394,21 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     override fun onDestroy() {
         basladi = false
         if (Merkez.dinleyici === this) Merkez.dinleyici = null
-        if (Merkez.calisiyor) Merkez.durdur()
+        if (Merkez.calisiyor) Merkez.durdur() else Merkez.derinBitir()
         isci.post { kamera.kapat(); algi.kapat() }
         is_.quitSafely()
         birakKilit()
         yuzen.kaldir()
+        derinPencere.kaldir()
+        ortam.kapat()
         sessizlik.ayarla(false)
         super.onDestroy()
     }
 
     companion object {
         const val BASLAT = "baslat"; const val BASLAT_SON = "baslatSon"; const val DURAKLAT = "duraklat"; const val DEVAM = "devam"
-        const val DURDUR = "durdur"; const val MOLA = "mola"; const val CALISIYORDUM = "calisiyordum"; const val DALMISTIM = "dalmistim"; const val KAMERA = "kamera"
+        const val DURDUR = "durdur"; const val MOLA = "mola"; const val CALISIYORDUM = "calisiyordum"; const val DALMISTIM = "dalmistim"; const val KAMERA = "kamera"; const val DERIN = "derin"
         private const val ETIKET = "Cinar"
-        private const val KISI_ARASI = 1000L
         private const val KISI_KENAR = 480
         private const val YUZ_KENAR = 416
         private const val VUCUT_KENAR = 320

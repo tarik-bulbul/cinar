@@ -29,6 +29,8 @@ class Ayarlar(context: Context) {
     val uygulamaTani get() = j.getBoolean("uygulamaTani")
     val rahatsiz get() = j.getBoolean("rahatsiz")
     val haftalik get() = j.getBoolean("haftalik")
+    val ortam: String get() = j.getString("ortam")
+    val ortamDuzeyi get() = j.getInt("ortamDuzeyi") / 100f
 
     fun dikkatAyari() = DikkatAyari(
         ogrenmeMs = j.getInt("ogrenme") * 60_000L,
@@ -61,7 +63,7 @@ class Ayarlar(context: Context) {
             """{"hedef":50,"tolerans":60,"mola":10,"molaOner":-1,"kendiDur":120,"hassasiyet":"orta","uzaklik":"orta",
             "yon":"user","sakin":false,"onizleme":false,"dikkat":true,"ekranUyari":true,"sesUyari":false,"sesTuru":"yaprak",
             "sesDuzeyi":40,"uyariArasi":1,"ogrenme":1,"duyarlilik":1,"telefon":true,"yakinlik":false,"yuzen":false,"ekranAcik":true,
-            "sor":60,"uygulamaTani":false,"rahatsiz":false,"haftalik":true,
+            "sor":60,"uygulamaTani":false,"rahatsiz":false,"haftalik":true,"derinHedef":120,"ortam":"sessiz","ortamDuzeyi":50,
             "bakisSn":0,"dusunmeSn":0,"sabirSn":0}""",
         )
     }
