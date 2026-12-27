@@ -44,6 +44,7 @@ class DerinPencere(private val c: Context, private val uyg: DerinUygulamalar) {
     private var hap: Hap? = null; private var kalan = 0L
     private var perde: View? = null; private var perdePaket = ""
     private var sureYazi: TextView? = null
+    private var bitti = false
     // Perde açıkken arkadaki video ya da müzik durur.
     private val odak = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setOnAudioFocusChangeListener({ }, ana).build()
 
@@ -52,13 +53,16 @@ class DerinPencere(private val c: Context, private val uyg: DerinUygulamalar) {
     /** engel: şu an açık olan kapalı uygulama. kalan: yine de açılan uygulamanın kalan süresi. Ana iş parçacığında çağrılır. */
     fun yenile(engel: String?, kalan: Long = 0) {
         this.kalan = kalan
-        if (!Merkez.derinde || !Settings.canDrawOverlays(c)) { kaldir(); return }
+        if (bitti || !Merkez.derinde || !Settings.canDrawOverlays(c)) { kaldir(); return }
         if (engel != null) { hapKaldir(); if (perdePaket != engel) { perdeKaldir(); perdeAc(engel) } }
         else { perdeKaldir(); if (AnaEkran.gorunur) hapKaldir() else hapGoster() }
         sureYazi?.text = Metin.sure(Merkez.derinSure)
     }
 
     fun kaldir() { hapKaldir(); perdeKaldir() }
+
+    /** Servis kapanırken. Sıradaki yenileme artık pencere açamaz. */
+    fun son() { bitti = true; kaldir() }
 
     fun cinaraDon() {
         val git = { runCatching { c.startActivity(Intent(c, AnaEkran::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }; Unit }
@@ -189,7 +193,6 @@ class DerinPencere(private val c: Context, private val uyg: DerinUygulamalar) {
 
     private fun perdeKaldir() {
         val p = perde ?: return
-        Log.i("Cinar", "perde kapandı")
         ana.removeCallbacksAndMessages(SAYAC)
         runCatching { pencere.removeView(p) }
         ses.abandonAudioFocusRequest(odak)

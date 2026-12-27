@@ -36,12 +36,14 @@ adb root >/dev/null 2>&1; sleep 4; adb wait-for-device; adb shell appops set $P 
 say "API $(adb shell getprop ro.build.version.sdk)"; ac; cek 01
 dokun "Derin çalışma"; sleep 3; dokun "Uygulama seç"; sleep 5; dokun "Calendar"; sleep 1; adb shell input keyevent BACK; sleep 2; dokun "Yağmur"; sleep 1; dokun "1 sa"; sleep 1; dokun "Başla"; sleep 14; cek 02; zen derinde; sure başta
 dokun "Calendar"; sleep 8; cek 03; ust; adb shell input tap 2400 780; sleep 4; ust
-adb logcat -c
-for p in com.google.android.contacts com.android.chrome com.google.android.youtube com.google.android.apps.photos com.google.android.apps.maps com.google.android.apps.messaging com.google.android.gm; do
- say "$p"; adb shell monkey -p $p -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 14; var "Derin çalışmada kapalı" "14 sn sonra"; cek "a-$p"; dokun "Çınar'a dön"; sleep 5; ust; adb logcat -d -v time -s Cinar | grep -E "perde|liste" | cut -c7-190 | sed "s/^/    /" >> $D; adb logcat -c
-done
-say "ana ekrana çıkınca"; adb shell monkey -p com.google.android.contacts -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 6; adb shell input keyevent HOME; sleep 3; cek b1; var "Derin çalışmada kapalı" "ana ekranda"; adb logcat -d -v time -s Cinar | grep -E "perde|liste" | cut -c7-190 | sed "s/^/    /" >> $D; adb logcat -c
-say "yine de aç"; adb shell monkey -p com.google.android.contacts -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 4; dokun "Yine de aç"; sleep 4; cek b2; sleep 20; dump; grep -oE 'text="[^"]+"' u.xml | tail -8 | tr '\n' ' ' >> $D; echo >> $D; cek b3; dokun "3 dakika aç"; sleep 5; cek b4; sleep 185; var "Derin çalışmada kapalı" "3 dk sonra"; cek b5; adb logcat -d -v time -s Cinar | grep -E "perde|liste" | cut -c7-190 | sed "s/^/    /" >> $D; adb logcat -c
-ac; say "bitiş"; dokun "Bitir" 5600; sleep 4; cek b6; dump; grep -oE 'text="[^"]*deneme[^"]*"' u.xml >> $D
+say "kapalı uygulama"; adb logcat -c; adb shell monkey -p com.google.android.contacts -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; for i in 1 2 3 4 5 6 7 8; do sleep 1; cek 04$i; done; adb logcat -d -v time | grep -E "Displayed com.google.android.contacts|perde açıldı|wm_on_resume.*contacts" | cut -c1-160 >> $D; sleep 2; dokun "Çınar'a dön"; sleep 4; ust; var "Derin çalışmada kapalı" "dönünce perde"
+say "masadan kalkma"; sure önce; niy YOK; sleep 80; sure "80 sn yok"; niy VAR; sleep 15; sure "döndü"
+say "uyarı"; sleep 95; niy DAL; for i in $(seq 1 30); do sleep 4; dump; grep -q "Dalmıştım" u.xml && break; done; cek 05; dokun "Dalmıştım"; niy DALMA; sleep 15; cek 06
+say "çökme ve devam"; sure önce; niy COKME; sleep 9; bil; zen "çökünce"; ac; sleep 2; cek 07; dokun "Hata kaydını paylaş"; sleep 5; cek 08; adb shell input keyevent BACK; sleep 2; ac; dokun "Devam et"; sleep 12; sure devam; zen devam
+say "ekran kapalı"; adb shell input keyevent SLEEP; sleep 25; adb shell input keyevent WAKEUP; adb shell wm dismiss-keyguard; sleep 4; sure "ekran açılınca"; ust
+dokun "Bitir" 5800; sleep 5; cek 09; zen bitince; dokun "Tamam"; sleep 1
+say "günlük hedef"; dokun "Ayarlar"; sleep 2; adb shell input swipe 2300 1300 2300 600 300; sleep 2; cek 10; adb shell input keyevent BACK; sleep 1; dokun "Geçmiş"; sleep 3; cek 11; adb shell input swipe 2300 1300 2300 300 300; sleep 2; cek 12; adb shell input keyevent BACK; sleep 1
+say "yüklenirken durdurma"; for i in 1 2 3 4 5; do dokun "Başlat"; sleep 0.$((i*2)); adb shell am startservice -n $P/.OlcumServisi -a durdur >/dev/null 2>&1; sleep 4; kam $i; niy SURE; yuk sure 1; done; adb logcat -d -v time -s Cinar | grep "komut" | tail -12 | cut -c1-140 >> $D
+say "yük"; niy YUK; sleep 140; yuk bitti; kam sonra; echo "  çökme: $(adb logcat -d | grep -c "FATAL EXCEPTION: main\|>>> $P")" >> $D
 adb logcat -d -v time > log-tam.txt; grep -E "/Cinar|FATAL|E/AndroidRuntime|CONSOLE|F/libc|F/DEBUG|ANR in" log-tam.txt | grep -v "kare \|\sat android\|ms bekledi" | cut -c1-1500 | tail -200 > sonuc/log.txt
 exit 0
