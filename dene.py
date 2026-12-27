@@ -88,9 +88,9 @@ def a_ilk():
     yaz(adb("install", "-r", "horoz.apk", s=300)); adb("root"); time.sleep(4); adb("wait-for-device")
     sh("settings put global hide_error_dialogs 1; settings put global auto_time 0; settings put global auto_time_zone 0; service call alarm 3 s16 Europe/Istanbul; settings put system screen_off_timeout 600000")
     saat("122722302026.00"); adb("logcat", "-c")
-    sh(f"am start -W -n {P}/.AnaEkran"); time.sleep(6); cek("01-ilk"); yaz(yazilar())
+    yaz(sh(f"am start -W -n {P}/.AnaEkran")); time.sleep(6); cek("01-ilk"); yaz(yazilar())
     if P not in ustte():
-        yaz("!! AÇILMADI"); open("sonuc/log.txt", "w").write(adb("logcat", "-d", "-v", "time", "-b", "main,crash,system")[-250000:]); subprocess.run(["./gonder.sh", "alarm-bilgi"]); os._exit(1)
+        yaz("!! AÇILMADI"); open("sonuc/log.txt", "w").write(adb("logcat", "-d", "-v", "time", "-b", "crash") + "\n=====\n" + adb("logcat", "-d", "-v", "time", "-b", "main,system", "-s", "AndroidRuntime:*", "ActivityTaskManager:*", "ActivityManager:*", "Horoz:*", "DEBUG:*", "libc:*", "Zygote:*")[-60000:]); subprocess.run(["./gonder.sh", "alarm-bilgi"]); os._exit(1)
     for p in ("CAMERA", "POST_NOTIFICATIONS", "ACTIVITY_RECOGNITION"): sh(f"pm grant {P} android.permission.{p}")
     sh(f"appops set {P} SYSTEM_ALERT_WINDOW allow; dumpsys deviceidle whitelist +{P}")
 def b_kur():
