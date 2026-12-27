@@ -1,0 +1,77 @@
+== başlangıç
+head: /data/anr/*: No such file or directory
+  kamera başta: 
+== kamera çakışması
+dokundu Başlat [1680, 1384, 2064, 1496]
+  kamera ölçerken: Camera ID: 0 Client Package Name: com.tarikbulbul.cinar 
+  üstte: com.android.camera2/com.android.camera.CameraActivity
+  kamera kamera uygulaması açıkken: Camera ID: 0 Client Package Name: com.android.camera2 
+  kamera 17 sn sonra hâlâ: Camera ID: 0 Client Package Name: com.android.camera2 
+  kamera Çınar'a dönünce: Camera ID: 0 Client Package Name: com.tarikbulbul.cinar 
+  dönünce: I/Cinar   ( 4262): YUK sure 0 sn, durum MASADA, derinde false
+dokundu Durdur [2262, 1384, 2480, 1496]
+== ses
+dokundu Derin çalışma [2088, 1384, 2480, 1496]
+dokundu Yağmur [2022, 878, 2210, 976]
+dokundu Başla [1648, 1380, 2512, 1494]
+  players:
+(not logged)  AudioPlaybackConfiguration piid:87 deviceId:0 type:android.media.SoundPool u/pid:1000/575 state:idle attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null sessionId:0 mutedState:
+  AudioPlaybackConfiguration piid:95 deviceId:0 type:android.media.SoundPool u/pid:10181/933 state:idle attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null sessionId:0 mutedState:none  Forma
+  AudioPlaybackConfiguration piid:103 deviceId:0 type:android.media.SoundPool u/pid:10158/3058 state:idle attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x801 tags= bundle=null sessionId:0 mutedState:none  For
+  AudioPlaybackConfiguration piid:111 deviceId:0 type:android.media.SoundPool u/pid:10158/3058 state:idle attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x801 tags= bundle=null sessionId:0 mutedState:none  For
+  AudioPlaybackConfiguration piid:119 deviceId:0 type:android.media.SoundPool u/pid:10158/3058 state:idle attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x801 tags= bundle=null sessionId:0 mutedState:none  For
+  AudioPlaybackConfiguration piid:127 deviceId:0 type:android.media.SoundPool u/pid:10158/3058 state:idle attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x801 tags= bundle=null sessionId:0 mutedState:none  For
+  AudioPlaybackConfiguration piid:143 deviceId:2 type:android.media.AudioTrack u/pid:10209/4262 state:started attr:AudioAttributes: usage=USAGE_MEDIA content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null sessionId:137 mutedState:none  FormatInfo{isSp
+
+  players:
+(not logged)  AudioPlaybackConfiguration piid:87 deviceId:0 type:android.media.SoundPool u/pid:1000/575 state:idle attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null sessionId:0 mutedState:
+  AudioPlaybackConfiguration piid:95 deviceId:0 type:android.media.SoundPool u/pid:10181/933 state:idle attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null sessionId:0 mutedState:none  Forma
+  AudioPlaybackConfiguration piid:103 deviceId:0 type:android.media.SoundPool u/pid:10158/3058 state:idle attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x801 tags= bundle=null sessionId:0 mutedState:none  For
+  AudioPlaybackConfiguration piid:111 deviceId:0 type:android.media.SoundPool u/pid:10158/3058 state:idle attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x801 tags= bundle=null sessionId:0 mutedState:none  For
+  AudioPlaybackConfiguration piid:119 deviceId:0 type:android.media.SoundPool u/pid:10158/3058 state:idle attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x801 tags= bundle=null sessionId:0 mutedState:none  For
+  AudioPlaybackConfiguration piid:127 deviceId:0 type:android.media.SoundPool u/pid:10158/3058 state:idle attr:AudioAttributes: usage=USAGE_ASSISTANCE_SONIFICATION content=CONTENT_TYPE_SONIFICATION flags=0x801 tags= bundle=null sessionId:0 mutedState:none  For
+  AudioPlaybackConfiguration piid:151 deviceId:2 type:android.media.AudioTrack u/pid:10209/4262 state:started attr:AudioAttributes: usage=USAGE_MEDIA content=CONTENT_TYPE_UNKNOWN flags=0x800 tags= bundle=null sessionId:145 mutedState:none  FormatInfo{isSpatial
+
+  I/Cinar   ( 4262): YUK once {olcum=1, ortam=1}
+  I/Cinar   ( 4262): YUK baska ses calarken {olcum=1} calanlar 1/0
+  I/Cinar   ( 4262): YUK sonra {ortam=1, olcum=1}
+dokundu Bitir [2152, 1412, 2488, 1520]
+== yük testi 1
+  I/Cinar   ( 4262): YUK sure 0 sn, durum MASADA, derinde false
+  I/Cinar   ( 4262): YUK once {olcum=1, ortam=1}
+  I/Cinar   ( 4262): YUK baska ses calarken {olcum=1} calanlar 1/0
+  I/Cinar   ( 4262): YUK sonra {ortam=1, olcum=1}
+  I/Cinar   ( 4262): YUK bitti: 31406 çağrı, hata 0, ana en uzun 1635 ms, durum BOSTA, derinde false, dilim 2 çakışan 0, derin 0 çakışan 0 tutarsız 0, ipler {}, sessiz null
+  zen sonra: 0
+  çökme: 0
+  servis: 0, işlem 4262
+  kamera yükten sonra: Camera ID: 0 Client Package Name: com.tarikbulbul.cinar 
+== yük testi 2
+  I/Cinar   ( 4262): YUK sure 0 sn, durum MASADA, derinde false
+  I/Cinar   ( 4262): YUK once {olcum=1, ortam=1}
+  I/Cinar   ( 4262): YUK baska ses calarken {olcum=1} calanlar 1/0
+  I/Cinar   ( 4262): YUK sonra {ortam=1, olcum=1}
+  I/Cinar   ( 4262): YUK bitti: 31406 çağrı, hata 0, ana en uzun 1635 ms, durum BOSTA, derinde false, dilim 2 çakışan 0, derin 0 çakışan 0 tutarsız 0, ipler {}, sessiz null
+  I/Cinar   ( 4262): YUK bitti: 32786 çağrı, hata 0, ana en uzun 1323 ms, durum BOSTA, derinde false, dilim 2 çakışan 0, derin 0 çakışan 0 tutarsız 0, ipler {}, sessiz null
+  zen sonra: 0
+  çökme: 0
+  servis: 0, işlem 4262
+  kamera yükten sonra: 
+== yük testi 3
+  I/Cinar   ( 4262): YUK sure 0 sn, durum MASADA, derinde false
+  I/Cinar   ( 4262): YUK once {olcum=1, ortam=1}
+  I/Cinar   ( 4262): YUK baska ses calarken {olcum=1} calanlar 1/0
+  I/Cinar   ( 4262): YUK sonra {ortam=1, olcum=1}
+  I/Cinar   ( 4262): YUK bitti: 31406 çağrı, hata 0, ana en uzun 1635 ms, durum BOSTA, derinde false, dilim 2 çakışan 0, derin 0 çakışan 0 tutarsız 0, ipler {}, sessiz null
+  I/Cinar   ( 4262): YUK bitti: 32786 çağrı, hata 0, ana en uzun 1323 ms, durum BOSTA, derinde false, dilim 2 çakışan 0, derin 0 çakışan 0 tutarsız 0, ipler {}, sessiz null
+  I/Cinar   ( 4262): YUK bitti: 34284 çağrı, hata 0, ana en uzun 1663 ms, durum BOSTA, derinde false, dilim 2 çakışan 0, derin 0 çakışan 0 tutarsız 0, ipler {}, sessiz null
+  zen sonra: 0
+  çökme: 0
+  servis: 0, işlem 4262
+  kamera yükten sonra: Camera ID: 0 Client Package Name: com.tarikbulbul.cinar 
+== sonra çalışıyor mu
+dokundu Başlat [1680, 1384, 2064, 1496]
+  kamera ölçerken: Camera ID: 0 Client Package Name: com.tarikbulbul.cinar 
+dokundu Durdur [2262, 1384, 2480, 1496]
+  kamera durunca: 
+  çökme sayısı: 0
