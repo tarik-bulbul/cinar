@@ -10,7 +10,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix: { include: [ { t: dene12, api: 36 } ] }
+      matrix: { include: [ { t: dene13, api: 36 } ] }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -21,7 +21,7 @@ jobs:
           set -o pipefail
           ./gradlew assembleRelease -Pabi=x86_64 --stacktrace 2>&1 | tee derleme.txt
           cp app/build/outputs/apk/release/app-release.apk yeni.apk
-          git worktree add /tmp/eski 92e03db5f6e45870842159696e2bf2155d06936a; (cd /tmp/eski && ./gradlew assembleRelease -Pabi=x86_64 >/dev/null 2>&1); cp /tmp/eski/app/build/outputs/apk/release/app-release.apk eski.apk
+          git worktree add /tmp/eski 9c077c286923e40649136270d1a6f99fbe56f11c; (cd /tmp/eski && ./gradlew assembleRelease -Pabi=x86_64 >/dev/null 2>&1); cp /tmp/eski/app/build/outputs/apk/release/app-release.apk eski.apk
           true
       - name: KVM
         run: |

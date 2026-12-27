@@ -78,20 +78,29 @@ class Blok(
     /** Bloğun en dağınık ama olağan anı. */
     val gergin: FloatArray?,
     val kapak: FloatArray?,
+    /** Bu örnekteki oturuş: Oturus.kur() sonucu. Bilinmiyorsa null. */
+    val durus: FloatArray?,
     var bilincli: Boolean, var tekrar: Int = 1, var oturum: Int = 1, var sonOturum: Long = 0, var son: Long = 0,
+    /** Bu örnekten seçilmiş, birbirinden farklı gerçek kareler. Kare modeli bunlarla eğitilir. */
+    var kareler: List<FloatArray>? = null,
 ) {
-    /** CALISMA: çalışma örneği. ONAY: kullanıcı "çalışıyordum" dedi. OLCUM: yalnız göz davranışı. */
-    enum class Tur { CALISMA, ONAY, OLCUM }
+    /**
+     * CALISMA: çalışma örneği. ONAY: kullanıcı "çalışıyordum" dedi. OLCUM: yalnız göz davranışı. KOTU: dağılma örneği.
+     * FOTO_IYI, FOTO_KOTU: kullanıcının tek bir an için verdiği etiket. Görüntü değil, yalnızca ölçüler saklanır.
+     */
+    enum class Tur { CALISMA, ONAY, OLCUM, KOTU, FOTO_IYI, FOTO_KOTU }
+    val foto: Boolean get() = tur == Tur.FOTO_IYI || tur == Tur.FOTO_KOTU
+    val dagilma: Boolean get() = tur == Tur.KOTU || tur == Tur.FOTO_KOTU
 
     /** Yeri tek başına kalıcı sayılır mı: bilerek öğretildi, onaylandı ya da en az bir kez yinelendi. */
     val kesin: Boolean get() = bilincli || tur == Tur.ONAY || oturum >= 2 || tekrar >= 2
 
     fun harita(u: Int) = if (u == Uzay.GOZ) goz else bas
-    fun kopya() = Blok(tur, alan, goz, bas, olcum, gergin, kapak, bilincli, tekrar, oturum, sonOturum, son)
+    fun kopya() = Blok(tur, alan, goz, bas, olcum, gergin, kapak, durus, bilincli, tekrar, oturum, sonOturum, son, kareler)
 
     fun yaz() = listOf(
         "${tur.ordinal} $alan ${if (bilincli) 1 else 0} $tekrar $oturum $sonOturum $son",
-        goz?.yaz() ?: "-", bas?.yaz() ?: "-", dizi(olcum), dizi(gergin), dizi(kapak),
+        goz?.yaz() ?: "-", bas?.yaz() ?: "-", dizi(olcum), dizi(gergin), dizi(kapak), dizi(durus), kareler?.let { Kare.yaz(it) } ?: "-",
     ).joinToString("|")
 
     companion object {
@@ -99,15 +108,24 @@ class Blok(
         private fun diziOku(m: String): FloatArray? = if (m == "-") null else m.split(' ').map { if (it == "x") Float.NaN else it.toFloatOrNull() ?: return null }.toFloatArray()
 
         fun oku(m: String): Blok? {
-            val p = m.split('|'); if (p.size != 6) return null
+            val p = m.split('|'); if (p.size !in 7..8) return null
             val b = p[0].split(' ').map { it.toLongOrNull() ?: return null }; if (b.size != 7) return null
             return Blok(
                 Tur.entries.getOrNull(b[0].toInt()) ?: return null, b[1].toInt(), Seyrek.oku(p[1]), Seyrek.oku(p[2]),
-                diziOku(p[3])?.takeIf { it.size == Hafiza.OLCUM }, diziOku(p[4])?.takeIf { it.size == Hafiza.HAM }, diziOku(p[5])?.takeIf { it.size == Kapak.ADET },
-                b[2] == 1L, b[3].toInt(), b[4].toInt(), b[5], b[6],
+                diziOku(p[3])?.takeIf { it.size == Hafiza.OLCUM }, diziOku(p[4])?.takeIf { it.size == Hafiza.HAM }, diziOku(p[5])?.takeIf { it.size == Kapak.ADET }, diziOku(p[6])?.takeIf { it.size == 4 },
+                b[2] == 1L, b[3].toInt(), b[4].toInt(), b[5], b[6], p.getOrNull(7)?.let { Kare.oku(it) },
             )
         }
     }
+}
+
+/** Yüzün karedeki yeri, yakınlığı ve gövdenin yönü. Birimi yüzün kendi boyudur, kameranın çözünürlüğünden bağımsızdır. */
+object Oturus {
+    fun kur(yerX: Float, yerY: Float, boyut: Float, govde: Float): FloatArray? = if (boyut <= 0.004f) null else floatArrayOf(yerX / boyut, yerY / boyut, ln(boyut), govde)
+
+    /** 1 dolayı: aynı oturuş. 2,5'in üstü: belirgin başka bir oturuş. */
+    fun uzaklik(a: FloatArray, b: FloatArray): Float =
+        max(max(hypot(a[0] - b[0], a[1] - b[1]) / 0.8f, abs(a[2] - b[2]) / 0.12f), if (a[3].isNaN() || b[3].isNaN()) 0f else abs(aciFarki(a[3], b[3])) / 15f)
 }
 
 /** Bir oturuş biçimi ve o oturuşta bakış açılarının ne kadar kaydığı. */
@@ -133,8 +151,10 @@ class Hafiza {
     val duruslar = ArrayList<Durus>()
     /** Tabletin eğimi: yerçekiminin tablete göre yönü. Bilinmiyorsa null. */
     var egim: FloatArray? = null
+    /** Kare modelinin sınamayla seçilmiş ayarı. Örnekler değişmedikçe yeniden aranmaz. */
+    var kareAyari: KareModeli.Ayar? = null
 
-    val bos: Boolean get() = bloklar.none { it.goz != null || it.bas != null }
+    val bos: Boolean get() = bloklar.none { !it.dagilma && (it.goz != null || it.bas != null) }
     private val calisma get() = bloklar.filter { it.tur == Blok.Tur.CALISMA }
 
     /** Görülen blok sayısı ve bir kez görülen örnek sayısı. */
@@ -150,21 +170,36 @@ class Hafiza {
 
     fun ekle(y: Blok, oturum: Long, t: Long): Sonuc {
         y.sonOturum = oturum; y.son = t
+        // Son söz kullanıcınındır. Yeni onay, aynı yer için eski "dağılma" örneğini siler, tersi de geçerlidir.
+        if (y.tur == Blok.Tur.ONAY || y.tur == Blok.Tur.KOTU) {
+            val karsi = if (y.tur == Blok.Tur.ONAY) Blok.Tur.KOTU else Blok.Tur.ONAY
+            bloklar.removeAll { it.tur == karsi && (0..1).any { u -> val a = it.harita(u); val b = y.harita(u); a != null && b != null && a.benzerlik(b) > 0.5f } }
+        }
+        if (y.foto) {
+            val z = y.kareler?.firstOrNull() ?: return Sonuc.TEKRAR
+            bloklar.removeAll { it.foto && it.tur != y.tur && Kare.uzaklik2(it.kareler!![0], z) < FOTO_AYNI2 }
+            bloklar.firstOrNull { it.tur == y.tur && Kare.uzaklik2(it.kareler!![0], z) < FOTO_AYNI2 / 4 }?.let { it.tekrar = min(it.tekrar + 1, 3); it.son = t; return Sonuc.TEKRAR }
+        }
+        if (y.tur == Blok.Tur.KOTU) {
+            val e = bloklar.firstOrNull { it.tur == Blok.Tur.KOTU && yakin(it, y.durus) && benzerlik(it, y) >= AYNI }
+            if (e != null) { e.tekrar = min(e.tekrar + 1, EN_COK_TEKRAR); e.son = t; if (e.kareler == null) e.kareler = y.kareler; return Sonuc.TEKRAR }
+        }
         if (y.tur == Blok.Tur.CALISMA) {
-            val e = calisma.map { it to benzerlik(it, y) }.filter { it.second >= AYNI && olcumFarki(it.first.olcum, y.olcum) < 1f }.maxByOrNull { it.second }?.first
+            val e = calisma.filter { yakin(it, y.durus) }.map { it to benzerlik(it, y) }.filter { it.second >= AYNI && olcumFarki(it.first.olcum, y.olcum) < 1f }.maxByOrNull { it.second }?.first
             if (e != null) {
                 // Örneğin kendisi değişmez. İkisinin ortalaması alınsaydı, hiç yaşanmamış bir çalışma biçimi doğardı.
                 e.tekrar = min(e.tekrar + 1, EN_COK_TEKRAR)
                 // Kapatıp hemen açmak ayrı bir oturum değildir.
                 if (oturum - e.sonOturum > AYRI_OTURUM) { e.oturum++; e.sonOturum = oturum }
                 e.son = t; e.bilincli = e.bilincli || y.bilincli
+                if (e.kareler == null) e.kareler = y.kareler
                 return Sonuc.TEKRAR
             }
         }
         bloklar.add(y)
-        val sinir = when (y.tur) { Blok.Tur.CALISMA -> EN_COK; Blok.Tur.ONAY -> 6; Blok.Tur.OLCUM -> 4 }
+        val sinir = when (y.tur) { Blok.Tur.CALISMA -> EN_COK; Blok.Tur.ONAY -> 6; Blok.Tur.OLCUM -> 4; Blok.Tur.KOTU -> 10; else -> EN_COK_FOTO }
         val l = bloklar.filter { it.tur == y.tur }
-        if (l.size > sinir) if (y.tur == Blok.Tur.CALISMA) sikistir(l) else bloklar.remove(l.first())
+        if (l.size > sinir) if (y.tur == Blok.Tur.CALISMA) sikistir(l) else if (y.foto) fotoSeyrelt(l) else bloklar.remove(l.first())
         return Sonuc.YENI
     }
 
@@ -181,6 +216,38 @@ class Hafiza {
         bloklar.remove(giden)
     }
 
+    /** En çok benzeyen iki fotoğraf etiketinden eskisi çıkar. */
+    private fun fotoSeyrelt(l: List<Blok>) {
+        var en = Float.MAX_VALUE; var giden = l[0]
+        for (i in l.indices) for (j in i + 1 until l.size) { val d = Kare.uzaklik2(l[i].kareler!![0], l[j].kareler!![0]); if (d < en) { en = d; giden = if (l[i].son <= l[j].son) l[i] else l[j] } }
+        bloklar.remove(giden)
+    }
+
+    /** Kare modeline ders olabilecek etiket var mı. Yalnız çalışma örneğiyle harita zaten aynı şeyi bilir. */
+    val etiketVar: Boolean get() = bloklar.any { it.tur != Blok.Tur.CALISMA && it.kareler != null }
+
+    /** Bu kareye benzeyen fotoğrafların en yakınının etiketi: true dağılma. Benzeyen yoksa null. */
+    private fun fotoEtiketi(z: FloatArray): Boolean? = bloklar.filter { it.foto }.minByOrNull { Kare.uzaklik2(it.kareler!![0], z) }?.takeIf { Kare.uzaklik2(it.kareler!![0], z) < ESLESME2 }?.dagilma
+
+    /** Bu ana benzeyen, eğitimde saklı kare sayısı. */
+    fun benzeyen(z: FloatArray): Int = bloklar.filter { !it.foto }.sumOf { b -> b.kareler?.count { Kare.uzaklik2(it, z) < ESLESME2 } ?: 0 }
+
+    /** Kare modelinin örnekleri. disarida: kareyi bakış haritası dışarıda mı sayıyor. */
+    fun kareOrnekleri(disarida: (FloatArray) -> Boolean): List<KareModeli.Ornek> = bloklar.withIndex().flatMap { (n, b) ->
+        val w = if (b.foto) FOTO_AGIRLIK + b.tekrar - 1 else if (b.tur == Blok.Tur.ONAY) 2 else 1
+        b.kareler?.map { z ->
+            // Fotoğraf etiketi en üstündür. Saklanan karelerden ona benzeyenler de aynı etiketi alır.
+            val e = if (b.foto) null else fotoEtiketi(z)
+            if (e == null) KareModeli.Ornek(z, b.dagilma, w, n, disarida(z)) else KareModeli.Ornek(z, e, ESLESEN_AGIRLIK, n, disarida(z))
+        } ?: emptyList()
+    }.let { l ->
+        // Haritanın dışı da bir bilgidir. Gerçek çalışma kareleri rastgele bir yöne çevrilir, dışarıda kalanlar zayıf
+        // dağılma örneği olur. Kullanıcının etiketi olduğu yerde bunlara üstün gelir.
+        val c = l.filter { !it.kotu && !it.disarida }; val r = kotlin.random.Random(7); val arka = ArrayList<KareModeli.Ornek>()
+        if (c.isNotEmpty()) repeat(300) { if (arka.size < ARKA_PLAN) { val z = Kare.cevir(c[r.nextInt(c.size)].z, r.nextFloat() * 100 - 50, r.nextFloat() * 80 - 40); if (disarida(z)) arka.add(KareModeli.Ornek(z, true, 1, KareModeli.ARKA, true)) } }
+        l + arka
+    }
+
     fun durusEkle(yerX: Float, yerY: Float, boyut: Float, govde: Float, kx: FloatArray, ky: FloatArray) {
         val k = floatArrayOf(kx[0], ky[0], kx[1], ky[1])
         val e = duruslar.minByOrNull { it.uzaklik(yerX, yerY, boyut, govde) }?.takeIf { it.uzaklik(yerX, yerY, boyut, govde) < 1f }
@@ -195,24 +262,55 @@ class Hafiza {
     fun durusBul(yerX: Float, yerY: Float, boyut: Float, govde: Float): Durus? =
         duruslar.map { it to it.uzaklik(yerX, yerY, boyut, govde) }.filter { it.second < 1f }.minByOrNull { it.second }?.first
 
-    /** Kalıcı alanlar. Her alan, örneklerinin birleşimidir. */
-    fun alanlar(adlar: List<AlanAdi>, gozPay: Float, basPay: Float): List<Alan> {
+    private var sonAnahtar: List<Any>? = null; private var sonAlanlar: List<Alan> = emptyList()
+
+    /** Örnek şimdiki oturuşta mı alınmış. */
+    private fun yakin(b: Blok, durus: FloatArray?) = durus == null || b.durus == null || Oturus.uzaklik(b.durus, durus) < BASKA_OTURUS
+
+    /**
+     * Şimdiki duruma ait örnekler. Yatar oturuşun örneği dik oturuşta kullanılmaz. Bu oturuş hiç görülmediyse aynı açının
+     * bütün örnekleri geçerlidir, yoksa kişi yeni oturduğu için cezalanırdı.
+     */
+    fun durum(durus: FloatArray?): List<Blok> {
+        val l = bloklar.filter { yakin(it, durus) }
+        return if (l.any { it.tur == Blok.Tur.CALISMA && (it.goz != null || it.bas != null) }) l else bloklar
+    }
+
+    /** Eğitim olgunlaştıkça alanın payları daralır. Azken hoş görülür, çokken sınır bellidir. 0-1. */
+    private val olgunluk: Float get() = if (calisma.none { it.kesin }) 0f else ((tanima - 0.66f) / 0.28f).coerceIn(0f, 1f)
+
+    /** Kalıcı alanlar. Her alan, şimdiki duruma ait örneklerin birleşimidir. Örnekler değişmedikçe yeniden hesaplanmaz. */
+    fun alanlar(adlar: List<AlanAdi>, gozPay: Float, basPay: Float, durus: FloatArray? = null): List<Alan> {
+        val d = durum(durus).filter { !it.foto }; val o = (olgunluk * 4).roundToInt() / 4f
+        val a: List<Any> = d.map { Triple(it, min(it.tekrar, DONMA), it.kesin) } + adlar.map { it.id to it.ad } + listOf(gozPay, basPay, o)
+        if (a != sonAnahtar) { sonAlanlar = alanlariKur(d, adlar, gozPay * (1 - 0.25f * o), basPay * (1 - 0.25f * o), 1 - 0.4f * o); sonAnahtar = a }
+        return sonAlanlar
+    }
+
+    /** Dağılma örneklerinde bakılan yer. */
+    fun yasak(u: Int, durus: FloatArray?): Bolge? {
+        val l = durum(durus).filter { it.tur == Blok.Tur.KOTU && it.harita(u) != null }
+        return if (l.isEmpty()) null else Bolge.kur(l.map { it.harita(u)!! }, FloatArray(l.size) { 1f }, BooleanArray(l.size) { true }, 2f)
+    }
+
+    private fun alanlariKur(hepsi: List<Blok>, adlar: List<AlanAdi>, gozPay: Float, basPay: Float, hos: Float): List<Alan> {
         if (adlar.isEmpty()) return emptyList()
-        val tb = taban(); val karisik = adlar.first()
+        val bloklar = hepsi.filter { !it.dagilma }
+        val tb = taban(hepsi); val karisik = adlar.first()
         return bloklar.groupBy { b -> if (b.alan != 0 && adlar.any { it.id == b.alan }) b.alan else karisik.id }.mapNotNull { (id, l) ->
-            val g = harita(l, Uzay.GOZ, gozPay); val b = harita(l, Uzay.BAS, basPay)
+            val g = harita(l, Uzay.GOZ, gozPay, hos); val b = harita(l, Uzay.BAS, basPay, hos)
             if (g == null && b == null) null else Alan(id, adlar.first { it.id == id }.ad, g, b, tb)
         }.sortedBy { a -> adlar.indexOfFirst { it.id == a.id } }
     }
 
-    private fun harita(l: List<Blok>, u: Int, pay: Float): Bolge? {
+    private fun harita(l: List<Blok>, u: Int, pay: Float, hos: Float): Bolge? {
         val q = l.filter { it.harita(u) != null }
         if (q.isEmpty()) return null
         val varKesin = q.any { it.kesin }
         return Bolge.kur(
             q.map { it.harita(u)!! },
             FloatArray(q.size) { min(q[it].tekrar, DONMA) * (if (q[it].kesin || !varKesin) 1f else ADAY_PAY) },
-            BooleanArray(q.size) { q[it].kesin }, pay,
+            BooleanArray(q.size) { q[it].kesin }, pay, hos,
         )
     }
 
@@ -220,9 +318,9 @@ class Hafiza {
      * Kişinin olağan değerleri. Her değer gerçekten yaşanmış bir örnekten seçilir, ortalama değildir. Üst çeyreğe yakın
      * alınır ki hareketli ama verimli bir saat de olağan sayılsın. ek: bu oturumun örnekleri, ekPay kat sayılır.
      */
-    fun taban(ek: List<Blok> = emptyList(), ekPay: Int = 1): Taban {
-        val l = (bloklar + List(ekPay) { ek }.flatten()).filter { it.olcum != null }
-        if (l.isEmpty()) return Taban()
+    fun taban(kaynak: List<Blok> = bloklar, ek: List<Blok> = emptyList(), ekPay: Int = 1): Taban {
+        val l = (kaynak + List(ekPay) { ek }.flatten()).filter { it.olcum != null && it.tur != Blok.Tur.KOTU }
+        if (l.isEmpty()) return Taban(kapak = Kapak.birlestir((kaynak + ek).filter { !it.dagilma }.mapNotNull { it.kapak }))
         fun q(i: Int, p: Float, yok: Float): Float {
             val s = l.filter { !it.olcum!![i].isNaN() && it.olcum!![i] >= 0f }.sortedBy { it.olcum!![i] }
             if (s.isEmpty()) return yok
@@ -234,21 +332,31 @@ class Hafiza {
             disari = q(0, 0.6f, 0.03f).coerceAtMost(0.12f), gecis = q(2, 0.7f, 3f).coerceAtMost(9f), dagilma = q(3, 0.6f, 5f), hareket = q(4, 0.6f, 0f),
             kapali = q(5, 0.6f, 0.03f).coerceAtMost(0.2f), kirpma = q(6, 0.6f, 12f), telefon = q(7, 0.5f, 0f), boyut = q(HAM + 2, 0.5f, 0f),
             yuzYok = q(HAM, 0.5f, 0f), kapaliEsik = q(HAM + 1, 0.5f, 0.6f), oynama = q(9, 0.3f, 0f), basPay = q(11, 0.5f, 0f),
-            kapak = Kapak.birlestir(l.mapNotNull { it.kapak }),
+            kapak = Kapak.birlestir((kaynak + ek).filter { !it.dagilma }.mapNotNull { it.kapak }),
         )
     }
 
     /** Modelin "odaktaydı" örnekleri: her bloğun olağan ve en dağınık hâli. Sayıları örnek sayısıyla sınırlıdır. */
-    fun ornekler(tb: Taban, telefon: Boolean): List<FloatArray> = bloklar.filter { it.olcum != null }.flatMap { b ->
+    fun ornekler(tb: Taban, telefon: Boolean, durus: FloatArray?): List<FloatArray> = olcekli(durum(durus).filter { it.tur != Blok.Tur.KOTU }, tb, telefon)
+
+    /** Kullanıcının gösterdiği dağılmalar. */
+    fun kotuOrnekler(tb: Taban, telefon: Boolean, durus: FloatArray?): List<FloatArray> = olcekli(durum(durus).filter { it.tur == Blok.Tur.KOTU }, tb, telefon)
+
+    private fun olcekli(l: List<Blok>, tb: Taban, telefon: Boolean) = l.filter { it.olcum != null }.flatMap { b ->
         listOfNotNull(b.olcum!!.copyOf(HAM).takeIf { o -> o.none { it.isNaN() } }, b.gergin).map { Belirtiler.olcekle(it, tb, telefon) }
     }
 
     /** Alan silinince ona ait örnekler de gider. */
     fun alanSil(id: Int) { bloklar.removeAll { it.alan == id } }
 
+    fun fotoSil() { bloklar.removeAll { it.foto }; kareAyari = null }
+    /** Son eklenen fotoğraf etiketini geri alır. */
+    fun fotoGeriAl(): Boolean = bloklar.filter { it.foto }.maxByOrNull { it.son }?.let { bloklar.remove(it) } ?: false
+
     fun yaz(): String = buildString {
         append("1 ").append(egim?.joinToString(" ") ?: "-")
         append('\n').append(duruslar.joinToString(";") { d -> listOf(d.yerX, d.yerY, d.boyut, d.govde, d.kay[0], d.kay[1], d.kay[2], d.kay[3], d.n.toFloat()).joinToString(" ") }.ifEmpty { "-" })
+        kareAyari?.let { append("\nkare ").append(it.yaz()) }
         for (b in bloklar) append('\n').append(b.yaz())
     }
 
@@ -257,11 +365,20 @@ class Hafiza {
         const val OLCUM = HAM + 3
         const val EN_COK = 16
         private const val EN_COK_DURUS = 12
+        private const val EN_COK_FOTO = 40
+        private const val ARKA_PLAN = 60
+        private const val FOTO_AGIRLIK = 8
+        private const val ESLESEN_AGIRLIK = 3
+        /** Bundan yakın iki kare aynı baş, boyun, göz ve vücut birleşimidir. */
+        private const val ESLESME2 = 3f
+        /** Bundan yakın iki fotoğraf aynı andır. */
+        private const val FOTO_AYNI2 = 1.5f
         private const val EN_COK_TEKRAR = 20
         /** Bir örneğin ağırlığı en çok bu kadar yinelemeyle artar. */
         const val DONMA = 4
         const val AYNI = 0.80f
         private const val AYRI_OTURUM = 2 * 3_600_000L
+        private const val BASKA_OTURUS = 2.5f
         private const val YETER = 0.80f
         /** Tek oturumda görülen örneğin ortalamadaki payı. */
         private const val ADAY_PAY = 0.35f
@@ -287,7 +404,7 @@ class Hafiza {
 
         /** Hazır bir haritadan tek örnek: göz ayarı, onaylanan yeni yer ya da eski sürümün kaydı. */
         fun haritadan(alan: Int, g: Bolge?, b: Bolge?, tb: Taban?, tur: Blok.Tur, bilincli: Boolean, tekrar: Int = 1, oturum: Int = 1) = Blok(
-            tur, alan, g?.let { Seyrek.haritadan(it) }, b?.let { Seyrek.haritadan(it) }, tb?.takeIf { it.boyut > 0f }?.let(::olcum), null, tb?.kapak, bilincli, tekrar, oturum,
+            tur, alan, g?.let { Seyrek.haritadan(it) }, b?.let { Seyrek.haritadan(it) }, tb?.takeIf { it.boyut > 0f }?.let(::olcum), null, tb?.kapak, null, bilincli, tekrar, oturum,
         )
 
         fun olcum(t: Taban) = floatArrayOf(t.disari, 0f, t.gecis, t.dagilma, if (t.hareket <= 0f) Float.NaN else t.hareket, t.kapali, t.kirpma, t.telefon, 0f, if (t.oynama <= 0f) Float.NaN else t.oynama, 0f, t.basPay, t.yuzYok, t.kapaliEsik, t.boyut)
@@ -302,7 +419,7 @@ class Hafiza {
             val h = Hafiza()
             h.egim = s[0].substring(2).split(' ').mapNotNull { it.toFloatOrNull() }.takeIf { it.size == 3 }?.toFloatArray()
             if (s[1] != "-") for (d in s[1].split(';')) d.split(' ').mapNotNull { it.toFloatOrNull() }.takeIf { it.size == 9 }?.let { h.duruslar.add(Durus(it[0], it[1], it[2], it[3], floatArrayOf(it[4], it[5], it[6], it[7]), it[8].toInt())) }
-            for (i in 2 until s.size) Blok.oku(s[i])?.let { h.bloklar.add(it) }
+            for (i in 2 until s.size) if (s[i].startsWith("kare ")) h.kareAyari = KareModeli.Ayar.oku(s[i].substring(5)) else Blok.oku(s[i])?.let { if (!it.foto || it.kareler?.size == 1) h.bloklar.add(it) }
             return h
         }
     }

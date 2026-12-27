@@ -202,7 +202,12 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
 
     // ---- Tabletin yeri ----
 
-    private val kimilti = Kimilti { egim, oynadi -> Merkez.tabletYeri(egim, oynadi) }
+    /** Ön kameranın ufka göre açısı, derece. Tablet dikse 0, masaya yatıksa 90. */
+    @Volatile private var kameraYukari = 25f
+    private val kimilti = Kimilti { egim, oynadi ->
+        kameraYukari = (Math.toDegrees(kotlin.math.asin(egim[2].coerceIn(-1f, 1f).toDouble())) * if (Merkez.ayar.onKamera) 1 else -1).toFloat()
+        Merkez.tabletYeri(egim, oynadi)
+    }
     private val yonDinleyici = object : SensorEventListener {
         private val q = FloatArray(4)
         override fun onSensorChanged(e: SensorEvent) {
@@ -397,6 +402,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             val b2 = bakis.ile(k[0] / en, k[1] / en, taze)
             if (b2.gozVar) sonGoz = t
             Merkez.yuz(b2, telefonSayac >= 2, ortamSayac >= 2, oyalayan)
+            if (Merkez.fotoCekimi) Merkez.fotoKare(b2, jpeg(yuzResmi, 85), if (b2.gozVar) algi.gozbebekleri else null)
         } else if (taze == null && t - sonGoz > 300) {
             Merkez.yuz(null, telefonSayac >= 2, ortamSayac >= 2, oyalayan)
         }
@@ -415,20 +421,23 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         val s = max(k.en * en * 1.25f, k.boy * boy * 0.9f).coerceIn(min(240f, min(en, boy)), min(en, boy))
         val x = ((k.x + k.en / 2) * en - s / 2).coerceIn(0f, en - s); val y = (k.y * boy - s * 0.06f).coerceIn(0f, boy - s)
         kesici.kes(g, donus, x / en, y / boy, s / en, s / boy, vucutResmi)
-        val b = algi.bas(vucutResmi, x / en, y / en, s / en)
+        val b = algi.bas(vucutResmi, x / en, y / en, s / en, kameraYukari)
+        algi.vucutDurusu?.let { Merkez.vucut(it) }
         if (b != null) { bas = basSuzgeci.isle(b, t); sonBasGorulme = t }
         // Göz ölçülüyorsa baş yönü bir sonraki göz karesine eklenir.
         if (!gozVar && (b != null || t - sonBasGorulme > 900)) {
-            Merkez.yuz(b?.let { Bakis.yalnizBas(bas!!) }, telefonSayac >= 2, ortamSayac >= 2, oyalayan)
+            val y = b?.let { Bakis.yalnizBas(bas!!) }
+            Merkez.yuz(y, telefonSayac >= 2, ortamSayac >= 2, oyalayan)
+            if (y != null && Merkez.fotoCekimi) Merkez.fotoKare(y, jpeg(vucutResmi, 85), null)
         }
     }
 
     private fun onizlemeHazirla(r: Bitmap, t: Long) {
         if (t - onizlemeIstegi > 4_000) return
-        val c = ByteArrayOutputStream()
-        r.compress(Bitmap.CompressFormat.JPEG, 60, c)
-        onizleme = Base64.encodeToString(c.toByteArray(), Base64.NO_WRAP)
+        onizleme = Base64.encodeToString(jpeg(r, 60), Base64.NO_WRAP)
     }
+
+    private fun jpeg(r: Bitmap, nitelik: Int): ByteArray = ByteArrayOutputStream().also { r.compress(Bitmap.CompressFormat.JPEG, nitelik, it) }.toByteArray()
 
     // ---- Merkez olayları ----
 
@@ -447,6 +456,9 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     private val bitirIs = Runnable { bitir() }
     override fun durduruldu() { ana.removeCallbacks(bitirIs); ana.post(bitirIs) }
     override fun degisti() { isci.post { bildirimYenile() }; if (basladi) derinBaslat() }
+
+    /** Kişi çekim sırasında ekrana bakmıyor olabilir. Kulaklıktan kısa bir ses, çekimin bittiğini söyler. */
+    override fun fotoCekildi() { isci.post { ses.cal("ahsap", 0.5f) } }
 
     override fun derinHedef() {
         val s = Merkez.derinSure

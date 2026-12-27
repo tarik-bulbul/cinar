@@ -158,9 +158,10 @@ class Bolge private constructor(
         /**
          * Hazır yoğunluklardan harita. Her yoğunluk kendi başına bir çalışma bloğudur ve çekirdeği ayrı bulunur.
          * Böylece günlerce yalnız tablete bakmak, daha önce öğretilen kitabı haritadan silemez.
+         * hos: alanın dışına tanınan payın çarpanı, eğitim olgunlaştıkça küçülür.
          * payi: bloğun ortalamadaki ağırlığı. kesin: bloğun yeri tek başına yeter mi, yoksa ortalamada da öne çıkmalı mı.
          */
-        fun kur(bloklar: List<Seyrek>, payi: FloatArray, kesin: BooleanArray, pay: Float): Bolge? {
+        fun kur(bloklar: List<Seyrek>, payi: FloatArray, kesin: BooleanArray, pay: Float, hos: Float = 1f): Bolge? {
             if (bloklar.isEmpty()) return null
             val n = SUTUN * SATIR
             val t = payi.sum().coerceAtLeast(1e-6f)
@@ -170,7 +171,7 @@ class Bolge private constructor(
             for ((k, b) in bloklar.withIndex()) if (kesin[k] && bloklar.size > 1) { val c = cekirdek(b.yogunluk, YOGUN_PAY, b.sayim); for (i in 0 until n) if (c[i]) cek[i] = true }
             val genis = cek.copyOf(); val halka = max(1, (pay / ADIM).roundToInt())
             for (i in 0 until n) if (cek[i]) isaretle(genis, i, halka)
-            val adalar = parcala(cek).mapNotNull { ada(it, ham, pay) }
+            val adalar = parcala(cek).mapNotNull { ada(it, ham, pay, hos) }
             if (adalar.isEmpty()) return null
             val sira = ort.indices.filter { cek[it] }
             return Bolge(
@@ -179,11 +180,11 @@ class Bolge private constructor(
             )
         }
 
-        private fun ada(l: List<Int>, h: FloatArray, pay: Float): Ada? {
+        private fun ada(l: List<Int>, h: FloatArray, pay: Float, hos: Float): Ada? {
             val x = l.map { X0 + (it % SUTUN + 0.5f) * ADIM to h[it] }; val y = l.map { Y0 + (it / SUTUN + 0.5f) * ADIM to h[it] }
             if (x.sumOf { it.second.toDouble() } <= 0.0) return null
             val alt = yuzde(y, 0.02f)
-            return Ada(yuzde(y, 0.985f) + pay, alt - altPayi(alt) - pay, yuzde(x, 0.01f) - 2f - pay, yuzde(x, 0.99f) + 2f + pay, yuzde(x, 0.5f), yuzde(y, 0.5f))
+            return Ada(yuzde(y, 0.985f) + pay, alt - altPayi(alt) * hos - pay, yuzde(x, 0.01f) - 2f * hos - pay, yuzde(x, 0.99f) + 2f * hos + pay, yuzde(x, 0.5f), yuzde(y, 0.5f))
         }
 
         private fun yuzde(l: List<Pair<Float, Float>>, p: Float): Float {

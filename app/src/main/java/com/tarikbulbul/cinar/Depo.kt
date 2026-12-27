@@ -62,7 +62,12 @@ class Depo(context: Context) : SQLiteOpenHelper(context, AD, null, 3, Kurtarici(
     }
 
     /** Sürüm numarası değişmeden eklenir. Böylece önceki sürüme dönülürse veritabanı yine açılır. */
-    override fun onOpen(db: SQLiteDatabase) { if (!db.isReadOnly) db.execSQL(HAFIZA_TABLOSU) }
+    override fun onOpen(db: SQLiteDatabase) {
+        if (db.isReadOnly) return
+        db.execSQL(HAFIZA_TABLOSU)
+        // Yanıtın verildiği kamera açısı. Başka açının yanıtı bu açıda kullanılmaz.
+        if (db.rawQuery("PRAGMA table_info(yanit)", null).use { c -> generateSequence { if (c.moveToNext()) c.getString(1) else null }.none { it == "yer" } }) db.execSQL("ALTER TABLE yanit ADD COLUMN yer INTEGER NOT NULL DEFAULT 0")
+    }
 
     // ---- Kalıcı eğitim ----
 
@@ -114,8 +119,8 @@ class Depo(context: Context) : SQLiteOpenHelper(context, AD, null, 3, Kurtarici(
         writableDatabase.update("uyari", ContentValues().apply { put("yanit", yanit) }, "z = ?", arrayOf(z.toString()))
     }
 
-    fun yanitYaz(z: Long, f: FloatArray, y: Float, agirlik: Float, isi: Int) {
-        koy("yanit", ContentValues().apply { put("z", z); put("y", y); put("agirlik", agirlik); put("f", f.joinToString(" ")); put("isi", isi) })
+    fun yanitYaz(z: Long, f: FloatArray, y: Float, agirlik: Float, isi: Int, yer: Int) {
+        koy("yanit", ContentValues().apply { put("z", z); put("y", y); put("agirlik", agirlik); put("f", f.joinToString(" ")); put("isi", isi); put("yer", yer) })
     }
 
     private fun koy(tablo: String, d: ContentValues) {
@@ -138,8 +143,8 @@ class Depo(context: Context) : SQLiteOpenHelper(context, AD, null, 3, Kurtarici(
 
     /** Doğrudan yanıtların son 300'ü, öğrenme sürelerinden gelen örneklerin son 120'si. */
     fun yanitlar(): List<Yanit> = listOf("agirlik >= 0.3" to 300, "agirlik < 0.3" to 120).flatMap { (kosul, adet) ->
-        oku("SELECT z, f, y, agirlik, isi FROM yanit WHERE $kosul AND z >= ? ORDER BY z DESC LIMIT $adet", 0) {
-            Yanit(it.getLong(0), belirtiOku(it.getString(1)), it.getFloat(2), it.getFloat(3), it.getInt(4))
+        oku("SELECT z, f, y, agirlik, isi, yer FROM yanit WHERE $kosul AND z >= ? ORDER BY z DESC LIMIT $adet", 0) {
+            Yanit(it.getLong(0), belirtiOku(it.getString(1)), it.getFloat(2), it.getFloat(3), it.getInt(4), it.getInt(5))
         }
     }
 
@@ -227,7 +232,7 @@ class Depo(context: Context) : SQLiteOpenHelper(context, AD, null, 3, Kurtarici(
         put("odaklar", JSONArray().also { a -> odaklar().forEach { a.put(JSONArray().put(it.b).put(it.s)) } })
         put("dakikalar", JSONArray().also { a -> dakikalar().forEach { a.put(JSONArray().put(it.z).put(it.puan).put(it.odakSn).put(it.oturusDk).put(it.neden).put(it.isi)) } })
         put("yanitlar", JSONArray().also { a ->
-            yanitlar().forEach { y -> a.put(JSONObject().put("z", y.z).put("y", y.y.toDouble()).put("a", y.agirlik.toDouble()).put("f", y.f.joinToString(" ")).put("i", y.isi)) }
+            yanitlar().forEach { y -> a.put(JSONObject().put("z", y.z).put("y", y.y.toDouble()).put("a", y.agirlik.toDouble()).put("f", y.f.joinToString(" ")).put("i", y.isi).put("yer", y.yer)) }
         })
     }.toString()
 
@@ -254,7 +259,7 @@ class Depo(context: Context) : SQLiteOpenHelper(context, AD, null, 3, Kurtarici(
             j.optJSONArray("yanitlar")?.let { o ->
                 val var0 = yanitlar().map { it.z }.toSet()
                 for (i in 0 until o.length()) o.getJSONObject(i).let {
-                    if (it.getLong("z") !in var0) yanitYaz(it.getLong("z"), belirtiOku(it.getString("f")), it.getDouble("y").toFloat(), it.getDouble("a").toFloat(), it.optInt("i", 0))
+                    if (it.getLong("z") !in var0) yanitYaz(it.getLong("z"), belirtiOku(it.getString("f")), it.getDouble("y").toFloat(), it.getDouble("a").toFloat(), it.optInt("i", 0), it.optInt("yer", 0))
                 }
             }
             j.optJSONArray("egitim")?.let { o ->

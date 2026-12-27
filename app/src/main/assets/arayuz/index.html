@@ -150,6 +150,8 @@
     <tr><th scope="row">Uyarı, 30 gün</th><td id="d-uyari"></td></tr>
     <tr><th scope="row">Yerinde</th><td id="d-yerinde"></td></tr>
     <tr><th scope="row">Yersiz</th><td id="d-yersiz"></td></tr>
+    <tr><th scope="row">Duruş bilgisi</th><td id="d-durus"></td></tr>
+    <tr><th scope="row">Kare modeli</th><td id="d-model"></td></tr>
     <tr><th scope="row">Modelin öğrendiği örnek</th><td id="d-ornek"></td></tr>
   </tbody></table>
 </dialog>
@@ -168,11 +170,14 @@
     <strong id="e-ogretim-sure"></strong>
     <span class="odak-cubuk"><i id="e-ogretim-dolu"></i></span>
     <small id="e-ogretim-durum"></small>
-    <button type="button" class="ana genis" data-komut="ogretimBitir">Eğitimi bitir</button>
+    <button type="button" class="ana genis" id="e-ogretim-bitir" data-komut="ogretimBitir">Eğitimi bitir</button>
   </section>
   <div id="e-model-bolum">
     <h3>Çalışma modeli</h3>
     <div id="e-modeller"></div>
+    <h3>Etiketli örnek</h3>
+    <div class="satir"><span>Fotoğraf<small id="e-foto-ozet"></small></span><button type="button" class="yan kucuk" id="e-foto">Aç</button></div>
+    <div class="satir"><span>Dağılma örneği<small id="e-kotu-ozet"></small></span><button type="button" class="yan kucuk" id="e-kotu">Başlat</button></div>
   </div>
   <form data-ayar><label>Kendini eğitmeyi sürdür<input type="checkbox" name="egitim"></label></form>
   <h3>Kısa kayıt: odak</h3>
@@ -187,6 +192,27 @@
   </form>
   <div id="e-yer-bolum"><h3>Kamera açıları</h3><div id="e-yerler"></div></div>
   <button type="button" class="yan genis" id="e-sil">Kısa kayıtları sil</button>
+</dialog>
+
+<dialog id="foto">
+  <header><h2>Fotoğraflı eğitim</h2><button type="button" class="kapat" aria-label="Kapat">✕</button></header>
+  <div class="cekim" id="f-cekim" hidden><strong id="f-sayac"></strong><span id="f-sira"></span></div>
+  <form id="f-kur">
+    <label>Geri sayım<select name="sure"><option value="3">3 sn</option><option value="5" selected>5 sn</option><option value="10">10 sn</option></select></label>
+    <label>Kare sayısı<select name="adet"><option>1</option><option selected>3</option><option>5</option><option>8</option></select></label>
+    <button type="submit" class="ana genis">Fotoğraf çek</button>
+  </form>
+  <p class="egitim-yer" id="f-hata" hidden></p>
+  <div class="fotolar" id="f-liste"></div>
+  <table class="ozet"><tbody>
+    <tr><th scope="row">Odak etiketi</th><td id="f-odak"></td></tr>
+    <tr><th scope="row">Dağılma etiketi</th><td id="f-dagilma"></td></tr>
+    <tr><th scope="row">Kendi sınaması</th><td id="f-sinama"></td></tr>
+  </tbody></table>
+  <div class="ikili" id="f-sil-bolum">
+    <button type="button" class="yan" data-kisa data-onay="fotoGeriAl">Son etiketi geri al</button>
+    <button type="button" class="yan" data-kisa data-onay="fotoSil">Etiketleri sil</button>
+  </div>
 </dialog>
 
 <dialog id="uygulamalar">

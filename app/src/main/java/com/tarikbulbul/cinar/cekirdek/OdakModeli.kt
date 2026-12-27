@@ -4,7 +4,7 @@ import kotlin.math.exp
 import kotlin.math.ln
 
 /** Kullanıcının bir yanıtı. y: 1 = dalgındı, 0 = odaktaydı. */
-class Yanit(val z: Long, val f: FloatArray, val y: Float, val agirlik: Float, val isi: Int = 0)
+class Yanit(val z: Long, val f: FloatArray, val y: Float, val agirlik: Float, val isi: Int = 0, val yer: Int = 0)
 
 /**
  * Bilinçli eğitim. Kullanıcı bir senaryoyu seçip oynar, belirtiler etiketiyle kalıcı saklanır.
@@ -45,25 +45,32 @@ class OdakModeli {
     /**
      * isi, yer: şimdiki iş türü ve kamera açısı. Başka iş ve açıdan gelen örnekler daha az sayılır.
      * oturum: bu oturumun öğrenme süresindeki odaklı hâlin belirtileri. Payı hepsinden büyüktür.
+     * Yalnızca bu kamera açısında verilen yanıtlar ve kayıtlar kullanılır. Başka açının verisi karışmaz.
+     * kotu: kullanıcının bu durumda gösterdiği dağılmalar.
      * kalici: kalıcı eğitimdeki farklı çalışma örnekleri. Kaç tane olurlarsa olsunlar toplam payları sabittir.
      */
-    fun ogren(yanitlar: List<Yanit>, simdi: Long, isi: Int = 0, yer: Int = 0, egitimler: List<Egitim> = emptyList(), oturum: List<FloatArray> = emptyList(), kalici: List<FloatArray> = emptyList()) {
+    fun ogren(yanitlar: List<Yanit>, simdi: Long, isi: Int = 0, yer: Int = 0, egitimler: List<Egitim> = emptyList(), oturum: List<FloatArray> = emptyList(), kalici: List<FloatArray> = emptyList(), kotu: List<FloatArray> = emptyList()) {
         yanitSayisi = yanitlar.size
         val l = ArrayList<Ornek>()
         // Günlük yanıtların etkisi 60 günde yarıya iner.
         fun esk(z: Long) = exp(-(simdi - z).coerceAtLeast(0) / YARI_OMUR * 0.6931f)
         fun yakin(i: Int) = if (isi == 0 || i == 0 || i == isi) 1f else 0.5f
-        for (y in yanitlar) if (y.agirlik >= 0.3f) l.add(Ornek(y.f, y.y, y.agirlik * esk(y.z) * yakin(y.isi) * (if (gorunmez(y.f, y.y)) 0.4f else 1f)))
+        fun acida(y: Int) = if (yer == 0 || y == yer) 1f else if (y == 0) 0.5f else 0f
+        val yanitlar = yanitlar.filter { acida(it.yer) > 0f }; val egitimler = egitimler.filter { acida(it.yer) > 0f }
+        for (y in yanitlar) if (y.agirlik >= 0.3f) l.add(Ornek(y.f, y.y, y.agirlik * esk(y.z) * yakin(y.isi) * acida(y.yer) * (if (gorunmez(y.f, y.y)) 0.4f else 1f)))
         // Eski oturumların öğrenme örnekleri yalnızca zayıf bir hatırlatmadır.
         ekle(l, yanitlar.filter { it.agirlik < 0.3f }.map { Ornek(it.f, 0f, it.agirlik * esk(it.z) * yakin(it.isi)) }, ESKI_SINIR)
         // Bilinçli eğitim eskimez. Her kaydın payı eşittir.
         for (dalgin in listOf(false, true)) ekle(l, egitimler.filter { it.senaryo.dalgin == dalgin && it.ornekler.isNotEmpty() }.flatMap { e ->
-            val w = KAYIT_PAYI / e.ornekler.size * yakin(e.isi) * (if (yer == 0 || e.yer == 0 || e.yer == yer) 1f else 0.6f)
+            val w = KAYIT_PAYI / e.ornekler.size * yakin(e.isi) * acida(e.yer)
             e.ornekler.map { f -> Ornek(f, if (dalgin) 1f else 0f, w) }
         }, if (dalgin) EGITIM_DALGIN else EGITIM_ODAK)
         if (kalici.isNotEmpty()) l.addAll(kalici.map { Ornek(it, 0f, KALICI_PAYI / kalici.size) })
         if (oturum.isNotEmpty()) l.addAll(oturum.map { Ornek(it, 0f, OTURUM_PAYI / oturum.size) })
-        uydur(l)
+        if (kotu.isNotEmpty()) l.addAll(kotu.map { Ornek(it, 1f, KOTU_PAYI / kotu.size) })
+        // Yalnız doğru örnekle beslenen model her şeyi doğruya benzetir. Belli başlı dağılmalar hep karşı tarafta durur.
+        if (l.any { it.y < 0.5f }) l.addAll(TEMSILI.map { Ornek(it, 1f, TEMSILI_PAYI / TEMSILI.size) })
+        uydur(l, l.filter { it.y > 0.5f }.sumOf { it.w.toDouble() } > TEMSILI_PAYI + 0.5f)
     }
 
     /** Toplam ağırlığı sınıra indirip ekler. */
@@ -73,7 +80,8 @@ class OdakModeli {
         yeni.forEach { l.add(Ornek(it.f, it.y, it.w * k)) }
     }
 
-    private fun uydur(l: List<Ornek>) {
+    /** olumsuzVar: gerçek dağılma örneği var mı. Yoksa belirtiler başlangıç gücünün %70'inin altına inemez. */
+    private fun uydur(l: List<Ornek>, olumsuzVar: Boolean) {
         ONCUL.copyInto(agirlik)
         sapma = ONCUL_SAPMA
         if (l.isEmpty()) return
@@ -90,7 +98,7 @@ class OdakModeli {
             }
             for (i in g.indices) {
                 g[i] += BAGLILIK * (agirlik[i] - ONCUL[i])
-                agirlik[i] = (agirlik[i] - adim * g[i]).coerceIn(0f, 6f)
+                agirlik[i] = (agirlik[i] - adim * g[i]).coerceIn(ONCUL[i] * (if (olumsuzVar) 0.3f else 0.7f), 6f)
             }
             sapma = (sapma - adim * (gb + SAPMA_BAGLILIK * (sapma - ONCUL_SAPMA))).coerceIn(-6f, -1f)
         }
@@ -129,6 +137,13 @@ class OdakModeli {
         /** Yalnız "odaktaydı" örnekleri varken genel eşik kaymasın. Yoksa her oturum biraz daha hoşgörülü olurdu. */
         private const val SAPMA_BAGLILIK = 2.5f
         private const val KALICI_PAYI = 4f
+        private const val KOTU_PAYI = 5f
+        private const val TEMSILI_PAYI = 2f
+        /** Temsili dağılmalar: uzun süre başka yere bakış, elde telefon, gözün sürekli gezmesi, kapanan göz, dönmüş yüz. */
+        private val TEMSILI = listOf(
+            floatArrayOf(2f, 2f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f), floatArrayOf(0.5f, 0.5f, 0f, 0f, 0f, 0f, 0f, 1.6f, 0f, 0f, 0f), floatArrayOf(0.7f, 1f, 2f, 1f, 0.5f, 0f, 0f, 0f, 0f, 0f, 0f),
+            floatArrayOf(0f, 0f, 0f, 0f, 0f, 2f, 1f, 0f, 0f, 0f, 0f), floatArrayOf(0f, 1f, 0f, 0f, 0f, 0f, 0f, 0f, 2f, 0f, 0f),
+        )
         private const val OTURUM_PAYI = 8f
         private const val EGITIM_ODAK = 4f
         private const val EGITIM_DALGIN = 6f

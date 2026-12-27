@@ -49,7 +49,7 @@ class Yerlesim(
 }
 
 /** Bir işte geçerli bütün bakış alanları. Birinden ötekine geçmek dalgınlık değildir. */
-class AlanKumesi(val alanlar: List<Alan>) {
+class AlanKumesi(val alanlar: List<Alan>, private val yasak: List<Bolge?> = listOf(null, null)) {
     private val haritalar = arrayOf(alanlar.mapNotNull { it.goz }, alanlar.mapNotNull { it.bas })
     private val enUst = FloatArray(2) { u -> haritalar[u].maxOfOrNull { it.ust } ?: 0f }
 
@@ -73,11 +73,17 @@ class AlanKumesi(val alanlar: List<Alan>) {
 
     fun konum(u: Int, x: Float, y: Float): Konum {
         val h = haritalar[u]
-        if (h.isEmpty() || h.any { it.konum(x, y) == Konum.ICERIDE }) return Konum.ICERIDE
+        if (h.isEmpty()) return Konum.ICERIDE
+        // Dağılma örneğinde bakılan yer, çalışma yeri olarak öğrenilmediyse hiçbir payla içeride sayılmaz.
+        val yok = yasak[u]?.maskede(x, y) == true && h.none { it.maskede(x, y) }
+        if (!yok && h.any { it.konum(x, y) == Konum.ICERIDE }) return Konum.ICERIDE
         if (y > enUst[u]) return Konum.USTTE
         val k = h.minByOrNull { it.uzaklik(x, y) }!!.konum(x, y)
-        return if (k == Konum.USTTE) Konum.YANDA else k
+        return if (k == Konum.USTTE || k == Konum.ICERIDE) Konum.YANDA else k
     }
+
+    /** Haritanın içinde kalan ama dağılma olduğu öğrenilen bakışın adı. */
+    fun disKonum(u: Int, y: Float) = if (y > enUst[u]) Konum.USTTE else Konum.YANDA
 
     fun maskede(u: Int, x: Float, y: Float) = haritalar[u].any { it.maskede(x, y) }
 

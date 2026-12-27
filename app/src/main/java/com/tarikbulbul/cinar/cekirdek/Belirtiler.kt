@@ -31,6 +31,8 @@ class Taban(
         return max(kapaliEsik, e).coerceAtMost(0.84f)
     }
 
+    fun kapakla(y: FloatArray) = kur(dizi(), Kapak.birlestir(listOfNotNull(kapak, y)))
+
     fun yaz() = dizi().joinToString(" ")
     private fun dizi() = listOf(disari, gecis, dagilma, hareket, kapali, kirpma, telefon, boyut, yuzYok, kapaliEsik, oynama, basPay)
 
@@ -73,7 +75,8 @@ object Kapak {
         return when {
             e[a] >= 0 && e[b] >= 0 -> e[a] * (1 - p) + e[b] * p
             e[a] >= 0 && p < 0.75f -> e[a]
-            e[b] >= 0 && p > 0.25f -> e[b]
+            // Daha aşağı bakış hiç ölçülmediyse üstteki dilimin açık kapağı ona uygulanmaz. Aşağı inildikçe kapak da iner.
+            e[b] >= 0 && p > 0.75f -> e[b]
             else -> Float.NaN
         }
     }
@@ -112,6 +115,10 @@ class Belirtiler(var bolge: AlanKumesi, private val etkin: BooleanArray, private
     /** Yüz görünmüyor ama kişi öne eğilmiş: yazıyor ya da kâğıttan okuyor. */
     var egik = false
         private set
+
+    /** Örneklerden öğrenen kare modeli ve son görülen vücut duruşu. Model yoksa kararı yalnız harita verir. */
+    var ogrenilen: KareModeli? = null
+    var vucut: FloatArray? = null
 
     // Oturuştan gelen kayma, göz ve baş uzayı için ayrı.
     val kx = FloatArray(2); val ky = FloatArray(2)
@@ -205,7 +212,7 @@ class Belirtiler(var bolge: AlanKumesi, private val etkin: BooleanArray, private
         topX += x - yer.ortaX; topY += y - yer.ortaY
 
         // Tek karelik sıçramayı ele: son üç karenin çoğunluğu.
-        sonKonumlar.addLast(bolge.konum(u, x, y))
+        sonKonumlar.addLast(yargi(u, b, x, y, dt))
         if (sonKonumlar.size > 3) sonKonumlar.removeFirst()
         val yeni = sonKonumlar.groupingBy { it }.eachCount().maxByOrNull { it.value }!!.key
         if (yeni != Konum.ICERIDE && konum == Konum.ICERIDE) { disariBasi = t; sayildi = false }
@@ -220,6 +227,18 @@ class Belirtiler(var bolge: AlanKumesi, private val etkin: BooleanArray, private
             val w = if (konum == Konum.ALTTA) 0.4f else 1f
             topDisari += w * ((s - pay) / 4f).coerceIn(0f, 1f)
         }
+    }
+
+    /** Benzer örneği varsa öğrenen model, yoksa bakış haritası karar verir. */
+    private var yargiPuani = 0f
+    private fun yargi(u: Int, b: Bakis, x: Float, y: Float, dt: Float): Konum {
+        val h = bolge.konum(u, x, y)
+        val z = Kare.kur(u, b, kx, ky, vucut)
+        val m = ogrenilen
+        if (m == null || z == null) { yargiPuani = 0f; return h }
+        // Tek kare titrer. Yargı, yaklaşık son bir saniyenin karelerinden çıkar.
+        yargiPuani += (m.puan(z) - yargiPuani) * (1f - kotlin.math.exp(-dt / 0.8f))
+        return if (yargiPuani < -KareModeli.PAY) Konum.ICERIDE else if (yargiPuani < KareModeli.PAY) h else if (h != Konum.ICERIDE) h else bolge.disKonum(u, y)
     }
 
     /** Her saniye bir kez. telefon: kişinin üzerinde telefon görülüyor mu. */
@@ -261,7 +280,7 @@ class Belirtiler(var bolge: AlanKumesi, private val etkin: BooleanArray, private
     fun tamponuDoldur() { tampon = 1f }
 
     fun temizle() {
-        sonlar.clear(); tampon = 1f; konum = Konum.ICERIDE; disariBasi = -1; yuzKaybi = -1
+        sonlar.clear(); yargiPuani = 0f; tampon = 1f; konum = Konum.ICERIDE; disariBasi = -1; yuzKaybi = -1
         sonKonumlar.clear(); sonUzay = -1; sonIyi = null; basIzi.clear(); sonT = -1; gozKapali = false; egik = false; oncekiX = Float.NaN
         sayaclariSil()
     }

@@ -80,6 +80,10 @@ Dikkat > **Eğitim**.
 - **Tanıma yüzdesi:** Sıradaki beş dakikanın tanıdık çıkma olasılığının tahmini. %80'i geçince o açıda ilk dakikalarda öğrenme beklenmez.
 - **Kendiliğinden eğitim:** Her oturumun ilk dakikaları kalıcı eğitimle karşılaştırılır. Tanıdık olan hiçbir şeyi değiştirmez, yalnızca yeni olan eklenir.
 - **Kendini eğitmeyi sürdür:** Kapatınca eldeki eğitim kullanılır, hiç değişmez. Yeni bir açı yalnız o oturum için öğrenilir.
+- **Fotoğraf:** Geri sayım biter, istediğin noktaya bakarken kareler çekilir. Her birine **Odak** ya da **Dağılma** dersin. Yeşil halkalar gözbebeklerinin yerini gösterir, kayıksa kareyi sil. Etiketlerin en ağırı budur. Etiket, eğitimde saklı benzer karelere de geçer. Önceki eğitime ters düşen etikette onay istenir. Görüntü yalnız bellekte durur: etiketlenince, pencere kapanınca ya da uygulama arkaya alınınca silinir.
+- **Dağılma örneği:** Konum tanındıktan sonra başlat, bilerek dağıl, **Örneği bitir**. Bir iki dakika yeter. Bu süre odak süresine yazılmaz. İlk ve son 4 saniye sayılmaz.
+- **Dalmıştım / Çalışıyordum:** Her yanıt da örnektir. O anki bakış, baş ve göz kapağı öğrenilir.
+- **Kare modeli:** Etiketlerle eğitilen modelin kendi sınamasında aldığı sonuç. Görmediği çalışma örneklerinde yanlışı artıran model kullanılmaz, kararı bakış haritası verir.
 - **Kamera açısı:** Tablet başka açıya konursa fark edilir. Bilinen bir açıysa ona geçilir, değilse yeni açı öğrenilir.
 
 Nasıl işler:
@@ -91,6 +95,10 @@ Nasıl işler:
 | Yeterli mi | Bir kez görülen örneklerin payı (Good-Turing kapsam tahmini) |
 | Çalışma alanı | Bakışların %93'ünü taşıyan en yoğun bölge (Hyndman) |
 | Anlık davranış | Tek seferlik dalma elenir, dönülen yer kalır |
+| Tek kare | 20 sayı: bakış, baş, yüzün yeri, yakınlık, gövde, göz kapağı, boyun, omuz, bilekler. Görüntü saklanmaz |
+| Kare modeli | Destek vektör makinesi (LIBSVM). Yalnız benzeyen örnekler söz sahibidir, ayarlar bölümlü sınamayla seçilir |
+| Duruma göre | Yalnızca şimdiki kamera açısının ve oturuşun örnekleri kullanılır |
+| Duruş olasılığı | 20 saat sonra devreye girer. Çok nadir bir duruşta uzun kalınırsa sorar |
 | Göz kapağı | Kapalı sayılma sınırı bakışın yüksekliğine göre değişir, kitaba bakmak göz kapama sayılmaz |
 | Karar | Belirtilerin ağırlıklı toplamı (lojistik regresyon), gizli Markov süzgeci, beş dakikalık birikim |
 
@@ -125,6 +133,10 @@ Web sürümünde Ayarlar > Yedek indir. Android sürümünde Ayarlar > Yedek yü
 | `cekirdek/Alan.kt` | Bakış alanları, kamera açıları, oturuşa hizalama |
 | `cekirdek/Belirtiler.kt` | Dalgınlık belirtileri |
 | `cekirdek/Hafiza.kt` | Kalıcı eğitim: örnekler, yineleme denetimi, tanıma yüzdesi |
+| `cekirdek/Kare.kt` | Bir anın bütün ölçüleri, benzerlik, örnek seçimi |
+| `cekirdek/KareModeli.kt` | Etiketli karelerden öğrenen model ve sınaması |
+| `cekirdek/Olasilik.kt` | Vücut duruşu ve duruş olasılığı |
+| `libsvm/` | LIBSVM 3.37, değiştirilmeden |
 | `cekirdek/Kimilti.kt` | Tabletin yerinden oynatıldığını anlar |
 | `cekirdek/OdakModeli.kt` | Yanıtlardan ve bilinçli eğitimden öğrenen model |
 | `cekirdek/DikkatMotoru.kt` | Öğrenme, puan, uyarı kararı |
@@ -140,4 +152,4 @@ Web sürümünde Ayarlar > Yedek indir. Android sürümünde Ayarlar > Yedek yü
 | `Metin.kt` | Uyarı ve öneri metinleri |
 | `assets/arayuz/` | Ekran |
 
-Yazı tipi: National Park (SIL OFL). Modeller: MediaPipe EfficientDet-Lite0, Face Landmarker ve Pose Landmarker Lite (Apache 2.0).
+Yazı tipi: National Park (SIL OFL). Modeller: MediaPipe EfficientDet-Lite0, Face Landmarker ve Pose Landmarker Lite (Apache 2.0). LIBSVM (BSD, `libsvm/COPYRIGHT.txt`).
