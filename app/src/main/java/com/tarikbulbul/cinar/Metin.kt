@@ -46,10 +46,11 @@ object Metin {
     private fun fark(ms: Long) = if (kotlin.math.abs(ms) < 60_000) "" else if (ms > 0) " (+${sure(ms)})" else " (−${sure(-ms)})"
 
     /** Sayılardan oluşan kısa özet. */
-    fun hafta(b: com.tarikbulbul.cinar.cekirdek.HaftaOzeti, g: com.tarikbulbul.cinar.cekirdek.HaftaOzeti): String = buildString {
+    fun hafta(b: com.tarikbulbul.cinar.cekirdek.HaftaOzeti, g: com.tarikbulbul.cinar.cekirdek.HaftaOzeti, hedefVar: Boolean = false): String = buildString {
         append("Masada ${sure(b.masada)}").append(if (g.masada > 0) fark(b.masada - g.masada) else "").append('\n')
         append("Odak ${sure(b.odak)}").append(if (g.odak > 0) fark(b.odak - g.odak) else "").append('\n')
         append("En uzun odak ${sure(b.enUzunOdak)}")
+        if (hedefVar) append("\nGünlük hedef ${b.hedefGunu} gün tamam")
         if (b.enIyiSaat >= 0) append("\nEn iyi saat ${b.enIyiSaat}.00–${(b.enIyiSaat + 1) % 24}.00")
     }
 

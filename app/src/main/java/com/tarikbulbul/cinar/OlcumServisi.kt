@@ -74,6 +74,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     private var sonInsan = 0L                        // kişinin son görüldüğü an
     private var telefonSayac = 0
     private var karanlik = 0L                       // karelerin simsiyah gelmeye başladığı an
+    private var gozOrani = 0f                       // son karelerin kaçında göz seçildi
     private var yuzArasi = 125L; private var ortalamaMs = 40f
     private var hata = 0; private var kimseYok = 0
     private var bolge: FloatArray? = null            // yüz kesiti: merkez x, merkez y, kenar (piksel)
@@ -120,7 +121,10 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             BASLAT, BASLAT_SON -> baslat(intent.action == BASLAT_SON)
             DURAKLAT -> { Merkez.duraklat(); isci.post { kamera.kapat() }; birakKilit() }
             DEVAM -> { Merkez.devam(); kilitle(); isci.post { secici.sifirla(); sonInsan = SystemClock.uptimeMillis(); kamerayiAc() } }
-            DURDUR -> Merkez.durdur()
+            DURDUR -> {
+                // Modeller yüklenirken durdurulursa ölçüm daha başlamamıştır, komut yine de geçerlidir.
+                if (basladi && Merkez.durum == Durum.BOSTA) { Merkez.derinBitir(); durduruldu() } else Merkez.durdur()
+            }
             MOLA -> Merkez.mola(Merkez.ayar.mola)
             CALISIYORDUM -> Merkez.yanitla(0)
             DALMISTIM -> Merkez.yanitla(1)
@@ -362,7 +366,8 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             Merkez.yuz(null, telefonSayac >= 2, ortamSayac >= 2, oyalayan)
         }
         ortalamaMs += ((SystemClock.elapsedRealtimeNanos() - once) / 1e6f - ortalamaMs) * 0.05f
-        yuzArasi = if (sicak) 330L else if (ortalamaMs > 90f) 250L else 125L
+        gozOrani += ((if (bakis?.gozVar == true) 1f else 0f) - gozOrani) * 0.05f
+        yuzArasi = Tempo.yuzArasi(gozOrani > 0.8f && Merkez.olaganOlcum, ortalamaMs > 90f, sicak)
         Merkez.hiz = 1000f / yuzArasi
     }
 

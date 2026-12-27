@@ -21,10 +21,10 @@ function sutunYolu(x, y0, h, en, yuvarlak) {
 }
 
 /** Haftalık sütunlar: altta odak, üstte masada geçen öteki süre. */
-function haftaCiz(yer, ipucu, gunler) {
+function haftaCiz(yer, ipucu, gunler, hedef = 0) {
   const G = 420; const Y = 200; const ust = 26; const taban = Y - 26; const sol = 36;
   const bugun = gunler[gunler.length - 1].gun;
-  const enCok = Math.max(...gunler.map((g) => g.masada)) / SA;
+  const enCok = Math.max(hedef, ...gunler.map((g) => g.masada)) / SA;
   const tavan = [1, 2, 4, 8, 12, 24].find((v) => enCok <= v) || 24;
   const olcek = (taban - ust) / (tavan * SA);
   const adim = (G - sol) / gunler.length;
@@ -42,6 +42,7 @@ function haftaCiz(yer, ipucu, gunler) {
     if (m > 0.5) s += `<path class="m" d="${sutunYolu(x, taban - (o > 0.5 ? o + 2 : 0), Math.max(0.5, m - (o > 0.5 ? 2 : 0)), 24, true)}"/>`;
     s += `<text x="${x}" y="${Y - 7}" text-anchor="middle">${gunAdi(g.gun, bugun, false)}</text></g>`;
   });
+  if (hedef) s += `<line class="hedef" x1="${sol}" x2="${G}" y1="${taban - hedef * olcek}" y2="${taban - hedef * olcek}"/>`;
   s += `<line class="taban" x1="${sol}" x2="${G}" y1="${taban}" y2="${taban}"/></svg>`;
   yer.innerHTML = s;
   const goster = (el) => {

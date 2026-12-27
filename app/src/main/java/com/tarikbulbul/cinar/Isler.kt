@@ -2,6 +2,7 @@ package com.tarikbulbul.cinar
 
 import com.tarikbulbul.cinar.cekirdek.Alan
 import com.tarikbulbul.cinar.cekirdek.AlanAdi
+import com.tarikbulbul.cinar.cekirdek.Taban
 import com.tarikbulbul.cinar.cekirdek.Yerlesim
 import org.json.JSONArray
 import org.json.JSONObject
@@ -26,6 +27,7 @@ class Isler(private val ayar: Ayarlar) {
             liste.add(Is(3, "Ders", arrayListOf(AlanAdi(1, "Tablet"), AlanAdi(2, "Kitap"))))
         }
         ayar.oku(YERLER)?.let { runCatching { yerleriCoz(JSONArray(it)) } }
+        if (ayar.oku(TABAN_SURUM) != TABAN) tabanlariYenile()
         secili = liste.firstOrNull { it.id == ayar.oku(SECILI)?.toIntOrNull() } ?: liste[0]
     }
 
@@ -127,7 +129,15 @@ class Isler(private val ayar: Ayarlar) {
         yerler.clear(); yerYaz()
     }
 
-    fun yedek(): JSONObject = JSONObject().put("isler", json(true)).put("yerler", yerJson())
+    private fun tabanlariYenile() {
+        for (i in liste) for (y in yerler) for (a in i.alanlar) metin(i.id, y.id, a.id)?.let { m ->
+            val p = m.split('\n')
+            if (p.size >= 3) ayar.sakla(anahtar(i.id, y.id, a.id), (p.dropLast(1) + Taban.hareketiSil(p.last())).joinToString("\n"))
+        }
+        ayar.sakla(TABAN_SURUM, TABAN)
+    }
+
+    fun yedek(): JSONObject = JSONObject().put("taban", TABAN).put("isler", json(true)).put("yerler", yerJson())
 
     fun yukle(o: JSONObject) {
         haritalariSil()
@@ -141,11 +151,12 @@ class Isler(private val ayar: Ayarlar) {
         }
         if (liste.isEmpty()) liste.add(Is(1, "Genel", arrayListOf(AlanAdi(1, "Tablet"))))
         secili = liste[0]; yaz()
+        if (o.optString("taban") != TABAN) tabanlariYenile()
     }
 
     private fun metin(i: Int, y: Int, a: Int) = ayar.oku(anahtar(i, y, a))
     private fun anahtar(i: Int, y: Int, a: Int) = "harita_${i}_${y}_$a"
     private fun temiz(m: String) = m.trim().take(24).ifEmpty { "Adsız" }
 
-    private companion object { const val AD = "isler"; const val SECILI = "seciliIs"; const val YERLER = "yerler"; const val AYNI = "="; const val SON_NO = "sonIsNo"; const val EN_COK_YER = 8 }
+    private companion object { const val AD = "isler"; const val SECILI = "seciliIs"; const val YERLER = "yerler"; const val AYNI = "="; const val SON_NO = "sonIsNo"; const val TABAN_SURUM = "tabanSurum"; const val TABAN = "2"; const val EN_COK_YER = 8 }
 }

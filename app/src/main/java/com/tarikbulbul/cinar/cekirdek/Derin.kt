@@ -1,7 +1,7 @@
 package com.tarikbulbul.cinar.cekirdek
 
 /** Biten bir derin çalışma. Süresi masada geçen toplamdır. ara: masadan uzakta geçen süre. */
-class DerinKayit(val b: Long, val s: Long, val hedef: Int, val isi: Int, val masada: Long, val odak: Long, val engel: Int, val acilan: Int) {
+class DerinKayit(val b: Long, val s: Long, val hedef: Int, val isi: Int, val masada: Long, val odak: Long, val engel: Int, val acilan: Int, val enUzun: Long = 0, val dagilma: Int = 0) {
     val ara: Long get() = (s - b - masada).coerceAtLeast(0)
 }
 
@@ -75,8 +75,9 @@ class Derin {
     /** Perde kısa süre kalkar ki üstteki pencere kapatılabilsin. */
     fun arala(paket: String, t: Long) { gecici[paket] = maxOf(gecici[paket] ?: 0L, t + 8_000L) }
 
-    fun bitir(son: Long, isi: Int, masada: Long, odak: Long): DerinKayit {
-        val k = DerinKayit(basi, maxOf(son, basi), hedef, isi, masada, odak, engel, acilan)
+    /** enUzun: kesintisiz en uzun odak. Bu ikisi yalnızca bitiş özetinde görünür. */
+    fun bitir(son: Long, isi: Int, masada: Long, odak: Long, enUzun: Long = 0, dagilma: Int = 0): DerinKayit {
+        val k = DerinKayit(basi, maxOf(son, basi), hedef, isi, masada, odak, engel, acilan, enUzun, dagilma)
         basi = 0L; gecici.clear()
         return k
     }

@@ -48,7 +48,7 @@ object Yuk {
         val o = OrtamSesi(a); for (i in 0..1) ip("y-ses$i") { if (it.nextInt(4) == 0) o.kapat() else o.ayarla(listOf("yagmur", "ugultu", "dere").random(it), it.nextFloat()); Thread.sleep(it.nextLong(5, 200)) }
         ip("y-ana") { val t = SystemClock.uptimeMillis(); val b = Object(); synchronized(b) { ana.post { synchronized(b) { b.notify() } }; b.wait(20_000) }; val g = SystemClock.uptimeMillis() - t; if (g > enUzun) enUzun = g; if (g > 700) say("ana iş parçacığı $g ms bekledi"); Thread.sleep(20) }
         thread {
-            Thread.sleep(40_000); sur = false; o.son(); Thread.sleep(1500)
+            Thread.sleep(120_000); sur = false; o.son(); Thread.sleep(1500)
             k.komut("derinBitir", 0); Thread.sleep(300); k.komut("durdur", 0); Thread.sleep(6000)
             val d = Merkez.depo.dilimler(); val cakisan = d.zipWithNext().count { (x, y) -> y.b < x.s - 1500 }
             val dr = Merkez.depo.derinler(); val dc = dr.zipWithNext().count { (x, y) -> y.b < x.s }; val fazla = dr.count { it.masada > it.s - it.b + 1000 || it.odak > it.masada + 2000 }

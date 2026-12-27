@@ -125,7 +125,10 @@ function kartCiz() {
     const kapat = () => komut('derinOzetKapat');
     k = {
       anahtar: `b${b.b}`, baslik: `Derin çalışma: ${sureYaz(b.sure)}`, kapat,
-      metin: `Odak ${sureYaz(b.odak)}${b.ara >= DK ? `, masadan uzakta ${sureYaz(b.ara)}` : ''}.${b.engel ? ` Kapalı uygulama denemesi ${b.engel}.` : ''}`,
+      metin: [
+        `Odak ${sureYaz(b.odak)}${b.enUzun >= DK ? `, en uzun ${sureYaz(b.enUzun)}` : ''}`, b.dagilma ? `Dağılma\u00a0${b.dagilma}` : '',
+        b.ara >= DK ? `Masadan uzakta ${sureYaz(b.ara)}` : '', b.engel ? `Kapalı uygulama denemesi\u00a0${b.engel}` : '',
+      ].filter(Boolean).map((m) => `${m}.`).join(' '),
       dugmeler: [['Tamam', kapat]],
     };
   } else if (d.degerlendirme && d.durum !== 'masada' && !d.derin) {
@@ -203,7 +206,11 @@ function seritCiz() {
   };
   $('serit').replaceChildren(...p.map(([t, b, s]) => cubuk(t, b, s, t === 'm' ? 'masada' : 'dışarıda')));
   $('serit-odak').replaceChildren(...o.filter(([, s]) => s > bas).map(([b, s]) => cubuk('o', Math.max(b, bas), s, 'odak')));
-  yaz('serit-aralik', `Bugün ${saatYaz(bas)} – ${saatYaz(d.t)}`);
+  const kalan = ayarlar.gunHedef * DK - d.bugun.masada;
+  const aralik = `Bugün ${saatYaz(bas)} – ${saatYaz(d.t)}`;
+  const hedefe = kalan > 0 ? `hedefe ${sureYaz(Math.ceil(kalan / DK) * DK)} kaldı` : 'hedef tamam';
+  // Dar ekranda yalnızca hedef yazılır, renk anahtarı alta kaymaz.
+  yaz('serit-aralik', !ayarlar.gunHedef ? aralik : innerWidth < 640 ? hedefe[0].toLocaleUpperCase('tr') + hedefe.slice(1) : `${aralik}, ${hedefe}`);
 }
 
 let agacSayisi = -1;
@@ -687,7 +694,8 @@ function uygulamalariCiz() {
 function gecmisCiz() {
   const g = oku('gecmis', 7);
   const bugun = g.gunler[6].gun;
-  haftaCiz($('g-hafta'), $('g-ipucu'), g.gunler);
+  $('g-hedef').hidden = !ayarlar.gunHedef;
+  haftaCiz($('g-hafta'), $('g-ipucu'), g.gunler, ayarlar.gunHedef * DK);
   $('g-satirlar').replaceChildren(...[...g.gunler].reverse().map((x) => satir([gunAdi(x.gun, bugun, true), sureYaz(x.masada), sureYaz(x.odak), sureYaz(x.disarida), sureYaz(x.enUzunOdak)])));
   $('g-derin-bolum').hidden = !g.derin.length;
   $('g-derin').replaceChildren(...g.derin.map(([b, sure, odak, ara]) => satir([`${gunAdi(new Date(b).setHours(0, 0, 0, 0), bugun, true)} ${saatYaz(b)}`, sureYaz(sure), sureYaz(odak), sureYaz(ara)])));
@@ -709,7 +717,7 @@ function haftayiCiz() {
   const saat = (h) => (h.saat < 0 ? '–' : `${h.saat}.00`);
   const puan = (h) => (h.puan < 0 ? '–' : String(h.puan));
   const sure = (ad) => (h) => (h.masada > 0 ? sureYaz(h[ad]) : '–');
-  const satirlar = [['Masada', sure('masada')], ['Odak', sure('odak')], ['En uzun odak', sure('enUzunOdak')], ...(bu.derin || gecen.derin ? [['Derin çalışma', (h) => (h.derin ? sureYaz(h.derin) : '–')]] : []), ['Odak puanı', puan], ['En iyi saat', saat]];
+  const satirlar = [['Masada', sure('masada')], ['Odak', sure('odak')], ['En uzun odak', sure('enUzunOdak')], ...(bu.derin || gecen.derin ? [['Derin çalışma', (h) => (h.derin ? sureYaz(h.derin) : '–')]] : []), ['Odak puanı', puan], ['Dağılma, saatte', (h) => (h.masada >= SA ? (h.dagilma / (h.masada / SA)).toFixed(1).replace('.', ',') : '–')], ['Toparlanma', (h) => (h.toparlanma < 0 ? '–' : h.toparlanma < DK ? `${Math.round(h.toparlanma / 1000)} sn` : sureYaz(h.toparlanma))], ...(ayarlar.gunHedef ? [['Hedefe ulaşılan gün', (h) => String(h.hedefGunu)]] : []), ['En iyi saat', saat]];
   $('g-karsi-bolum').hidden = !(bu.masada > 0 || gecen.masada > 0);
   $('g-karsi').replaceChildren(...satirlar.map(([ad, f]) => satir([ad, f(bu), f(gecen)])));
   $('g-is-bolum').hidden = !bu.isler.length;

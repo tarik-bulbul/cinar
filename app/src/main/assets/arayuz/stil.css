@@ -200,6 +200,9 @@ thead th { color: var(--kum-soluk); font-size: 15px; }
 .grafik .deger { fill: var(--kum); font-weight: 700; }
 .grafik .cizgi { stroke: var(--toprak-acik); stroke-width: 1; }
 .grafik .taban { stroke: var(--toprak-cizgi); stroke-width: 1; }
+.grafik .hedef { stroke: var(--kum); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.hedef-isareti { margin-left: 10px; }
+.hedef-isareti::before { content: ''; display: inline-block; width: 18px; margin-right: 6px; border-top: 2px dashed var(--kum); vertical-align: middle; }
 .grafik .m { fill: var(--veri-masa); }
 .grafik .o { fill: var(--veri-odak); }
 .grafik .egri { fill: none; stroke: var(--veri-odak); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }

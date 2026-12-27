@@ -10,7 +10,7 @@ jobs:
     timeout-minutes: 50
     strategy:
       fail-fast: false
-      matrix: { t: [dene4] }
+      matrix: { include: [ { t: dene5, api: 36 }, { t: dene6, api: 35 } ] }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -29,7 +29,7 @@ jobs:
       - name: Emülatör
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_tablet

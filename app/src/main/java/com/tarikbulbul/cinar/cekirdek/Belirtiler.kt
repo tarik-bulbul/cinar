@@ -10,7 +10,7 @@ class Taban(
     val disari: Float = 0.05f,
     val gecis: Float = 3f,
     val dagilma: Float = 5f,
-    val hareket: Float = 2f,
+    val hareket: Float = 2f,           // başın yarım saniyelik adımlarla hızı. 0: bilinmiyor
     val kapali: Float = 0.03f,
     val kirpma: Float = 12f,
     val telefon: Float = 0f,
@@ -25,10 +25,14 @@ class Taban(
 
     fun karistir(y: Taban, oran: Float): Taban {
         val a = dizi(); val b = y.dizi()
-        return kur(List(a.size) { if (a[it] == 0f && it == 10) b[it] else a[it] * (1 - oran) + b[it] * oran })
+        // 10: bakışın, 3: başın hareketi. 0 ise bu ölçüm henüz yapılmamıştır.
+        return kur(List(a.size) { if (a[it] == 0f && (it == 10 || it == 3)) b[it] else a[it] * (1 - oran) + b[it] * oran })
     }
 
     companion object {
+        /** Baş hareketinin ölçüsü değişti. Eski kayıttaki değer bilinmiyor sayılır, ilk öğrenmede yerine yenisi gelir. */
+        fun hareketiSil(m: String): String = m.trim().split(' ').let { p -> if (p.size == 12) p.toMutableList().also { it[3] = "0" }.joinToString(" ") else m }
+
         fun oku(m: String): Taban? {
             val p = m.trim().split(' ').mapNotNull { it.toFloatOrNull() }
             return if (p.size == 12) kur(p) else null
@@ -98,7 +102,9 @@ class Belirtiler(private val bolge: AlanKumesi, private val etkin: BooleanArray,
     private var kapaliBasi = 0L
 
     private var n = 0; private var nYuz = 0; private var topX = 0f; private var topY = 0f
-    private var topDisari = 0f; private var topHareket = 0f; private var nKapali = 0
+    private var topDisari = 0f; private var topHareket = 0f; private var nHareket = 0; private var nKapali = 0
+    private class BasIzi(val t: Long, val x: Float, val y: Float, val goz: Boolean)
+    private val basIzi = ArrayDeque<BasIzi>()
     private var gecisler = 0; private var kirpmalar = 0; private var topDonuk = 0f
 
     fun kare(t: Long, bakis: Bakis?, taban: Taban) {
@@ -139,8 +145,13 @@ class Belirtiler(private val bolge: AlanKumesi, private val etkin: BooleanArray,
         } else if (gozKapali && t - kapaliBasi < 600) kirpmalar++
         gozKapali = kapaliMi
 
-        val onceki = sonIyi
-        if (onceki != null && onceki.gozVar == b.gozVar) topHareket += hypot(b.kafaX - onceki.kafaX, b.kafaY - onceki.kafaY) / dt
+        // Baş hareketi hep yarım saniyelik adımla ölçülür. Kareden kareye ölçülseydi, tablet ısınıp kare hızı
+        // düşünce kişi daha durgun görünür, dalgınlık kaçardı.
+        basIzi.addLast(BasIzi(t, b.kafaX, b.kafaY, b.gozVar))
+        while (basIzi.size > 1 && t - basIzi[1].t >= HAREKET_ADIMI) basIzi.removeFirst()
+        basIzi.first().let { o ->
+            if (t - o.t in HAREKET_ADIMI..HAREKET_ADIMI * 2 && o.goz == b.gozVar) { topHareket += hypot(b.kafaX - o.x, b.kafaY - o.y) * 1000f / (t - o.t); nHareket++ }
+        }
         sonIyi = b
         if (kapaliMi) return                       // kapalı gözün bakışı ölçülmez
 
@@ -185,7 +196,7 @@ class Belirtiler(private val bolge: AlanKumesi, private val etkin: BooleanArray,
         sonlar.addLast(
             Saniye(
                 yuz = nYuz * 2 >= max(1, n), disari = disari.coerceIn(0f, 1f), gecis = gecisler,
-                x = topX / acikN, y = topY / acikN, hareket = topHareket / m,
+                x = topX / acikN, y = topY / acikN, hareket = topHareket / max(1, nHareket),
                 kapali = nKapali.toFloat() / max(1, nGoz), kirpma = kirpmalar, telefon = telefon, donuk = donuk,
                 oynama = oynama, uygulama = uygulama, bas = basAgir, goz = nGoz > 0,
             ),
@@ -201,7 +212,7 @@ class Belirtiler(private val bolge: AlanKumesi, private val etkin: BooleanArray,
     fun saniyeAtla() = sayaclariSil()
 
     private fun sayaclariSil() {
-        n = 0; nYuz = 0; topX = 0f; topY = 0f; topDisari = 0f; topHareket = 0f; hamX = 0f; hamY = 0f
+        n = 0; nYuz = 0; topX = 0f; topY = 0f; topDisari = 0f; topHareket = 0f; nHareket = 0; hamX = 0f; hamY = 0f
         nKapali = 0; gecisler = 0; kirpmalar = 0; topDonuk = 0f; nGoz = 0; nBas = 0; nKonum = 0
     }
 
@@ -211,7 +222,7 @@ class Belirtiler(private val bolge: AlanKumesi, private val etkin: BooleanArray,
 
     fun temizle() {
         sonlar.clear(); tampon = 1f; konum = Konum.ICERIDE; disariBasi = -1; yuzKaybi = -1
-        sonKonumlar.clear(); sonUzay = -1; sonIyi = null; sonT = -1; gozKapali = false; egik = false; oncekiX = Float.NaN
+        sonKonumlar.clear(); sonUzay = -1; sonIyi = null; basIzi.clear(); sonT = -1; gozKapali = false; egik = false; oncekiX = Float.NaN
         sayaclariSil()
     }
 
@@ -248,6 +259,8 @@ class Belirtiler(private val bolge: AlanKumesi, private val etkin: BooleanArray,
         get() = if (sonlar.isEmpty()) 0f else sonlar.count { !it.yuz }.toFloat() / sonlar.size
 
     companion object {
+        private const val HAREKET_ADIMI = 480L
+
         /** Ham ölçümü kişinin olağanına göre 0-2 arası belirtiye çevirir. 0: olağan, 2: çok belirgin. */
         fun olcekle(h: FloatArray, t: Taban, telefonAcik: Boolean): FloatArray {
             // Öğrenmede göz, şimdi baş ölçülüyorsa yayılma ve hareket karşılaştırılamaz.
@@ -257,7 +270,7 @@ class Belirtiler(private val bolge: AlanKumesi, private val etkin: BooleanArray,
             (h[1] * 2f).coerceIn(0f, 2f),
             ((h[2] - 1.3f * t.gecis - 1f) / max(3f, t.gecis)).coerceIn(0f, 2f),
             if (!ayni) 0f else (ln(max(1f, h[3]) / max(2.5f, t.dagilma)) / 0.7f).coerceIn(0f, 2f),
-            if (!ayni) 0f else (ln((h[4] + 1f) / (t.hareket + 1f)) / 0.8f).coerceIn(0f, 2f),
+            if (!ayni || t.hareket <= 0f) 0f else (ln((h[4] + 1f) / (t.hareket + 1f)) / 0.8f).coerceIn(0f, 2f),
             ((h[5] - t.kapali - 0.05f) / 0.15f).coerceIn(0f, 2f),
             (ln((h[6] + 5f) / (t.kirpma + 5f)) / 0.7f).coerceIn(0f, 2f),
             if (!telefonAcik || t.telefon > 0.2f) 0f else (h[7] / 0.5f).coerceIn(0f, 2f),
