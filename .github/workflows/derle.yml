@@ -28,6 +28,3 @@ jobs:
           mkdir -p /tmp/s; cp derleme.txt /tmp/s/; cd /tmp/s; ls -la
           git init -q -b alarm-sonuc && git add -A && git -c user.name=derleme -c user.email=derleme@localhost commit -qm sonuc
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" alarm-sonuc
-      - name: Geçici dalları sil
-        if: always()
-        run: git push "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" --delete alarm-ifade alarm-model || true
