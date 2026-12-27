@@ -216,6 +216,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     }
 
     /** Derin çalışmada hangi uygulamanın açık olduğuna sık bakılır. */
+    private var sonListe: List<String>? = null
     private val derinTik = object : Runnable {
         override fun run() {
             if (!basladi || !Merkez.derinde) { ana.post { derinPencere.kaldir() }; ortam.kapat(); return }
@@ -224,6 +225,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
                 var acik = if (guc.isInteractive) derinAcik.acikPaketler() else emptyList()
                 // Çınar tam ekrandayken yalnızca onun üstünde sonradan açılan pencereler sayılır.
                 if (AnaEkran.gorunur && !AnaEkran.bolunmus) acik = acik.subList(acik.lastIndexOf(packageName).let { if (it < 0) acik.size else it }, acik.size)
+                if (acik != sonListe) { sonListe = acik.toList(); Log.i(ETIKET, "liste $acik görünür ${AnaEkran.gorunur}") }
                 val izinsiz = acik.filterNot(derinUyg::izinli)
                 val engel = Merkez.derinEngel(izinsiz, acik.isEmpty() && guc.isInteractive && !AnaEkran.gorunur)
                 val kalan = if (engel == null) Merkez.derinKalan(izinsiz) else 0L

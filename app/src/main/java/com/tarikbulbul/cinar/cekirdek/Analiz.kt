@@ -32,10 +32,11 @@ object Analiz {
 
     /**
      * [dağılma sayısı, toparlanma sayısı, toparlanmaların toplam süresi]. Dağılma: kişi masadayken odağın bitmesi.
-     * Masadan kalkmak dağılma değildir.
+     * Masadan kalkmak, kısa ayrılık ve ölçümün kesilmesi dağılma değildir. Bunların dakikalarında neden yazmaz.
      */
-    fun dagilmalar(dilimler: List<Dilim>, odaklar: List<Dilim>, b: Long, s: Long): LongArray {
+    fun dagilmalar(dilimler: List<Dilim>, odaklar: List<Dilim>, dakikalar: List<Dakika>, b: Long, s: Long): LongArray {
         var sayi = 0L; var donus = 0L; var toplam = 0L
+        val nedenli = dakikalar.filter { it.neden >= 0 }.map { it.z }
         val od = odaklar.sortedBy { it.b }
         for (m in dilimler) {
             if (m.t != 'm') continue
@@ -44,7 +45,8 @@ object Analiz {
             val l = od.filter { it.s > mb && it.b < ms }
             for ((i, o) in l.withIndex()) {
                 val sonraki = l.getOrNull(i + 1)?.b
-                if ((sonraki ?: ms) - o.s < EN_KISA_DAGILMA) continue
+                val bosSon = sonraki ?: ms
+                if (bosSon - o.s < EN_KISA_DAGILMA || nedenli.none { it + 60_000 > o.s && it < bosSon }) continue
                 sayi++
                 if (sonraki != null) { donus++; toplam += sonraki - o.s }
             }
@@ -55,7 +57,7 @@ object Analiz {
     private const val EN_KISA_DAGILMA = 20_000L
 
     fun hafta(dilimler: List<Dilim>, odaklar: List<Dilim>, dakikalar: List<Dakika>, bas: Long, gunHedef: Long = 0): HaftaOzeti {
-        val dg = dagilmalar(dilimler, odaklar, bas, gunEkle(bas, 7))
+        val dg = dagilmalar(dilimler, odaklar, dakikalar, bas, gunEkle(bas, 7))
         val gunler = (0 until 7).map { gun(dilimler, odaklar, gunEkle(bas, it)) }
         val son = gunEkle(bas, 7)
         val dk = dakikalar.filter { it.z in bas until son }

@@ -37,8 +37,9 @@ say "2.2 kurulu: $(adb shell dumpsys package $P | grep -m1 versionName)"; ac
 dokun "Derin çalışma"; sleep 3; dokun "Yağmur"; sleep 1; dokun "1 sa"; sleep 1; dokun "Başla"; sleep 200; sure "ilk oturum"; ac; dokun "Bitir" 5600; sleep 4; cek 01; dokun "Tamam"; sleep 2; say_ "2.2 kayıt"
 dokun "Derin çalışma"; sleep 3; dokun "Başla"; sleep 100; sure "güncelleme öncesi"; zen önce; cek 02
 say "güncelleme"; adb install -r yeni.apk >> $D 2>&1; sleep 5; echo "  $(adb shell dumpsys package $P | grep -m1 versionName)" >> $D; zen "güncellenince"; ac; sleep 2; cek 03; say_ "2.3 kayıt"; dokun "Devam et"; sleep 15; sure devam; zen devam; cek 04
-sleep 60; niy DAL; for i in $(seq 1 30); do sleep 4; dump; grep -q "Dalmıştım" u.xml && break; done; cek 05; dokun "Dalmıştım"; niy DALMA; sleep 20
-ac; dokun "Bitir" 5600; sleep 4; cek 06; dokun "Tamam"; sleep 2; say_ "sonunda"; dokun "Geçmiş"; sleep 4; cek 07; ac
+sleep 60; niy YOK; sleep 30; niy VAR; sleep 60; sure "kısa ayrılık"; ac; dokun "Bitir" 5600; sleep 4; cek 06; dump; grep -oE 'text="(Odak [0-9][^"]*|Derin çalışma: [^"]*)"' u.xml | tr '\n' ' ' >> $D; echo >> $D; dokun "Tamam"; sleep 2
+say "dağılma"; dokun "Derin çalışma"; sleep 3; dokun "Başla"; sleep 110; niy DAL; for i in $(seq 1 40); do sleep 4; dump; grep -q "Dalmıştım" u.xml && break; done; cek 05; dokun "Dalmıştım"; niy DALMA; sleep 45; niy COKME; sleep 9; ac; cek 07; dokun "Devam et"; sleep 30; cek 08; niy DAL; for i in $(seq 1 1); do sleep 1; done; niy DALMA; sleep 20; ac; dokun "Bitir" 5600; sleep 4; cek 09; dump; grep -oE 'text="(Odak [0-9][^"]*|Derin çalışma: [^"]*)"' u.xml | tr '\n' ' ' >> $D; echo >> $D; dokun "Tamam"; sleep 2
+dokun "Geçmiş"; sleep 4; cek 10; ac
 echo "  çökme: $(adb logcat -d | grep -c 'FATAL EXCEPTION\|Fatal signal')" >> $D
 adb logcat -d -v time > log-tam.txt; grep -E "/Cinar|FATAL|E/AndroidRuntime|CONSOLE|F/libc|F/DEBUG|ANR in" log-tam.txt | grep -v "kare \|\sat android\|ms bekledi" | cut -c1-1500 | tail -200 > sonuc/log.txt
 exit 0

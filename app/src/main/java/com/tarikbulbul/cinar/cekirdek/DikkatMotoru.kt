@@ -445,6 +445,9 @@ class DikkatMotoru(
 
     fun surenOdak(t: Long): Long = if (odakBasi < 0 || !odakta) 0 else (t - odakBasi).coerceAtLeast(0)
 
+    /** Süren dakikada dağılma görüldü mü. */
+    val dakikadaDagilma: Boolean get() = dkNeden.any { it > 0 }
+
     /** Dakika dolunca özet verir, yoksa null. */
     fun dakikaAl(t: Long): DakikaOzeti? {
         if (dkBasi < 0 || t / 60_000 == dkBasi / 60_000) return null
