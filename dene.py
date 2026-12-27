@@ -44,7 +44,7 @@ def ivme(*v):
 def iz(k="", n=8): return "\n".join(adb("logcat", "-d", "-s", "Horoz:*", "-v", "time").splitlines()[-n:]) if not k else "\n".join([s for s in adb("logcat", "-d", "-s", "Horoz:*", "-v", "time").splitlines() if k in s][-n:])
 def saat(s): sh(f"date {s}"); yaz("saat", sh("date"))
 def ses(): return sh("dumpsys audio | grep -A8 'STREAM_ALARM' | grep -iE 'streamVolume|Current' | head -2").replace("\n", " ")
-def poster(ad): yaz("poster", ad, adb("emu", "virtualscene-image", "yuz", os.path.abspath(f"yuzler/{ad}.png"))); time.sleep(2.5)
+def poster(ad): yaz("poster", ad, adb("emu", "virtualscene-image", "wall", os.path.abspath(f"yuzler/{ad}.png"))); time.sleep(2.5)
 def ustte(): return sh("dumpsys activity activities | grep -E 'ResumedActivity' | head -1")
 
 def matematik():
@@ -70,13 +70,14 @@ def selfie(sonra, ek=""):
         l = bak(); t = yazilar(l)
         if any(sonra in x for x in t): return True
         i = next((x for x in t if x in ESLE), None)
+        if any("açılamadı" in x for x in t): yaz("!! MODEL AÇILMADI", iz(n=12)); return False
         if not i: time.sleep(1); continue
         if not kapali: poster("kapali")
         elif once != i: poster(ESLE[i]); once = i
         if not dokun("Selfie çek"): continue
         time.sleep(1.8); cek(f"08-selfie-{ek}{'kapali' if not kapali else ESLE[i]}")
         yaz("  istek", i, "|", [x for x in yazilar() if x not in ("Selfie çek",)][-3:]); kapali = True; time.sleep(1.5)
-    yaz("!! selfie bitmedi")
+    yaz("!! selfie bitmedi"); cek("hata-selfie")
 
 def bolum(ad, f):
     yaz("=====", ad)
