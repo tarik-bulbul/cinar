@@ -1,0 +1,55 @@
+== API 36
+dokundu Derin çalışma [2088, 1384, 2480, 1496]
+dokundu Uygulama seç [1648, 648, 2512, 762]
+dokundu Calendar [1760, 362, 1894, 408]
+dokundu Yağmur [2022, 982, 2210, 1080]
+dokundu 1 sa [1648, 302, 1780, 400]
+dokundu Başla [1648, 1484, 2512, 1536]
+  zen derinde: 1
+  başta: I/Cinar   ( 4178): YUK sure 8 sn, durum MASADA, derinde true
+dokundu Calendar [1648, 1168, 1852, 1368]
+  üstte: com.google.android.gms/.auth.uiflows.minutemaid.MinuteMaidActivity
+  üstte: com.google.android.gms/.auth.uiflows.minutemaid.MinuteMaidActivity
+== kapalı uygulama
+  perde yok: Derin çalışmada kapalı
+dokundu Çınar'a dön [980, 840, 1580, 956]
+  üstte: com.tarikbulbul.cinar/.AnaEkran
+  dönünce perde var: Derin çalışmada kapalı
+== masadan kalkma
+  önce: I/Cinar   ( 4178): YUK sure 53 sn, durum MASADA, derinde true
+  80 sn yok: I/Cinar   ( 4178): YUK sure 54 sn, durum DISARIDA, derinde true
+  döndü: I/Cinar   ( 4178): YUK sure 70 sn, durum MASADA, derinde true
+== uyarı
+BULUNAMADI Dalmıştım
+== çökme ve devam
+  önce: I/Cinar   ( 4178): YUK sure 371 sn, durum MASADA, derinde true
+  bildirim: android.title=String (Ölçüm kesildi, dokun ve devam et)
+  zen çökünce: 0
+dokundu Hata kaydını paylaş [362, 1016, 736, 1118]
+dokundu Devam et [120, 1016, 348, 1118]
+  devam: I/Cinar   ( 6785): YUK sure 371 sn, durum MASADA, derinde true
+  zen devam: 1
+== ekran kapalı
+  ekran açılınca: I/Cinar   ( 6785): YUK sure 402 sn, durum MASADA, derinde true
+  üstte: com.tarikbulbul.cinar/.AnaEkran
+dokundu Bitir [2144, 1404, 2480, 1512]
+  zen bitince: 0
+dokundu Tamam [120, 1016, 920, 1118]
+== günlük hedef
+dokundu Ayarlar [2404, 116, 2500, 212]
+dokundu Geçmiş [2308, 116, 2404, 212]
+== yüklenirken durdurma
+dokundu Başlat [1680, 1384, 2064, 1496]
+  kamera 1: 
+dokundu Başlat [1680, 1384, 2064, 1496]
+  kamera 2: Camera ID: 0 Client Package Name: com.tarikbulbul.cinar 
+BULUNAMADI Başlat
+  kamera 3: 
+dokundu Başlat [1680, 1384, 2064, 1496]
+  kamera 4: 
+dokundu Başlat [1680, 1384, 2064, 1496]
+  kamera 5: Camera ID: 0 Client Package Name: com.tarikbulbul.cinar 
+  I/Cinar   ( 6785): YUK sure 0 sn, durum ARANIYOR, derinde false
+== yük
+  kamera sonra: Camera ID: 0 Client Package Name: com.tarikbulbul.cinar 
+  çökme: 1
