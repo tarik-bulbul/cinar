@@ -310,6 +310,36 @@ table { font-size: 15.5px; }
 input[type="text"] { flex: 1; min-width: 0; min-height: 48px; padding: 0 14px; border: 2px solid var(--toprak-cizgi); border-radius: 12px; background: var(--toprak-acik); }
 input[type="text"]::placeholder { color: var(--kum-soluk); }
 .egitim-yer { margin: 0; color: var(--kum-soluk); }
+.ogretim { display: grid; gap: 8px; margin: 14px 0 6px; }
+.ogretim[hidden] { display: none; }
+.ogretim strong { font-size: 44px; line-height: 1.05; }
+.ogretim small { font-size: 16px; color: var(--kum-soluk); }
+.ogretim .odak-cubuk { background: var(--toprak-cizgi); }
+.ogretim .odak-cubuk i { background: var(--yaprak); }
+.ogretim .ana { margin-top: 8px; }
+
+/* ---- Fotoğraflı eğitim ---- */
+
+.cekim { display: grid; justify-items: center; gap: 4px; padding: 24px 0; }
+.cekim[hidden], #f-kur[hidden] { display: none; }
+.cekim strong { font-size: 88px; line-height: 1; font-feature-settings: "tnum"; }
+.cekim span { font-size: 18px; color: var(--kum-soluk); }
+.fotolar { display: grid; gap: 14px; margin: 14px 0; }
+.fotolar figure { margin: 0; display: grid; grid-template-columns: minmax(130px, 42%) 1fr; column-gap: 14px; align-content: start; }
+.fotolar .goruntu { grid-row: 1 / span 4; align-self: start; }
+.fotolar figure > :not(.goruntu) { grid-column: 2; margin: 0 0 8px; }
+.fotolar small { font-size: 15px; color: var(--kum-soluk); }
+.fotolar p { font-size: 16px; }
+.fotolar .ikili { flex-wrap: wrap; align-content: start; }
+.fotolar [aria-pressed="true"] { border-color: var(--yaprak); background: rgba(157, 184, 101, .22); }
+.satir.alt { margin-left: 18px; }
+#ileri section[hidden], #i-liste[hidden] { display: none; }
+#i-kapat { margin-top: 4px; }
+.kart-resim { width: min(220px, 60%); border-radius: 10px; display: block; margin: 6px 0; }
+.kart-resim[hidden] { display: none; }
+.kart-resim.ayna { transform: scaleX(-1); }
+.gozbebegi { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 2px solid var(--yaprak); border-radius: 50%; }
+
 #uygulamalar label { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; border-bottom: 1px solid var(--toprak-acik); }
 #uygulamalar input { flex: none; width: 28px; height: 28px; accent-color: var(--yaprak); }
 

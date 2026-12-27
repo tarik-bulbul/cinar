@@ -16,6 +16,7 @@ import com.tarikbulbul.cinar.cekirdek.Bas
 import com.tarikbulbul.cinar.cekirdek.BasHesabi
 import com.tarikbulbul.cinar.cekirdek.Donusum
 import com.tarikbulbul.cinar.cekirdek.Kutu
+import com.tarikbulbul.cinar.cekirdek.VucutHesabi
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -70,6 +71,13 @@ class Algilayici(private val context: Context) {
     var yuzKutusu: FloatArray? = null
         private set
 
+    /** Son bas() çağrısındaki vücut duruşu. Omuzlar görünmüyorsa null. */
+    var vucutDurusu: FloatArray? = null
+        private set
+
+    /** Son yüz karesinde gözbebeklerinin yeri, kesitin payı olarak: x y, x y. */
+    val gozbebekleri: FloatArray get() = floatArrayOf(nx[468], ny[468], nx[473], ny[473])
+
     /** Yüz baş aşağı mı görünüyor. */
     var yuzTers = false
         private set
@@ -117,7 +125,8 @@ class Algilayici(private val context: Context) {
     }
 
     /** Baş yönü. x, y, kenar: kare kesitin yeri, bütün karenin genişliğinin payı olarak. */
-    fun bas(b: Bitmap, x: Float, y: Float, kenar: Float): Bas? {
+    fun bas(b: Bitmap, x: Float, y: Float, kenar: Float, kameraYukari: Float): Bas? {
+        vucutDurusu = null
         val s = vucut?.detect(BitmapImageBuilder(b).build()) ?: return null
         val n = s.landmarks().firstOrNull() ?: return null
         val w = s.worldLandmarks().firstOrNull() ?: return null
@@ -128,6 +137,7 @@ class Algilayici(private val context: Context) {
             kare[i * 2] = x + n[i].x() * kenar; kare[i * 2 + 1] = y + n[i].y() * kenar
             gorunur[i] = n[i].visibility().orElse(0f)
         }
+        vucutDurusu = VucutHesabi.hesapla(dunya, gorunur, kameraYukari)?.let { it + (VucutHesabi.eklemler(dunya, gorunur) ?: FloatArray(VucutHesabi.EKLEM) { Float.NaN }) }
         return BasHesabi.hesapla(dunya, kare, gorunur)
     }
 

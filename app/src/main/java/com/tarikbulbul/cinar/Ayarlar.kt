@@ -44,6 +44,7 @@ class Ayarlar(context: Context) {
         bakisSn = j.getInt("bakisSn"),
         dusunmeSn = j.getInt("dusunmeSn"),
         sabirSn = j.getInt("sabirSn"),
+        egitim = j.getBoolean("egitim"),
     )
 
     fun json() = JSONObject(j.toString())
@@ -71,7 +72,7 @@ class Ayarlar(context: Context) {
             "yon":"user","sakin":false,"onizleme":false,"dikkat":true,"ekranUyari":true,"sesUyari":false,"sesTuru":"yaprak",
             "sesDuzeyi":40,"uyariArasi":15,"ogrenme":10,"duyarlilik":1,"telefon":true,"yakinlik":false,"yuzen":false,"ekranAcik":true,
             "sor":60,"uygulamaTani":false,"rahatsiz":false,"haftalik":true,"otoYedek":true,"gunHedef":0,"derinHedef":120,"ortam":"sessiz","ortamDuzeyi":50,
-            "bakisSn":0,"dusunmeSn":0,"sabirSn":0}""",
+            "egitim":true,"bakisSn":0,"dusunmeSn":0,"sabirSn":0}""",
         )
     }
 }

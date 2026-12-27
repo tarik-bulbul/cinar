@@ -38,10 +38,21 @@ class Alan(val id: Int, val ad: String, val goz: Bolge?, val bas: Bolge?, val ta
  * Tabletin kişiyi gördüğü bir açı: önde, solda, sağda. Her açının haritaları ayrı ve kalıcıdır.
  * govde: o açıda omuzların kameraya göre yönü.
  */
-class Yerlesim(val id: Int, val ad: String, val govde: Float, val alanlar: List<Alan>)
+class Yerlesim(
+    val id: Int, val ad: String, val govde: Float, eski: List<Alan> = emptyList(),
+    /** Bu açıda öğrenilen her şey. */
+    val hafiza: Hafiza = Hafiza.tohum(eski),
+    ortak: () -> List<Alan> = { emptyList() },
+    ortakKareler: () -> List<FloatArray> = { emptyList() },
+) {
+    /** Aynı açıda başka işlerde öğrenilen yerler. Oraya bakmak dağılma değildir. */
+    val ortak: List<Alan> by lazy(ortak)
+    /** Aynı açıda başka işlerin ileri eğitiminde kabul edilen kareler. */
+    val ortakKareler: List<FloatArray> by lazy(ortakKareler)
+}
 
 /** Bir işte geçerli bütün bakış alanları. Birinden ötekine geçmek dalgınlık değildir. */
-class AlanKumesi(val alanlar: List<Alan>) {
+class AlanKumesi(val alanlar: List<Alan>, private val yasak: List<Bolge?> = listOf(null, null)) {
     private val haritalar = arrayOf(alanlar.mapNotNull { it.goz }, alanlar.mapNotNull { it.bas })
     private val enUst = FloatArray(2) { u -> haritalar[u].maxOfOrNull { it.ust } ?: 0f }
 
@@ -52,23 +63,30 @@ class AlanKumesi(val alanlar: List<Alan>) {
     val ortaY: Float = haritalar[Uzay.GOZ].maxOfOrNull { it.ortaY } ?: -12f
 
     /** Alanların en hoşgörülü olağan değerleri. */
-    val taban: Taban = (alanlar.filter { it.taban.boyut > 0f }.ifEmpty { alanlar }).map { it.taban }.let { l ->
+    val taban: Taban = if (alanlar.isEmpty()) Taban() else (alanlar.filter { it.taban.boyut > 0f }.ifEmpty { alanlar }).map { it.taban }.let { l ->
         Taban(
             disari = l.maxOf { it.disari }, gecis = l.maxOf { it.gecis }, dagilma = l.maxOf { it.dagilma },
             hareket = l.maxOf { it.hareket }, kapali = l.maxOf { it.kapali }, kirpma = l.maxOf { it.kirpma },
             telefon = l.maxOf { it.telefon }, boyut = l.map { it.boyut }.average().toFloat(),
             yuzYok = l.maxOf { it.yuzYok }, kapaliEsik = l.maxOf { it.kapaliEsik }, oynama = l.minOf { it.oynama },
             basPay = l.map { it.basPay }.average().toFloat(),
+            kapak = Kapak.birlestir(l.mapNotNull { it.kapak }),
         )
     }
 
     fun konum(u: Int, x: Float, y: Float): Konum {
         val h = haritalar[u]
-        if (h.isEmpty() || h.any { it.konum(x, y) == Konum.ICERIDE }) return Konum.ICERIDE
+        if (h.isEmpty()) return Konum.ICERIDE
+        // Dağılma örneğinde bakılan yer, çalışma yeri olarak öğrenilmediyse hiçbir payla içeride sayılmaz.
+        val yok = yasak[u]?.maskede(x, y) == true && h.none { it.maskede(x, y) }
+        if (!yok && h.any { it.konum(x, y) == Konum.ICERIDE }) return Konum.ICERIDE
         if (y > enUst[u]) return Konum.USTTE
         val k = h.minByOrNull { it.uzaklik(x, y) }!!.konum(x, y)
-        return if (k == Konum.USTTE) Konum.YANDA else k
+        return if (k == Konum.USTTE || k == Konum.ICERIDE) Konum.YANDA else k
     }
+
+    /** Haritanın içinde kalan ama dağılma olduğu öğrenilen bakışın adı. */
+    fun disKonum(u: Int, y: Float) = if (y > enUst[u]) Konum.USTTE else Konum.YANDA
 
     fun maskede(u: Int, x: Float, y: Float) = haritalar[u].any { it.maskede(x, y) }
 
@@ -76,7 +94,7 @@ class AlanKumesi(val alanlar: List<Alan>) {
     fun enYakin(u: Int, x: Float, y: Float): Bolge = haritalar[u].minByOrNull { yakinlik(it, x, y) }!!
 
     companion object {
-        fun yakinlik(b: Bolge, x: Float, y: Float) = b.uzaklik(x, y) * 10 + abs(x - b.ortaX) + abs(y - b.ortaY)
+        fun yakinlik(b: Bolge, x: Float, y: Float) = b.enYakinAda(x, y).let { it.uzaklik(x, y) * 10 + abs(x - it.ortaX) + abs(y - it.ortaY) }
     }
 }
 

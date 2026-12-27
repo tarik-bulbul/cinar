@@ -2,7 +2,7 @@
 
 ## Hazır APK
 
-`cinar-2.3.apk` dosyasına dokun. Önceki 2.x sürümlerin üstüne kurulur, kayıtlar kalır. Hep aynı anahtarla imzalanır, sonraki sürümler üstüne kurulur.
+`cinar-3.0.apk` dosyasına dokun. Önceki 2.x sürümlerin üstüne kurulur, kayıtlar kalır. Hep aynı anahtarla imzalanır, sonraki sürümler üstüne kurulur.
 
 GitHub Actions'taki `cinar-apk` her derlemede başka imza taşır, birbirinin üstüne kurulmaz. Yalnızca derlemenin denetimi içindir.
 
@@ -58,7 +58,7 @@ Ana ekrandaki **Derin çalışma** düğmesiyle başlar. Üç izin gerekir: Kull
 2. Eski Çınar'ı kaldır, yenisini kur.
 3. Ayarlar > **Yedek yükle**.
 
-Aynı anahtarla imzalanan sonraki sürümler eskisinin üstüne kurulur. Çalışma alanı ilk oturumda bir kez baştan öğrenilir.
+Aynı anahtarla imzalanan sonraki sürümler eskisinin üstüne kurulur. Önceki alan haritaları kalıcı eğitimin ilk örnekleri olur.
 
 ## İzinler
 
@@ -71,6 +71,53 @@ Kamera dışındakiler isteğe bağlıdır, ilgili ayar açılınca sorulur.
 | Ölçerken Rahatsız Etme | Rahatsız Etme erişimi. Tablete gelen aramalar da sessiz kalabilir. |
 
 Hızlı kutu: bildirim panelinde düzenle simgesine dokun, Çınar'ı panele sürükle.
+
+## Algoritma eğitimi
+
+Dikkat > **Eğitim**.
+
+- **Çalışma modeli:** Modeli seç, **Eğit**'e dokun, olağan biçimde çalış. Süreyi sen belirlersin, **Eğitimi bitir** ile biter. Eğitim sürerken uyarı gelmez.
+- **Tanıma yüzdesi:** Sıradaki beş dakikanın tanıdık çıkma olasılığının tahmini. %80'i geçince o açıda ilk dakikalarda öğrenme beklenmez.
+- **Kendiliğinden eğitim:** Her oturumun ilk dakikaları kalıcı eğitimle karşılaştırılır. Tanıdık olan hiçbir şeyi değiştirmez, yalnızca yeni olan eklenir.
+- **Kendini eğitmeyi sürdür:** Kapatınca eldeki eğitim kullanılır, hiç değişmez. Yeni bir açı yalnız o oturum için öğrenilir.
+- **Fotoğraf:** Geri sayım biter, istediğin noktaya bakarken kareler çekilir. Her birine **Odak** ya da **Dağılma** dersin. Yeşil halkalar gözbebeklerinin yerini gösterir, kayıksa kareyi sil. Etiketlerin en ağırı budur. Etiket, eğitimde saklı benzer karelere de geçer. Önceki eğitime ters düşen etikette onay istenir. Görüntü yalnız bellekte durur: etiketlenince, pencere kapanınca ya da uygulama arkaya alınınca silinir.
+- **Dağılma örneği:** Konum tanındıktan sonra başlat, bilerek dağıl, **Örneği bitir**. Bir iki dakika yeter. Bu süre odak süresine yazılmaz. İlk ve son 4 saniye sayılmaz.
+- **Dalmıştım / Çalışıyordum:** Her yanıt da örnektir. O anki bakış, baş ve göz kapağı öğrenilir.
+- **Kare modeli:** Etiketlerle eğitilen modelin kendi sınamasında aldığı sonuç. Görmediği çalışma örneklerinde yanlışı artıran model kullanılmaz, kararı bakış haritası verir.
+- **Kamera açısı:** Tablet başka açıya konursa fark edilir. Bilinen bir açıysa ona geçilir, değilse yeni açı öğrenilir.
+
+### İleri eğitim
+
+Eğitim > **İleri eğitim**. Sıra: önce Okuma (kitap), sonra Genel (tablet), en son Ders (ikisi birlikte). Ders, o kamera açısında ilk ikisi yapılmadan başlamaz ve onların üstüne kurulur.
+
+1. **Çalışma, 60 dakika.** Olağan biçimde çalış, duruşunu istediğin gibi değiştir. Masadan kalkınca süre durur. En az 20 dakika gerekir. Çınar ekrandayken yaklaşık 10 dakikada bir (Ders'te 6) bir kare sorulur, 45 saniyede yanıtlanmazsa geçilir.
+2. **Etiketleme.** Az görülen ve birbirinden farklı 12 kareye **Odak** ya da **Dağılma** de. Emin olmadığını boş bırak.
+3. **Dağılma, 3 dakika.** Tablet yerinden oynamadan telefona bak, pencereye dal, boş bak.
+4. **Hesap.** Yarım dakika kadar sürer, ölçüm durmaz. Sonucu **Kullan** ya da **Sil**.
+
+- Görülen her kare benzerlerinin grubuna yazılır, gruptan tek gerçek kare saklanır. Uzun süren duruşun ağırlığı kısa sürenden fazla olmaz.
+- En az üç ayrı dakikada görülen grup öğrenilir. Seyrek olması engel değildir. Bir iki kez görülen elenir.
+- Çalışma yerinin dışına kısa bakışlar öğrenilmez, dağılma da sayılmaz.
+- Eğitim yalnız o kamera açısında geçerlidir. Yakınlık ya da oturuş çok farklıysa model susar, bakış haritası karar verir.
+- Aynı açıda yeniden yapılırsa yalnız eksik kalan duruşlar eklenir. Yeni açıda ayrıca yapılır.
+- Tablet başka açıya konursa bölüm durur. Yarıda kalan çalışma **Sürdür** ile devam eder.
+- Görüntüler yalnız bellekte durur, bölüm bitince silinir.
+
+Nasıl işler:
+
+| Adım | Yöntem |
+|---|---|
+| Saklanan | Ortalama değil, birbirinden farklı en çok 16 gerçek beş dakikalık örnek |
+| Aynı mı, yeni mi | İki bakış dağılımının örtüşmesi (Bhattacharyya katsayısı) ve göz davranışının farkı |
+| Yeterli mi | Bir kez görülen örneklerin payı (Good-Turing kapsam tahmini) |
+| Çalışma alanı | Bakışların %93'ünü taşıyan en yoğun bölge (Hyndman) |
+| Anlık davranış | Tek seferlik dalma elenir, dönülen yer kalır |
+| Tek kare | 20 sayı: bakış, baş, yüzün yeri, yakınlık, gövde, göz kapağı, boyun, omuz, bilekler. Görüntü saklanmaz |
+| Kare modeli | Destek vektör makinesi (LIBSVM). Yalnız benzeyen örnekler söz sahibidir, ayarlar bölümlü sınamayla seçilir |
+| Duruma göre | Yalnızca şimdiki kamera açısının ve oturuşun örnekleri kullanılır |
+| Duruş olasılığı | 20 saat sonra devreye girer. Çok nadir bir duruşta uzun kalınırsa sorar |
+| Göz kapağı | Kapalı sayılma sınırı bakışın yüksekliğine göre değişir, kitaba bakmak göz kapama sayılmaz |
+| Karar | Belirtilerin ağırlıklı toplamı (lojistik regresyon), gizli Markov süzgeci, beş dakikalık birikim |
 
 ## Günlük hedef ve haftalık ölçüler
 
@@ -102,6 +149,13 @@ Web sürümünde Ayarlar > Yedek indir. Android sürümünde Ayarlar > Yedek yü
 | `cekirdek/Bolge.kt` | Öğrenilen bakış alanının haritası |
 | `cekirdek/Alan.kt` | Bakış alanları, kamera açıları, oturuşa hizalama |
 | `cekirdek/Belirtiler.kt` | Dalgınlık belirtileri |
+| `cekirdek/Hafiza.kt` | Kalıcı eğitim: örnekler, yineleme denetimi, tanıma yüzdesi |
+| `cekirdek/Kare.kt` | Bir anın bütün ölçüleri, benzerlik, örnek seçimi |
+| `cekirdek/KareModeli.kt` | Etiketli karelerden öğrenen model ve sınaması |
+| `cekirdek/Ileri.kt` | İleri eğitim: gruplama, sayma, soru ve seçim |
+| `cekirdek/Olasilik.kt` | Vücut duruşu ve duruş olasılığı |
+| `libsvm/` | LIBSVM 3.37, değiştirilmeden |
+| `cekirdek/Kimilti.kt` | Tabletin yerinden oynatıldığını anlar |
 | `cekirdek/OdakModeli.kt` | Yanıtlardan ve bilinçli eğitimden öğrenen model |
 | `cekirdek/DikkatMotoru.kt` | Öğrenme, puan, uyarı kararı |
 | `cekirdek/Tempo.kt` | Kimse yokken arama sıklığı, tabletin yönü |
@@ -116,4 +170,4 @@ Web sürümünde Ayarlar > Yedek indir. Android sürümünde Ayarlar > Yedek yü
 | `Metin.kt` | Uyarı ve öneri metinleri |
 | `assets/arayuz/` | Ekran |
 
-Yazı tipi: National Park (SIL OFL). Modeller: MediaPipe EfficientDet-Lite0, Face Landmarker ve Pose Landmarker Lite (Apache 2.0).
+Yazı tipi: National Park (SIL OFL). Modeller: MediaPipe EfficientDet-Lite0, Face Landmarker ve Pose Landmarker Lite (Apache 2.0). LIBSVM (BSD, `libsvm/COPYRIGHT.txt`).

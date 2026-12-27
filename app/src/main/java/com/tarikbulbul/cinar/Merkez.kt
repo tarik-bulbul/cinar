@@ -2,6 +2,8 @@ package com.tarikbulbul.cinar
 
 import android.content.Context
 import android.os.SystemClock
+import android.util.Base64
+import android.util.Log
 import com.tarikbulbul.cinar.cekirdek.Analiz
 import com.tarikbulbul.cinar.cekirdek.Bakis
 import com.tarikbulbul.cinar.cekirdek.Bolge
@@ -13,6 +15,7 @@ import com.tarikbulbul.cinar.cekirdek.Dilim
 import com.tarikbulbul.cinar.cekirdek.Durum
 import com.tarikbulbul.cinar.cekirdek.Egitim
 import com.tarikbulbul.cinar.cekirdek.Evre
+import com.tarikbulbul.cinar.cekirdek.Ileri
 import com.tarikbulbul.cinar.cekirdek.Senaryo
 import com.tarikbulbul.cinar.cekirdek.GozAyari
 import com.tarikbulbul.cinar.cekirdek.Konum
@@ -22,6 +25,7 @@ import com.tarikbulbul.cinar.cekirdek.Ogrenme
 import com.tarikbulbul.cinar.cekirdek.OdakModeli
 import com.tarikbulbul.cinar.cekirdek.Takip
 import com.tarikbulbul.cinar.cekirdek.Uzay
+import java.util.concurrent.Executors
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -39,6 +43,7 @@ object Merkez {
         fun durduruldu()
         fun degisti()
         fun derinHedef()
+        fun fotoCekildi()
     }
 
     lateinit var ayar: Ayarlar
@@ -75,7 +80,7 @@ object Merkez {
     private var yazilanOdak = 0
     private var sonKayit = 0L; private var sonAlanKaydi = 0L
 
-    private var oturusTop = FloatArray(OdakModeli.ADET); private var oturusN = 0; private var oturusPuan = 0L
+    private val oturusKare = ArrayList<FloatArray>(); private var oturusN = 0; private var oturusPuan = 0L
     private val sonlar = ArrayDeque<FloatArray>()
     private val puanlar = ArrayDeque<Int>()
     private var degerlendirme: Degerlendirme? = null
@@ -101,7 +106,7 @@ object Merkez {
         Kesinti.kur(c)
         ayar = Ayarlar(c)
         depo = Depo(c)
-        isler = Isler(ayar)
+        isler = Isler(ayar, depo)
         takip = Takip(ayar.tolerans, ::takipOlayi)
         motor = DikkatMotoru(model, ayar.dikkatAyari(), ::dikkatOlayi)
         // Uygulama aniden kapandıysa süren aralık son kayıt anında biter.
@@ -123,6 +128,7 @@ object Merkez {
             ayar.sakla(DERIN_ACIK, null)
         }
         egitimler = depo.egitimler()
+        ayar.oku(OLASILIK)?.let { motor.olasilik.oku(it) }
         modeliKur()
         hazir = true
         depo.yedekle()
@@ -133,10 +139,26 @@ object Merkez {
     private fun simdi() = if (saatFarki != 0L) saatFarki + SystemClock.elapsedRealtime() else System.currentTimeMillis()
 
     private fun modeliKur() {
-        model.ogren(depo.yanitlar(), simdi(), isler.secili.id, motor.yer, egitimler, oturumOrnekleri)
+        model.ogren(depo.yanitlar(), simdi(), isler.secili.id, motor.yer, egitimler, oturumOrnekleri, motor.odakOrnekleri(), motor.dagilmaOrnekleri())
         // Son uyarılar yersiz çıktıysa sistem daha uzun bekler.
         val y = depo.sonUyariYanitlari(10)
         motor.sabir = if (y.size < 3) 1f else 1f + y.count { it == 0 }.toFloat() / y.size
+    }
+
+    // ---- Kare modeli ----
+
+    /** Öğrenme kendi iş parçacığında yapılır, ölçüm beklemez. */
+    private val ogrenen = Executors.newSingleThreadExecutor { Thread(it, "ogrenme").apply { priority = Thread.MIN_PRIORITY; isDaemon = true } }
+    private var ogreniyor = false
+
+    private fun kareEgit() {
+        if (ogreniyor) return
+        val i = motor.kareIsi() ?: return
+        ogreniyor = true
+        ogrenen.execute {
+            val s = try { i.yap() } catch (e: Exception) { Log.e("Cinar", "kare modeli", e); null }
+            synchronized(this) { ogreniyor = false; if (s != null) motor.kareIsle(i, s); ileriHesaplandi(); haritalariSakla() }
+        }
     }
 
     val durum: Durum @Synchronized get() = takip.durum
@@ -155,30 +177,38 @@ object Merkez {
         takip.basla(simdi())
         dikkatiKur(sonOgrenilen)
         // Baştan öğreniliyorsa yeni bir oturumdur, öncekinin örnekleri bırakılır.
-        if (motor.evre == Evre.OGRENIYOR && motor.tur != Ogrenme.EKLE) { oturumOrnekleri.clear(); oturumHaritalari.clear(); modeliKur() }
+        if ((motor.evre == Evre.OGRENIYOR || motor.evre == Evre.TANIYOR) && motor.tur != Ogrenme.EKLE) { oturumOrnekleri.clear(); oturumHaritalari.clear(); modeliKur() }
         yazilanOdak = motor.odaklar.size
+        if (ogretimIstegi) { ogretimIstegi = false; motor.ogretimBasla() }
     }
 
     private fun dikkatiKur(atla: Boolean) {
+        ileriKapat()
         motor.ayar = ayar.dikkatAyari()
         if (!ayar.dikkat) { motor.kapat(simdi()); return }
         // Her oturum kendi ilk dakikalarını öğrenir. Yarım saat içinde geri dönüldüyse aynı oturum sayılır.
         val yakin = simdi() - (ayar.oku(SON_KULLANIM + isler.secili.id)?.toLongOrNull() ?: 0L) < 30 * 60_000L
         val o = oturumHaritalari[isler.secili.id]
+        hafizaIsi = isler.secili.id
         motor.basla(isler.yerlesimler(), o?.first ?: ayar.oku(SON_YER)?.toIntOrNull() ?: 0, isler.ogretilecek(), atla || yakin, o?.second ?: emptyList())
         modeliKur()
         if (motor.evre == Evre.OGRENIYOR && motor.tur == Ogrenme.EKLE) soyle("Şimdi: ${motor.hedef.ad}", 30)
     }
 
+    /** Motordaki eğitim hangi işin. */
+    private var hafizaIsi = 0
+
     private fun haritalariSakla() {
-        if (motor.kalici.none { it.goz != null || it.bas != null }) return
+        // Eğitim kapalıyken yeni bir açıda öğrenilen yalnızca o oturum içindir. Durduktan sonra iş değiştiyse eldeki eğitim öteki işindir.
+        if (motor.hafiza.bos || !motor.saklanir || hafizaIsi != isler.secili.id) return
         if (motor.yer == 0) isler.yerBul(motor.yerGovde).let { motor.yerAta(it.id, it.ad) }
-        isler.sakla(motor.yer, motor.kalici)
+        isler.sakla(motor.yer, motor.hafiza)
         ayar.sakla(SON_YER, motor.yer.toString())
     }
 
     private fun alanlariSakla() {
         haritalariSakla()
+        ayar.sakla(OLASILIK, motor.olasilik.yaz())
         // Yarım kalan öğrenme sayılmaz. Sonraki oturum baştan öğrenir.
         if (motor.evre != Evre.OLCUYOR) return
         ayar.sakla(SON_KULLANIM + isler.secili.id, simdi().toString())
@@ -272,8 +302,10 @@ object Merkez {
 
     @Synchronized
     fun durdur() {
+        ogretimIstegi = false; ileriIstek = null; ileriKapat(); fotoKapat()
         if (derin.surer) derinBitir()
         if (takip.durum == Durum.BOSTA) return
+        ogretimBitir()
         if (motor.alanlar.isNotEmpty()) alanlariSakla()
         takip.durdur(simdi())
         motor.kapat(simdi())
@@ -316,9 +348,10 @@ object Merkez {
         }
         if (u != null) {
             if (u.tur == Tur.DIKKAT) depo.uyariYanit(u.z, y)
-            if (y < 2 && u.f != null) depo.yanitYaz(t, u.f, y.toFloat(), 1f, isi)
+            if (y < 2) motor.olasilik.yanit(y == 0)
+            if (y < 2 && u.f != null) depo.yanitYaz(t, u.f, y.toFloat(), 1f, isi, motor.yer)
         } else if (y < 2 && sonlar.isNotEmpty()) {
-            depo.yanitYaz(t, ortalama(sonlar.takeLast(60)), y.toFloat(), 0.8f, isi)
+            depo.yanitYaz(t, tipik(sonlar.takeLast(60)), y.toFloat(), 0.8f, isi, motor.yer)
         }
         if (y == 0) {
             val dagilma = motor.dagilmaAni
@@ -333,7 +366,7 @@ object Merkez {
                 if (motor.odakBasi >= 0) { depo.odakSil(motor.odakBasi); odakTaze = false }
             }
             sonUyari = t
-        }
+        } else if (y == 1 && (u == null || u.tur == Tur.DIKKAT || u.tur == Tur.SORU)) { motor.daldim(); haritalariSakla() }
         if (y < 2) { modeliKur(); sorSn = 0 }
         dinleyici?.degisti()
     }
@@ -343,6 +376,8 @@ object Merkez {
     @Synchronized
     fun isSec(id: Int) {
         val suruyor = takip.durum != Durum.BOSTA
+        if (id != isler.secili.id) { ileriIstek = null; ileriKapat() }
+        ogretimBitir(); fotoKapat()
         if (suruyor && motor.alanlar.isNotEmpty()) alanlariSakla()
         if (!isler.sec(id)) return
         modeliKur()
@@ -395,6 +430,341 @@ object Merkez {
         }))
     }).toString()
 
+    // ---- Uzun eğitim ----
+
+    /** Ölçüm başlar başlamaz eğitim de başlasın. */
+    private var ogretimIstegi = false
+
+    /** Seçilen çalışma modeliyle uzun eğitim. Ölçüm kapalıysa çağıran ayrıca başlatır. Boş metin: sorun yok. */
+    @Synchronized
+    fun ogretimBasla(isi: Int): String {
+        if (!ayar.dikkat) return "Göz takibi kapalı"
+        if (derin.surer) return "Önce derin çalışmayı bitir"
+        if (takip.durum == Durum.DURAKLATILDI || molaBitis > 0) return "Önce ölçümü sürdür"
+        if (motor.ileri != null || ileriIstek != null) return "Önce ileri eğitimi bitir"
+        fotoKapat(); isSec(isi)
+        if (uyari != null) yanitla(2)
+        if (takip.durum == Durum.BOSTA) ogretimIstegi = true else if (!motor.ogretimBasla()) return "Yüz görünmüyor"
+        dinleyici?.degisti()
+        return ""
+    }
+
+    /** Kullanıcı bilerek dağılır, bu süre dağılma örneği olur. */
+    @Synchronized
+    fun dagilmaBasla(): String {
+        sartlar()?.let { return it }
+        fotoKapat()
+        if (uyari != null) yanitla(2)
+        if (motor.uyumda || !motor.ogretimBasla(true)) return "Önce konum tanınsın"
+        dinleyici?.degisti()
+        return ""
+    }
+
+    /** Örnek göstermek için gerekenler. null: tamam. */
+    private fun sartlar(): String? = when {
+        !ayar.dikkat -> "Göz takibi kapalı"
+        derin.surer -> "Önce derin çalışmayı bitir"
+        takip.durum != Durum.MASADA || molaBitis > 0 -> "Önce ölçümü başlat"
+        motor.ileri != null || ileriIstek != null -> "Önce ileri eğitimi bitir"
+        motor.ogretim -> "Önce süren eğitimi bitir"
+        else -> null
+    }
+
+    // ---- Fotoğraflı eğitim ----
+
+    /** Etiket bekleyen an. Görüntü yalnız bellekte durur: etiketlenince, silinince ya da pencere kapanınca yok olur. */
+    private class Foto(val id: Int, val resim: ByteArray, val goz: FloatArray?, val an: DikkatMotoru.An)
+    private class FotoKare(val b: Bakis, val resim: ByteArray, val goz: FloatArray?)
+    private val fotolar = ArrayList<Foto>(); private val fotoSeri = ArrayList<FotoKare>()
+    private var fotoBas = 0L                        // sıradaki çekimin başlangıcı. 0: çekim yok
+    private var fotoKalan = 0; private var fotoNo = 0; private var fotoHata = ""; private var fotoSon = 0L
+
+    @Synchronized
+    fun fotoBasla(adet: Int, gecikme: Int): String {
+        sartlar()?.let { return it }
+        if (!motor.fotoAc()) return if (motor.ayar.egitim) "Önce konum tanınsın" else "Kendini eğitme kapalı"
+        if (uyari != null) yanitla(2)
+        fotoSon = simdi(); fotoHata = ""; fotoSeri.clear()
+        fotoKalan = adet.coerceIn(1, 8); fotoBas = fotoSon + gecikme.coerceIn(1, 30) * 1000L
+        return ""
+    }
+
+    /** Çekim anında servis, ölçtüğü karenin görüntüsünü de verir. */
+    val fotoCekimi: Boolean @Synchronized get() = fotoBas > 0 && simdi() >= fotoBas
+
+    @Synchronized
+    fun fotoKare(b: Bakis, resim: ByteArray, goz: FloatArray?) { if (fotoCekimi) { fotoSeri.add(FotoKare(b, resim, goz)); fotoIlerle(simdi()) } }
+
+    private fun fotoIlerle(t: Long) {
+        if (motor.fotoModu && motor.ileri == null && t - fotoSon > FOTO_BEKLEME) { fotoKapat(); return }
+        if (fotoBas == 0L || t < fotoBas + FOTO_SURE || fotoSeri.size < 6 && t < fotoBas + FOTO_SURE * 3) return
+        // Bir saniyelik çekimden, ötekilere en çok benzeyen kare seçilir. Göz kırpma ya da kayma anı böyle elenir.
+        val s = if (motor.fotoModu) motor.fotoSec(fotoSeri.map { it.b }) else null
+        if (s != null) { val k = fotoSeri[s.first]; fotolar.add(Foto(++fotoNo, k.resim, k.goz, s.second)); while (fotolar.size > 12) fotolar.removeAt(0); fotoHata = "" }
+        else fotoHata = if (fotoSeri.size < 3) "Yüz görünmedi" else "Bakış sabit değildi, yeniden çek"
+        fotoSeri.clear(); fotoSon = t; fotoKalan--
+        fotoBas = if (fotoKalan > 0) t + FOTO_ARA else 0
+        dinleyici?.fotoCekildi()
+    }
+
+    /** Sonuç: "" bulunamadı, "?" önceki eğitimle çelişiyor ve onay gerekiyor, yoksa eşleşen kare sayısı. */
+    @Synchronized
+    fun fotoEtiketle(id: Int, kotu: Boolean, emin: Boolean): String {
+        val f = fotolar.firstOrNull { it.id == id } ?: return ""
+        fotoSon = simdi()
+        val celiski = motor.fotoCeliski(f.an, kotu)
+        if (celiski && !emin) return "?"
+        val n = motor.hafiza.benzeyen(f.an.z)
+        motor.fotoEkle(f.an, kotu, celiski)
+        fotolar.remove(f); haritalariSakla(); kareEgit()
+        return n.toString()
+    }
+
+    @Synchronized fun fotoAt(id: Int) { fotolar.removeAll { it.id == id }; fotoSon = simdi() }
+
+    @Synchronized
+    fun fotoKapat() { fotolar.clear(); fotoSeri.clear(); fotoBas = 0; fotoKalan = 0; fotoHata = ""; if (hazir && motor.ileri == null) motor.fotoKapat() }
+
+    /** Fotoğraf etiketlerini siler: sonuncuyu ya da bu konumdakilerin hepsini. */
+    @Synchronized
+    fun fotoSil(hepsi: Boolean) { if (takip.durum == Durum.BOSTA) return; motor.fotoSil(hepsi); haritalariSakla(); kareEgit() }
+
+    @Synchronized
+    fun fotoResim(id: Int): String = fotolar.firstOrNull { it.id == id }?.let { Base64.encodeToString(it.resim, Base64.NO_WRAP) } ?: ""
+
+    @Synchronized
+    fun fotoJson(): String {
+        val t = simdi(); val l = if (takip.durum == Durum.BOSTA) emptyList() else motor.hafiza.bloklar.filter { it.foto }
+        return JSONObject().put("acik", motor.fotoModu).put("kalan", if (fotoBas > 0) (fotoBas - t).coerceAtLeast(0) else -1).put("adet", fotoKalan).put("hata", fotoHata)
+            .put("odak", l.count { !it.dagilma }).put("dagilma", l.count { it.dagilma }).put("ogreniyor", ogreniyor || motor.kareEski)
+            .put("liste", JSONArray().also { a -> for (f in fotolar) a.put(JSONObject().put("id", f.id).put("dagilma", motor.fotoYargi(f.an)).put("goz", f.goz?.let { g -> JSONArray(g.map { it.toDouble() }) } ?: JSONObject.NULL)) }).toString()
+    }
+
+    @Synchronized
+    fun ogretimBitir() {
+        ogretimIstegi = false
+        if (motor.ileri != null) { ileriKapat(); return }
+        if (!motor.ogretim) return
+        val kotu = motor.ogretimKotu
+        motor.ogretimBitir(); alanlariSakla(); modeliKur()
+        soyle(if (kotu) (if (motor.ogretimYeni + motor.ogretimTekrar > 0) "Dağılma örneği kaydedildi" else "Örnek çok kısa kaldı") else "Eğitim: ${Metin.sure(motor.ogretimMs)}, ${motor.ogretimYeni} yeni örnek", 60)
+        dinleyici?.degisti()
+    }
+
+    // ---- İleri eğitim ----
+
+    private class IleriIstek(val surdur: Boolean, val ani: Long)
+    /** Başlaması istendi, konumun tanınması bekleniyor. */
+    private var ileriIstek: IleriIstek? = null
+    /** Grupları temsil eden karelerin görüntüsü. Yalnız bellekte durur, bölüm bitince silinir. */
+    private val ileriResimler = HashMap<Int, ByteArray>()
+    @Volatile var ileriResimIster = false
+        private set
+    private var ileriSoru: Ileri.Grup? = null; private var ileriSoruAni = 0L
+    private var ileriListe: List<Ileri.Grup> = emptyList()
+    private var ileriKayit = 0L; private var ileriDoldu = false
+    private class IleriSonuc(val hafiza: com.tarikbulbul.cinar.cekirdek.Hafiza, val eklenen: List<com.tarikbulbul.cinar.cekirdek.Blok>, val once: LongArray?, val sure: Int, val grup: Int, val kabul: Int, val kotu: Int, var hazir: Boolean = false)
+    private var ileriSonuc: IleriSonuc? = null
+
+    /** Boş metin: başladı ya da konum tanınınca başlayacak. */
+    @Synchronized
+    fun ileriBasla(isi: Int, surdur: Boolean): String {
+        if (!ayar.dikkat) return "Göz takibi kapalı"
+        if (!ayar.dikkatAyari().egitim) return "Kendini eğitme kapalı"
+        if (derin.surer) return "Önce derin çalışmayı bitir"
+        if (takip.durum == Durum.DURAKLATILDI || molaBitis > 0) return "Önce ölçümü sürdür"
+        if (motor.ileri != null || ileriIstek != null) return "İleri eğitim sürüyor"
+        if (motor.ogretim) return "Önce süren eğitimi bitir"
+        isler.ileriEksik(isi, 0).let { if (it.isNotEmpty()) return "Önce ileri eğitim: ${it.joinToString(", ")}" }
+        fotoKapat(); isSec(isi)
+        if (uyari != null) yanitla(2)
+        ileriSonuc = null; ileriIstek = IleriIstek(surdur, simdi())
+        dinleyici?.degisti()
+        return ""
+    }
+
+    private fun yarimIleri(): List<String>? = ayar.oku(ILERI_YARIM)?.split('\n', limit = 2)?.takeIf { it.size == 2 }
+
+    private fun ileriDene(t: Long, durum: Durum) {
+        val i = ileriIstek ?: return
+        if (t - i.ani > 40 * 60_000L) { ileriIstek = null; return }
+        if (durum != Durum.MASADA || motor.evre != Evre.OLCUYOR || motor.uyumda) return
+        if (motor.yer == 0) haritalariSakla()
+        ileriIstek = null
+        val isi = isler.secili
+        val eksik = isler.ileriEksik(isi.id, motor.yer)
+        if (eksik.isNotEmpty()) { soyle("Bu kamera açısında önce: ${eksik.joinToString(", ")}", 60); return }
+        val yarim = yarimIleri()?.takeIf { i.surdur && it[0] == "${isi.id} ${motor.yer}" }
+        if (i.surdur && yarim == null) { soyle("Yarım kalan eğitim başka kamera açısında", 60); return }
+        val e = yarim?.let { Ileri.oku(it[1], motor.ileriBilinen()) } ?: Ileri(isi.alanlar.size > 1, motor.ileriBilinen())
+        if (!motor.ileriBasla(e)) { ileriIstek = i; return }
+        ileriResimler.clear(); ileriListe = emptyList(); ileriDoldu = false; ileriKayit = t
+        soyle(if (yarim == null) "İleri eğitim başladı" else "İleri eğitim sürüyor", 30)
+    }
+
+    /** Saniyede bir: başlama, soru, süre, yarım kayıt. */
+    private fun ileriIlerle(t: Long, durum: Durum) {
+        ileriDene(t, durum)
+        val e = motor.ileri ?: return
+        if (motor.ileriKoptu) { ileriKapat(); soyle("Kamera açısı değişti, ileri eğitim durdu", 120); return }
+        ileriSoru?.let { if (t - ileriSoruAni > ILERI_SORU) ileriYanitla(2) }
+        when (e.asama) {
+            Ileri.Asama.CALISMA -> {
+                if (t - ileriKayit > 300_000) ileriYarimSakla(t)
+                if (!ileriDoldu && e.sureMs >= Ileri.HEDEF) { ileriDoldu = true; soyle("İleri eğitim süresi doldu", 600); dinleyici?.fotoCekildi() }
+                // Aday aramak uzun sürebilir, seyrek yapılır. Ekrana bakılmıyorken sorulmaz.
+                if (ileriSoru == null && t / 1000 % 15 == 0L && ekran && AnaEkran.gorunur && durum == Durum.MASADA) e.soru(ileriResimler.keys)?.let { g ->
+                    g.soruldu = true; e.soruAcildi(t); ileriSoru = g; ileriSoruAni = t; dinleyici?.fotoCekildi()
+                }
+            }
+            Ileri.Asama.KOTU -> if (e.kotuMs >= Ileri.HEDEF_KOTU) { dinleyici?.fotoCekildi(); ileriBitir() }
+            else -> Unit
+        }
+    }
+
+    /** Servis, istenen karenin görüntüsünü verir. */
+    @Synchronized
+    fun ileriResimKoy(resim: ByteArray) {
+        val n = motor.ileriResim
+        ileriResimIster = false; motor.ileriResim = 0
+        if (n == 0 || motor.ileri?.asama != Ileri.Asama.CALISMA) return
+        // Yer sınırı: en iyi bilinen grupların görüntüsü önce çıkar.
+        if (ileriResimler.size >= ILERI_RESIM) motor.ileri!!.gruplar.filter { it.no in ileriResimler }.maxByOrNull { it.dakika.cardinality() }?.let { ileriResimler.remove(it.no) }
+        ileriResimler[n] = resim
+    }
+
+    /** 0: odak, 1: dağılma, 2: geç. */
+    @Synchronized
+    fun ileriYanitla(y: Int) {
+        val e = motor.ileri; val g = ileriSoru ?: return
+        ileriSoru = null
+        if (e == null) return
+        if (y < 2) { val n = e.etiketle(g, y == 1); soyle("Kaydedildi, $n kareyle eşleşti", 10) }
+        e.soruKapandi(simdi())
+        dinleyici?.degisti()
+    }
+
+    /** Son etiketlemede bir kare. Aynı kareye yeniden dokunulursa son söz geçerlidir. */
+    @Synchronized
+    fun ileriEtiketle(no: Int, dagilma: Boolean): Int = ileriListe.firstOrNull { it.no == no }?.let { motor.ileri?.etiketle(it, dagilma) } ?: 0
+
+    @Synchronized
+    fun ileriEtikete(): String {
+        val e = motor.ileri ?: return ""
+        if (!e.yeterli) return "En az ${Ileri.EN_AZ_SURE / 60_000} dakika gerekli"
+        if (ileriSoru != null) ileriYanitla(2)
+        ileriYarimSakla(simdi())
+        motor.ileriEtikete(); ileriListe = e.etiketListesi(ileriResimler.keys)
+        ileriResimler.keys.retainAll(ileriListe.map { it.no }.toSet())
+        dinleyici?.degisti()
+        return ""
+    }
+
+    @Synchronized
+    fun ileriKotuye(): String {
+        if (takip.durum != Durum.MASADA || !motor.ileriKotuye()) return "Yüz görünmüyor"
+        ileriResimler.clear(); ileriListe = emptyList()
+        dinleyici?.degisti()
+        return ""
+    }
+
+    /** Bölümler bitti. Kareler kalıcı eğitime geçer, kare modeli arka planda baştan eğitilir ve sınanır. */
+    @Synchronized
+    fun ileriBitir() {
+        val e = motor.ileri ?: return
+        if (e.asama != Ileri.Asama.KOTU) return
+        val once = motor.hafiza.ileriOzet; val kabul = e.gruplar.count { e.kabul(it) }
+        val l = motor.ileriTopla(simdi())
+        // Sonuç daha hesaplanmadan ölçüm durursa eğitim yine de yapılmış sayılır.
+        motor.hafiza.ileriOzet = longArrayOf(simdi(), e.sureMs / 60_000, e.gruplar.size.toLong(), kabul.toLong(), -1, -1)
+        ileriSonuc = IleriSonuc(motor.hafiza, l, once, (e.sureMs / 60_000).toInt(), e.gruplar.size, kabul, e.kotuGruplar.size)
+        ileriTemizle(); ayar.sakla(ILERI_YARIM, null)
+        haritalariSakla(); kareEgit()
+        dinleyici?.degisti()
+    }
+
+    /** Kare modelinin yeni hâli kondu. İleri eğitim bekliyorsa sonucu yazılır. */
+    private fun ileriHesaplandi() {
+        val s = ileriSonuc ?: return
+        if (s.hazir || motor.kareEski) return
+        s.hazir = true
+        if (motor.hafiza !== s.hafiza) { ileriSonuc = null; return }
+        val m = motor.kareModeli
+        motor.hafiza.ileriOzet = longArrayOf(simdi(), s.sure.toLong(), s.grup.toLong(), s.kabul.toLong(), m?.calisma?.toLong() ?: -1, m?.dagilma?.toLong() ?: -1)
+        soyle("İleri eğitim tamam", 120); dinleyici?.fotoCekildi()
+    }
+
+    /** kullan false: eklenen kareler geri alınır. */
+    @Synchronized
+    fun ileriSonuc(kullan: Boolean) {
+        val s = ileriSonuc ?: return
+        ileriSonuc = null
+        if (!kullan && motor.hafiza === s.hafiza) { motor.ileriGeriAl(s.eklenen, s.once); haritalariSakla(); kareEgit() }
+    }
+
+    val ileriSuruyor: Boolean @Synchronized get() = motor.ileri != null || ileriIstek != null
+
+    /** Bu işin seçili açıdaki ileri eğitimini siler. */
+    @Synchronized
+    fun ileriSil(isi: Int, yer: Int) {
+        if (motor.ileri != null || ileriIstek != null) return
+        if (takip.durum != Durum.BOSTA && isler.secili.id == isi && motor.yer == yer) { motor.ileriSil(); haritalariSakla(); kareEgit() } else isler.ileriSil(isi, yer)
+    }
+
+    private fun ileriYarimSakla(t: Long) {
+        ileriKayit = t
+        val e = motor.ileri ?: return
+        if (e.asama != Ileri.Asama.KOTU && e.sureMs >= 300_000 && motor.yer != 0 && !motor.ileriKoptu) ayar.sakla(ILERI_YARIM, "${isler.secili.id} ${motor.yer}\n${e.yaz()}")
+    }
+
+    /** Bölüm yarıda kalıyor. Görüntüler silinir, sayılar sonra sürdürmek için kalır. */
+    @Synchronized
+    fun ileriKapat() {
+        if (!hazir || motor.ileri == null) return
+        ileriYarimSakla(simdi()); motor.ileriBirak(); ileriTemizle()
+        dinleyici?.degisti()
+    }
+
+    @Synchronized fun ileriVazgec() { ileriIstek = null; ileriKapat() }
+    @Synchronized fun ileriYarimSil() = ayar.sakla(ILERI_YARIM, null)
+
+    private fun ileriTemizle() { ileriResimler.clear(); ileriListe = emptyList(); ileriSoru = null; ileriResimIster = false }
+
+    /** Ekranda kullanıcının görüntüsü var: ekran görüntüsü alınamaz. */
+    val gizli: Boolean @Synchronized get() = motor.fotoModu || ileriSoru != null
+
+    @Synchronized
+    fun ileriResim(no: Int): String = ileriResimler[no]?.let { Base64.encodeToString(it, Base64.NO_WRAP) } ?: ""
+
+    private fun ileriJson(): JSONObject? {
+        val e = motor.ileri; val s = ileriSonuc
+        if (e == null && ileriIstek == null && s == null) return null
+        val j = JSONObject().put("is", isler.secili.ad)
+        if (e == null) return if (s == null) j.put("asama", "bekliyor") else j.put("asama", if (s.hazir) "sonuc" else "hesap").also {
+            val m = motor.hafiza.ileriOzet
+            it.put("sure", s.sure * 60_000L).put("grup", s.grup).put("kabul", s.kabul).put("kotu", s.kotu).put("calisma", if (s.hazir && m != null) m[4] else -1).put("dagilma", if (s.hazir && m != null) m[5] else -1)
+        }
+        j.put("asama", e.asama.name.lowercase()).put("sure", e.sureMs).put("hedef", Ileri.HEDEF).put("grup", e.gruplar.size).put("yeterli", e.yeterli)
+            .put("kotu", e.kotuMs).put("kotuHedef", Ileri.HEDEF_KOTU)
+        ileriSoru?.let { j.put("soru", it.no) }
+        if (e.asama == Ileri.Asama.ETIKET) j.put("liste", JSONArray().also { a -> for (g in ileriListe) a.put(JSONObject().put("no", g.no).put("etiket", when (if (g.dogrudan) g.etiket else null) { null -> 0; false -> 1; else -> 2 })) })
+        return j
+    }
+
+    /** İleri eğitim penceresinin listesi. */
+    @Synchronized
+    fun ileriListesi(): String = JSONObject().put("isler", JSONArray().also { a ->
+        for (i in isler.liste) a.put(JSONObject().put("id", i.id).put("ad", i.ad).put("hibrit", i.alanlar.size > 1).put("eksik", isler.ileriEksik(i.id, 0).joinToString(", ")).put("yerler", JSONArray().also { l ->
+            for (q in isler.yerler) isler.ileriOzet(i.id, q.id)?.let { o -> l.put(JSONObject().put("id", q.id).put("ad", q.ad).put("tarih", o[0]).put("sure", o[1]).put("calisma", o[4]).put("dagilma", o[5])) }
+        }))
+    }).put("yarim", yarimIleri()?.let { y -> val p = y[0].split(' '); Ileri.oku(y[1], emptyList())?.let { e -> JSONObject().put("id", p[0].toIntOrNull() ?: 0).put("is", isler.ad(p[0].toIntOrNull() ?: 0)).put("sure", e.sureMs) } } ?: JSONObject.NULL).toString()
+
+    /** Vücut noktalarından çıkan duruş, saniyede yaklaşık bir. */
+    @Synchronized fun vucut(v: FloatArray) { if (takip.durum == Durum.MASADA) motor.vucutGor(v, simdi()) }
+
+    /** Tabletin eğimi ve yerinden oynatılıp oynatılmadığı. */
+    @Synchronized fun tabletYeri(egim: FloatArray, oynadi: Boolean) { if (takip.durum != Durum.BOSTA) motor.tabletYeri(egim, oynadi) }
+
     // ---- Bilinçli eğitim ----
 
     /** Boş metin: başladı. */
@@ -403,7 +773,8 @@ object Merkez {
         val s = Senaryo.entries.firstOrNull { it.name == ad } ?: return "Bilinmeyen senaryo"
         if (!ayar.dikkat) return "Göz takibi kapalı"
         if (takip.durum != Durum.MASADA || molaBitis > 0) return "Önce ölçümü başlat"
-        if (motor.evre == Evre.OGRENIYOR) return "Önce ilk öğrenme bitsin"
+        if (motor.evre == Evre.OGRENIYOR || motor.evre == Evre.TANIYOR) return "Önce ilk öğrenme bitsin"
+        if (motor.ogretim) return "Önce süren eğitimi bitir"
         if (!motor.egitimBasla(s)) return "Yüz görünmüyor"
         if (uyari != null) yanitla(2)
         return ""
@@ -421,9 +792,13 @@ object Merkez {
         val (e, y) = synchronized(this) { egitimler to depo.yanitlar() }
         val sinama = OdakModeli.sina(e, y, simdi())       // uzun sürebilir, kilit dışında
         return synchronized(this) {
-            JSONObject().put("kayitlar", JSONObject().also { o -> for (s in Senaryo.entries) o.put(s.name, e.count { it.senaryo == s }) })
+            JSONObject().put("modeller", JSONArray().also { a ->
+                for (i in isler.liste) a.put(JSONObject().put("id", i.id).put("ad", i.ad).put("alanlar", i.alanlar.joinToString(", ") { it.ad }).put("yerler", JSONArray().also { l ->
+                    for (q in isler.yerler) isler.hafiza(i.id, q.id)?.let { h -> l.put(JSONObject().put("ad", q.ad).put("tanima", (h.tanima * 100).toInt())) }
+                }))
+            }).put("kayitlar", JSONObject().also { o -> for (s in Senaryo.entries) o.put(s.name, e.count { it.senaryo == s }) })
                 .put("tanima", JSONObject().also { o -> for ((s, y) in sinama) o.put(s.name, y) })
-                .put("yer", if (takip.durum == Durum.BOSTA) 0 else motor.yer)
+                .put("yer", if (takip.durum == Durum.BOSTA) 0 else motor.yer).put("dagilmaOrnek", if (takip.durum == Durum.BOSTA) 0 else motor.hafiza.bloklar.count { it.dagilma && !it.foto })
                 .put("yerler", JSONArray().also { a -> for (q in isler.yerler) a.put(JSONObject().put("id", q.id).put("ad", q.ad).put("kayit", e.count { it.yer == q.id })) }).toString()
         }
     }
@@ -464,7 +839,7 @@ object Merkez {
         val d = degerlendirme ?: return
         degerlendirme = null
         if (y in 0..2) {
-            depo.yanitYaz(simdi(), d.f, floatArrayOf(0.85f, 0.45f, 0.08f)[y], 0.5f, isler.secili.id)
+            depo.yanitYaz(simdi(), d.f, floatArrayOf(0.85f, 0.45f, 0.08f)[y], 0.5f, isler.secili.id, motor.yer)
             modeliKur()
         }
     }
@@ -487,6 +862,7 @@ object Merkez {
     fun kayitlariSil() {
         depo.hepsiniSil(); derinOzet = null; odakTaze = false; takip.yukle(emptyList()); motor.odaklar.clear(); yazilanOdak = 0
         isler.haritalariSil(); egitimler = emptyList(); oturumOrnekleri.clear(); oturumHaritalari.clear(); modeliKur(); agac = -1; degerlendirme = null
+        motor.olasilik.sil(); ayar.sakla(OLASILIK, null); ayar.sakla(ILERI_YARIM, null)
     }
 
     @Synchronized fun modeliSifirla() { depo.modeliSil(); modeliKur() }
@@ -498,6 +874,7 @@ object Merkez {
         // Uygulama kaldırılıp yeniden kurulduysa ayarlar da yedekten gelir.
         JSONObject(metin).optJSONObject("ayarlar")?.let { ayar.yaz(it); motor.ayar = ayar.dikkatAyari() }
         JSONObject(metin).optJSONObject("uygulamalar")?.let { o -> for (k in UYGULAMALAR) if (o.has(k)) ayar.sakla(k, o.getString(k)) }
+        ayar.oku(OLASILIK)?.let { motor.olasilik.oku(it) }
         egitimler = depo.egitimler(); oturumHaritalari.clear()
         takip.yukle(depo.dilimler()); modeliKur(); agac = -1
         return n
@@ -515,7 +892,7 @@ object Merkez {
     }
 
     /** Ölçüm sürüyor ve özel bir durum yok: öğrenme, oturuşa uyum, eğitim ya da göz ayarı değil, dalgınlık kuşkusu da yok. */
-    val olaganOlcum: Boolean @Synchronized get() = motor.evre == Evre.OLCUYOR && !motor.uyumda && motor.egitim == null && gozNoktalari == null && motor.dalgin < 0.3f
+    val olaganOlcum: Boolean @Synchronized get() = motor.evre == Evre.OLCUYOR && !motor.ogretim && !motor.fotoModu && !motor.uyumda && motor.egitim == null && gozNoktalari == null && motor.dalgin < 0.3f
     val seriOturuyor: Boolean @Synchronized get() = takip.durum == Durum.MASADA
     val dikkatAcik: Boolean @Synchronized get() = motor.evre != Evre.KAPALI && motor.evre != Evre.OLCEMIYOR && molaBitis == 0L
 
@@ -527,6 +904,7 @@ object Merkez {
             return
         }
         motor.kare(simdi(), b, telefon, ortam, uygulama)
+        ileriResimIster = motor.ileriResim != 0
     }
 
     // ---- Saniyelik işler ----
@@ -537,7 +915,7 @@ object Merkez {
         val an = takip.anlik(t)
         if (an.durum == Durum.MASADA && motor.evre == Evre.OLCUYOR && motor.anlikPuan >= 0 && !motor.uyumda && motor.egitim == null && molaBitis == 0L && !an.kayip) {
             val f = motor.sonBelirtiler
-            for (i in f.indices) oturusTop[i] += f[i]
+            if (oturusN % 15 == 0) oturusKare.add(f)
             oturusN++; oturusPuan += motor.anlikPuan
             sor(t)
             sonlar.addLast(f); while (sonlar.size > 180) sonlar.removeFirst()
@@ -547,6 +925,7 @@ object Merkez {
             puanlar.addLast(o.puan); while (puanlar.size > 60) puanlar.removeFirst()
         }
         odaklariYaz()
+        fotoIlerle(t); kareEgit(); ileriIlerle(t, an.durum)
         // Yüz bulunamadıysa 10 dakika sonra yeniden denenir.
         if (motor.evre == Evre.OLCEMIYOR && an.durum == Durum.MASADA && t - olcemediAni > 600_000) { olcemediAni = t; motor.yenidenDene() }
         anlar(t, an)
@@ -569,13 +948,13 @@ object Merkez {
     /** Arada bir sorulan kısa soru. Model kararsızsa erken, değilse süre dolunca sorar. */
     private fun sor(t: Long) {
         // Derin çalışma bölünmez.
-        if (derin.surer || ayar.sor == 0 || uyari != null || t - sonUyari < 10 * 60_000L || !ayar.ekranUyari) return
+        if (motor.ogretim || motor.fotoModu || derin.surer || ayar.sor == 0 || uyari != null || t - sonUyari < 10 * 60_000L || !ayar.ekranUyari) return
         if (sorSiniri == 0) sorSiniri = ayar.sor * 60 * 3 / 4 + kotlin.random.Random.nextInt(ayar.sor * 60 / 2)
         sorSn++
         val kararsiz = motor.dalgin in 0.3f..0.7f && sorSn > sorSiniri / 2
         if ((sorSn < sorSiniri && !kararsiz) || !ekran) return
         sorSn = 0; sorSiniri = 0
-        val u = Uyari(t, Tur.SORU, Neden.SABIT, ortalama(sonlar.takeLast(60)), "Şu an odakta mıydın?", "", "")
+        val u = Uyari(t, Tur.SORU, Neden.SABIT, tipik(sonlar.takeLast(60)), "Şu an odakta mıydın?", "", "")
         uyari = u
         dinleyici?.uyar(u)
     }
@@ -638,16 +1017,16 @@ object Merkez {
                 durak = DURAKLAR.lastOrNull { it <= dk } ?: 0
                 molaSoz = 0; rekorSoylendi = false
                 gunEnUzun = bugun(t, false).enUzun
-                oturusTop = FloatArray(OdakModeli.ADET); oturusN = 0; oturusPuan = 0
+                oturusKare.clear(); oturusN = 0; oturusPuan = 0
                 if (o == Takip.Olay.DONDU) { soyle("Mola: ${Metin.sure(v)}", 20); molaBitis = 0 }
                 if (motor.evre == Evre.OLCEMIYOR) motor.yenidenDene()
             }
             Takip.Olay.AYRILDI, Takip.Olay.DURAKLATILDI, Takip.Olay.DURDU, Takip.Olay.BOSLUK -> {
                 takip.kapanan.takeLast(2).forEach { depo.dilimYaz(it) }
-                motor.ara(takip.kapanan.lastOrNull()?.s ?: t); odaklariYaz()
+                fotoKapat(); motor.ara(takip.kapanan.lastOrNull()?.s ?: t); odaklariYaz()
                 val son = takip.kapanan.lastOrNull { it.t == 'm' }
                 if (son != null && son.sure >= 20 * 60_000L && oturusN > 600) {
-                    degerlendirme = Degerlendirme(son.b, son.s, (oturusPuan / oturusN).toInt(), FloatArray(oturusTop.size) { oturusTop[it] / oturusN })
+                    degerlendirme = Degerlendirme(son.b, son.s, (oturusPuan / oturusN).toInt(), tipik(oturusKare))
                 }
                 oturusN = 0
                 if (uyari != null) yanitla(2)
@@ -665,11 +1044,15 @@ object Merkez {
             is DikkatMotoru.Olay.Ogrendi -> {
                 if (o.zayif) olcemediAni = t
                 if (motor.alanlar.isNotEmpty()) alanlariSakla()
-                o.ornekler.forEachIndexed { i, f -> depo.yanitYaz(t + i, f, 0f, 0.15f, isler.secili.id) }
                 oturumOrnekleri.addAll(o.ornekler)
                 if (o.ornekler.isNotEmpty()) modeliKur()
                 soyle(if (o.zayif) "Yüz az göründü. Işığı ya da tableti ayarla." else if (o.tur == Ogrenme.TAZELE) "Öğrenme tamam" else "${o.ad} öğrenildi", 60)
             }
+            is DikkatMotoru.Olay.Tanidi -> { modeliKur(); soyle("Konum tanındı: ${o.ad}", 20) }
+            DikkatMotoru.Olay.YeniAci -> { oturumOrnekleri.clear(); oturumHaritalari.remove(isler.secili.id); soyle(if (motor.ayar.egitim || motor.ogretim) "Yeni kamera açısı öğreniliyor" else "Yeni kamera açısı, yalnız bu oturum için öğreniliyor", 40) }
+            // Nadir duruş kendi başına dağılma değildir. Sorulur, yanıt o duruşa yazılır.
+            DikkatMotoru.Olay.NadirDurus -> if (uyari == null && ayar.ekranUyari && ekran && !derin.surer && t - sonUyari > 5 * 60_000L) { val u = Uyari(t, Tur.SORU, Neden.SABIT, tipik(sonlar.takeLast(60)), "Şu an odakta mıydın?", "", ""); uyari = u; dinleyici?.uyar(u) }
+            is DikkatMotoru.Olay.Ornek -> { modeliKur(); haritalariSakla(); kareEgit() }
             is DikkatMotoru.Olay.Egitildi -> {
                 // Not alınan yer kendi adıyla ayrı bir alan olur. Kalıcıdır, öteki alanlar tazelenince silinmez.
                 o.yeniAlan?.let { a -> motor.alanKoy(isler.secili.alanlar.firstOrNull { it.ad == NOT } ?: isler.alanEkle(NOT), a) }
@@ -748,11 +1131,15 @@ object Merkez {
         val b = motor.sonBakis
         val u = if (motor.kip == Uzay.BAS) Uzay.BAS else Uzay.GOZ
         val yer = if (b != null && (u == Uzay.GOZ || b.bas != null)) floatArrayOf(Uzay.x(u, b) - motor.kayX(u), Uzay.y(u, b) - motor.kayY(u)) else floatArrayOf(0f, 0f)
-        j.put("dikkat", JSONObject().put("evre", motor.evre.name.lowercase()).put("ogrenme", motor.ogrenmeOrani.toDouble())
+        j.put("dikkat", JSONObject().put("evre", motor.evre.name.lowercase()).put("ogrenme", motor.ogrenmeOrani.toDouble()).put("tanima", (motor.hafiza.tanima * 100).toInt())
+            .put("durusDk", motor.olasilik.toplam).put("durus", motor.olasilik.duruslar.count { it.dk >= 5 })
+            .put("ogretim", if (!motor.ogretim) JSONObject.NULL else JSONObject().put("kotu", motor.ogretimKotu).put("sure", motor.ogretimMs).put("yeni", motor.ogretimYeni).put("yinelenen", motor.ogretimTekrar))
+            .put("foto", motor.fotoModu).put("model", motor.kareModeli?.let { JSONObject().put("calisma", it.calisma).put("dagilma", it.dagilma) } ?: JSONObject.NULL).put("etiket", motor.hafiza.etiketVar).put("kareAz", motor.kareAz).put("celiski", motor.celiskili)
             .put("yuz", motor.yuzOrani.toDouble()).put("puan", motor.puan).put("odakta", motor.odakta).put("suren", motor.surenOdak(t))
             .put("konum", motor.konum.name.lowercase()).put("x", yer[0].toDouble()).put("y", yer[1].toDouble())
             .put("kip", motor.kip).put("uyum", motor.uyumda).put("tur", motor.tur.name.lowercase()).put("hedef", motor.hedef.ad)
             .put("bitebilir", motor.bitebilir).put("yer", isler.yerAdi(motor.yer)).put("egitim", motor.egitim?.name ?: JSONObject.NULL).put("egitimOran", motor.egitimOrani.toDouble()).put("puanlar", JSONArray(puanlar.toList())))
+        ileriJson()?.let { j.put("ileri", it) }
         uyari?.let { j.put("uyari", JSONObject().put("z", it.z).put("baslik", it.baslik).put("metin", it.metin).put("oneri", it.oneri).put("tur", it.tur.name.lowercase())) }
         if (derin.surer) j.put("derin", JSONObject().put("sure", derinSuresi(t)).put("hedef", derin.hedef).put("basi", derin.basi).put("basis", derin.bitirmeBasisi(derinSuresi(t))).put("engel", derin.engel).put("izinsiz", derinIzinsiz))
         derinOzet?.let { j.put("derinBitti", JSONObject().put("b", it.b).put("sure", it.masada).put("hedef", it.hedef).put("ara", it.ara).put("odak", it.odak).put("enUzun", it.enUzun).put("dagilma", it.dagilma).put("engel", it.engel).put("acilan", it.acilan)) }
@@ -823,19 +1210,23 @@ object Merkez {
             .put("yogunluk", h).put("maske", m.toString()).toString()
     }
 
-    private fun ortalama(l: Collection<FloatArray>): FloatArray {
-        val o = FloatArray(OdakModeli.ADET)
-        for (f in l) for (i in f.indices) o[i] += f[i] / l.size
-        return o
-    }
+    /** Bir süreyi temsil eden gerçek saniye: modelin puanına göre ortancada duran. Ortalama, hiç yaşanmamış bir an üretirdi. */
+    private fun tipik(l: Collection<FloatArray>): FloatArray = if (l.isEmpty()) FloatArray(OdakModeli.ADET) else l.sortedBy { model.puan(it) }[l.size / 2]
 
     private const val ACIK = "acik"
     private const val DERIN_ACIK = "derinAcik"
-    private val UYGULAMALAR = listOf("derinIzin", "oyalayanlar")
+    private const val OLASILIK = "olasilik"
+    private val UYGULAMALAR = listOf("derinIzin", "oyalayanlar", OLASILIK)
     private const val ACIK_ODAK = "acikOdak"
     private const val SON_KULLANIM = "sonKullanim"
     private const val SON_YER = "sonYer"
     private const val TABLET = "Tablet"
+    private const val FOTO_SURE = 1_100L             // bir çekimin süresi
+    private const val FOTO_ARA = 3_000L              // iki çekimin arası
+    private const val ILERI_YARIM = "ileriYarim"
+    private const val ILERI_SORU = 45_000L           // soru bu kadar süre yanıt bekler
+    private const val ILERI_RESIM = 300              // bellekte en çok bu kadar küçük görüntü
+    private const val FOTO_BEKLEME = 180_000L        // bu kadar süre işlem yapılmazsa fotoğraflar silinir, ölçüm döner
     private const val NOT = "Not"
     private const val GUN = 86_400_000L
     private val DURAKLAR = intArrayOf(15, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360)

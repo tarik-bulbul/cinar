@@ -2,6 +2,7 @@ package com.tarikbulbul.cinar
 
 import com.tarikbulbul.cinar.cekirdek.Alan
 import com.tarikbulbul.cinar.cekirdek.AlanAdi
+import com.tarikbulbul.cinar.cekirdek.Hafiza
 import com.tarikbulbul.cinar.cekirdek.Taban
 import com.tarikbulbul.cinar.cekirdek.Yerlesim
 import org.json.JSONArray
@@ -13,11 +14,13 @@ class Is(val id: Int, var ad: String, val alanlar: ArrayList<AlanAdi>)
 /** Tabletin durduğu yer: önde, solda, sağda. Bütün işlerde ortaktır. */
 class Yer(val id: Int, var ad: String, val govde: Float)
 
-class Isler(private val ayar: Ayarlar) {
+class Isler(private val ayar: Ayarlar, private val depo: Depo) {
     val liste = ArrayList<Is>()
     val yerler = ArrayList<Yer>()
     var secili: Is
         private set
+    /** Kalıcı eğitim, (iş, açı) başına. */
+    private val hafizalar = HashMap<Pair<Int, Int>, String>()
 
     init {
         ayar.oku(AD)?.let { runCatching { coz(JSONArray(it)) } }
@@ -28,6 +31,8 @@ class Isler(private val ayar: Ayarlar) {
         }
         ayar.oku(YERLER)?.let { runCatching { yerleriCoz(JSONArray(it)) } }
         if (ayar.oku(TABAN_SURUM) != TABAN) tabanlariYenile()
+        hafizalar.putAll(depo.hafizalar())
+        if (ayar.oku(HAFIZA_SURUM) == null) eskidenGec()
         secili = liste.firstOrNull { it.id == ayar.oku(SECILI)?.toIntOrNull() } ?: liste[0]
     }
 
@@ -42,14 +47,27 @@ class Isler(private val ayar: Ayarlar) {
     private fun yerJson() = JSONArray().also { a -> for (y in yerler) a.put(JSONObject().put("id", y.id).put("ad", y.ad).put("govde", y.govde.toDouble())) }
     private fun yerYaz() = ayar.sakla(YERLER, yerJson().toString())
 
+    /** Önceki sürümün alan haritaları kalıcı eğitime ilk örnek olarak geçer. */
+    private fun eskidenGec() {
+        for (i in liste) for (y in yerler) {
+            val l = i.alanlar.mapNotNull { a -> metin(i.id, y.id, a.id)?.let { Alan.oku(a.id, a.ad, it) } }
+            if (l.isNotEmpty() && (i.id to y.id) !in hafizalar) hafizaYaz(i.id, y.id, Hafiza.tohum(l).yaz())
+        }
+        ayar.sakla(HAFIZA_SURUM, "1")
+    }
+
+    private fun hafizaYaz(isi: Int, yer: Int, m: String) { if (hafizalar.put(isi to yer, m) != m) depo.hafizaYaz(isi, yer, m) }
+    private fun hafizaSil(isi: Int?, yer: Int?) { hafizalar.keys.removeAll { (isi == null || it.first == isi) && (yer == null || it.second == yer) }; depo.hafizaSil(isi, yer) }
+    fun hafiza(isi: Int, yer: Int): Hafiza? = hafizalar[isi to yer]?.let { Hafiza.oku(it) }
+
     fun yerAdi(id: Int) = yerler.firstOrNull { it.id == id }?.ad ?: ""
 
     /** Yeni öğrenilen açıya kayıt açar. Başka bir işte aynı açı varsa onu kullanır. */
     fun yerBul(govde: Float): Yer {
-        yerler.firstOrNull { y -> kotlin.math.abs(y.govde - govde) < 25f && secili.alanlar.none { metin(secili.id, y.id, it.id) != null } }?.let { return it }
+        yerler.firstOrNull { y -> kotlin.math.abs(y.govde - govde) < 25f && (secili.id to y.id) !in hafizalar }?.let { return it }
         val kok = if (govde > 35f) "Sağda" else if (govde < -35f) "Solda" else "Önde"
         // En uzun süredir kullanılmayan açı yer açar.
-        if (yerler.size >= EN_COK_YER) yerSil(yerler.first().id)
+        if (yerler.size >= EN_COK_YER) yerSil((yerler.firstOrNull { y -> liste.none { ileriOzet(it.id, y.id) != null } } ?: yerler.first()).id)
         var ad = kok; var n = 2
         while (yerler.any { it.ad == ad }) ad = "$kok ${n++}"
         return Yer((yerler.maxOfOrNull { it.id } ?: 0) + 1, ad, govde).also { yerler.add(it); yerYaz() }
@@ -57,6 +75,7 @@ class Isler(private val ayar: Ayarlar) {
 
     fun yerSil(id: Int) {
         for (i in liste) for (a in i.alanlar) ayar.sakla(anahtar(i.id, id, a.id), null)
+        hafizaSil(null, id)
         yerler.removeAll { it.id == id }; yerYaz()
     }
 
@@ -94,6 +113,7 @@ class Isler(private val ayar: Ayarlar) {
         if (liste.size < 2 || id == secili.id) return false
         val i = liste.firstOrNull { it.id == id } ?: return false
         i.alanlar.forEach { a -> yerler.forEach { ayar.sakla(anahtar(id, it.id, a.id), null) } }
+        hafizaSil(id, null)
         liste.remove(i); yaz()
         return true
     }
@@ -105,27 +125,47 @@ class Isler(private val ayar: Ayarlar) {
     }
 
     fun alanSil(id: Int) {
-        yerler.forEach { ayar.sakla(anahtar(secili.id, it.id, id), null) }
+        yerler.forEach { y ->
+            ayar.sakla(anahtar(secili.id, y.id, id), null)
+            hafiza(secili.id, y.id)?.let { h -> h.alanSil(id); if (h.bos) hafizaSil(secili.id, y.id) else hafizaYaz(secili.id, y.id, h.yaz()) }
+        }
         secili.alanlar.removeAll { it.id == id }; yaz()
     }
 
-    /** Seçili işin bütün kamera açılarındaki kalıcı haritaları. */
-    fun yerlesimler(): List<Yerlesim> = yerler.map { y ->
-        Yerlesim(y.id, y.ad, y.govde, secili.alanlar.mapNotNull { a -> metin(secili.id, y.id, a.id)?.let { Alan.oku(a.id, a.ad, it) } })
+    /** Seçili işin bütün kamera açılarındaki kalıcı eğitimi. Aynı açıda başka işlerde öğrenilen yerler de eklenir. */
+    fun yerlesimler(): List<Yerlesim> = yerler.mapNotNull { y ->
+        val h = hafiza(secili.id, y.id) ?: return@mapNotNull null
+        Yerlesim(y.id, y.ad, y.govde, hafiza = h, ortak = {
+            liste.filter { it !== secili }.flatMap { i -> hafiza(i.id, y.id)?.alanlar(i.alanlar, 4f, 3f) ?: emptyList() }.mapIndexed { n, a -> Alan(-100 - n, "", a.goz, a.bas, Taban()) }
+        }, ortakKareler = { liste.filter { it !== secili }.flatMap { i -> hafiza(i.id, y.id)?.ileriKareler ?: emptyList() } })
     }
+
+    /** Birden çok alanı olan işin ileri eğitimi, alanların tek başına ileri eğitimine dayanır. Bu açıda eksik olanların adları. yer 0: hiçbir açıda olmayanlar. */
+    fun ileriEksik(isi: Int, yer: Int): List<String> {
+        val i = liste.firstOrNull { it.id == isi }?.takeIf { it.alanlar.size > 1 } ?: return emptyList()
+        return i.alanlar.mapNotNull { a -> liste.firstOrNull { it.alanlar.size == 1 && it.alanlar[0].ad == a.ad } }
+            .filter { t -> yerler.none { y -> (yer == 0 || y.id == yer) && hafizalar[t.id to y.id]?.contains("\nileri ") == true } }.map { it.ad }
+    }
+
+    fun ileriOzet(isi: Int, yer: Int): LongArray? = hafizalar[isi to yer]?.lineSequence()?.firstOrNull { it.startsWith("ileri ") }?.substring(6)?.split(' ')?.mapNotNull { it.toLongOrNull() }?.takeIf { it.size == Hafiza.ILERI_OZET }?.toLongArray()
+    fun ileriSil(isi: Int, yer: Int) { hafiza(isi, yer)?.let { h -> h.ileriSil(); hafizaYaz(isi, yer, h.yaz()) } }
 
     /** Öğretilirken bilinen bir alanla aynı yerde çıktı. Ayrı haritası yoktur, yeniden sorulmaz. */
     fun ayniSay(yer: Int, id: Int) { if (yer > 0) ayar.sakla(anahtar(secili.id, yer, id), AYNI) }
     fun ogretilecek(): List<AlanAdi> = secili.alanlar.filter { a -> yerler.none { metin(secili.id, it.id, a.id) == AYNI } }
 
-    fun ogrenildi(isId: Int, alanId: Int, yer: Int = 0) = yerler.any { (yer == 0 || it.id == yer) && metin(isId, it.id, alanId) != null }
-    fun sakla(yer: Int, l: List<Alan>) {
+    /** Karışık çalışmada öğrenilen örnek, işin bütün alanlarını kapsar. */
+    fun ogrenildi(isId: Int, alanId: Int, yer: Int = 0) = yerler.any { y ->
+        (yer == 0 || y.id == yer) && hafizalar[isId to y.id]?.let { m -> m.split('\n').drop(2).any { it.split(' ', limit = 3).getOrNull(1).let { a -> a == "0" || a == "$alanId" } } } == true
+    }
+    fun sakla(yer: Int, h: Hafiza) {
         yerler.firstOrNull { it.id == yer }?.let { if (it !== yerler.last()) { yerler.remove(it); yerler.add(it); yerYaz() } }
-        for (a in l) if ((a.goz != null || a.bas != null) && secili.alanlar.any { it.id == a.id }) ayar.sakla(anahtar(secili.id, yer, a.id), a.yaz())
+        hafizaYaz(secili.id, yer, h.yaz())
     }
 
     fun haritalariSil() {
         for (y in yerler) for (i in liste) for (a in i.alanlar) ayar.sakla(anahtar(i.id, y.id, a.id), null)
+        hafizaSil(null, null)
         yerler.clear(); yerYaz()
     }
 
@@ -138,6 +178,7 @@ class Isler(private val ayar: Ayarlar) {
     }
 
     fun yedek(): JSONObject = JSONObject().put("taban", TABAN).put("isler", json(true)).put("yerler", yerJson())
+        .put("hafiza", JSONArray().also { a -> for ((k, m) in hafizalar) a.put(JSONObject().put("is", k.first).put("yer", k.second).put("veri", m)) })
 
     fun yukle(o: JSONObject) {
         haritalariSil()
@@ -152,11 +193,13 @@ class Isler(private val ayar: Ayarlar) {
         if (liste.isEmpty()) liste.add(Is(1, "Genel", arrayListOf(AlanAdi(1, "Tablet"))))
         secili = liste[0]; yaz()
         if (o.optString("taban") != TABAN) tabanlariYenile()
+        val h = o.optJSONArray("hafiza")
+        if (h == null) eskidenGec() else for (i in 0 until h.length()) h.getJSONObject(i).let { q -> q.getString("veri").let { m -> if (Hafiza.oku(m) != null) hafizaYaz(q.getInt("is"), q.getInt("yer"), m) } }
     }
 
     private fun metin(i: Int, y: Int, a: Int) = ayar.oku(anahtar(i, y, a))
     private fun anahtar(i: Int, y: Int, a: Int) = "harita_${i}_${y}_$a"
     private fun temiz(m: String) = m.trim().take(24).ifEmpty { "Adsız" }
 
-    private companion object { const val AD = "isler"; const val SECILI = "seciliIs"; const val YERLER = "yerler"; const val AYNI = "="; const val SON_NO = "sonIsNo"; const val TABAN_SURUM = "tabanSurum"; const val TABAN = "2"; const val EN_COK_YER = 8 }
+    private companion object { const val AD = "isler"; const val SECILI = "seciliIs"; const val YERLER = "yerler"; const val AYNI = "="; const val SON_NO = "sonIsNo"; const val HAFIZA_SURUM = "hafizaSurum"; const val TABAN_SURUM = "tabanSurum"; const val TABAN = "2"; const val EN_COK_YER = 8 }
 }
