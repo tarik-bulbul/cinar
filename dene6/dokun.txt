@@ -1,0 +1,44 @@
+== bölünmüş ekran
+dokundu Derin çalışma [2088, 1384, 2480, 1496]
+dokundu Başla [1648, 1380, 2512, 1494]
+  perde var: Derin çalışmada kapalı
+dokundu Çınar'a dön [980, 916, 1580, 1032]
+  üstte: com.tarikbulbul.cinar/.AnaEkran
+  dönünce yok: Derin çalışmada kapalı
+== uzun koşu
+  bellek 0:  TOTAL PSS: 190436 TOTAL RSS: 350136 TOTAL SWAP PSS: 118  Views: 6 ViewRootImpl: 1  AppContexts: 7 Activities: 1  Death Recipients: 5 WebViews: 1 
+  bellek 1:  TOTAL PSS: 198785 TOTAL RSS: 358644 TOTAL SWAP PSS: 95  Views: 6 ViewRootImpl: 1  AppContexts: 7 Activities: 1  Death Recipients: 5 WebViews: 1 
+  bellek 2:  TOTAL PSS: 195833 TOTAL RSS: 355780 TOTAL SWAP PSS: 95  Views: 6 ViewRootImpl: 1  AppContexts: 7 Activities: 1  Death Recipients: 5 WebViews: 1 
+  bellek 3:  TOTAL PSS: 196010 TOTAL RSS: 356072 TOTAL SWAP PSS: 95  Views: 6 ViewRootImpl: 1  AppContexts: 7 Activities: 1  Death Recipients: 5 WebViews: 1 
+  bellek 4:  TOTAL PSS: 208146 TOTAL RSS: 368288 TOTAL SWAP PSS: 95  Views: 6 ViewRootImpl: 1  AppContexts: 7 Activities: 1  Death Recipients: 5 WebViews: 1 
+  bellek 5:  TOTAL PSS: 198522 TOTAL RSS: 358748 TOTAL SWAP PSS: 95  Views: 6 ViewRootImpl: 1  AppContexts: 7 Activities: 1  Death Recipients: 5 WebViews: 1 
+  bellek 6:  TOTAL PSS: 199251 TOTAL RSS: 359528 TOTAL SWAP PSS: 95  Views: 6 ViewRootImpl: 1  AppContexts: 7 Activities: 1  Death Recipients: 5 WebViews: 1 
+  bellek 7:  TOTAL PSS: 196076 TOTAL RSS: 356332 TOTAL SWAP PSS: 96  Views: 6 ViewRootImpl: 1  AppContexts: 7 Activities: 1  Death Recipients: 5 WebViews: 1 
+  bellek 8:  TOTAL PSS: 203685 TOTAL RSS: 359644 TOTAL SWAP PSS: 194  Views: 6 ViewRootImpl: 1  AppContexts: 7 Activities: 1  Death Recipients: 5 WebViews: 1 
+  bellek 9:  TOTAL PSS: 204640 TOTAL RSS: 360592 TOTAL SWAP PSS: 196  Views: 6 ViewRootImpl: 1  AppContexts: 7 Activities: 1  Death Recipients: 5 WebViews: 1 
+  bellek 10:  TOTAL PSS: 206054 TOTAL RSS: 362056 TOTAL SWAP PSS: 196  Views: 6 ViewRootImpl: 1  AppContexts: 7 Activities: 1  Death Recipients: 5 WebViews: 1 
+  10 dk sonra: I/Cinar   ( 4152): YUK sure 647 sn, durum MASADA, derinde true
+== başka uygulamada uzun koşu
+  bellek ayarlar 1:  TOTAL PSS: 230342 TOTAL RSS: 401512 TOTAL SWAP PSS: 203  Views: 7 ViewRootImpl: 2  AppContexts: 7 Activities: 1  Death Recipients: 5 WebViews: 1 
+  bellek ayarlar 2:  TOTAL PSS: 225242 TOTAL RSS: 396416 TOTAL SWAP PSS: 203  Views: 7 ViewRootImpl: 2  AppContexts: 7 Activities: 1  Death Recipients: 5 WebViews: 1 
+  bellek ayarlar 3:  TOTAL PSS: 226362 TOTAL RSS: 397536 TOTAL SWAP PSS: 203  Views: 7 ViewRootImpl: 2  AppContexts: 7 Activities: 1  Death Recipients: 5 WebViews: 1 
+== yeniden başlatma
+  önce: I/Cinar   ( 4152): YUK sure 799 sn, durum MASADA, derinde true
+  zen önce: 1
+  zen açılınca, uygulama hiç açılmadan: 0
+  kart olmamalı, yok: kesildi
+  sonra: I/Cinar   ( 2941): YUK kayit dilim 1 masada 794 sn, derin 68446:794
+dokundu Tamam [120, 1016, 920, 1118]
+== depolama dolu
+dokundu Başlat [1680, 1384, 2064, 1496]
+/dev/block/dm-46   6082144 6065764     16380 100% /mnt/pass_through/0/emulated
+dokundu Durdur [2262, 1384, 2480, 1496]
+dokundu Başlat [1680, 1384, 2064, 1496]
+dokundu Durdur [2262, 1384, 2480, 1496]
+dokundu Başlat [1680, 1384, 2064, 1496]
+dokundu Durdur [2262, 1384, 2480, 1496]
+  yer açılınca: I/Cinar   ( 2941): YUK kayit dilim 4 masada 865 sn, derin 68446:794
+== kamera izni geri alınınca
+dokundu Başlat [1680, 1384, 2064, 1496]
+dokundu Başlat [1680, 1384, 2064, 1496]
+  çökme: 0
