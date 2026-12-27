@@ -76,7 +76,7 @@ import kotlinx.coroutines.withContext
 
 /** Horoz istenen yüzü kendisi de yapar. */
 fun Ifade.horozYuzu(): Yuz = when (this) {
-    Ifade.GULUMSE -> Yuz.MUTLU
+    Ifade.GULUMSE -> Yuz(gaga = 0.7f)
     Ifade.UZGUN -> Yuz(goz = 0.75f, gaga = 0f, kas = -1f, gozyasi = true)
     Ifade.KIZGIN -> Yuz(goz = 0.7f, gaga = 0.1f, kas = 1f)
     Ifade.SASIR -> Yuz(gaga = 0.75f, iri = 1.3f)

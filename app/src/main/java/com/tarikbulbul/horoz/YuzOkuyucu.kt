@@ -27,7 +27,7 @@ class YuzOkuyucu(c: Context) : AutoCloseable {
     private val yuz = FaceLandmarker.createFromOptions(
         c,
         FaceLandmarker.FaceLandmarkerOptions.builder()
-            .setBaseOptions(BaseOptions.builder().setModelAssetPath("yuz.task").setDelegate(Delegate.CPU).build())
+            .setBaseOptions(BaseOptions.builder().setModelAssetBuffer(bellek(c, "yuz.task")).setDelegate(Delegate.CPU).build())
             .setRunningMode(RunningMode.IMAGE)
             .setNumFaces(1)
             .setMinFaceDetectionConfidence(0.4f)
@@ -35,8 +35,7 @@ class YuzOkuyucu(c: Context) : AutoCloseable {
             .setOutputFaceBlendshapes(true)
             .build(),
     )
-    private val duygu = c.assets.openFd("duygu.tflite").use { d ->
-        val m = d.createInputStream().channel.map(FileChannel.MapMode.READ_ONLY, d.startOffset, d.declaredLength)
+    private val duygu = bellek(c, "duygu.tflite").let { m ->
         ac(m, true) ?: ac(m, false) ?: error("duygu modeli açılamadı")
     }
     private val giris = ByteBuffer.allocateDirect(4 * 3 * KENAR * KENAR).order(ByteOrder.nativeOrder())
@@ -96,6 +95,11 @@ class YuzOkuyucu(c: Context) : AutoCloseable {
         private const val KENAR = 224
         private val ORT = floatArrayOf(0.485f, 0.456f, 0.406f)
         private val SAPMA = floatArrayOf(0.229f, 0.224f, 0.225f)
+
+        /** Dosya yolu yerine bellek: yol verilirse MediaPipe önbelleğe kopyalar, o da kilit açılmadan önce yazılamaz. */
+        private fun bellek(c: Context, ad: String): ByteBuffer = c.assets.openFd(ad).use { d ->
+            d.createInputStream().use { it.channel.map(FileChannel.MapMode.READ_ONLY, d.startOffset, d.declaredLength) }
+        }
 
         fun isik(b: Bitmap): Float {
             val k = Bitmap.createScaledBitmap(b, 24, 32, true)
