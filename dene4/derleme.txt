@@ -41,16 +41,16 @@ Unable to strip the following libraries, packaging them as they are: libLiteRt.s
 > Task :app:mergeReleaseStartupProfile
 > Task :app:compileReleaseKotlin
 > Task :app:processReleaseManifestForPackage
+> Task :app:mergeExtDexRelease
 > Task :app:mergeReleaseArtProfile
 > Task :app:generateReleaseAssets UP-TO-DATE
-> Task :app:mergeReleaseAssets
 > Task :app:processReleaseResources
+> Task :app:mergeReleaseAssets
 > Task :app:compressReleaseAssets
-> Task :app:mergeExtDexRelease
 > Task :app:extractReleaseVersionControlInfo
 > Task :app:collectReleaseDependencies
-> Task :app:sdkReleaseDependencyData
 > Task :app:optimizeReleaseResources
+> Task :app:sdkReleaseDependencyData
 > Task :app:validateSigningRelease
 > Task :app:writeReleaseAppMetadata
 > Task :app:writeReleaseSigningConfigVersions
@@ -72,6 +72,6 @@ w: file:///home/runner/work/cinar/cinar/app/src/main/java/com/tarikbulbul/cinar/
 > Task :app:createReleaseApkListingFileRedirect
 > Task :app:assembleRelease
 
-BUILD SUCCESSFUL in 1m 34s
+BUILD SUCCESSFUL in 2m 2s
 44 actionable tasks: 44 executed
 Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.6.1/userguide/configuration_cache_enabling.html

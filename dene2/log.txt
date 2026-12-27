@@ -1,9 +1,0 @@
-12-27 10:18:30.890 I/Cinar   ( 4262): YUK sure 0 sn, durum MASADA, derinde false
-12-27 10:19:05.455 I/Cinar   ( 4262): YUK once {olcum=1, ortam=1}
-12-27 10:19:11.177 I/Cinar   ( 4262): YUK baska ses calarken {olcum=1} calanlar 1/0
-12-27 10:19:16.197 I/Cinar   ( 4262): YUK sonra {ortam=1, olcum=1}
-12-27 10:21:47.271 I/Cinar   ( 4262): YUK bitti: 31406 çağrı, hata 0, ana en uzun 1635 ms, durum BOSTA, derinde false, dilim 2 çakışan 0, derin 0 çakışan 0 tutarsız 0, ipler {}, sessiz null
-12-27 10:24:26.250 I/Cinar   ( 4262): YUK bitti: 32786 çağrı, hata 0, ana en uzun 1323 ms, durum BOSTA, derinde false, dilim 2 çakışan 0, derin 0 çakışan 0 tutarsız 0, ipler {}, sessiz null
-12-27 10:27:04.856 I/Cinar   ( 4262): YUK bitti: 34284 çağrı, hata 0, ana en uzun 1663 ms, durum BOSTA, derinde false, dilim 2 çakışan 0, derin 0 çakışan 0 tutarsız 0, ipler {}, sessiz null
-12-27 10:27:58.606 I/MediaProvider( 1429): Open with lower FS for /storage/emulated/0/Download/Cinar/.pending-1798972078-cinar-yedek-2026-12-27.json. Uid: 10209
-12-27 10:27:58.614 D/MediaProvider( 1429): Moving /storage/emulated/0/Download/Cinar/.pending-1798972078-cinar-yedek-2026-12-27.json to /storage/emulated/0/Download/Cinar/cinar-yedek-2026-12-27.json

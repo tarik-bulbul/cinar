@@ -1,0 +1,5 @@
+12-27 10:35:11.953 I/Cinar   ( 3312): YUK bitti: 5552 çağrı, hata 0, ana en uzun 4423 ms, durum BOSTA, derinde false, dilim 0 çakışan 0, derin 0 çakışan 0 tutarsız 0, ipler {olcum=3}, sessiz null
+12-27 10:36:06.967 I/Cinar   ( 3312): YUK bitti: 5527 çağrı, hata 0, ana en uzun 2647 ms, durum ARANIYOR, derinde false, dilim 0 çakışan 0, derin 0 çakışan 0 tutarsız 0, ipler {olcum=3}, sessiz 1
+12-27 10:37:02.012 I/Cinar   ( 3312): YUK bitti: 9969 çağrı, hata 0, ana en uzun 1077 ms, durum ARANIYOR, derinde false, dilim 0 çakışan 0, derin 0 çakışan 0 tutarsız 0, ipler {olcum=1}, sessiz null
+12-27 10:37:46.799 I/MediaProvider( 1535): Open with lower FS for /storage/emulated/0/Download/Cinar/.pending-1798972666-cinar-yedek-2026-12-27.json. Uid: 10209
+12-27 10:37:46.804 D/MediaProvider( 1535): Moving /storage/emulated/0/Download/Cinar/.pending-1798972666-cinar-yedek-2026-12-27.json to /storage/emulated/0/Download/Cinar/cinar-yedek-2026-12-27.json
