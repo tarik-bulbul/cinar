@@ -14,7 +14,9 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.PathParser
 
 /** Horozun yüzü. goz: açıklık, gaga: ağız açıklığı, kas: -1 üzgün, 1 kızgın. */
@@ -51,13 +53,14 @@ private class Yollar {
     val ust = y("M120 100 L139 115 Q120 124 101 115Z")
 }
 
-/** 240 x 240 birimlik tuvale çizilen horoz. */
+/** 240 x 240 birimlik tuvale çizilen horoz. yakin: yalnızca başı. */
 @Composable
-fun HorozCizim(modifier: Modifier = Modifier, yuz: Yuz = Yuz(), kanat: Float = 0f) {
+fun HorozCizim(modifier: Modifier = Modifier, yuz: Yuz = Yuz(), kanat: Float = 0f, yakin: Boolean = false) {
     val y = remember { Yollar() }
     Canvas(modifier) {
-        val o = size.minDimension / 240f
-        scale(o, o, Offset.Zero) { ciz(y, yuz, kanat) }
+        val o = size.minDimension / if (yakin) 158f else 240f
+        if (yakin) clipRect { scale(o, o, Offset.Zero) { translate(-41f, -8f) { ciz(y, yuz, kanat) } } }
+        else scale(o, o, Offset.Zero) { ciz(y, yuz, kanat) }
     }
 }
 
@@ -86,7 +89,10 @@ private fun DrawScope.yuzCiz(y: Yollar, f: Yuz) {
             f.mutlu -> drawArc(Renk.murekkep, 200f, 140f, false, Offset(x - 10f, 91f), Size(20f, 18f), style = cizgi)
             f.goz < 0.15f -> drawArc(Renk.murekkep, 20f, 140f, false, Offset(x - 10f, 86f), Size(20f, 16f), style = cizgi)
             else -> {
-                if (f.iri > 1.15f) drawCircle(Color.White, r + 5f, Offset(x, 98f))
+                if (f.iri > 1.15f) {
+                    drawCircle(Color.White, r + 6f, Offset(x, 98f))
+                    drawCircle(Renk.murekkep, r + 6f, Offset(x, 98f), style = Stroke(3f))
+                }
                 val h = r * f.goz.coerceIn(0.2f, 1f)
                 drawOval(Renk.murekkep, Offset(x - r, 98f - h), Size(2 * r, 2 * h))
                 if (f.goz > 0.5f) drawCircle(Color.White, 2.6f * f.iri, Offset(x + 3f, 95f))

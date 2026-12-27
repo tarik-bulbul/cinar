@@ -197,7 +197,7 @@ private fun SelfieKamera(adet: Int, bitti: (Int) -> Unit, soruyaGec: () -> Unit)
 
     Kart {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            HorozCizim(Modifier.size(84.dp), istek.horozYuzu())
+            HorozCizim(Modifier.size(104.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFFBFE3F5)), istek.horozYuzu(), yakin = true)
             Spacer(Modifier.width(12.dp))
             Text(istek.istek, Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium, color = Renk.murekkep)
             if (adet > 1) Text("${minOf(k + 1, adet)}/$adet", style = MaterialTheme.typography.titleSmall, color = Renk.murekkepSoluk)
