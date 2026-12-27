@@ -45,7 +45,7 @@ def iz(k="", n=8): return "\n".join(adb("logcat", "-d", "-s", "Horoz:*", "-v", "
 def saat(s): sh(f"date {s}"); yaz("saat", sh("date"))
 def ses(): return sh("dumpsys audio | grep -A8 'STREAM_ALARM' | grep -iE 'streamVolume|Current' | head -2").replace("\n", " ")
 def poster(ad): yaz("poster", ad, adb("emu", "virtualscene-image", "yuz", os.path.abspath(f"yuzler/{ad}.png"))); time.sleep(2.5)
-def ustte(): return sh("dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'")
+def ustte(): return sh("dumpsys activity activities | grep -E 'ResumedActivity' | head -1")
 
 def matematik():
     for i in range(6):
@@ -66,7 +66,7 @@ def salla(n):
 ESLE = {"Gülümse": "gulumse", "Üzgün bak": "uzgun", "Kızgın bak": "kizgin", "Şaşır": "sasir", "Ağzını kocaman aç": "sasir", "Başını yana yatır": "yana"}
 def selfie(sonra, ek=""):
     kapali = False; s0 = time.time(); once = ""
-    while time.time() - s0 < 420:
+    while time.time() - s0 < 300:
         l = bak(); t = yazilar(l)
         if any(sonra in x for x in t): return True
         i = next((x for x in t if x in ESLE), None)
@@ -82,12 +82,15 @@ def bolum(ad, f):
     yaz("=====", ad)
     try: f()
     except Exception: yaz("!! HATA", traceback.format_exc()[-900:]); cek("hata-" + ad.split()[0])
+    subprocess.run(["./gonder.sh", "alarm-bilgi"], capture_output=True, timeout=120)
 
 def a_ilk():
     yaz(adb("install", "-r", "horoz.apk", s=300)); adb("root"); time.sleep(4); adb("wait-for-device")
     sh("settings put global hide_error_dialogs 1; settings put global auto_time 0; settings put global auto_time_zone 0; service call alarm 3 s16 Europe/Istanbul; settings put system screen_off_timeout 600000")
     saat("122722302026.00"); adb("logcat", "-c")
     sh(f"am start -W -n {P}/.AnaEkran"); time.sleep(6); cek("01-ilk"); yaz(yazilar())
+    if P not in ustte():
+        yaz("!! AÇILMADI"); open("sonuc/log.txt", "w").write(adb("logcat", "-d", "-v", "time", "-b", "main,crash,system")[-250000:]); subprocess.run(["./gonder.sh", "alarm-bilgi"]); os._exit(1)
     for p in ("CAMERA", "POST_NOTIFICATIONS", "ACTIVITY_RECOGNITION"): sh(f"pm grant {P} android.permission.{p}")
     sh(f"appops set {P} SYSTEM_ALERT_WINDOW allow; dumpsys deviceidle whitelist +{P}")
 def b_kur():
