@@ -42,6 +42,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -114,7 +115,8 @@ private fun SelfieKamera(adet: Int, bitti: (Int) -> Unit, soruyaGec: () -> Unit)
     val c = LocalContext.current
     val gorunum = LocalView.current
     val is_ = rememberCoroutineScope()
-    val istekler = remember { Ifade.entries.shuffled().toMutableList() }
+    // Durum listesi: sıra değişince ekrandaki istek de değişir.
+    val istekler = remember { Ifade.entries.shuffled().toMutableStateList() }
     var k by remember { mutableIntStateOf(0) }
     val puanlar = remember { mutableListOf<Int>() }
     var okuyucu by remember { mutableStateOf<YuzOkuyucu?>(null) }
