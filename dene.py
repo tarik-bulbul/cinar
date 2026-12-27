@@ -65,7 +65,7 @@ def salla(n):
     ivme(*([(24, 9.8, 0, .11), (-24, 9.8, 0, .11)] * n + [(0, 9.8, 0, .1)]))
 ESLE = {"Gülümse": "gulumse", "Üzgün bak": "uzgun", "Kızgın bak": "kizgin", "Şaşır": "sasir", "Ağzını kocaman aç": "sasir", "Başını yana yatır": "yana"}
 def selfie(sonra, ek=""):
-    kapali = False; s0 = time.time(); once = ""
+    kapali = False; s0 = time.time(); once = ilk = ""; yanlis = 0
     while time.time() - s0 < 300:
         l = bak(); t = yazilar(l)
         if any(sonra in x for x in t): cek("09-gunaydin" + ("-" + ek if ek else "")); return True
@@ -73,7 +73,12 @@ def selfie(sonra, ek=""):
         if any("açılamadı" in x for x in t): yaz("!! MODEL AÇILMADI", iz(n=12)); return False
         if not i: time.sleep(1); continue
         if not kapali: poster("kapali")
-        elif once != i: poster(ESLE[i]); once = i
+        elif not ek and yanlis < 3:
+            if yanlis == 0: ilk = i; poster("gulumse" if i in ("Şaşır", "Ağzını kocaman aç", "Başını yana yatır") else "sasir")
+            yanlis += 1
+        elif once != i:
+            if ilk: yaz("  üç yanlıştan sonra istek:", ilk, "->", i); ilk = ""
+            poster(ESLE[i]); once = i
         if not dokun("Selfie çek"): continue
         time.sleep(1.8); cek(f"08-selfie-{ek}{'kapali' if not kapali else ESLE[i]}")
         yaz("  istek", i, "|", [x for x in yazilar() if x not in ("Selfie çek",)][-3:]); kapali = True; time.sleep(1.5)
@@ -141,6 +146,10 @@ def g_ekler():
         time.sleep(2)
 def h_tablet():
     dokun("Geri"); sh("wm size 1848x2960; wm density 320"); time.sleep(4); cek("19-tablet"); dokun("Yeni alarm"); time.sleep(3); cek("20-tablet-duzenle"); sh("wm size reset; wm density reset")
-for ad, f in (("a ilk açılış", a_ilk), ("b alarm kur", b_kur), ("c kilitliyken çal", c_cal), ("d uyanık mısın", d_yokla), ("e süreç öldür", e_oldur), ("f yeniden başlat", f_yeniden), ("g öteki görevler", g_ekler), ("h tablet", h_tablet)):
+def i_arm():
+    sh(f"am force-stop {P}"); yaz("üstüne kurulum:", adb("install", "-r", "horoz-telefon.apk", s=400)); yaz(sh("getprop ro.product.cpu.abilist"), sh(f"dumpsys package {P} | grep -E 'primaryCpuAbi|versionName'"))
+    sh(f"am start -W -n {P}/.AnaEkran"); time.sleep(8); cek("21-telefon-paketi"); yaz(ustte(), yazilar()); dokun("07:00"); time.sleep(4); dokun("Selfie dene"); time.sleep(12); poster("gulumse"); cek("22-telefon-selfie"); yaz(yazilar())
+    dokun("Selfie çek"); time.sleep(9); cek("23-telefon-selfie"); yaz(yazilar()); yaz(iz(n=8))
+for ad, f in (("a ilk açılış", a_ilk), ("b alarm kur", b_kur), ("c kilitliyken çal", c_cal), ("d uyanık mısın", d_yokla), ("e süreç öldür", e_oldur), ("f yeniden başlat", f_yeniden), ("g öteki görevler", g_ekler), ("h tablet", h_tablet), ("i telefon paketi", i_arm)):
     if len(sys.argv) < 2 or ad[0] in sys.argv[1]: bolum(ad, f)
 open("sonuc/log.txt", "w").write("\n".join([s[:700] for s in adb("logcat", "-d", "-v", "time").splitlines() if re.search(r"Horoz|AndroidRuntime|FATAL|F/libc|F/DEBUG|tflite|mediapipe|CameraX", s)][-500:]))
