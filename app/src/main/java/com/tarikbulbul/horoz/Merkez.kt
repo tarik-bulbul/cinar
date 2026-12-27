@@ -55,7 +55,7 @@ object Merkez {
         val o = oturum.value ?: return
         Log.i(IZ, "kapandı uyanik=$uyanik")
         if (!o.deneme && !o.yoklama) {
-            Depo.sabahEkle(c, Sabah(o.basladi, ((System.currentTimeMillis() - o.basladi) / 1000).toInt(), uyanik))
+            Depo.sabahEkle(c, Sabah(o.basladi, ((System.currentTimeMillis() - o.basladi) / 1000).toInt().coerceAtLeast(0), uyanik))
             if (o.alarm.yokla > 0) Depo.bekleyenYaz(c, System.currentTimeMillis() + o.alarm.yokla * 60_000L, Oturum(o.alarm, 0, yoklama = true))
         }
         kapat(c)
