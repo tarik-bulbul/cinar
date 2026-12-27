@@ -3,6 +3,7 @@ package com.tarikbulbul.cinar
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import org.json.JSONObject
@@ -44,12 +45,14 @@ object Kesinti {
             ApplicationExitInfo.REASON_CRASH, ApplicationExitInfo.REASON_CRASH_NATIVE -> "Uygulama hata verip kapandı."
             ApplicationExitInfo.REASON_ANR -> "Uygulama yanıt vermedi, sistem kapattı."
             ApplicationExitInfo.REASON_LOW_MEMORY -> "Tabletin belleği doldu, sistem kapattı."
-            ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE, ApplicationExitInfo.REASON_FREEZER, ApplicationExitInfo.REASON_OTHER, ApplicationExitInfo.REASON_SIGNALED -> "Sistem kapattı. Pil kısıtlamasını kaldır."
+            ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE, ApplicationExitInfo.REASON_FREEZER, ApplicationExitInfo.REASON_OTHER, ApplicationExitInfo.REASON_SIGNALED ->
+                if (c.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(c.packageName)) "Sistem kapattı." else "Sistem kapattı. Pil kısıtlamasını kaldır."
+            ApplicationExitInfo.REASON_PACKAGE_UPDATED -> "Uygulama güncellendi."
             // Kullanıcı kapattı, güncelledi ya da izin değiştirdi.
             else -> return
         }
         val pil = neden.endsWith("kaldır.")
-        kart = JSONObject().put("z", son).put("neden", neden).put("pil", pil).put("kayit", !pil && metin(c, bilgi).isNotEmpty())
+        kart = JSONObject().put("z", son).put("neden", neden).put("pil", pil).put("kayit", !pil && bilgi.reason != ApplicationExitInfo.REASON_PACKAGE_UPDATED && metin(c, bilgi).isNotEmpty())
     }
 
     fun kart(): JSONObject? = kart

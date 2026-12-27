@@ -33,6 +33,16 @@ class Derin {
         engel = 0; acilan = 0; hedefSoylendi = false; gecici.clear(); sonEngel = ""
     }
 
+    /** Yarıda kesilen derin çalışma, saklanan hâlinden kaldığı yerden sürer. */
+    fun surdur(m: String, sure: (Long) -> Long): Boolean {
+        val p = m.split(' ').mapNotNull { it.toLongOrNull() }
+        if (p.size != 5 || surer) return false
+        basla(p[0], p[2].toInt(), false)
+        engel = p[3].toInt(); acilan = p[4].toInt()
+        hedefSoylendi = hedef > 0 && sure(basi) >= hedef * 60_000L
+        return true
+    }
+
     /** Hedef ilk kez dolduğunda bir kez true. Çalışma kendiliğinden bitmez. */
     fun hedefDoldu(sure: Long): Boolean {
         if (!surer || hedef == 0 || hedefSoylendi || sure < hedef * 60_000L) return false

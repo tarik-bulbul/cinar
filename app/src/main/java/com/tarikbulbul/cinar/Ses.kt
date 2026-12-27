@@ -9,6 +9,7 @@ import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import com.tarikbulbul.cinar.cekirdek.SesUretici
 
 /** Kısa mola sesi. Yalnızca kulaklığa gider. Kulaklık yoksa çalmaz. */
@@ -43,6 +44,7 @@ class Ses(context: Context) {
             iz.write(ses, 0, ses.size)
             iz.setPreferredDevice(hedef)
             yonetici.requestAudioFocus(odak)
+            OrtamSesi.kis = SystemClock.elapsedRealtime() + ses.size * 1000L / SesUretici.HIZ
             iz.play()
             isci.postDelayed({
                 runCatching { iz.release() }

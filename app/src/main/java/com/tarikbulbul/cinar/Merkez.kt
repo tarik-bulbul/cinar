@@ -104,7 +104,11 @@ object Merkez {
         motor = DikkatMotoru(model, ayar.dikkatAyari(), ::dikkatOlayi)
         // Uygulama aniden kapandıysa süren aralık son kayıt anında biter.
         ayar.oku(ACIK)?.split(' ')?.let { p ->
-            if (p.size == 3) { depo.dilimYaz(Dilim(p[0][0], p[1].toLong(), p[2].toLong())); Kesinti.ara(c, p[2].toLong()) }
+            if (p.size == 3) {
+                depo.dilimYaz(Dilim(p[0][0], p[1].toLong(), p[2].toLong()))
+                yarim = p[2].toLong() to ayar.oku(DERIN_ACIK)
+                Kesinti.ara(c, p[2].toLong())
+            }
             ayar.sakla(ACIK, null)
         }
         ayar.oku(ACIK_ODAK)?.split(' ')?.let { p ->
@@ -142,6 +146,7 @@ object Merkez {
     fun basla(sonOgrenilen: Boolean) {
         if (takip.durum != Durum.BOSTA) return
         saatFarki = System.currentTimeMillis() - SystemClock.elapsedRealtime()
+        yarim = null; Kesinti.kapat()
         takip.tolerans = ayar.tolerans
         odakOmru = Analiz.odakOmru(Analiz.oturusEgrisi(depo.dakikalar(simdi() - 60 * GUN)))
         degerlendirme = null; uyari = null; bekleyenYer = null; molaBitis = 0; puanlar.clear(); sonlar.clear()
@@ -197,6 +202,19 @@ object Merkez {
     }
 
     // ---- Derin çalışma ----
+
+    /** Beklenmedik biçimde kesilen ölçüm: son kayıt anı ve derin çalışmanın saklanan hâli. */
+    private var yarim: Pair<Long, String?>? = null
+    /** Kesileli çok olmadıysa kaldığı yerden sürdürülebilir. */
+    val surdurulebilir: Boolean @Synchronized get() = takip.durum == Durum.BOSTA && Kesinti.kart() != null && yarim.let { it != null && System.currentTimeMillis() - it.first < 45 * 60_000L }
+
+    /** Servis başlamadan hemen önce çağrılır. Derin çalışma sürüyorduysa aynı başlangıçla sürer, kaydı da tek kalır. */
+    @Synchronized
+    fun surdur() {
+        val m = yarim?.second
+        yarim = null; Kesinti.kapat()
+        if (m != null && derin.surdur(m) { takip.masada(it, simdi()) }) { derinOzet = null; derinIzinsiz = false; ayar.sakla(DERIN_ACIK, derin.yaz(simdi())) }
+    }
 
     val derinde: Boolean @Synchronized get() = derin.surer
     /** Derin çalışma başladığından beri masada geçen süre. */
@@ -725,7 +743,7 @@ object Merkez {
         uyari?.let { j.put("uyari", JSONObject().put("z", it.z).put("baslik", it.baslik).put("metin", it.metin).put("oneri", it.oneri).put("tur", it.tur.name.lowercase())) }
         if (derin.surer) j.put("derin", JSONObject().put("sure", derinSuresi(t)).put("hedef", derin.hedef).put("basi", derin.basi).put("basis", derin.bitirmeBasisi(derinSuresi(t))).put("engel", derin.engel).put("izinsiz", derinIzinsiz))
         derinOzet?.let { j.put("derinBitti", JSONObject().put("b", it.b).put("sure", it.masada).put("hedef", it.hedef).put("ara", it.ara).put("odak", it.odak).put("engel", it.engel).put("acilan", it.acilan)) }
-        Kesinti.kart()?.let { j.put("kesinti", it) }
+        Kesinti.kart()?.let { j.put("kesinti", JSONObject(it.toString()).put("devam", surdurulebilir)) }
         depo.sorun?.let { j.put("depo", it) }
         degerlendirme?.let { j.put("degerlendirme", JSONObject().put("sure", it.s - it.b).put("puan", it.puan)) }
         kutu?.let { j.put("kutu", JSONArray(listOf(it.x.toDouble(), it.y.toDouble(), it.en.toDouble(), it.boy.toDouble()))).put("kisiPuan", it.puan.toDouble()) }

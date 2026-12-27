@@ -10,6 +10,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.View
 import android.view.WindowInsets
@@ -30,7 +31,8 @@ class AnaEkran : Activity() {
     private lateinit var kok: FrameLayout
     private var izinSonrasi: (() -> Unit)? = null
     private var yazilacak: (() -> String)? = null
-    private var baslatIstegi = false
+    /** Bildirimden, hızlı kutudan ya da kısayoldan gelen iş. Sayfa hazır olunca yapılır. */
+    private var istek: String? = null
     private lateinit var uygulamalar: AcikUygulama
     private lateinit var derinUyg: DerinUygulamalar
     private lateinit var dinleme: OrtamSesi
@@ -46,7 +48,8 @@ class AnaEkran : Activity() {
         dinleme = OrtamSesi(this)
         Sessizlik(this).let { if (!Merkez.calisiyor) it.ayarla(false) }
         Hatirlatici.kur(this)
-        baslatIstegi = durum == null && intent?.action == BASLA
+        OtoYedek.bak(this)
+        istek = if (durum == null) intent?.action else null
         kok = FrameLayout(this).apply {
             setBackgroundColor(ZEMIN)
             setOnApplyWindowInsetsListener { v, i ->
@@ -107,16 +110,17 @@ class AnaEkran : Activity() {
 
     override fun onNewIntent(i: Intent) {
         super.onNewIntent(i)
-        Yuk.niyet(this, i.action)
-        if (i.action == BASLA) { baslatIstegi = true; istegiYap() }
+        istek = i.action; istegiYap()
     }
 
-    /** Hızlı kutudan ya da kısayoldan gelindiyse ölçümü başlatır. */
     private fun istegiYap() {
-        if (!baslatIstegi || web.progress < 100) return
-        baslatIstegi = false
-        if (!Merkez.calisiyor) web.postDelayed({ baslat(false) }, 300)
+        val i = istek
+        if (i != BASLA && i != SURDUR || web.progress < 100) return
+        istek = null
+        web.postDelayed({ if (!Merkez.calisiyor) { if (i == SURDUR && Merkez.surdurulebilir) surdur() else baslat(false) } }, 300)
     }
+
+    private fun surdur() = baslat(true) { Merkez.surdur(); derinGorunum() }
 
     @Deprecated("Android 13 öncesi için")
     override fun onBackPressed() = geri()
@@ -202,6 +206,8 @@ class AnaEkran : Activity() {
         izinSonrasi = null
     }
 
+    private fun pilSerbest() = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+
     private fun js(k: String) = web.evaluateJavascript(k, null)
     private fun bilgi(m: String) = js("bilgi(${JSONObject.quote(m)})")
 
@@ -254,6 +260,7 @@ class AnaEkran : Activity() {
             "kullanim" -> uygulamalar.izinVar()
             "sessiz" -> Sessizlik(this@AnaEkran).izinVar
             "ust" -> Settings.canDrawOverlays(this@AnaEkran)
+            "pil" -> pilSerbest()
             else -> false
         }
 
@@ -261,7 +268,7 @@ class AnaEkran : Activity() {
 
         @JavascriptInterface
         fun derinHazirlik(): String = JSONObject().put("secili", derinUyg.secilenJson())
-            .put("izinler", JSONObject().put("kullanim", izin("kullanim")).put("ust", izin("ust")).put("sessiz", izin("sessiz"))).toString()
+            .put("izinler", JSONObject().put("kullanim", izin("kullanim")).put("ust", izin("ust")).put("sessiz", izin("sessiz"))).put("pil", pilSerbest()).toString()
 
         @JavascriptInterface fun derinUygulamalar(): String = derinUyg.liste(uygulamalar.kullanim())
         @JavascriptInterface fun derinUygSec(paket: String, evet: Boolean): Boolean = derinUyg.sec(paket, evet)
@@ -350,7 +357,7 @@ class AnaEkran : Activity() {
                 "yerSil" -> if (!Merkez.yerSil(deger)) bilgi("Bu açı şu an kullanılıyor")
                 "alanOgren" -> Merkez.alanOgren(deger)
                 "modelSil" -> { Merkez.modeliSifirla(); bilgi("Yanıtlar silindi") }
-                "sil" -> if (Merkez.calisiyor) bilgi("Önce ölçümü durdur") else { Merkez.kayitlariSil(); bilgi("Kayıtlar silindi") }
+                "sil" -> if (Merkez.calisiyor) bilgi("Önce ölçümü durdur") else { Merkez.kayitlariSil(); OtoYedek.hepsiniSil(this@AnaEkran); bilgi("Kayıtlar silindi") }
                 "sesDene" -> if (!Ses(this@AnaEkran).cal(Merkez.ayar.sesTuru, Merkez.ayar.sesDuzeyi)) bilgi("Kulaklık bağlı değil")
                 "csv" -> dosyaOlustur("cinar-kayitlar.csv", "text/csv") { Merkez.depo.csv() }
                 "yedek" -> dosyaOlustur("cinar-yedek.json", "application/json") { Merkez.yedekMetni() }
@@ -361,11 +368,12 @@ class AnaEkran : Activity() {
                 "sessizIzin" -> if (!Sessizlik(this@AnaEkran).izinVar) dene(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS), 0)
                 "izinAyari" -> dene(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")), 0)
                 "kesintiKapat" -> Kesinti.kapat()
+                "surdur" -> surdur()
                 "hataPaylas" -> {
                     val m = Kesinti.metin(this@AnaEkran)
                     if (m.isEmpty()) bilgi("Hata kaydı yok") else dene(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, m), null), 0)
                 }
-                "pilAyari" -> dene(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS), 0)
+                "pilAyari" -> if (pilSerbest()) bilgi("Pil kısıtlaması kapalı") else dene(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")), 0)
             }
         }
     }
@@ -374,6 +382,7 @@ class AnaEkran : Activity() {
         @Volatile var gorunur = false
         @Volatile var bolunmus = false
         const val BASLA = "com.tarikbulbul.cinar.BASLA"
+        const val SURDUR = "com.tarikbulbul.cinar.SURDUR"
         private const val ZEMIN = Color.BLACK or 0x0E1A2C
         private const val YAZ = 10; private const val OKU = 11
     }

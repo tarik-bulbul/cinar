@@ -117,8 +117,8 @@ function kartCiz() {
     const b = d.kesinti;
     const kapat = () => komut('kesintiKapat');
     k = {
-      anahtar: `s${b.z}`, baslik: `Ölçüm ${saatYaz(b.z)} saatinde kesildi`, metin: b.neden, kapat, esit: true,
-      dugmeler: [...(b.pil ? [['Pil kısıtlaması', () => komut('pilAyari')]] : []), ...(b.kayit ? [['Hata kaydını paylaş', () => komut('hataPaylas')]] : []), ['Kapat', kapat]],
+      anahtar: `s${b.z}`, baslik: `Ölçüm kesildi, ${saatYaz(b.z)}`, metin: b.neden, kapat, esit: !b.devam,
+      dugmeler: [...(b.devam ? [['Devam et', () => komut('surdur')]] : []), ...(b.pil ? [['Pil kısıtlaması', () => komut('pilAyari')]] : []), ...(b.kayit ? [['Hata kaydını paylaş', () => komut('hataPaylas')]] : []), ['Kapat', kapat]],
     };
   } else if (d.derinBitti && !d.derin) {
     const b = d.derinBitti;
@@ -422,7 +422,9 @@ function derinKurCiz() {
   yaz('k-sec', h.secili.length ? 'Uygulamaları değiştir' : 'Uygulama seç');
   const eksik = Object.entries(h.izinler).filter(([, v]) => !v).map(([a]) => a);
   for (const el of document.querySelectorAll('[data-gerekli]')) el.hidden = !eksik.includes(el.dataset.gerekli);
-  $('k-izin-bolum').hidden = !eksik.length;
+  $('k-pil').hidden = h.pil;
+  $('k-gri').hidden = !eksik.length;
+  $('k-izin-bolum').hidden = !eksik.length && h.pil;
   $('k-basla').disabled = !!eksik.length;
 }
 
@@ -751,6 +753,7 @@ function ayaraBagli() {
   ac('sor', ayarlar.dikkat && ayarlar.ekranUyari);
   for (const el of document.querySelectorAll('[data-dikkat]')) el.hidden = !ayarlar.dikkat;
   for (const b of document.querySelectorAll('[data-izin]')) b.hidden = !ayarlar[b.dataset.ayari] || Cinar.izin(b.dataset.izin);
+  $('a-pil').hidden = Cinar.izin('pil');
   $('a-uygulamalar').hidden = !ayarlar.uygulamaTani || !Cinar.izin('kullanim');
 }
 

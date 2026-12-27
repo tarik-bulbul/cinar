@@ -127,9 +127,14 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             DERIN -> { derinSayac = 0; derinBaslat() }
             KAMERA -> isci.post { if (Merkez.durum != Durum.BOSTA && Merkez.durum != Durum.DURAKLATILDI) kamerayiAc() }
         }
+        // Sistem servisi yeniden kurduysa kamera arka planda açılamaz. Kullanıcıya haber verilir, dokununca sürer.
+        if (intent == null && Merkez.surdurulebilir) {
+            Kesinti.kart()?.let { bildirim.kesildi(it.optString("neden")) }
+            isci.post { ses.cal("ahsap", 0.7f) }
+        }
         // Numarasız durdurma, sırada bekleyen yeni bir başlatmayı da iptal eder ve sistem uygulamayı kapatır.
         if (!basladi && !Merkez.calisiyor) stopSelf(startId)
-        return START_NOT_STICKY
+        return if (basladi) START_STICKY else START_NOT_STICKY
     }
 
     private fun baslat(sonOgrenilen: Boolean) {
@@ -149,6 +154,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             topla()
         }
         basladi = true
+        bildirim.uyariyiKapat()
         kilitle()
         Merkez.sorun = null
         Merkez.hazirlik = true
@@ -420,6 +426,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
 
     private fun bitir() {
         topla()
+        OtoYedek.bak(this)
         stopForeground(STOP_FOREGROUND_REMOVE)
         // Bu arada yeni bir başlatma geldiyse servis kapanmaz.
         stopSelf(sonNo)

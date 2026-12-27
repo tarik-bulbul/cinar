@@ -17,6 +17,7 @@ import com.tarikbulbul.cinar.cekirdek.BasHesabi
 import com.tarikbulbul.cinar.cekirdek.Donusum
 import com.tarikbulbul.cinar.cekirdek.Kutu
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 /** Kameranın YUV karesinden, dik çevrilmiş ve kesilmiş bir resim çıkarır. */
 class KareKesici {
@@ -73,8 +74,8 @@ class Algilayici(private val context: Context) {
     var yuzTers = false
         private set
 
-    fun kisiBulucuKur() {
-        if (nesne != null) return
+    fun kisiBulucuKur() = synchronized(KILIT) {
+        if (nesne != null) return@synchronized
         nesne = ObjectDetector.createFromOptions(
             context,
             ObjectDetector.ObjectDetectorOptions.builder()
@@ -87,8 +88,8 @@ class Algilayici(private val context: Context) {
         )
     }
 
-    fun yuzBulucuKur() {
-        if (yuz != null) return
+    fun yuzBulucuKur() = synchronized(KILIT) {
+        if (yuz != null) return@synchronized
         yuz = FaceLandmarker.createFromOptions(
             context,
             FaceLandmarker.FaceLandmarkerOptions.builder()
@@ -101,8 +102,8 @@ class Algilayici(private val context: Context) {
         )
     }
 
-    fun vucutBulucuKur() {
-        if (vucut != null) return
+    fun vucutBulucuKur() = synchronized(KILIT) {
+        if (vucut != null) return@synchronized
         vucut = PoseLandmarker.createFromOptions(
             context,
             PoseLandmarker.PoseLandmarkerOptions.builder()
@@ -131,7 +132,24 @@ class Algilayici(private val context: Context) {
         return BasHesabi.hesapla(dunya, kare, gorunur)
     }
 
-    private fun taban(dosya: String) = BaseOptions.builder().setModelAssetPath(dosya).setDelegate(Delegate.CPU).build()
+    private fun taban(dosya: String) = BaseOptions.builder().setModelAssetBuffer(model(context, dosya)).setDelegate(Delegate.CPU).build()
+
+    private companion object {
+        /** Durdurup hemen başlatınca eski modeller kapanırken yenileri kurulmasın. */
+        val KILIT = Any()
+        private val dosyalar = HashMap<String, ByteBuffer>()
+
+        /**
+         * Model bellekten verilir. Dosya adıyla verilince kitaplık onu her kuruluşta önbelleğe yeniden yazar.
+         * O sırada aynı dosyayı kullanan eski model varsa uygulama çöker.
+         */
+        fun model(c: Context, ad: String): ByteBuffer = synchronized(KILIT) {
+            dosyalar.getOrPut(ad) {
+                val b = c.assets.open(ad).use { it.readBytes() }
+                ByteBuffer.allocateDirect(b.size).order(ByteOrder.nativeOrder()).put(b).apply { flip() }
+            }.duplicate()
+        }
+    }
 
     fun nesneler(b: Bitmap): Nesneler {
         val s = nesne?.detect(BitmapImageBuilder(b).build()) ?: return Nesneler(emptyList(), emptyList())
@@ -177,7 +195,7 @@ class Algilayici(private val context: Context) {
         return BakisHesabi.hesapla(nx, ny, b.width, b.height, m, { ifadeler[it] ?: 0f }, b.width / olcek)
     }
 
-    fun kapat() {
+    fun kapat() = synchronized(KILIT) {
         runCatching { nesne?.close() }
         runCatching { yuz?.close() }
         runCatching { vucut?.close() }

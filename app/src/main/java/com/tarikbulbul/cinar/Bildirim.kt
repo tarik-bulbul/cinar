@@ -79,6 +79,18 @@ class Bildirim(private val c: Context) {
         y.notify(UYARI_NO, b.build())
     }
 
+    /** Sistem ölçümü kapattıysa. Dokununca kaldığı yerden sürer. */
+    fun kesildi(neden: String) {
+        acikKanal()
+        val i = Intent(c, AnaEkran::class.java).setAction(AnaEkran.SURDUR).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        y.notify(
+            UYARI_NO,
+            Notification.Builder(c, if (y.getNotificationChannel(UYARI_ACIK) != null) UYARI_ACIK else UYARI).setSmallIcon(R.drawable.bildirim).setColor(RENK)
+                .setContentTitle("Ölçüm kesildi, dokun ve devam et").setContentText(neden).setAutoCancel(true)
+                .setContentIntent(PendingIntent.getActivity(c, 4, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build(),
+        )
+    }
+
     fun hafta(m: String) = y.notify(
         OZET_NO,
         Notification.Builder(c, OZET).setSmallIcon(R.drawable.bildirim).setColor(RENK).setContentTitle("Bu hafta")

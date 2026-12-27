@@ -29,6 +29,7 @@ class Ayarlar(context: Context) {
     val sor get() = j.getInt("sor")
     val uygulamaTani get() = j.getBoolean("uygulamaTani")
     val rahatsiz get() = j.getBoolean("rahatsiz")
+    val otoYedek get() = j.getBoolean("otoYedek")
     val haftalik get() = j.getBoolean("haftalik")
     val ortam: String get() = j.getString("ortam")
     val ortamDuzeyi get() = j.getInt("ortamDuzeyi") / 100f
@@ -67,7 +68,7 @@ class Ayarlar(context: Context) {
             """{"hedef":50,"tolerans":60,"mola":10,"molaOner":-1,"kendiDur":120,"hassasiyet":"orta","uzaklik":"orta",
             "yon":"environment","sakin":false,"onizleme":false,"dikkat":true,"ekranUyari":true,"sesUyari":false,"sesTuru":"yaprak",
             "sesDuzeyi":40,"uyariArasi":1,"ogrenme":1,"duyarlilik":1,"telefon":true,"yakinlik":false,"yuzen":false,"ekranAcik":true,
-            "sor":60,"uygulamaTani":false,"rahatsiz":false,"haftalik":true,"derinHedef":120,"ortam":"sessiz","ortamDuzeyi":50,
+            "sor":60,"uygulamaTani":false,"rahatsiz":false,"haftalik":true,"otoYedek":true,"derinHedef":120,"ortam":"sessiz","ortamDuzeyi":50,
             "bakisSn":0,"dusunmeSn":0,"sabirSn":0}""",
         )
     }

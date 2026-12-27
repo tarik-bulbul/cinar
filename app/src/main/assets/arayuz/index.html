@@ -108,11 +108,12 @@
   <div class="secenekler" data-ortam></div>
   <label class="duzey">Düzey<input type="range" min="10" max="100" step="5" data-ortam-duzeyi></label>
   <div id="k-izin-bolum">
-    <h3>Gerekli izinler</h3>
+    <h3>İzinler</h3>
     <div class="satir" data-gerekli="kullanim"><span>Kullanım erişimi<small>açık uygulamayı görmek için</small></span><button type="button" class="yan kucuk" data-komut="kullanimIzin">İzin ver</button></div>
     <div class="satir" data-gerekli="ust"><span>Üstte gösterme<small>küçük Çınar ve engel için</small></span><button type="button" class="yan kucuk" data-komut="ustIzin">İzin ver</button></div>
     <div class="satir" data-gerekli="sessiz"><span>Rahatsız Etme<small>bildirimleri susturmak için</small></span><button type="button" class="yan kucuk" data-komut="sessizIzin">İzin ver</button></div>
-    <div class="satir"><span>İzin gri görünüyorsa<small>sağ üstteki ⋮ menüsünde kısıtlı ayarlara izin ver</small></span><button type="button" class="yan kucuk" data-komut="izinAyari">Uygulama bilgisi</button></div>
+    <div class="satir" id="k-pil"><span>Pil kısıtlaması<small>isteğe bağlı, uzun oturum kesilmesin</small></span><button type="button" class="yan kucuk" data-komut="pilAyari">Kaldır</button></div>
+    <div class="satir" id="k-gri"><span>İzin gri görünüyorsa<small>sağ üstteki ⋮ menüsünde kısıtlı ayarlara izin ver</small></span><button type="button" class="yan kucuk" data-komut="izinAyari">Uygulama bilgisi</button></div>
   </div>
   <button type="button" class="ana genis" id="k-basla">Başla</button>
 </dialog>
@@ -251,11 +252,12 @@
     <label>Sakin görüntü<input type="checkbox" name="sakin"></label>
   </form>
   <h3>Kayıtlar</h3>
+  <form data-ayar><label>Haftalık yedek (İndirilenler)<input type="checkbox" name="otoYedek"></label></form>
   <div class="ikili">
     <button type="button" class="yan" data-komut="yedek">Yedek al</button>
     <button type="button" class="yan" data-komut="yukle">Yedek yükle</button>
   </div>
-  <button type="button" class="yan genis" data-komut="pilAyari">Pil kısıtlaması</button>
+  <button type="button" class="yan genis" data-komut="pilAyari" id="a-pil">Pil kısıtlamasını kaldır</button>
   <button type="button" class="yan genis" data-onay="modelSil">Yanıtları sil</button>
   <button type="button" class="yan genis" data-onay="sil">Tüm kayıtları sil</button>
 </dialog>
