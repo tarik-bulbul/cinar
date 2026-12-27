@@ -193,7 +193,6 @@ class DerinPencere(private val c: Context, private val uyg: DerinUygulamalar) {
 
     private fun perdeKaldir() {
         val p = perde ?: return
-        Log.i("Cinar", "perde kapandı")
         ana.removeCallbacksAndMessages(SAYAC)
         runCatching { pencere.removeView(p) }
         ses.abandonAudioFocusRequest(odak)
