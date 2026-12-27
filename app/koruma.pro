@@ -8,3 +8,6 @@
 -dontwarn javax.lang.model.**
 -dontwarn org.tensorflow.lite.**
 -dontwarn autovalue.shaded.**
+# Bu günlükçü kendisini çağıran sınıfı yığından arar; küçültülünce MediaPipe açılmaz.
+-keep class com.google.common.flogger.** { *; }
+-dontobfuscate
