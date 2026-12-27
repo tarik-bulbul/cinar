@@ -1,10 +1,13 @@
 package com.tarikbulbul.cinar
 
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
+import android.media.AudioManager
 import android.media.Image
 import android.os.Handler
 import android.os.HandlerThread
@@ -41,6 +44,12 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     private lateinit var yuzen: YuzenGosterge
     private lateinit var sessizlik: Sessizlik
     private lateinit var uygulamalar: AcikUygulama
+    private lateinit var derinUyg: DerinUygulamalar
+    private lateinit var derinPencere: DerinPencere
+    private lateinit var ortam: OrtamSesi
+    @Volatile private var derinSayac = 0
+    @Volatile private var kulaklikCikti = 0L         // 0: çıkmadı
+    private var sonNo = 0
     private var kilit: PowerManager.WakeLock? = null
 
     private val kesici = KareKesici()
@@ -65,7 +74,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     private var yuzArasi = 125L; private var ortalamaMs = 40f
     private var hata = 0; private var kimseYok = 0
     private var bolge: FloatArray? = null            // yüz kesiti: merkez x, merkez y, kenar (piksel)
-    private var basladi = false
+    @Volatile private var basladi = false
     private var sayac = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -82,10 +91,21 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         yuzen = YuzenGosterge(this)
         sessizlik = Sessizlik(this)
         uygulamalar = AcikUygulama(this)
+        derinUyg = DerinUygulamalar(this)
+        derinPencere = DerinPencere(this, derinUyg)
+        ortam = OrtamSesi(this)
+        registerReceiver(kulaklikAlici, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
         kamera = Kamera(this, isci, ::kareGeldi) { Merkez.sorun = it }
     }
 
+    /** Kulaklık çıkınca ortam sesi hoparlörden sürmez. Kulaklık dönünce ya da ses yeniden seçilince açılır. */
+    private val kulaklikAlici = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) { kulaklikCikti = SystemClock.elapsedRealtime(); susturulan = Merkez.ayar.ortam to Merkez.ayar.ortamDuzeyi }
+    }
+    @Volatile private var susturulan: Pair<String, Float>? = null
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        sonNo = startId
         when (intent?.action) {
             BASLAT, BASLAT_SON -> baslat(intent.action == BASLAT_SON)
             DURAKLAT -> { Merkez.duraklat(); isci.post { kamera.kapat() }; birakKilit() }
@@ -94,6 +114,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             MOLA -> Merkez.mola(Merkez.ayar.mola)
             CALISIYORDUM -> Merkez.yanitla(0)
             DALMISTIM -> Merkez.yanitla(1)
+            DERIN -> { derinSayac = 0; derinBaslat() }
             KAMERA -> isci.post { if (Merkez.durum != Durum.BOSTA && Merkez.durum != Durum.DURAKLATILDI) kamerayiAc() }
         }
         if (!basladi && !Merkez.calisiyor) stopSelf()
@@ -106,6 +127,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         } catch (e: RuntimeException) {
             Log.e(ETIKET, "servis başlamadı", e)
             Merkez.sorun = Metin.KAMERA_YOK
+            Merkez.derinBitir()
             stopSelf()
             return
         }
@@ -126,11 +148,14 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
                 return@post
             }
             Merkez.hazirlik = false
+            if (!basladi) return@post                 // modeller yüklenirken vazgeçildi
             secici.sifirla(); sonInsan = SystemClock.uptimeMillis(); kimseYok = 0; bolge = null; bas = null; oyalayan = false
             Merkez.basla(sonOgrenilen)
             kamerayiAc()
             isci.removeCallbacks(tik)
             isci.post(tik)
+            derinSayac = 0
+            derinBaslat()
         }
     }
 
@@ -151,6 +176,34 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             }
             isci.postDelayed(this, 1000)
         }
+    }
+
+    /** Derin çalışmada hangi uygulamanın açık olduğuna sık bakılır. */
+    private val derinTik = object : Runnable {
+        override fun run() {
+            if (!basladi || !Merkez.derinde) { ana.post { derinPencere.kaldir() }; ortam.kapat(); return }
+            try {
+                if (derinSayac++ % 150 == 0) derinUyg.yenile()
+                var acik = if (guc.isInteractive) uygulamalar.acikPaketler() else emptyList()
+                // Çınar tam ekrandayken yalnızca onun üstünde sonradan açılan pencereler sayılır.
+                if (AnaEkran.gorunur && !AnaEkran.bolunmus) acik = acik.subList(acik.lastIndexOf(packageName).let { if (it < 0) acik.size else it }, acik.size)
+                val engel = Merkez.derinEngel(acik.filterNot(derinUyg::izinli))
+                ana.post { derinPencere.yenile(engel) }
+                if (kulaklikCikti > 0) {
+                    val dondu = SystemClock.elapsedRealtime() - kulaklikCikti > 4_000 && derinSayac % 5 == 0 && ses.kulaklik() != null
+                    if (dondu || susturulan != Merkez.ayar.ortam to Merkez.ayar.ortamDuzeyi) kulaklikCikti = 0
+                }
+                ortam.ayarla(Merkez.ayar.ortam, if (Merkez.durum == Durum.DISARIDA || kulaklikCikti > 0) 0f else Merkez.ayar.ortamDuzeyi)
+            } catch (e: Exception) {
+                Log.e(ETIKET, "derin", e)
+            }
+            isci.postDelayed(this, 400)
+        }
+    }
+
+    private fun derinBaslat() {
+        isci.removeCallbacks(derinTik)
+        if (Merkez.derinde) isci.post(derinTik) else { ana.post { derinPencere.kaldir() }; ortam.kapat() }
     }
 
     private val guc by lazy { getSystemService(PowerManager::class.java) }
@@ -316,26 +369,38 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     }
 
     override fun durduruldu() { ana.post { bitir() } }
-    override fun degisti() { isci.post { bildirimYenile() } }
+    override fun degisti() { isci.post { bildirimYenile() }; if (basladi) derinBaslat() }
+
+    override fun derinHedef() {
+        val s = Merkez.derinSure
+        if (!AnaEkran.gorunur) ana.post { bildirim.derinHedef(s) }
+        isci.post { ses.cal("ahsap", maxOf(0.3f, Merkez.ayar.sesDuzeyi)) }
+    }
 
     private fun bildirimYenile() {
         if (!basladi) return
-        val d = Merkez.durum
-        sessizlik.ayarla((d == Durum.MASADA || d == Durum.ARANIYOR) && Merkez.mola == 0L)
+        sessizlik.ayarla {
+            val d = Merkez.durum
+            basladi && (Merkez.derinde || Merkez.ayar.rahatsiz && (d == Durum.MASADA || d == Durum.ARANIYOR) && Merkez.mola == 0L)
+        }
         bildirim.olcumYenile()
         ana.post { yuzen.yenile() }
     }
 
     private fun bitir() {
+        Merkez.derinBitir()
         basladi = false
         isci.removeCallbacks(tik)
         isci.post { kamera.kapat(); algi.kapat() }
         birakKilit()
         yuzen.kaldir()
+        derinPencere.kaldir()
+        ortam.kapat()
         bildirim.uyariyiKapat()
         sessizlik.ayarla(false)
         stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        // Bu arada yeni bir başlatma geldiyse servis kapanmaz.
+        stopSelf(sonNo)
     }
 
     private fun kilitle() {
@@ -350,19 +415,22 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
 
     override fun onDestroy() {
         basladi = false
+        unregisterReceiver(kulaklikAlici)
         if (Merkez.dinleyici === this) Merkez.dinleyici = null
-        if (Merkez.calisiyor) Merkez.durdur()
+        if (Merkez.calisiyor) Merkez.durdur() else Merkez.derinBitir()
         isci.post { kamera.kapat(); algi.kapat() }
         is_.quitSafely()
         birakKilit()
         yuzen.kaldir()
+        derinPencere.kaldir()
+        ortam.son()
         sessizlik.ayarla(false)
         super.onDestroy()
     }
 
     companion object {
         const val BASLAT = "baslat"; const val BASLAT_SON = "baslatSon"; const val DURAKLAT = "duraklat"; const val DEVAM = "devam"
-        const val DURDUR = "durdur"; const val MOLA = "mola"; const val CALISIYORDUM = "calisiyordum"; const val DALMISTIM = "dalmistim"; const val KAMERA = "kamera"
+        const val DURDUR = "durdur"; const val MOLA = "mola"; const val CALISIYORDUM = "calisiyordum"; const val DALMISTIM = "dalmistim"; const val KAMERA = "kamera"; const val DERIN = "derin"
         private const val ETIKET = "Cinar"
         private const val KISI_KENAR = 480
         private const val YUZ_KENAR = 416

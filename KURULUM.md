@@ -2,7 +2,7 @@
 
 ## Hazır APK
 
-`cinar-2.0.apk` dosyasına dokun. Hep aynı anahtarla imzalanır, sonraki sürümler üstüne kurulur.
+`cinar-2.1.apk` dosyasına dokun. 2.0'ın üstüne kurulur, kayıtlar kalır. Hep aynı anahtarla imzalanır, sonraki sürümler üstüne kurulur.
 
 GitHub Actions'taki `cinar-apk` her derlemede başka imza taşır, birbirinin üstüne kurulmaz. Yalnızca derlemenin denetimi içindir.
 
@@ -34,6 +34,17 @@ GitHub Actions'taki `cinar-apk` her derlemede başka imza taşır, birbirinin ü
 Çınar'da Ayarlar > Pil kısıtlaması'nı aç, Çınar'ı kısıtlama dışına al. Ekran kapalıyken uyarı ancak kulaklıktan duyulur: Ayarlar > Kulaklık uyarısı.
 
 Görünürde kimse yoksa kamera açık kalır, kişi araması 2 dakika sonra 3, 10 dakika sonra 5, 1 saat sonra 10 saniyede bire iner.
+
+## Derin çalışma
+
+Ana ekrandaki **Derin çalışma** düğmesiyle başlar. Üç izin gerekir: Kullanım erişimi, Diğer uygulamaların üstünde göster, Rahatsız Etme. APK ile kurulan uygulamada ilk ikisi gri kalabilir: Ayarlar > Uygulamalar > Çınar > sağ üstte ⋮ > **Kısıtlı ayarlara izin ver**.
+
+- Masadan kalkınca süre duraklar, dönünce kaldığı yerden sürer. Sıfırlanmaz. Hedef, masadaki süreyle dolar.
+- Seçilen en çok 8 uygulama açılır. Ötekilerin üstüne perde iner. "Yine de aç" önce 20 saniye bekletir, her açışta bekleme iki katına çıkar (en çok 3 dakika). Uygulama 3 dakika açık kalır.
+- Telefon, alarm, ana ekran, Ayarlar ve sistem pencereleri hiç engellenmez.
+- Başka uygulamada küçük Çınar durur. Dokununca döner, sürüklenir, kenara bırakınca küçülür.
+- Bitirmek için düğmeye basılı tutulur: hedef dolmadan 5 saniye, dolunca kısa.
+- Masaya dönülmezse Ayarlar > Dönülmezse durdur süresi sonunda biter.
 
 ## Sürüm 1.0'dan geçiş
 
@@ -75,6 +86,10 @@ Web sürümünde Ayarlar > Yedek indir. Android sürümünde Ayarlar > Yedek yü
 | `cekirdek/DikkatMotoru.kt` | Öğrenme, puan, uyarı kararı |
 | `cekirdek/Tempo.kt` | Kimse yokken arama sıklığı, tabletin yönü |
 | `cekirdek/Analiz.kt` | Gün, hafta, saat özetleri |
+| `cekirdek/Derin.kt` | Derin çalışmanın kuralları |
+| `cekirdek/OrtamUretici.kt` | Uğultu, yağmur ve dere sesi |
+| `DerinPencere.kt` | Küçük Çınar ve kapalı uygulama perdesi |
+| `DerinUygulamalar.kt` | Açık kalacak uygulamalar |
 | `Isler.kt` | İş türleri ve kalıcı haritalar |
 | `Metin.kt` | Uyarı ve öneri metinleri |
 | `assets/arayuz/` | Ekran |

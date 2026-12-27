@@ -12,6 +12,8 @@ class Hatirlatici : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         Merkez.kur(c)
         if (i.action == HAFTA && Merkez.ayar.haftalik) Merkez.haftaMetni()?.let { Bildirim(c).hafta(it) }
+        // Tablet derin çalışma sürerken kapandıysa Rahatsız Etme açık kalmasın.
+        if (i.action != HAFTA && !Merkez.calisiyor) Sessizlik(c).ayarla(false)
         kur(c)
     }
 

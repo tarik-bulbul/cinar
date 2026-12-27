@@ -46,6 +46,8 @@ class Kamera(
     private var algilayiciAcisi = 0
     private var acilisAni = 0L
     private var aciliyor = false
+    /** Kamera şu an boşta mı. Başka uygulama kullanıyorsa elinden alınmaz, boşalması beklenir. */
+    private var bosta = true
     var sonKare = 0L
         private set
 
@@ -54,14 +56,18 @@ class Kamera(
 
     private val uygunluk = object : CameraManager.AvailabilityCallback() {
         override fun onCameraAvailable(id: String) {
-            if (istenen && cihaz == null && id == kimlik) isci.postDelayed(::acmayiDene, 700)
+            if (id != kimlik) return
+            bosta = true
+            if (istenen && cihaz == null) isci.postDelayed(::acmayiDene, 700)
         }
+
+        override fun onCameraUnavailable(id: String) { if (id == kimlik) bosta = false }
     }
 
     fun ac(onKamera: Boolean, kenar: Int) {
         on = onKamera; enUzunKenar = kenar
         if (!istenen) yonetici.registerAvailabilityCallback(uygunluk, isci)
-        istenen = true
+        istenen = true; bosta = true
         if (yonDinleyici.canDetectOrientation()) yonDinleyici.enable()
         kapatCihaz()
         acmayiDene()
@@ -78,7 +84,7 @@ class Kamera(
     fun denetle() {
         if (!istenen) return
         val t = SystemClock.elapsedRealtime()
-        if (cihaz == null && !aciliyor && t - acilisAni > 5_000) acmayiDene()
+        if (cihaz == null && !aciliyor && bosta && t - acilisAni > 5_000) acmayiDene()
         else if (cihaz != null && t - maxOf(sonKare, acilisAni) > 12_000) { kapatCihaz(); acmayiDene() }
     }
 
