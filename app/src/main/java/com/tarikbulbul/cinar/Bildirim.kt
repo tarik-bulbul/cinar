@@ -74,6 +74,7 @@ class Bildirim(private val c: Context) {
             Tur.DIKKAT -> (if (Merkez.derinde) b else b.addAction(eylem("Mola ver", OlcumServisi.MOLA))).addAction(eylem("Dalmıştım", OlcumServisi.DALMISTIM)).addAction(eylem("Çalışıyordum", OlcumServisi.CALISIYORDUM))
             Tur.MOLA -> b.addAction(eylem("Mola ver", OlcumServisi.MOLA))
             Tur.SORU -> b.addAction(eylem("Odaktaydım", OlcumServisi.CALISIYORDUM)).addAction(eylem("Dalmıştım", OlcumServisi.DALMISTIM))
+            Tur.HAZIRLIK -> b.setTimeoutAfter(600_000)
             Tur.YER -> b.addAction(eylem("Evet", OlcumServisi.CALISIYORDUM)).addAction(eylem("Hayır", OlcumServisi.DALMISTIM))
         }
         y.notify(UYARI_NO, b.build())

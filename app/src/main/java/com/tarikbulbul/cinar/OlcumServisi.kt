@@ -294,7 +294,8 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
                 // Birkaç saniyelik kayıpta son görülen yerde tam hızda aramak sürer, ölçüm kopmaz.
                 // Göz görünürken baş yönü saniyede bir, görünmezken dört kez ölçülür.
                 val gozVar = t - sonGoz < 1_200
-                val basArasi = if (gozVar) 1_000L else if (sicak) 500L else 250L
+                // İleri eğitimde ve hareket modeli varken eller ile gövde daha sık ölçülür. İkisinde aynı hız gerekir.
+                val basArasi = if (gozVar) (if (Merkez.hareketli && !sicak) 400L else 1_000L) else if (sicak) 500L else 250L
                 // Yüz uzun süredir yoksa (yandan görünüş) yüz modeli seyrek denenir.
                 val yuzAralik = if (t - sonYuzGorulme > 6_000 && t - sonBasGorulme < 2_000) 1_000L else yuzArasi
                 if (t - sonBas >= basArasi) { sonBas = t; basaBak(g, donus, t, gozVar) }
@@ -404,6 +405,8 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             Merkez.yuz(b2, telefonSayac >= 2, ortamSayac >= 2, oyalayan)
             if (Merkez.fotoCekimi) Merkez.fotoKare(b2, jpeg(yuzResmi, 85), if (b2.gozVar) algi.gozbebekleri else null)
             if (Merkez.ileriResimIster) Merkez.ileriResimKoy(kucuk(yuzResmi))
+            // Davranış sorusunda eller ve gövde de görünsün diye geniş kesit.
+            if (Merkez.ileriAnIster) Merkez.ileriAnKoy(kucuk(if (t - sonBas < 1_500) vucutResmi else yuzResmi))
         } else if (taze == null && t - sonGoz > 300) {
             Merkez.yuz(null, telefonSayac >= 2, ortamSayac >= 2, oyalayan)
         }
@@ -431,6 +434,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             Merkez.yuz(y, telefonSayac >= 2, ortamSayac >= 2, oyalayan)
             if (y != null && Merkez.fotoCekimi) Merkez.fotoKare(y, jpeg(vucutResmi, 85), null)
             if (y != null && Merkez.ileriResimIster) Merkez.ileriResimKoy(kucuk(vucutResmi))
+            if (Merkez.ileriAnIster) Merkez.ileriAnKoy(kucuk(vucutResmi))
         }
     }
 
@@ -445,7 +449,8 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     // ---- Merkez olayları ----
 
     override fun uyar(u: Uyari) {
-        if (Merkez.ayar.ekranUyari && !AnaEkran.gorunur) ana.post { bildirim.uyari(u) }
+        if ((Merkez.ayar.ekranUyari || u.tur == Tur.HAZIRLIK) && !AnaEkran.gorunur) ana.post { bildirim.uyari(u) }
+        if (u.tur == Tur.HAZIRLIK) isci.post { ses.cal(Merkez.ayar.sesTuru, maxOf(0.5f, Merkez.ayar.sesDuzeyi)) }
         if (Merkez.ayar.sesUyari && (u.tur == Tur.DIKKAT || u.tur == Tur.MOLA)) isci.post { ses.cal(Merkez.ayar.sesTuru, Merkez.ayar.sesDuzeyi) }
     }
 

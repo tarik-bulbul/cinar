@@ -61,7 +61,7 @@ function ustCiz() {
 const ogrenmeAdi = (k) => (k.tur === 'ekle' ? `${k.hedef} öğreniliyor` : 'Öğreniyor');
 const ogrenmeSuresi = (k) => `${Math.floor(k.ogrenme * ayarlar.ogrenme)}/${ayarlar.ogrenme} dk`;
 
-const ILERI_AD = { bekliyor: 'Konum tanınıyor', calisma: 'İleri eğitim', etiket: 'İleri eğitim, etiketleme', kotu: 'İleri eğitim, dağılma', hesap: 'İleri eğitim hesaplanıyor' };
+const ILERI_AD = { bekliyor: 'Konum tanınıyor', calisma: 'İleri eğitim', hazir: 'Dağılma bölümüne hazırlan', etiket: 'İleri eğitim, etiketleme', kotu: 'İleri eğitim, dağılma', hesap: 'İleri eğitim hesaplanıyor' };
 
 /** Aynı satır hem ana ekranda hem derin çalışmada durur. */
 function odakCiz() {
@@ -113,10 +113,16 @@ let kartAnahtar = '';
 
 function kartCiz() {
   let k = null;
-  if (d.ileri?.soru) {
+  if (d.ileri?.davranis) {
+    const g = d.ileri.davranis;
+    k = {
+      anahtar: `davranis${g.satir}`, baslik: 'Burada ne yapıyordun?', metin: '', serit: g.satir, kapat: () => komut('ileriYanit', -1), esit: true,
+      dugmeler: DAVRANISLAR.map(([no, ad]) => [ad, () => komut('ileriYanit', no)]),
+    };
+  } else if (d.ileri?.soru) {
     const no = d.ileri.soru;
     k = {
-      anahtar: `ileri${no}`, baslik: 'Bu anda çalışıyor muydun?', metin: '', resim: () => Cinar.ileriResim(no), kapat: () => komut('ileriYanit', 2), esit: true,
+      anahtar: `ileri${no}`, baslik: 'Bu anda çalışıyor muydun?', metin: '', resim: () => Cinar.ileriResim(no), kapat: () => komut('ileriYanit', -1), esit: true,
       dugmeler: [['Odak', () => komut('ileriYanit', 0)], ['Dağılma', () => komut('ileriYanit', 1)]],
     };
   } else if (d.uyari) {
@@ -173,6 +179,8 @@ function kartCiz() {
   $('kart-resim').hidden = !resim;
   $('kart-resim').src = resim ? `data:image/jpeg;base64,${resim}` : '';
   $('kart-resim').classList.toggle('ayna', ayarlar.yon === 'user');
+  $('kart-serit').hidden = k.serit === undefined;
+  $('kart-serit').replaceChildren(...(k.serit === undefined ? [] : anResimleri(k.serit)));
   $('kart-dugmeler').replaceChildren(...k.dugmeler.map(([ad, is], i) => dugme(ad, i || k.esit ? 'yan' : 'ana', is)));
 }
 
@@ -780,43 +788,99 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 let ileriAnahtar = '';
 let ileriKareAnahtar = '';
+let ileriSinirAnahtar = '';
+let ileriGrupAnahtar = '';
+/** Numaralar Ad nesnesindekilerle aynıdır. */
+const DAVRANISLAR = [[1, 'Okuma'], [5, 'Not okuma'], [2, 'Yazma'], [3, 'Düşünme'], [4, 'Başka çalışma'], [100, 'Dağılma']];
+
+/** Bir davranış anının sırayla üç görüntüsü. */
+const anResimleri = (satir) => [0, 1, 2].map((n) => Cinar.ileriAn(satir, n)).filter(Boolean).map((v) => {
+  const r = document.createElement('img');
+  r.src = `data:image/jpeg;base64,${v}`;
+  r.alt = '';
+  if (ayarlar.yon === 'user') r.className = 'ayna';
+  return r;
+});
+const anKutusu = (satir, yazi, dugmeler) => {
+  const e = kutuOlustur('figure', '', kutuOlustur('div', 'serit', ...anResimleri(satir)), kutuOlustur('small', '', yazi), kutuOlustur('div', 'etiketler', ...dugmeler));
+  e.dataset.satir = satir;
+  return e;
+};
 
 function ileriCiz() {
   if (!$('ileri').open) return;
   const i = d.ileri;
   const asama = i ? i.asama : '';
   $('i-liste').hidden = !!asama;
-  $('i-calisma').hidden = asama !== 'calisma' && asama !== 'bekliyor';
-  $('i-etiket').hidden = asama !== 'etiket';
-  $('i-kotu').hidden = asama !== 'kotu';
-  $('i-sonuc').hidden = asama !== 'sonuc' && asama !== 'hesap';
+  const acik = { calisma: ['calisma', 'bekliyor'], hazir: ['hazir'], kotu: ['kotu'], etiket: ['etiket'], sonuc: ['sonuc', 'hesap'] };
+  for (const k of Object.keys(acik)) $(`i-${k}`).hidden = !acik[k].includes(asama);
+  const gruplar = (asama === 'calisma' || asama === 'hazir' || asama === 'etiket') && i.gruplar?.length ? i.gruplar : [];
+  $('i-gruplar').hidden = !gruplar.length;
   if (!asama) {
     if (ileriAnahtar !== 'liste') { ileriAnahtar = 'liste'; ileriListeCiz(); }
     return;
   }
   ileriAnahtar = asama;
+  if (gruplar.length) ileriGruplar(gruplar);
   if (asama === 'bekliyor' || asama === 'calisma') {
     const calisma = asama === 'calisma';
     yaz('i-ad', i.is);
-    yaz('i-sure', calisma ? sureYaz(i.sure) : 'Bekliyor');
+    yaz('i-sure', calisma ? `${Math.floor(i.sure / DK)}/${i.hedef / DK} dk` : 'Bekliyor');
     $('i-dolu').style.width = calisma ? `${Math.min(100, i.sure / i.hedef * 100)}%` : '0';
-    yaz('i-durum', calisma ? `${i.grup} farklı duruş` : 'Konum tanınınca başlar');
-    $('i-etikete').hidden = !calisma;
-    $('i-etikete').disabled = !i.yeterli;
-  } else if (asama === 'etiket') ileriKareler(i.liste);
+    yaz('i-durum', calisma ? `${i.grup} farklı duruş${i.tanidik >= 0 ? `, önceki eğitimle eşleşen %${i.tanidik}` : ''}` : 'Konum tanınınca başlar');
+    $('i-hazirla').hidden = !calisma;
+    $('i-hazirla').disabled = !i.yeterli;
+  } else if (asama === 'hazir') {
+    $('i-kotuye').textContent = i.kotu ? 'Sürdür' : 'Hazırım';
+  } else if (asama === 'etiket') { ileriSinirlar(i.sinir, i.seciliyor); ileriKareler(i.liste); }
   else if (asama === 'kotu') {
-    yaz('i-kotu-sure', `${Math.floor(i.kotu / 1000)}/${i.kotuHedef / 1000} sn`);
+    const sn = Math.floor(i.kotu / 1000);
+    yaz('i-kotu-sure', i.hazirlik ? 'Hazırlan' : `${Math.floor(sn / 60)}:${String(sn % 60).padStart(2, '0')} / ${i.kotuHedef / DK} dk`);
+    yaz('i-kotu-durum', `${i.kotuGrup} farklı duruş`);
+    $('i-kotu-bitir').disabled = !i.kotuYeterli;
     $('i-kotu-dolu').style.width = `${Math.min(100, i.kotu / i.kotuHedef * 100)}%`;
   } else {
     const bitti = asama === 'sonuc';
-    yaz('i-sonuc-durum', !bitti ? 'Hesaplanıyor' : i.calisma < 0 ? 'Sınamayı geçemedi, kullanılmayacak' : i.dagilma >= 0 && i.dagilma < 70 ? 'Dağılmayı iyi ayıramıyor' : 'Hazır');
-    yaz('i-s-sure', sureYaz(i.sure));
-    yaz('i-s-grup', String(i.grup));
-    yaz('i-s-kabul', String(i.kabul));
-    yaz('i-s-calisma', bitti && i.calisma >= 0 ? `%${i.calisma}` : '–');
-    yaz('i-s-dagilma', bitti && i.dagilma >= 0 ? `%${i.dagilma}` : '–');
+    const yuzde = (x) => (x === undefined || x < 0 ? '–' : `%${x}`);
+    yaz('i-sonuc-durum', !bitti ? `Eğitiliyor, %${i.oran}` : i.pay === undefined ? 'Hareket modeli kurulamadı' : i.pay <= 0 ? 'Odağı dağılmadan ayıramadı, kullanılmayacak' : i.dagilma < 70 ? 'Dağılmayı zayıf ayırıyor' : 'Hazır');
+    const ad = Object.fromEntries(DAVRANISLAR);
+    const satirlar = [['Çalışma süresi', sureYaz(i.sure)], ['Farklı duruş', `${i.kabul}/${i.grup}`]];
+    if (bitti && i.pay !== undefined) {
+      satirlar.push(...i.adlar.map((x) => [ad[x.ad] || 'Adsız', sureYaz(x.sn * 1000)]), ['Odak, görmediği anlarda', yuzde(i.calisma)], ['Dağılma, görmediği turda', yuzde(i.dagilma)], ['Dağılma, hiç görmediği tür', yuzde(i.yeni)]);
+      if (i.dusunme >= 0) satirlar.push(['Düşünmeyi odak sayma', yuzde(i.dusunme)]);
+      satirlar.push(['Dağılmadan ayıklanan', yuzde(i.ayik)], ['Karardaki en büyük pay', yuzde(i.pay)]);
+    }
+    const a = JSON.stringify(satirlar);
+    if ($('i-tablo').dataset.a !== a) {
+      $('i-tablo').dataset.a = a;
+      $('i-tablo').replaceChildren(...satirlar.map(([x, y]) => { const b = kutuOlustur('th', '', x); b.scope = 'row'; return kutuOlustur('tr', '', b, kutuOlustur('td', '', y)); }));
+    }
     $('i-s-dugme').hidden = !bitti;
   }
+}
+
+function ileriGruplar(l) {
+  const anahtar = l.map((x) => `${x.satir}:${x.ad}`).join();
+  if (anahtar !== ileriGrupAnahtar) {
+    ileriGrupAnahtar = anahtar;
+    const adsizOnce = [...l].sort((a, b) => (a.ad ? 1 : 0) - (b.ad ? 1 : 0) || b.sn - a.sn);
+    $('i-davranislar').replaceChildren(...adsizOnce.map((x) => {
+      const e = anKutusu(x.satir, '', DAVRANISLAR.map(([no, ad]) => dugme(ad, 'yan kucuk', () => { Cinar.ileriAdlandir(x.satir, no); yenile(); })));
+      e.querySelectorAll('button').forEach((b, n) => b.setAttribute('aria-pressed', String(DAVRANISLAR[n][0] === x.ad)));
+      return e;
+    }));
+  }
+  for (const x of l) { const k = $('i-davranislar').querySelector(`[data-satir="${x.satir}"] small`); if (k) k.textContent = `${sureYaz(x.sn * 1000)}, kesintisiz en uzun ${sureYaz(x.uzun * 1000)}`; }
+}
+
+function ileriSinirlar(l, seciliyor) {
+  const anahtar = `${seciliyor && !l.length}${l.map((x) => x.satir).join()}`;
+  if (anahtar !== ileriSinirAnahtar) {
+    ileriSinirAnahtar = anahtar;
+    $('i-sinir').replaceChildren(...(l.length ? l.map((x) => anKutusu(x.satir, x.kotu ? 'Dağılma bölümünden, odağa benziyor' : 'Çalışma bölümünden, dağılmaya benziyor',
+      [['Odak', false], ['Dağılma', true]].map(([ad, v]) => dugme(ad, 'yan kucuk', () => { Cinar.ileriSinir(x.satir, v); yenile(); })))) : [kutuOlustur('p', 'egitim-yer', seciliyor ? 'Seçiliyor' : 'Sınırda an yok')]));
+  }
+  for (const x of l) $('i-sinir').querySelectorAll(`[data-satir="${x.satir}"] button`).forEach((b, n) => b.setAttribute('aria-pressed', String(x.etiket === n + 1)));
 }
 
 function ileriListeCiz() {
@@ -850,13 +914,25 @@ function ileriKareler(liste) {
 }
 
 $('e-ileri').addEventListener('click', ileriAc);
-function ileriAc() { ileriAnahtar = ''; ileriKareAnahtar = ''; if (!$('ileri').open) $('ileri').showModal(); ileriCiz(); }
-$('i-etikete').addEventListener('click', () => { const m = Cinar.ileriEtikete(); if (m) bilgi(m); yenile(); });
-$('i-kotuye').addEventListener('click', () => { const m = Cinar.ileriKotuye(); if (m) bilgi(m); else $('i-kareler').replaceChildren(); yenile(); });
-onayli($('i-kapat'), () => { komut('ileriKapat'); ileriAnahtar = ''; });
+function ileriAc() { ileriAnahtar = ''; ileriSifirla(); if (!$('ileri').open) $('ileri').showModal(); ileriCiz(); }
+$('i-hazirla').addEventListener('click', () => { const m = Cinar.ileriHazirla(); if (m) bilgi(m); yenile(); });
+$('i-kotuye').addEventListener('click', () => { const m = Cinar.ileriKotuye(); if (m) bilgi(m); yenile(); });
+document.querySelectorAll('.i-birak').forEach((b) => onayli(b, () => { komut('ileriKapat'); ileriAnahtar = ''; }));
 onayli($('i-sil'), () => { komut('ileriSonuc', 0); ileriAnahtar = ''; });
 $('i-kullan').addEventListener('click', () => { komut('ileriSonuc', 1); ileriAnahtar = ''; });
-$('ileri').addEventListener('close', () => { if (d.ileri?.asama === 'sonuc') komut('ileriSonuc', 1); $('i-kareler').replaceChildren(); ileriKareAnahtar = ''; if ($('egitim').open) egitimCiz(); });
+$('ileri').addEventListener('close', () => { if (d.ileri?.asama === 'sonuc') komut('ileriSonuc', 1); ileriSifirla(); if ($('egitim').open) egitimCiz(); });
+/** Görüntüler sayfada kalmaz. */
+function ileriSifirla() { ileriKareAnahtar = ''; ileriSinirAnahtar = ''; ileriGrupAnahtar = ''; for (const k of ['i-kareler', 'i-sinir', 'i-davranislar']) $(k).replaceChildren(); }
+
+/** Bölüm değişince pencere kendiliğinden açılır: kullanıcı o sırada çalışıyor ya da dağılıyordur. */
+let ileriAsama = '';
+function ileriIzle() {
+  const a = d.ileri?.asama || '';
+  if (a === ileriAsama) return;
+  ileriAsama = a;
+  if (['hazir', 'kotu', 'etiket', 'sonuc'].includes(a)) ileriAc();
+  else if (a === '') ileriSifirla();
+}
 
 // ---- Göz ayarı ----
 
@@ -1092,6 +1168,7 @@ function yenile() {
   dikkatCiz();
   egitimIlerle();
   fotoCiz();
+  ileriIzle();
   ileriCiz();
   yerlesimiOlc();
 }

@@ -400,7 +400,7 @@ class Hafiza {
         const val OLCUM = HAM + 3
         const val EN_COK = 16
         private const val EN_COK_DURUS = 12
-        private const val EN_COK_FOTO = 40
+        private const val EN_COK_FOTO = 150
         private const val ARKA_PLAN = 60
         private const val ORTAK = 10_000
         private const val FOTO_AGIRLIK = 8
