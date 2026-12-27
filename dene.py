@@ -8,7 +8,7 @@ def adb(*k, s=120): return subprocess.run(["adb", *k], capture_output=True, text
 def cek(ad): open(f"sonuc/{ad}.png", "wb").write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout)
 def bak():
     for _ in range(4):
-        sh("rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml", 40); x = sh("cat /sdcard/u.xml")
+        sh("rm -f /data/local/tmp/u.xml; uiautomator dump /data/local/tmp/u.xml", 40); x = sh("cat /data/local/tmp/u.xml")
         if "<node" in x: break
         time.sleep(1)
     l = []
@@ -105,7 +105,9 @@ def c_cal():
     sh("input keyevent 25; input keyevent 25; input keyevent 25; input keyevent 4"); time.sleep(2); yaz("ses tuşundan sonra", ses(), ustte())
     sh("input keyevent 3"); time.sleep(9); yaz("ana ekran tuşundan sonra", ustte())
     yaz(iz()); dokun("Başla"); time.sleep(2); cek("05-matematik"); matematik(); time.sleep(2.5)
-    cek("07-salla-1"); salla(12); cek("07-salla-2"); yaz(yazilar()); salla(14); time.sleep(.5); cek("07-salla-3"); time.sleep(3); yaz(yazilar())
+    cek("07-salla-1"); salla(12); cek("07-salla-2"); yaz(yazilar()); salla(14)
+    if "salla" in " ".join(yazilar()): yaz("sallama eksik, bir tur daha", yazilar()[-1]); salla(16)
+    time.sleep(.5); cek("07-salla-3"); time.sleep(3); yaz(yazilar())
     selfie("Günaydın"); time.sleep(.5); cek("09-gunaydin"); yaz(yazilar()); time.sleep(7); yaz(iz(n=14)); yaz("servis", sh(f"dumpsys activity services {P} | grep -c ServiceRecord")); yaz("ses geri", ses()); yaz(ustte())
 def d_yokla():
     saat("1228" + sh("date +%H") + "%02d" % ((int(sh("date +%M")) + 5) % 60) + "2026." + sh("date +%S")); time.sleep(12); cek("10-yoklama"); yaz(ustte(), yazilar()); time.sleep(62)
@@ -118,7 +120,7 @@ def f_yeniden():
     sh("locksettings set-pin 1234"); time.sleep(1); adb("reboot"); time.sleep(20); adb("wait-for-device", s=300); t = time.time()
     while time.time() - t < 240 and sh("getprop sys.boot_completed") != "1": time.sleep(3)
     time.sleep(28); yaz("kilit hiç açılmadan:", ustte(), "kullanıcı", sh("dumpsys user | grep -m1 -E 'State: '")); cek("13-yeniden-baslayinca"); yaz(yazilar()); yaz(iz(n=8)); yaz("ses", ses())
-    dokun("Başla"); time.sleep(2); matematik(); time.sleep(2.5); salla(26); time.sleep(3.5)
+    dokun("Başla"); time.sleep(2); matematik(); time.sleep(2.5); salla(34); time.sleep(3.5)
     selfie("Günaydın", "kilitli-"); cek("14-kilitliyken-bitti"); time.sleep(7); yaz(iz(n=6))
 def g_ekler():
     sh("input keyevent 224; wm dismiss-keyguard"); time.sleep(1); sh("input text 1234; input keyevent 66"); time.sleep(3); sh("locksettings clear --old 1234")
