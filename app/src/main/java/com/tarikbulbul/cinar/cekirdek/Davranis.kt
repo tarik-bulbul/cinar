@@ -144,7 +144,7 @@ class Davranis private constructor(
         /** Bir kaydın pencereleri: çalışma dört saniyede bir, daha kısa olan dağılma daha sık. */
         private fun pencereler(k: Int, y: Kayit, h: Hareket): List<Ornek> {
             val a = y.akis; val l = ArrayList<Ornek>()
-            for (b in a.baslar(20)) { val r = a.aralik(b); if (r?.dagilma == true) continue; l.add(Ornek(h.cikar(a.pencere(b)), false, r?.ad ?: Ad.ADSIZ, k, b, b / 300, y.kat * if (r?.etiketli == true) 2 else 1, emin = r?.etiketli == true)) }
+            for (b in a.baslar(20)) { val r = a.aralik(b); if (r?.dagilma == true) continue; l.add(Ornek(h.cikar(a.pencere(b)), false, r?.ad ?: Ad.ADSIZ, k, b, b / 1500, y.kat * if (r?.etiketli == true) 2 else 1, emin = r?.etiketli == true)) }
             // Dağılma birer dakikalık dilimlerdir. Tek dakikalardan öğrenen model, çift dakikalarda sınanır.
             val tur = HashMap<Int, Int>()
             for (r in a.araliklar) if (r.dagilma && !(r.etiketli && a.araliklar.any { !it.etiketli && it.dagilma && it.b <= r.b && it.s >= r.s })) { val e = if (r.etiketli) 2 else 1; val n = tur.merge(r.ad, 1, Int::plus)!! - 1; for (b in a.baslar(4, r.b, r.s)) { val q = a.aralik(b); if (q?.dagilma == true) l.add(Ornek(h.cikar(a.pencere(b)), true, r.ad, k, b, n % 2, y.kat * if (q.etiketli) 2 else e, emin = q.etiketli)) } }

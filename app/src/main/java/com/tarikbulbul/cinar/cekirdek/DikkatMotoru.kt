@@ -936,7 +936,6 @@ class DikkatMotoru(
 
     /** Hareket algılayıcısı tabletin yerinden oynatılıp bırakıldığını gördü. g: yeni eğim. oynadi false: yalnız ilk ölçüm. */
     fun tabletYeri(g: FloatArray, oynadi: Boolean) {
-        android.util.Log.i("Cinar", "MOTOR YERI ${g.joinToString()} $oynadi")
         egim = g
         if (!oynadi) return
         when (evre) {
@@ -1284,7 +1283,7 @@ class DikkatMotoru(
         ogretimSuruyor = false
         // Yarım kalan örnek de bir buçuk dakikayı geçtiyse değerlendirilir.
         if (ogretimKotu) { kotuBitir(sonKare); odakta = true }
-        else if (evre == Evre.OLCUYOR && blokGecerli >= 30_000) blokBitir(sonKare)
+        else if (evre == Evre.OLCUYOR && blokGecerli >= 90_000) blokBitir(sonKare)
         else if (evre == Evre.OGRENIYOR && gecenMs >= EN_AZ_OGRENME) ogrenmeyiBitir()
         ogretim = false; ogretimKotu = false
         belirtiler?.temizle(); pencere.clear(); kotuler.clear(); puan = -1; anlikPuan = -1; dalgin = 0.05f; blokSil()
@@ -1397,7 +1396,6 @@ class DikkatMotoru(
 
     private fun uyumBasla(t: Long, zorunlu: Boolean) {
         uyumGovde = !zorunlu && govdeDegisti(); uyumOnce = dalgin
-        android.util.Log.i("Cinar", "MOTOR UYUM zorunlu $zorunlu oynadi $oynatildi govde $govde/${sonGovde.joinToString(" ") { "%.0f".format(it) }} yuz ${durusOrta()?.joinToString()} once ${durus[durusKaynak]?.joinToString()} kaynak $durusKaynak")
         uyumBasi = t; uyumDenetim = t + if (hafiza.duruslar.isEmpty()) UYUM_ILK else 12_000L; uyumZorunlu = zorunlu; uyumTelefon = 0; uyumIste = false
         uyumOrnek.forEach { it.clear() }
     }
@@ -1647,7 +1645,7 @@ class DikkatMotoru(
         val PAY = floatArrayOf(6f, 4f, 3f)              // alanın kenar payı, derece
         const val BAS_PAY = 3f
         val BAKIS = floatArrayOf(12f, 8f, 5f)           // başka yere bakma payı, saniye
-        const val BLOK_MS = 60_000L                    // bir eğitim örneğinin süresi
+        const val BLOK_MS = 300_000L                    // bir eğitim örneğinin süresi
         const val BLOK_KOTU_MS = 60_000L                // bir dağılma örneğinin süresi
         const val KOTU_KENAR = 4_000L                   // dağılma örneğinin başından ve sonundan atılan süre
         const val KARE_SAYISI = 40                      // bir örnekten kare modeline giden en çok kare

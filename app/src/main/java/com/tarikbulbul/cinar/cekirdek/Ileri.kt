@@ -262,10 +262,10 @@ class Ileri(val hibrit: Boolean, private val bilinen: List<FloatArray> = emptyLi
         private const val DAKIKA = 60_000L
         private const val RESIM_SAYISI = 3
         private const val ONCE = 3_000L; private const val SONRA = 5_000L
-        private const val ILK_SORU = DAKIKA; private const val SORU = 30_000L; private const val SORU_HIBRIT = 90_000L; private const val KARE_SORU = 20_000L
-        const val HEDEF = 6 * DAKIKA; const val EN_AZ_SURE = 2 * DAKIKA
+        private const val ILK_SORU = 4 * DAKIKA; private const val SORU = 2 * DAKIKA; private const val SORU_HIBRIT = 90_000L; private const val KARE_SORU = 3 * DAKIKA
+        const val HEDEF = 50 * DAKIKA; const val EN_AZ_SURE = 20 * DAKIKA
         /** Dağılma bölümü, birer dakikalık dilimlerle. */
-        const val EN_AZ_KOTU = 2 * DAKIKA; const val ADIM_SAYISI = 5; const val ADIM_SURE = 40_000L; const val HAZIRLIK = 5_000L
+        const val EN_AZ_KOTU = 3 * DAKIKA; const val ADIM_SAYISI = 10; const val ADIM_SURE = 60_000L; const val HAZIRLIK = 5_000L
         private const val EN_COK_GRUP = 2_000; private const val EN_COK_IYI = 600; private const val EN_COK_KOTU = 400
 
         fun oku(m: String, bilinen: List<FloatArray>, akis: Akis?): Ileri? {

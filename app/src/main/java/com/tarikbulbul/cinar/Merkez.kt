@@ -689,11 +689,11 @@ object Merkez {
         val e = motor.ileri ?: return
         if (motor.ileriKoptu) { ileriKapat(); soyle("Kamera açısı değişti, ileri eğitim durdu", 120); return }
         if ((ileriSoru != null || davranisSoru != null) && t - ileriSoruAni > ILERI_SORU) ileriYanitla(-1)
-        if (e.asama != Ileri.Asama.HAZIR && t - ileriKayit > 20_000) ileriYarimSakla(t)
+        if (e.asama != Ileri.Asama.HAZIR && t - ileriKayit > 120_000) ileriYarimSakla(t)
         when (e.asama) {
             Ileri.Asama.CALISMA -> {
                 if (e.sureMs >= Ileri.HEDEF) { ileriHazirla(); return }
-                if (!grupluyor && t - grupAni > 15_000 && e.akis.n > 600) grupla(e, t)
+                if (!grupluyor && t - grupAni > 60_000 && e.akis.n > 600) grupla(e, t)
                 // Ekrana bakılmıyorken sorulmaz, sorulmayan sona kalır.
                 if (ileriSoru == null && davranisSoru == null && e.soruVakti && !grupluyor && ekran && AnaEkran.gorunur && durum == Durum.MASADA) {
                     // Kare sorusu ile davranış sorusu dönüşümlü gelir.
@@ -714,7 +714,7 @@ object Merkez {
         val harita = motor.haritaYargisi() ?: return
         grupluyor = true; grupAni = t
         val a = e.akis.kopya(); val no = ileriNo; val g = gruplar ?: Gruplar(a).also { gruplar = it }
-        val y = isler.secili.id to motor.yer; val yerler = isler.yerler.map { it.id }.filter { it != y.second }; val bak = !oncekiBakildi && e.sureMs >= 100_000; val m = motor.davranis; val once = onceki; val sira = tanidikSira
+        val y = isler.secili.id to motor.yer; val yerler = isler.yerler.map { it.id }.filter { it != y.second }; val bak = !oncekiBakildi && e.sureMs >= 300_000; val m = motor.davranis; val once = onceki; val sira = tanidikSira
         val sorulmus = ArrayList(sorulanlar); val sonda = e.asama == Ileri.Asama.ETIKET
         ogrenen.execute {
             var o: List<Gruplar.Grup> = emptyList(); var q = once; var bilinen = 0; var son = sira; var bz = -1; var sn: List<Sinir>? = null
@@ -902,7 +902,7 @@ object Merkez {
     private fun ileriYarimSakla(t: Long) {
         ileriKayit = t
         val e = motor.ileri ?: return
-        if (e.sureMs < 30_000 || motor.yer == 0 || motor.ileriKoptu) return
+        if (e.sureMs < 120_000 || motor.yer == 0 || motor.ileriKoptu) return
         val m = "${isler.secili.id} ${motor.yer}\n${e.yaz()}"; val a = e.akis.yaz(); val no = ileriNo
         ogrenen.execute { synchronized(this) { if (no == ileriNo) { akislar.yarimYaz(a); ayar.sakla(ILERI_YARIM, m) } } }
     }
@@ -1123,7 +1123,6 @@ object Merkez {
             sor(t)
             sonlar.addLast(f); while (sonlar.size > 180) sonlar.removeFirst()
         }
-        if (t / 1000 % 5 == 0L) android.util.Log.i("Cinar", "MOTOR ${motor.evre} uyum ${motor.uyumda} konum ${motor.konum} kip ${motor.kip} kay ${motor.kayX(0)},${motor.kayY(0)} / ${motor.kayX(1)},${motor.kayY(1)} etkin ${motor.etkinMi(0)},${motor.etkinMi(1)} alan ${motor.alanlar.map { "${it.id}:${it.goz != null}/${it.bas != null}" }} yeni ${motor.yeniYerVar} yer ${motor.yer} bakis ${motor.sonBakis?.let { "%.0f,%.0f %b".format(it.x, it.y, it.gozVar) }} dal ${Yuk.dal} dalgin ${"%.2f".format(motor.dalgin)} f ${motor.sonBelirtiler.joinToString(" ") { "%.1f".format(it) }} w ${model.agirlik.joinToString(" ") { "%.1f".format(it) }} s ${"%.1f".format(model.sapma)}")
         motor.dakikaAl(t)?.let { o ->
             depo.dakikaYaz(o, (an.seri / 60_000).toInt(), isler.secili.id)
             puanlar.addLast(o.puan); while (puanlar.size > 60) puanlar.removeFirst()
