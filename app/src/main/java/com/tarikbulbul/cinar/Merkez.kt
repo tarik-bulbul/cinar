@@ -5,6 +5,7 @@ import android.os.SystemClock
 import com.tarikbulbul.cinar.cekirdek.Analiz
 import com.tarikbulbul.cinar.cekirdek.Bakis
 import com.tarikbulbul.cinar.cekirdek.Bolge
+import com.tarikbulbul.cinar.cekirdek.Dakika
 import com.tarikbulbul.cinar.cekirdek.Derin
 import com.tarikbulbul.cinar.cekirdek.DerinKayit
 import com.tarikbulbul.cinar.cekirdek.DikkatMotoru
@@ -72,7 +73,7 @@ object Merkez {
     private var durak = 0; private var molaSoz = 0; private var rekorSoylendi = false; private var gunEnUzun = 0L
     private var odakOmru = 0
     private var yazilanOdak = 0
-    private var sonKayit = 0L
+    private var sonKayit = 0L; private var sonAlanKaydi = 0L
 
     private var oturusTop = FloatArray(OdakModeli.ADET); private var oturusN = 0; private var oturusPuan = 0L
     private val sonlar = ArrayDeque<FloatArray>()
@@ -249,7 +250,8 @@ object Merkez {
         val od = depo.odaklar(b) + (if (motor.odakBasi in 0 until son) listOf(Dilim('o', motor.odakBasi, son)) else emptyList())
         val o = Derin.icindeki(od, b, son)
         val enUzun = od.maxOfOrNull { minOf(it.s, son) - maxOf(it.b, b) }?.coerceAtLeast(0) ?: 0
-        val dagilma = Analiz.dagilmalar(takip.hepsi(son).filter { it.s > b }, od, b, son)[0].toInt()
+        val dk = depo.dakikalar(b - 60_000) + (if (motor.dakikadaDagilma) listOf(Dakika(son / 60_000 * 60_000, -1, 0, 0, 0)) else emptyList())
+        val dagilma = Analiz.dagilmalar(takip.hepsi(son).filter { it.s > b }, od, dk, b, son)[0].toInt()
         val durmali = !derin.olcumVardi
         val k = derin.bitir(son, isler.secili.id, m, o, enUzun, dagilma)
         if (k.masada >= Derin.EN_KISA) { depo.derinYaz(k); derinOzet = k }
@@ -559,6 +561,8 @@ object Merkez {
             ayar.sakla(ACIK_ODAK, if (motor.odakBasi in 0 until t - 30_000) "${motor.odakBasi} $t" else null)
             if (derin.surer) ayar.sakla(DERIN_ACIK, derin.yaz(t))
         }
+        // Uygulama aniden kapanırsa öğrenilen yerler kaybolmasın, dönünce baştan öğrenmek gerekmesin.
+        if (t - sonAlanKaydi > 300_000 && an.durum == Durum.MASADA && olaganOlcum) { sonAlanKaydi = t; alanlariSakla() }
         if (derin.hedefDoldu(derinSuresi(t))) dinleyici?.derinHedef()
     }
 
