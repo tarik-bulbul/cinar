@@ -19,13 +19,17 @@ class Bildirim(private val c: Context) {
                 setSound(null, null); enableVibration(false); setShowBadge(false)
             },
         )
-        // Rahatsız Etme açıkken de görünen kanal. Bu özellik ancak izin verildikten sonra kurulan kanalda geçerlidir.
-        if (y.isNotificationPolicyAccessGranted) y.createNotificationChannel(
+        acikKanal()
+        y.createNotificationChannel(NotificationChannel(OZET, "Haftalık özet", NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null) })
+    }
+
+    /** Rahatsız Etme açıkken de görünen kanal. Ancak izin verildikten sonra kurulursa geçerlidir, izin sonradan da gelebilir. */
+    private fun acikKanal() {
+        if (y.isNotificationPolicyAccessGranted && y.getNotificationChannel(UYARI_ACIK) == null) y.createNotificationChannel(
             NotificationChannel(UYARI_ACIK, "Dikkat uyarısı (Rahatsız Etme)", NotificationManager.IMPORTANCE_HIGH).apply {
                 setSound(null, null); enableVibration(false); setShowBadge(false); setBypassDnd(true)
             },
         )
-        y.createNotificationChannel(NotificationChannel(OZET, "Haftalık özet", NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null) })
     }
 
     fun olcum(): Notification {
@@ -45,7 +49,7 @@ class Bildirim(private val c: Context) {
             else -> b.setContentTitle("Aranıyor")
         }
         b.setShowWhen(true)
-        b.setContentText("Bugün odak ${Metin.sure(odak)}" + if (puan >= 0 && mola == 0L) ", puan $puan" else "")
+        b.setContentText(if (Merkez.sorun != null && Merkez.calisiyor) Merkez.sorun else "Bugün odak ${Metin.sure(odak)}" + if (puan >= 0 && mola == 0L) ", puan $puan" else "")
         // Derin çalışma bildirimden bölünmez.
         if (Merkez.derinde) return b.build()
         if (an.durum == Durum.DURAKLATILDI) b.addAction(eylem("Devam et", OlcumServisi.DEVAM)) else b.addAction(eylem("Ara ver", OlcumServisi.DURAKLAT))
@@ -55,7 +59,11 @@ class Bildirim(private val c: Context) {
 
     fun olcumYenile() = y.notify(OLCUM_NO, olcum())
 
-    private val uyariKanali get() = if (y.getNotificationChannel(UYARI_ACIK) != null && (Merkez.ayar.rahatsiz || Merkez.derinde)) UYARI_ACIK else UYARI
+    private val uyariKanali: String get() {
+        if (!Merkez.ayar.rahatsiz && !Merkez.derinde) return UYARI
+        acikKanal()
+        return if (y.getNotificationChannel(UYARI_ACIK) != null) UYARI_ACIK else UYARI
+    }
 
     fun uyari(u: Uyari) {
         val metin = listOf(u.metin.let { if (it.isEmpty() || it.last() in ".?!") it else "$it." }, u.oneri).filter { it.isNotEmpty() }.joinToString(" ")
@@ -69,6 +77,18 @@ class Bildirim(private val c: Context) {
             Tur.YER -> b.addAction(eylem("Evet", OlcumServisi.CALISIYORDUM)).addAction(eylem("Hayır", OlcumServisi.DALMISTIM))
         }
         y.notify(UYARI_NO, b.build())
+    }
+
+    /** Sistem ölçümü kapattıysa. Dokununca kaldığı yerden sürer. */
+    fun kesildi(neden: String) {
+        acikKanal()
+        val i = Intent(c, AnaEkran::class.java).setAction(AnaEkran.SURDUR).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        y.notify(
+            UYARI_NO,
+            Notification.Builder(c, if (y.getNotificationChannel(UYARI_ACIK) != null) UYARI_ACIK else UYARI).setSmallIcon(R.drawable.bildirim).setColor(RENK)
+                .setContentTitle("Ölçüm kesildi, dokun ve devam et").setContentText(neden).setAutoCancel(true)
+                .setContentIntent(PendingIntent.getActivity(c, 4, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build(),
+        )
     }
 
     fun hafta(m: String) = y.notify(

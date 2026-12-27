@@ -55,5 +55,6 @@ object Metin {
 
     const val KAMERA_DISARIDA = "Kamerayı başka uygulama kullanıyor"
     const val KAMERA_YOK = "Kamera açılamadı"
+    const val KARANLIK = "Kamera kapalı ya da örtülü"
     const val MODEL_YOK = "Model dosyası eksik"
 }

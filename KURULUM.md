@@ -2,7 +2,7 @@
 
 ## Hazır APK
 
-`cinar-2.1.apk` dosyasına dokun. 2.0'ın üstüne kurulur, kayıtlar kalır. Hep aynı anahtarla imzalanır, sonraki sürümler üstüne kurulur.
+`cinar-2.2.apk` dosyasına dokun. 2.0 ve 2.1'in üstüne kurulur, kayıtlar kalır. Hep aynı anahtarla imzalanır, sonraki sürümler üstüne kurulur.
 
 GitHub Actions'taki `cinar-apk` her derlemede başka imza taşır, birbirinin üstüne kurulmaz. Yalnızca derlemenin denetimi içindir.
 
@@ -26,12 +26,15 @@ GitHub Actions'taki `cinar-apk` her derlemede başka imza taşır, birbirinin ü
 | `No cached version ... available for offline mode` | Preferences > Build & Run > Additional Gradle flags içinde `--offline` seçiliyse kaldır, yeniden derle. |
 | `efficientdet...`, `face_landmarker...` ya da `pose_landmarker... inmedi` | İnterneti aç, yeniden derle. Olmazsa üç dosyayı `app/build.gradle.kts` içindeki adreslerden indir, aynı adla `app/src/main/assets` klasörüne koy. |
 | `App signature conflict` ya da "Uygulama yüklenmedi" | Tabletteki sürüm 1.0'dır, imzası farklıdır. Ayarlar > Yedek al, eskisini kaldır, yenisini kur, Ayarlar > Yedek yükle. Bir kez gerekir. |
-| Ekran kapanınca ölçüm duruyor | Ayarlar > Pil kısıtlaması içinde Çınar'ı kısıtlama dışına al. |
+| Ekran kapanınca ölçüm duruyor | Ayarlar > **Pil kısıtlamasını kaldır**. |
+| "Ölçüm kesildi" | Bildirime ya da karttaki **Devam et**'e dokun. 45 dakika içinde kaldığı yerden sürer. Kartta **Hata kaydını paylaş** varsa kaydı Claude'a yapıştır. |
+| "Kamera kapalı ya da örtülü" | Bildirim panelindeki **Kamera erişimi** açık olmalı, merceğin önü boş olmalı. |
+| "Engelleme kapalı, izin eksik" | Kullanım erişimi ya da üstte gösterme izni kapanmış. Yeniden aç. |
 | "Yüz görünmüyor" | Sağ üstteki kamera simgesiyle görüntüye bak. Yüzün kadrajda ve aydınlık olmalı. |
 
 ## Ekran kapalı kullanım
 
-Çınar'da Ayarlar > Pil kısıtlaması'nı aç, Çınar'ı kısıtlama dışına al. Ekran kapalıyken uyarı ancak kulaklıktan duyulur: Ayarlar > Kulaklık uyarısı.
+Çınar'da Ayarlar > **Pil kısıtlamasını kaldır**'a dokun, onayla. Ekran kapalıyken uyarı ancak kulaklıktan duyulur: Ayarlar > Kulaklık uyarısı.
 
 Görünürde kimse yoksa kamera açık kalır, kişi araması 2 dakika sonra 3, 10 dakika sonra 5, 1 saat sonra 10 saniyede bire iner.
 
@@ -42,7 +45,8 @@ Ana ekrandaki **Derin çalışma** düğmesiyle başlar. Üç izin gerekir: Kull
 - Masadan kalkınca süre duraklar, dönünce kaldığı yerden sürer. Sıfırlanmaz. Hedef, masadaki süreyle dolar.
 - Seçilen en çok 8 uygulama açılır. Ötekilerin üstüne perde iner. "Yine de aç" önce 20 saniye bekletir, her açışta bekleme iki katına çıkar (en çok 3 dakika). Uygulama 3 dakika açık kalır.
 - Telefon, alarm, ana ekran, Ayarlar ve sistem pencereleri hiç engellenmez.
-- Başka uygulamada küçük Çınar durur. Dokununca döner, sürüklenir, kenara bırakınca küçülür.
+- Başka bir uygulama ses çalarken ve kulaklık çıkınca ortam sesi susar.
+- Başka uygulamada küçük Çınar durur. "Yine de aç" ile açılan uygulamada kalan süreyi gösterir. Dokununca döner, sürüklenir, kenara bırakınca küçülür.
 - Bitirmek için düğmeye basılı tutulur: hedef dolmadan 5 saniye, dolunca kısa.
 - Masaya dönülmezse Ayarlar > Dönülmezse durdur süresi sonunda biter.
 
@@ -68,6 +72,12 @@ Kamera dışındakiler isteğe bağlıdır, ilgili ayar açılınca sorulur.
 
 Hızlı kutu: bildirim panelinde düzenle simgesine dokun, Çınar'ı panele sürükle.
 
+## Yedekler
+
+- **Haftalık yedek:** İndirilenler/Cinar klasörüne yazılır, son ikisi durur. Uygulama kaldırılsa da kalır. Ayarlar'dan kapatılır.
+- **İç kopya:** Kayıt dosyasının günlük kopyası uygulamanın içindedir. Dosya bozulursa kendiliğinden devreye girer.
+- "Tüm kayıtları sil" ikisini de siler. Elle alınan yedekler kalır.
+
 ## Web sürümündeki kayıtları taşıma
 
 Web sürümünde Ayarlar > Yedek indir. Android sürümünde Ayarlar > Yedek yükle.
@@ -90,6 +100,8 @@ Web sürümünde Ayarlar > Yedek indir. Android sürümünde Ayarlar > Yedek yü
 | `cekirdek/OrtamUretici.kt` | Uğultu, yağmur ve dere sesi |
 | `DerinPencere.kt` | Küçük Çınar ve kapalı uygulama perdesi |
 | `DerinUygulamalar.kt` | Açık kalacak uygulamalar |
+| `Kesinti.kt` | Kesilen ölçümün nedeni ve hata kaydı |
+| `OtoYedek.kt` | Haftalık yedek |
 | `Isler.kt` | İş türleri ve kalıcı haritalar |
 | `Metin.kt` | Uyarı ve öneri metinleri |
 | `assets/arayuz/` | Ekran |

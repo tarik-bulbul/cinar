@@ -1,6 +1,7 @@
 package com.tarikbulbul.cinar
 
 import android.content.Context
+import android.os.SystemClock
 import com.tarikbulbul.cinar.cekirdek.Analiz
 import com.tarikbulbul.cinar.cekirdek.Bakis
 import com.tarikbulbul.cinar.cekirdek.Bolge
@@ -95,6 +96,7 @@ object Merkez {
     fun kur(context: Context) {
         if (hazir) return
         val c = context.applicationContext
+        Kesinti.kur(c)
         ayar = Ayarlar(c)
         depo = Depo(c)
         isler = Isler(ayar)
@@ -102,7 +104,11 @@ object Merkez {
         motor = DikkatMotoru(model, ayar.dikkatAyari(), ::dikkatOlayi)
         // Uygulama aniden kapandıysa süren aralık son kayıt anında biter.
         ayar.oku(ACIK)?.split(' ')?.let { p ->
-            if (p.size == 3) depo.dilimYaz(Dilim(p[0][0], p[1].toLong(), p[2].toLong()))
+            if (p.size == 3) {
+                depo.dilimYaz(Dilim(p[0][0], p[1].toLong(), p[2].toLong()))
+                yarim = p[2].toLong() to ayar.oku(DERIN_ACIK)
+                Kesinti.ara(c, p[2].toLong())
+            }
             ayar.sakla(ACIK, null)
         }
         ayar.oku(ACIK_ODAK)?.split(' ')?.let { p ->
@@ -117,9 +123,12 @@ object Merkez {
         egitimler = depo.egitimler()
         modeliKur()
         hazir = true
+        depo.yedekle()
     }
 
-    private fun simdi() = System.currentTimeMillis()
+    /** Ölçüm sürerken saat elle ya da ağdan değişirse süre bozulmasın diye geçen süre ayrı sayılır. 0: ölçüm yok. */
+    private var saatFarki = 0L
+    private fun simdi() = if (saatFarki != 0L) saatFarki + SystemClock.elapsedRealtime() else System.currentTimeMillis()
 
     private fun modeliKur() {
         model.ogren(depo.yanitlar(), simdi(), isler.secili.id, motor.yer, egitimler, oturumOrnekleri)
@@ -136,6 +145,8 @@ object Merkez {
     @Synchronized
     fun basla(sonOgrenilen: Boolean) {
         if (takip.durum != Durum.BOSTA) return
+        saatFarki = System.currentTimeMillis() - SystemClock.elapsedRealtime()
+        yarim = null; Kesinti.kapat()
         takip.tolerans = ayar.tolerans
         odakOmru = Analiz.odakOmru(Analiz.oturusEgrisi(depo.dakikalar(simdi() - 60 * GUN)))
         degerlendirme = null; uyari = null; bekleyenYer = null; molaBitis = 0; puanlar.clear(); sonlar.clear()
@@ -192,6 +203,19 @@ object Merkez {
 
     // ---- Derin çalışma ----
 
+    /** Beklenmedik biçimde kesilen ölçüm: son kayıt anı ve derin çalışmanın saklanan hâli. */
+    private var yarim: Pair<Long, String?>? = null
+    /** Kesileli çok olmadıysa kaldığı yerden sürdürülebilir. */
+    val surdurulebilir: Boolean @Synchronized get() = takip.durum == Durum.BOSTA && Kesinti.kart() != null && yarim.let { it != null && System.currentTimeMillis() - it.first < 45 * 60_000L }
+
+    /** Servis başlamadan hemen önce çağrılır. Derin çalışma sürüyorduysa aynı başlangıçla sürer, kaydı da tek kalır. */
+    @Synchronized
+    fun surdur() {
+        val m = yarim?.second
+        yarim = null; Kesinti.kapat()
+        if (m != null && derin.surdur(m) { takip.masada(it, simdi()) }) { derinOzet = null; derinIzinsiz = false; ayar.sakla(DERIN_ACIK, derin.yaz(simdi())) }
+    }
+
     val derinde: Boolean @Synchronized get() = derin.surer
     /** Derin çalışma başladığından beri masada geçen süre. */
     val derinSure: Long @Synchronized get() = derinSuresi(simdi())
@@ -199,11 +223,15 @@ object Merkez {
     /** Hedefin dolan payı. Hedef yoksa her saat bir tur. */
     val derinOran: Float @Synchronized get() = derinSure.let { if (derin.hedef > 0) it / (derin.hedef * 60_000f) else it % 3_600_000 / 3_600_000f }
     val derinBekleme: Int @Synchronized get() = derin.bekleme
+    /** Gereken izin oturum sırasında kapatıldı mı. O zaman engelleme çalışmaz, ekranda yazar. */
+    @Volatile var derinIzinsiz = false
+    /** Yine de açılan uygulamanın kalan süresi, ms. */
+    @Synchronized fun derinKalan(acik: List<String>): Long = derin.kalan(acik, simdi())
 
     @Synchronized
     fun derinBasla(hedefDk: Int) {
         if (derin.surer) return
-        derinOzet = null; molaBitis = 0
+        derinOzet = null; molaBitis = 0; derinIzinsiz = false
         if (uyari != null) yanitla(2)
         derin.basla(simdi(), hedefDk, takip.durum != Durum.BOSTA)
         ayar.sakla(DERIN_ACIK, derin.yaz(simdi()))
@@ -246,12 +274,14 @@ object Merkez {
         odaklariYaz()
         uyari = null; molaBitis = 0; araBasi = 0; gozNoktalari = null; kutu = null; goruldu = false; sorun = null
         ayar.sakla(ACIK, null); ayar.sakla(ACIK_ODAK, null)
+        saatFarki = 0L
         dinleyici?.durduruldu()
+        depo.yedekle()
     }
 
     @Synchronized
     fun mola(dk: Int) {
-        if (derin.surer) return
+        if (derin.surer || takip.durum == Durum.BOSTA) return
         molaBitis = simdi() + dk * 60_000L
         motor.ara(simdi()); odaklariYaz()
         if (uyari?.tur == Tur.DIKKAT) yanitla(1) else if (uyari != null) yanitla(2)
@@ -449,7 +479,7 @@ object Merkez {
 
     @Synchronized
     fun kayitlariSil() {
-        depo.hepsiniSil(); odakTaze = false; takip.yukle(emptyList()); motor.odaklar.clear(); yazilanOdak = 0
+        depo.hepsiniSil(); derinOzet = null; odakTaze = false; takip.yukle(emptyList()); motor.odaklar.clear(); yazilanOdak = 0
         isler.haritalariSil(); egitimler = emptyList(); oturumOrnekleri.clear(); oturumHaritalari.clear(); modeliKur(); agac = -1; degerlendirme = null
     }
 
@@ -461,10 +491,14 @@ object Merkez {
         JSONObject(metin).optJSONObject("isler")?.let { runCatching { isler.yukle(it) } }
         // Uygulama kaldırılıp yeniden kurulduysa ayarlar da yedekten gelir.
         JSONObject(metin).optJSONObject("ayarlar")?.let { ayar.yaz(it); motor.ayar = ayar.dikkatAyari() }
+        JSONObject(metin).optJSONObject("uygulamalar")?.let { o -> for (k in UYGULAMALAR) if (o.has(k)) ayar.sakla(k, o.getString(k)) }
         egitimler = depo.egitimler(); oturumHaritalari.clear()
         takip.yukle(depo.dilimler()); modeliKur(); agac = -1
         return n
     }
+
+    /** Dışa aktarılan yedek. Uzun sürebilir, ana iş parçacığında çağrılmaz. */
+    fun yedekMetni(): String = depo.yedekMetni(ayar.json(), synchronized(this) { isler.yedek() }, JSONObject().also { o -> for (k in UYGULAMALAR) ayar.oku(k)?.let { o.put(k, it) } })
 
     // ---- Kameradan gelenler ----
 
@@ -707,8 +741,10 @@ object Merkez {
             .put("kip", motor.kip).put("uyum", motor.uyumda).put("tur", motor.tur.name.lowercase()).put("hedef", motor.hedef.ad)
             .put("bitebilir", motor.bitebilir).put("yer", isler.yerAdi(motor.yer)).put("egitim", motor.egitim?.name ?: JSONObject.NULL).put("egitimOran", motor.egitimOrani.toDouble()).put("puanlar", JSONArray(puanlar.toList())))
         uyari?.let { j.put("uyari", JSONObject().put("z", it.z).put("baslik", it.baslik).put("metin", it.metin).put("oneri", it.oneri).put("tur", it.tur.name.lowercase())) }
-        if (derin.surer) j.put("derin", JSONObject().put("sure", derinSuresi(t)).put("hedef", derin.hedef).put("basi", derin.basi).put("basis", derin.bitirmeBasisi(derinSuresi(t))).put("engel", derin.engel))
+        if (derin.surer) j.put("derin", JSONObject().put("sure", derinSuresi(t)).put("hedef", derin.hedef).put("basi", derin.basi).put("basis", derin.bitirmeBasisi(derinSuresi(t))).put("engel", derin.engel).put("izinsiz", derinIzinsiz))
         derinOzet?.let { j.put("derinBitti", JSONObject().put("b", it.b).put("sure", it.masada).put("hedef", it.hedef).put("ara", it.ara).put("odak", it.odak).put("engel", it.engel).put("acilan", it.acilan)) }
+        Kesinti.kart()?.let { j.put("kesinti", JSONObject(it.toString()).put("devam", surdurulebilir)) }
+        depo.sorun?.let { j.put("depo", it) }
         degerlendirme?.let { j.put("degerlendirme", JSONObject().put("sure", it.s - it.b).put("puan", it.puan)) }
         kutu?.let { j.put("kutu", JSONArray(listOf(it.x.toDouble(), it.y.toDouble(), it.en.toDouble(), it.boy.toDouble()))).put("kisiPuan", it.puan.toDouble()) }
         return j.put("goruldu", goruldu).put("isik", isik.toDouble()).put("hiz", hiz.toDouble()).toString()
@@ -782,6 +818,7 @@ object Merkez {
 
     private const val ACIK = "acik"
     private const val DERIN_ACIK = "derinAcik"
+    private val UYGULAMALAR = listOf("derinIzin", "oyalayanlar")
     private const val ACIK_ODAK = "acikOdak"
     private const val SON_KULLANIM = "sonKullanim"
     private const val SON_YER = "sonYer"

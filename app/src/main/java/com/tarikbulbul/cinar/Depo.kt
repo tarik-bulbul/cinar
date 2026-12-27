@@ -2,8 +2,14 @@ package com.tarikbulbul.cinar
 
 import android.content.ContentValues
 import android.content.Context
+import android.database.DatabaseErrorHandler
+import android.database.DefaultDatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteDatabaseCorruptException
+import android.database.sqlite.SQLiteException
+import android.database.sqlite.SQLiteFullException
 import android.database.sqlite.SQLiteOpenHelper
+import android.util.Log
 import com.tarikbulbul.cinar.cekirdek.Dakika
 import com.tarikbulbul.cinar.cekirdek.DakikaOzeti
 import com.tarikbulbul.cinar.cekirdek.DerinKayit
@@ -14,12 +20,46 @@ import com.tarikbulbul.cinar.cekirdek.Senaryo
 import com.tarikbulbul.cinar.cekirdek.Yanit
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.concurrent.thread
 
 /** Bütün kayıtlar tabletteki bu veritabanında durur. Görüntü ve ham göz verisi saklanmaz. */
-class Depo(context: Context) : SQLiteOpenHelper(context, "cinar.db", null, 3) {
+class Depo(context: Context) : SQLiteOpenHelper(context, AD, null, 3, Kurtarici(context)) {
+    private val yedek = yedekDosyasi(context)
+
+    /** Yazılamıyorsa ekranda görünen neden. */
+    @Volatile var sorun: String? = null
+        private set
+
+    /** Dosya bozulursa Android onu siler. O zaman son günlük kopya yerine konur. */
+    private class Kurtarici(private val c: Context) : DatabaseErrorHandler {
+        override fun onCorruption(db: SQLiteDatabase) {
+            Log.e("Cinar", "veritabanı bozuldu, kopyadan dönülüyor")
+            DefaultDatabaseErrorHandler().onCorruption(db)
+            runCatching { yedekDosyasi(c).let { if (it.exists()) it.copyTo(c.getDatabasePath(AD), true) } }
+        }
+    }
+
+    /** Günde bir kez veritabanının uygulama içinde duran kopyasını yeniler. */
+    fun yedekle() {
+        if (System.currentTimeMillis() - yedek.lastModified() < 20 * 3_600_000L) return
+        thread(name = "yedek", priority = Thread.MIN_PRIORITY) {
+            synchronized(yedek) {
+                try {
+                    if (System.currentTimeMillis() - yedek.lastModified() < 20 * 3_600_000L) return@thread
+                    val gecici = File(yedek.path + ".yeni").also { it.delete() }
+                    writableDatabase.execSQL("VACUUM INTO '${gecici.path}'")
+                    // Yarım kopya hiçbir zaman eskisinin yerine geçmez.
+                    if (gecici.length() > 0) gecici.renameTo(yedek)
+                } catch (e: Exception) {
+                    Log.e("Cinar", "kopya alınamadı", e)
+                }
+            }
+        }
+    }
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE dilim (b INTEGER PRIMARY KEY, s INTEGER NOT NULL, t TEXT NOT NULL)")
@@ -66,7 +106,15 @@ class Depo(context: Context) : SQLiteOpenHelper(context, "cinar.db", null, 3) {
     }
 
     private fun koy(tablo: String, d: ContentValues) {
-        writableDatabase.insertWithOnConflict(tablo, null, d, SQLiteDatabase.CONFLICT_REPLACE)
+        try {
+            writableDatabase.insertWithOnConflict(tablo, null, d, SQLiteDatabase.CONFLICT_REPLACE)
+            sorun = null
+        } catch (e: SQLiteException) {
+            // Yedek yüklenirken hata geri alınmalıdır, yutulmaz.
+            if (runCatching { writableDatabase.inTransaction() }.getOrDefault(false)) throw e
+            Log.e("Cinar", "yazılamadı", e)
+            sorun = if (e is SQLiteFullException) "Depolama dolu, kayıt yazılamıyor" else "Kayıt yazılamıyor"
+        }
     }
 
     fun dilimler(bas: Long = 0): List<Dilim> = oku("SELECT t, b, s FROM dilim WHERE s > ? ORDER BY b", bas) { Dilim(it.getString(0)[0], it.getLong(1), it.getLong(2)) }
@@ -120,6 +168,9 @@ class Depo(context: Context) : SQLiteOpenHelper(context, "cinar.db", null, 3) {
         oku("SELECT neden, COUNT(*) FROM dakika WHERE neden >= 0 AND z >= ? GROUP BY neden", bas) { it.getInt(0) to it.getInt(1) }.toMap()
 
     private fun <T> oku(sql: String, bas: Long, f: (android.database.Cursor) -> T): List<T> =
+        try { sorgu(sql, bas, f) } catch (e: SQLiteDatabaseCorruptException) { sorgu(sql, bas, f) }     // kopyadan döndükten sonra
+
+    private fun <T> sorgu(sql: String, bas: Long, f: (android.database.Cursor) -> T): List<T> =
         readableDatabase.rawQuery(sql, arrayOf(bas.toString())).use { c ->
             val l = ArrayList<T>(c.count)
             while (c.moveToNext()) l.add(f(c))
@@ -129,9 +180,13 @@ class Depo(context: Context) : SQLiteOpenHelper(context, "cinar.db", null, 3) {
     fun hepsiniSil() {
         val db = writableDatabase
         for (t in listOf("dilim", "odak", "dakika", "uyari", "yanit", "egitim", "derin")) db.delete(t, null, null)
+        kopyayiSil()
     }
 
-    fun modeliSil() { writableDatabase.delete("yanit", null, null) }
+    fun modeliSil() { writableDatabase.delete("yanit", null, null); kopyayiSil() }
+
+    /** Silinen kayıt kopyada da kalmaz. */
+    private fun kopyayiSil() = synchronized(yedek) { yedek.delete() }
 
     // ---- Dışa ve içe aktarma ----
 
@@ -150,8 +205,9 @@ class Depo(context: Context) : SQLiteOpenHelper(context, "cinar.db", null, 3) {
         return b.toString()
     }
 
-    fun yedek(ayarlar: JSONObject, isler: JSONObject): String = JSONObject().apply {
-        put("program", "cinar"); put("surum", 3); put("ayarlar", ayarlar); put("isler", isler)
+    /** uygulamalar: derin çalışmada açık kalanlar ve oyalayanlar. */
+    fun yedekMetni(ayarlar: JSONObject, isler: JSONObject, uygulamalar: JSONObject): String = JSONObject().apply {
+        put("program", "cinar"); put("surum", 4); put("ayarlar", ayarlar); put("isler", isler); put("uygulamalar", uygulamalar)
         put("egitim", JSONArray().also { a -> egitimler().forEach { e -> a.put(JSONObject().put("z", e.z).put("s", e.senaryo.name).put("i", e.isi).put("y", e.yer).put("f", e.ornekler.joinToString(";") { it.joinToString(" ") })) } })
         put("derin", JSONArray().also { a -> derinler().forEach { k -> a.put(JSONArray(listOf(k.b, k.s, k.hedef, k.isi, k.masada, k.odak, k.engel, k.acilan))) } })
         put("dilimler", JSONArray().also { a -> dilimler().forEach { a.put(JSONObject().put("t", it.t.toString()).put("b", it.b).put("s", it.s)) } })
@@ -206,6 +262,8 @@ class Depo(context: Context) : SQLiteOpenHelper(context, "cinar.db", null, 3) {
     }
 
     private companion object {
+        const val AD = "cinar.db"
+        fun yedekDosyasi(c: Context) = File(c.noBackupFilesDir, "cinar-kopya.db")
         const val DERIN_TABLOSU = "CREATE TABLE derin (b INTEGER PRIMARY KEY, s INTEGER NOT NULL, hedef INTEGER, isi INTEGER, masada INTEGER, odak INTEGER, engel INTEGER, acilan INTEGER)"
         const val EGITIM_TABLOSU = "CREATE TABLE egitim (z INTEGER PRIMARY KEY, senaryo TEXT NOT NULL, isi INTEGER, yer INTEGER, f TEXT)"
     }
