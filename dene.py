@@ -148,8 +148,29 @@ def h_tablet():
     dokun("Geri"); sh("wm size 1848x2960; wm density 320"); time.sleep(4); cek("19-tablet"); dokun("Yeni alarm"); time.sleep(3); cek("20-tablet-duzenle"); sh("wm size reset; wm density reset")
 def i_arm():
     sh(f"am force-stop {P}"); yaz("üstüne kurulum:", adb("install", "-r", "horoz-telefon.apk", s=400)); yaz(sh("getprop ro.product.cpu.abilist"), sh(f"dumpsys package {P} | grep -E 'primaryCpuAbi|versionName'"))
-    sh(f"am start -W -n {P}/.AnaEkran"); time.sleep(8); cek("21-telefon-paketi"); yaz(ustte(), yazilar()); dokun("07:00"); time.sleep(4); dokun("Selfie dene"); time.sleep(12); poster("gulumse"); cek("22-telefon-selfie"); yaz(yazilar())
+    sh(f"am start -W -n {P}/.AnaEkran"); time.sleep(8); cek("21-telefon-paketi"); yaz(ustte(), yazilar()); dokun("Her gün"); time.sleep(4)
+    w, h = map(int, re.findall(r"\d+", sh("wm size"))[:2]); dokun("Selfie dene"); time.sleep(12); poster("gulumse"); cek("22-telefon-selfie"); yaz(yazilar())
     dokun("Selfie çek"); time.sleep(9); cek("23-telefon-selfie"); yaz(yazilar()); yaz(iz(n=8))
-for ad, f in (("a ilk açılış", a_ilk), ("b alarm kur", b_kur), ("c kilitliyken çal", c_cal), ("d uyanık mısın", d_yokla), ("e süreç öldür", e_oldur), ("f yeniden başlat", f_yeniden), ("g öteki görevler", g_ekler), ("h tablet", h_tablet), ("i telefon paketi", i_arm)):
+def j_hafiza():
+    import numpy as np
+    sh(f"am force-stop {P}; am start -W -n {P}/.AnaEkran"); time.sleep(6); dokun("Her gün"); time.sleep(3)
+    w, h = map(int, re.findall(r"\d+", sh("wm size"))[:2]); sh(f"input swipe {w//2} {h*3//4} {w//2} {h*2//5} 600"); time.sleep(1.5); dokun("Hafıza"); time.sleep(1.5); dokun("Hafıza dene"); time.sleep(.2)
+    yer = None; s0 = time.time(); dizi = []; son = -1; tur = 0
+    def kare():
+        b = subprocess.run(["adb", "exec-out", "screencap"], capture_output=True, timeout=30).stdout; gw, gh = np.frombuffer(b[:8], "<u4"); return np.frombuffer(b[-gw*gh*4:], np.uint8).reshape(gh, gw, 4)
+    oran = lambda n, t: (int(w * (.2 + .275 * (n % 3))), t[n // 3])
+    # ekrandaki kareler: 1080x2400 ekranda ölçülen yerler
+    Y = [int(h * v) for v in (.4555, .578, .704)]
+    while time.time() - s0 < 100 and tur < 3:
+        g = kare(); d = [int(g[oran(n, Y)[1], oran(n, Y)[0], :3].astype(int).max()) - int(g[oran(n, Y)[1], oran(n, Y)[0], :3].astype(int).min()) for n in range(9)]
+        y = int(np.argmax(d)) if max(d) > 105 else -1
+        if y >= 0 and y != son: dizi.append(y); bos = time.time()
+        if y >= 0: bos = time.time()
+        if y >= 0: son = y
+        if len(dizi) == 3 + tur and time.time() - bos > .8:
+            yaz("sıra", dizi); time.sleep(.4); sh("; ".join(f"input tap {oran(n, Y)[0]} {oran(n, Y)[1]}; sleep 0.15" for n in dizi)); time.sleep(.5); dizi = []; son = -1; tur += 1
+            yaz([x for x in yazilar() if "/" in x or "izle" in x or "sen" in x or "Tamam" in x or "Günaydın" in x]) if tur == 3 else None
+    time.sleep(1.2); cek("24-hafiza-son"); yaz(tur, yazilar()[:5])
+for ad, f in (("a ilk açılış", a_ilk), ("b alarm kur", b_kur), ("c kilitliyken çal", c_cal), ("d uyanık mısın", d_yokla), ("e süreç öldür", e_oldur), ("f yeniden başlat", f_yeniden), ("g öteki görevler", g_ekler), ("h tablet", h_tablet), ("i telefon paketi", i_arm), ("j hafıza", j_hafiza)):
     if len(sys.argv) < 2 or ad[0] in sys.argv[1]: bolum(ad, f)
 open("sonuc/log.txt", "w").write("\n".join([s[:700] for s in adb("logcat", "-d", "-v", "time").splitlines() if re.search(r"Horoz|AndroidRuntime|FATAL|F/libc|F/DEBUG|tflite|mediapipe|CameraX", s)][-500:]))
