@@ -14,6 +14,12 @@ object Tempo {
         yok < 3_600_000 -> 5_000
         else -> 10_000
     }
+
+    /**
+     * İki göz karesi arasındaki süre. Göz net seçiliyorken saniyede 5 kare, 8 kare kadar iyi yakalar ve üçte bir daha
+     * az iş yapar. Göz zor seçiliyorken, öğrenirken ve oturuş değişirken tam hız gerekir.
+     */
+    fun yuzArasi(kolay: Boolean, agir: Boolean, sicak: Boolean): Long = if (sicak) 330 else if (agir) 250 else if (kolay) 190 else 125
 }
 
 /** Tabletin duruşu, dereceyle: 0, 90, 180, 270. Kısa sarsıntı yönü değiştirmez. */

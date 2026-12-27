@@ -185,7 +185,7 @@
 <dialog id="gecmis">
   <header><h2>Geçmiş</h2><button type="button" class="kapat" aria-label="Kapat">✕</button></header>
   <h3>Son 7 gün</h3>
-  <p class="aciklama"><i class="nokta o"></i>odak <i class="nokta m"></i>masada, odak dışı</p>
+  <p class="aciklama"><i class="nokta o"></i>odak <i class="nokta m"></i>masada, odak dışı <span class="hedef-isareti" id="g-hedef">hedef</span></p>
   <div class="grafik" id="g-hafta"></div>
   <p class="ipucu" id="g-ipucu"></p>
   <table>
@@ -233,6 +233,7 @@
     <label>Ekrana yakınlık<input type="checkbox" name="yakinlik"></label>
 
     <h3>Süreler</h3>
+    <label>Günlük hedef<select name="gunHedef"><option value="0">Kapalı</option><option value="60">1 sa</option><option value="120">2 sa</option><option value="180">3 sa</option><option value="240">4 sa</option><option value="300">5 sa</option><option value="360">6 sa</option><option value="480">8 sa</option><option value="600">10 sa</option></select></label>
     <label>Ağaç süresi<select name="hedef"><option value="25">25 dk</option><option value="40">40 dk</option><option value="50">50 dk</option><option value="60">1 sa</option><option value="90">1 sa 30 dk</option></select></label>
     <label>Kısa ayrılma payı<select name="tolerans"><option value="15">15 sn</option><option value="30">30 sn</option><option value="60">1 dk</option><option value="120">2 dk</option><option value="180">3 dk</option><option value="300">5 dk</option></select></label>
     <label>Mola süresi<select name="mola"><option value="5">5 dk</option><option value="10">10 dk</option><option value="15">15 dk</option><option value="20">20 dk</option></select></label>

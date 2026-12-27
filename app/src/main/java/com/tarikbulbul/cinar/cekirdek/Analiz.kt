@@ -17,6 +17,10 @@ class HaftaOzeti(
     val puan: Int, val enIyiSaat: Int, val gunSayisi: Int,
     /** iş -> [dakika, ortalama puan] */
     val isler: Map<Int, IntArray>,
+    /** Masadayken odağın kaç kez bozulduğu ve ortalama kaç ms sonra toparlandığı. */
+    val dagilma: Int = 0, val toparlanma: Long = -1,
+    /** Günlük hedefe ulaşılan gün. */
+    val hedefGunu: Int = 0,
 )
 
 object Analiz {
@@ -26,7 +30,32 @@ object Analiz {
         timeInMillis
     }
 
-    fun hafta(dilimler: List<Dilim>, odaklar: List<Dilim>, dakikalar: List<Dakika>, bas: Long): HaftaOzeti {
+    /**
+     * [dağılma sayısı, toparlanma sayısı, toparlanmaların toplam süresi]. Dağılma: kişi masadayken odağın bitmesi.
+     * Masadan kalkmak dağılma değildir.
+     */
+    fun dagilmalar(dilimler: List<Dilim>, odaklar: List<Dilim>, b: Long, s: Long): LongArray {
+        var sayi = 0L; var donus = 0L; var toplam = 0L
+        val od = odaklar.sortedBy { it.b }
+        for (m in dilimler) {
+            if (m.t != 'm') continue
+            val mb = maxOf(m.b, b); val ms = minOf(m.s, s)
+            if (ms - mb < EN_KISA_DAGILMA) continue
+            val l = od.filter { it.s > mb && it.b < ms }
+            for ((i, o) in l.withIndex()) {
+                val sonraki = l.getOrNull(i + 1)?.b
+                if ((sonraki ?: ms) - o.s < EN_KISA_DAGILMA) continue
+                sayi++
+                if (sonraki != null) { donus++; toplam += sonraki - o.s }
+            }
+        }
+        return longArrayOf(sayi, donus, toplam)
+    }
+
+    private const val EN_KISA_DAGILMA = 20_000L
+
+    fun hafta(dilimler: List<Dilim>, odaklar: List<Dilim>, dakikalar: List<Dakika>, bas: Long, gunHedef: Long = 0): HaftaOzeti {
+        val dg = dagilmalar(dilimler, odaklar, bas, gunEkle(bas, 7))
         val gunler = (0 until 7).map { gun(dilimler, odaklar, gunEkle(bas, it)) }
         val son = gunEkle(bas, 7)
         val dk = dakikalar.filter { it.z in bas until son }
@@ -39,6 +68,7 @@ object Analiz {
             saat.maxByOrNull { (_, l) -> l.sumOf { it.puan }.toFloat() / l.size }?.key ?: -1,
             gunler.count { it.masada > 0 },
             dk.groupBy { it.isi }.mapValues { (_, l) -> val p = l.filter { it.puan >= 0 }; intArrayOf(l.size, if (p.size < 10) -1 else p.sumOf { it.puan } / p.size) },
+            dg[0].toInt(), if (dg[1] == 0L) -1 else dg[2] / dg[1], if (gunHedef > 0) gunler.count { it.masada >= gunHedef } else 0,
         )
     }
 

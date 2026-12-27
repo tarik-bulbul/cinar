@@ -29,6 +29,8 @@ class Ayarlar(context: Context) {
     val sor get() = j.getInt("sor")
     val uygulamaTani get() = j.getBoolean("uygulamaTani")
     val rahatsiz get() = j.getBoolean("rahatsiz")
+    /** Masada geçecek günlük süre, ms. 0: hedef yok. */
+    val gunHedef get() = j.getInt("gunHedef") * 60_000L
     val otoYedek get() = j.getBoolean("otoYedek")
     val haftalik get() = j.getBoolean("haftalik")
     val ortam: String get() = j.getString("ortam")
@@ -68,7 +70,7 @@ class Ayarlar(context: Context) {
             """{"hedef":50,"tolerans":60,"mola":10,"molaOner":-1,"kendiDur":120,"hassasiyet":"orta","uzaklik":"orta",
             "yon":"user","sakin":false,"onizleme":false,"dikkat":true,"ekranUyari":true,"sesUyari":false,"sesTuru":"yaprak",
             "sesDuzeyi":40,"uyariArasi":15,"ogrenme":10,"duyarlilik":1,"telefon":true,"yakinlik":false,"yuzen":false,"ekranAcik":true,
-            "sor":60,"uygulamaTani":false,"rahatsiz":false,"haftalik":true,"otoYedek":true,"derinHedef":120,"ortam":"sessiz","ortamDuzeyi":50,
+            "sor":60,"uygulamaTani":false,"rahatsiz":false,"haftalik":true,"otoYedek":true,"gunHedef":0,"derinHedef":120,"ortam":"sessiz","ortamDuzeyi":50,
             "bakisSn":0,"dusunmeSn":0,"sabirSn":0}""",
         )
     }

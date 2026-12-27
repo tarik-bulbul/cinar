@@ -38,6 +38,10 @@ import kotlin.math.min
 class OlcumServisi : Service(), Merkez.Dinleyici {
     private lateinit var is_: HandlerThread
     private lateinit var isci: Handler
+    /** Derin çalışmanın kendi iş parçacığı. Perde, yapay zekâ meşgulken de hemen iner. */
+    private lateinit var derinIs: HandlerThread
+    private lateinit var derinIsci: Handler
+    private lateinit var derinAcik: AcikUygulama
     private val ana = Handler(Looper.getMainLooper())
     private lateinit var kamera: Kamera
     private lateinit var algi: Algilayici
@@ -74,6 +78,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     private var sonInsan = 0L                        // kişinin son görüldüğü an
     private var telefonSayac = 0
     private var karanlik = 0L                       // karelerin simsiyah gelmeye başladığı an
+    private var gozOrani = 0f                       // son karelerin kaçında göz seçildi
     private var yuzArasi = 125L; private var ortalamaMs = 40f
     private var hata = 0; private var kimseYok = 0
     private var bolge: FloatArray? = null            // yüz kesiti: merkez x, merkez y, kenar (piksel)
@@ -95,6 +100,9 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         Merkez.dinleyici = this
         is_ = HandlerThread("olcum").also { it.start() }
         isci = Guvenli(is_.looper)
+        derinIs = HandlerThread("derin").also { it.start() }
+        derinIsci = Guvenli(derinIs.looper)
+        derinAcik = AcikUygulama(this)
         algi = Algilayici(this)
         ses = Ses(this)
         bildirim = Bildirim(this)
@@ -116,11 +124,15 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         sonNo = startId
+        Log.i(ETIKET, "komut ${intent?.action}, durum ${Merkez.durum}, sürüyor $basladi")
         when (intent?.action) {
             BASLAT, BASLAT_SON -> baslat(intent.action == BASLAT_SON)
             DURAKLAT -> { Merkez.duraklat(); isci.post { kamera.kapat() }; birakKilit() }
             DEVAM -> { Merkez.devam(); kilitle(); isci.post { secici.sifirla(); sonInsan = SystemClock.uptimeMillis(); kamerayiAc() } }
-            DURDUR -> Merkez.durdur()
+            DURDUR -> {
+                // Modeller yüklenirken durdurulursa ölçüm daha başlamamıştır, komut yine de geçerlidir.
+                if (basladi && Merkez.durum == Durum.BOSTA) { Merkez.derinBitir(); durduruldu() } else Merkez.durdur()
+            }
             MOLA -> Merkez.mola(Merkez.ayar.mola)
             CALISIYORDUM -> Merkez.yanitla(0)
             DALMISTIM -> Merkez.yanitla(1)
@@ -209,14 +221,14 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             if (!basladi || !Merkez.derinde) { ana.post { derinPencere.kaldir() }; ortam.kapat(); return }
             try {
                 if (derinSayac++ % 150 == 0) derinUyg.yenile()
-                var acik = if (guc.isInteractive) uygulamalar.acikPaketler() else emptyList()
+                var acik = if (guc.isInteractive) derinAcik.acikPaketler() else emptyList()
                 // Çınar tam ekrandayken yalnızca onun üstünde sonradan açılan pencereler sayılır.
                 if (AnaEkran.gorunur && !AnaEkran.bolunmus) acik = acik.subList(acik.lastIndexOf(packageName).let { if (it < 0) acik.size else it }, acik.size)
                 val izinsiz = acik.filterNot(derinUyg::izinli)
-                val engel = Merkez.derinEngel(izinsiz)
+                val engel = Merkez.derinEngel(izinsiz, acik.isEmpty() && guc.isInteractive && !AnaEkran.gorunur)
                 val kalan = if (engel == null) Merkez.derinKalan(izinsiz) else 0L
                 ana.post { derinPencere.yenile(engel, kalan) }
-                if (derinSayac % 10 == 0) Merkez.derinIzinsiz = !uygulamalar.izinVar() || !Settings.canDrawOverlays(this@OlcumServisi)
+                if (derinSayac % 10 == 0) Merkez.derinIzinsiz = !derinAcik.izinVar() || !Settings.canDrawOverlays(this@OlcumServisi)
                 if (kulaklikCikti > 0) {
                     val dondu = SystemClock.elapsedRealtime() - kulaklikCikti > 4_000 && derinSayac % 5 == 0 && ses.kulaklik() != null
                     if (dondu || susturulan != Merkez.ayar.ortam to Merkez.ayar.ortamDuzeyi) kulaklikCikti = 0
@@ -225,13 +237,13 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             } catch (e: Exception) {
                 Log.e(ETIKET, "derin", e)
             }
-            isci.postDelayed(this, 400)
+            derinIsci.postDelayed(this, 400)
         }
     }
 
     private fun derinBaslat() {
-        isci.removeCallbacks(derinTik)
-        if (Merkez.derinde) isci.post(derinTik) else { ana.post { derinPencere.kaldir() }; ortam.kapat() }
+        derinIsci.removeCallbacks(derinTik)
+        if (Merkez.derinde) derinIsci.post(derinTik) else { ana.post { derinPencere.kaldir() }; ortam.kapat() }
     }
 
     private val guc by lazy { getSystemService(PowerManager::class.java) }
@@ -362,7 +374,8 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             Merkez.yuz(null, telefonSayac >= 2, ortamSayac >= 2, oyalayan)
         }
         ortalamaMs += ((SystemClock.elapsedRealtimeNanos() - once) / 1e6f - ortalamaMs) * 0.05f
-        yuzArasi = if (sicak) 330L else if (ortalamaMs > 90f) 250L else 125L
+        gozOrani += ((if (bakis?.gozVar == true) 1f else 0f) - gozOrani) * 0.05f
+        yuzArasi = Tempo.yuzArasi(gozOrani > 0.8f && Merkez.olaganOlcum, ortalamaMs > 90f, sicak)
         Merkez.hiz = 1000f / yuzArasi
     }
 
@@ -435,7 +448,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     /** Ölçümün kullandığı her şeyi bırakır. */
     private fun topla() {
         basladi = false
-        isci.removeCallbacks(tik); isci.removeCallbacks(derinTik)
+        isci.removeCallbacks(tik); derinIsci.removeCallbacks(derinTik)
         isci.post { kamera.kapat(); algi.kapat() }
         birakKilit()
         yuzen.kaldir()
@@ -461,10 +474,10 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         if (Merkez.dinleyici === this) Merkez.dinleyici = null
         if (Merkez.calisiyor) Merkez.durdur() else Merkez.derinBitir()
         isci.post { kamera.kapat(); algi.kapat() }
-        is_.quitSafely()
+        is_.quitSafely(); derinIs.quitSafely()
         birakKilit()
         yuzen.kaldir()
-        derinPencere.kaldir()
+        derinPencere.son()
         ortam.son()
         sessizlik.ayarla(false)
         super.onDestroy()

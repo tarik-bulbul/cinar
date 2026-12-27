@@ -68,6 +68,7 @@ object Merkez {
     private val oturumHaritalari = HashMap<Int, Pair<Int, List<com.tarikbulbul.cinar.cekirdek.Alan>>>()
     private var molaBitis = 0L
     private var agac = -1; private var agacGunu = 0L
+    private var hedefGunu = -1L                     // hedefe ulaşılan gün. -1: daha bakılmadı, 0: ulaşılmadı
     private var durak = 0; private var molaSoz = 0; private var rekorSoylendi = false; private var gunEnUzun = 0L
     private var odakOmru = 0
     private var yazilanOdak = 0
@@ -245,9 +246,12 @@ object Merkez {
         odaklariYaz()
         val b = derin.basi
         val m = takip.masada(b, son)
-        val o = Derin.icindeki(depo.odaklar(b) + (if (motor.odakBasi in 0 until son) listOf(Dilim('o', motor.odakBasi, son)) else emptyList()), b, son)
+        val od = depo.odaklar(b) + (if (motor.odakBasi in 0 until son) listOf(Dilim('o', motor.odakBasi, son)) else emptyList())
+        val o = Derin.icindeki(od, b, son)
+        val enUzun = od.maxOfOrNull { minOf(it.s, son) - maxOf(it.b, b) }?.coerceAtLeast(0) ?: 0
+        val dagilma = Analiz.dagilmalar(takip.hepsi(son).filter { it.s > b }, od, b, son)[0].toInt()
         val durmali = !derin.olcumVardi
-        val k = derin.bitir(son, isler.secili.id, m, o)
+        val k = derin.bitir(son, isler.secili.id, m, o, enUzun, dagilma)
         if (k.masada >= Derin.EN_KISA) { depo.derinYaz(k); derinOzet = k }
         ayar.sakla(DERIN_ACIK, null)
         if (durmali) {
@@ -260,7 +264,7 @@ object Merkez {
     @Synchronized fun derinOzetKapat() { derinOzet = null }
 
     /** Ekrandaki izinsiz uygulamalardan engellenecek ilki. */
-    @Synchronized fun derinEngel(izinsiz: List<String>): String? = derin.engellenecek(izinsiz, simdi()) { false }
+    @Synchronized fun derinEngel(izinsiz: List<String>, bosluk: Boolean): String? = derin.engellenecek(izinsiz, simdi(), bosluk) { false }
     @Synchronized fun derinArala(paket: String) { derin.arala(paket, simdi()) }
     @Synchronized fun derinYineAc(paket: String) { derin.yineAc(paket, simdi()) }
 
@@ -508,6 +512,8 @@ object Merkez {
         takip.isle(simdi(), gorundu)
     }
 
+    /** Ölçüm sürüyor ve özel bir durum yok: öğrenme, oturuşa uyum, eğitim ya da göz ayarı değil, dalgınlık kuşkusu da yok. */
+    val olaganOlcum: Boolean @Synchronized get() = motor.evre == Evre.OLCUYOR && !motor.uyumda && motor.egitim == null && gozNoktalari == null && motor.dalgin < 0.3f
     val seriOturuyor: Boolean @Synchronized get() = takip.durum == Durum.MASADA
     val dikkatAcik: Boolean @Synchronized get() = motor.evre != Evre.KAPALI && motor.evre != Evre.OLCEMIYOR && molaBitis == 0L
 
@@ -577,6 +583,9 @@ object Merkez {
         if (agac < 0 || agacGunu != g.gun) { agac = n; agacGunu = g.gun }
         if (n > agac) soyle("$n. ağaç tamamlandı", 40)
         agac = n
+        val gh = ayar.gunHedef
+        if (gh > 0 && g.masada >= gh) { if (hedefGunu != g.gun) { if (hedefGunu != -1L && an.durum == Durum.MASADA) soyle("Günlük hedef tamam", 60); hedefGunu = g.gun } }
+        else if (hedefGunu != 0L) hedefGunu = 0
 
         if (an.durum == Durum.MASADA && !an.kayip) {
             val dk = (an.seri / 60_000).toInt()
@@ -742,7 +751,7 @@ object Merkez {
             .put("bitebilir", motor.bitebilir).put("yer", isler.yerAdi(motor.yer)).put("egitim", motor.egitim?.name ?: JSONObject.NULL).put("egitimOran", motor.egitimOrani.toDouble()).put("puanlar", JSONArray(puanlar.toList())))
         uyari?.let { j.put("uyari", JSONObject().put("z", it.z).put("baslik", it.baslik).put("metin", it.metin).put("oneri", it.oneri).put("tur", it.tur.name.lowercase())) }
         if (derin.surer) j.put("derin", JSONObject().put("sure", derinSuresi(t)).put("hedef", derin.hedef).put("basi", derin.basi).put("basis", derin.bitirmeBasisi(derinSuresi(t))).put("engel", derin.engel).put("izinsiz", derinIzinsiz))
-        derinOzet?.let { j.put("derinBitti", JSONObject().put("b", it.b).put("sure", it.masada).put("hedef", it.hedef).put("ara", it.ara).put("odak", it.odak).put("engel", it.engel).put("acilan", it.acilan)) }
+        derinOzet?.let { j.put("derinBitti", JSONObject().put("b", it.b).put("sure", it.masada).put("hedef", it.hedef).put("ara", it.ara).put("odak", it.odak).put("enUzun", it.enUzun).put("dagilma", it.dagilma).put("engel", it.engel).put("acilan", it.acilan)) }
         Kesinti.kart()?.let { j.put("kesinti", JSONObject(it.toString()).put("devam", surdurulebilir)) }
         depo.sorun?.let { j.put("depo", it) }
         degerlendirme?.let { j.put("degerlendirme", JSONObject().put("sure", it.s - it.b).put("puan", it.puan)) }
@@ -775,18 +784,18 @@ object Merkez {
     private fun hafta(t: Long, kac: Int): com.tarikbulbul.cinar.cekirdek.HaftaOzeti {
         val bas = Analiz.gunEkle(Analiz.haftaBasi(t), -7 * kac)
         val o = depo.odaklar(bas) + (if (motor.odakBasi in 0 until t) listOf(Dilim('o', motor.odakBasi, t)) else emptyList())
-        return Analiz.hafta(takip.hepsi(t).filter { it.s > bas }, o, depo.dakikalar(bas), bas)
+        return Analiz.hafta(takip.hepsi(t).filter { it.s > bas }, o, depo.dakikalar(bas), bas, ayar.gunHedef)
     }
 
     /** Bildirim için. Bu hafta kayıt yoksa null. */
     @Synchronized
-    fun haftaMetni(): String? { val t = simdi(); val b = hafta(t, 0); return if (b.masada < 60_000) null else Metin.hafta(b, hafta(t, 1)) }
+    fun haftaMetni(): String? { val t = simdi(); val b = hafta(t, 0); return if (b.masada < 60_000) null else Metin.hafta(b, hafta(t, 1), ayar.gunHedef > 0) }
 
     @Synchronized
     fun haftaJson(): String {
         val t = simdi()
         fun j(h: com.tarikbulbul.cinar.cekirdek.HaftaOzeti) = JSONObject().put("bas", h.bas).put("masada", h.masada).put("odak", h.odak).put("disarida", h.disarida)
-            .put("enUzunOdak", h.enUzunOdak).put("puan", h.puan).put("saat", h.enIyiSaat).put("gun", h.gunSayisi)
+            .put("enUzunOdak", h.enUzunOdak).put("puan", h.puan).put("saat", h.enIyiSaat).put("gun", h.gunSayisi).put("dagilma", h.dagilma).put("toparlanma", h.toparlanma).put("hedefGunu", h.hedefGunu)
             .put("derin", depo.derinler(h.bas).filter { it.b < Analiz.gunEkle(h.bas, 7) }.sumOf { it.masada } + if (derin.surer && derin.basi in h.bas until Analiz.gunEkle(h.bas, 7)) derinSuresi(t) else 0L)
             .put("isler", JSONArray().also { a -> h.isler.entries.sortedByDescending { it.value[0] }.forEach { a.put(JSONArray().put(isler.ad(it.key)).put(it.value[0]).put(it.value[1])) } })
         return JSONObject().put("bu", j(hafta(t, 0))).put("gecen", j(hafta(t, 1))).toString()

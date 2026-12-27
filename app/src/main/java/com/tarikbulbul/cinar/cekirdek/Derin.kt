@@ -1,7 +1,7 @@
 package com.tarikbulbul.cinar.cekirdek
 
 /** Biten bir derin çalışma. Süresi masada geçen toplamdır. ara: masadan uzakta geçen süre. */
-class DerinKayit(val b: Long, val s: Long, val hedef: Int, val isi: Int, val masada: Long, val odak: Long, val engel: Int, val acilan: Int) {
+class DerinKayit(val b: Long, val s: Long, val hedef: Int, val isi: Int, val masada: Long, val odak: Long, val engel: Int, val acilan: Int, val enUzun: Long = 0, val dagilma: Int = 0) {
     val ara: Long get() = (s - b - masada).coerceAtLeast(0)
 }
 
@@ -24,7 +24,7 @@ class Derin {
         private set
     private var hedefSoylendi = false
     private val gecici = HashMap<String, Long>()
-    private var sonEngel = ""
+    private var sonEngel = ""; private var sonGorulme = Long.MIN_VALUE / 2
 
     val surer: Boolean get() = basi > 0
 
@@ -56,18 +56,23 @@ class Derin {
     /** Kapalı bir uygulamayı açmadan önce beklenecek süre, saniye. */
     val bekleme: Int get() = (ILK_BEKLEME shl acilan.coerceAtMost(4)).coerceAtMost(EN_COK_BEKLEME)
 
-    /** Açık uygulamalardan engellenecek ilki, yoksa null. izinli: her zaman açık olanlar da içinde. */
-    fun engellenecek(acik: Collection<String>, t: Long, izinli: (String) -> Boolean): String? {
+    /**
+     * Açık uygulamalardan engellenecek ilki, yoksa null. izinli: her zaman açık olanlar da içinde.
+     * bosluk: o an hiçbir uygulama önde değil. Uygulama kendi ekranları arasında geçerken olur, perde bu arada inmez.
+     */
+    fun engellenecek(acik: Collection<String>, t: Long, bosluk: Boolean = false, izinli: (String) -> Boolean): String? {
         if (!surer) return null
-        val p = acik.firstOrNull { !izinli(it) && (gecici[it] ?: 0L) <= t }
-        // Perde kapanıp yeniden açılmadıkça aynı deneme bir kez sayılır.
-        if (p != null && p != sonEngel) engel++
-        sonEngel = p ?: ""
+        fun kapali(p: String) = !izinli(p) && (gecici[p] ?: 0L) <= t
+        val p = acik.firstOrNull(::kapali)
+        if (p == null) return sonEngel.takeIf { bosluk && it.isNotEmpty() && t - sonGorulme in 0..BOSLUK && kapali(it) }
+        // Aynı uygulama birkaç saniye içinde yeniden görünürse aynı denemedir.
+        if (p != sonEngel || t - sonGorulme !in 0..AYNI_DENEME) engel++
+        sonEngel = p; sonGorulme = t
         return p
     }
 
-    /** Bekleme doldu, kullanıcı yine de açtı. */
-    fun yineAc(paket: String, t: Long) { acilan++; gecici[paket] = t + GECICI_SURE; sonEngel = "" }
+    /** Bekleme doldu, kullanıcı yine de açtı. Süre bitip perde geri inince bu yeni bir deneme sayılmaz. */
+    fun yineAc(paket: String, t: Long) { acilan++; gecici[paket] = t + GECICI_SURE; sonEngel = paket; sonGorulme = t + GECICI_SURE }
 
     /** Yine de açılan uygulamalardan ekranda olanın kalan süresi. Yoksa 0. */
     fun kalan(acik: List<String>, t: Long): Long = acik.maxOfOrNull { (gecici[it] ?: 0L) - t }?.coerceAtLeast(0) ?: 0
@@ -75,8 +80,9 @@ class Derin {
     /** Perde kısa süre kalkar ki üstteki pencere kapatılabilsin. */
     fun arala(paket: String, t: Long) { gecici[paket] = maxOf(gecici[paket] ?: 0L, t + 8_000L) }
 
-    fun bitir(son: Long, isi: Int, masada: Long, odak: Long): DerinKayit {
-        val k = DerinKayit(basi, maxOf(son, basi), hedef, isi, masada, odak, engel, acilan)
+    /** enUzun: kesintisiz en uzun odak. Bu ikisi yalnızca bitiş özetinde görünür. */
+    fun bitir(son: Long, isi: Int, masada: Long, odak: Long, enUzun: Long = 0, dagilma: Int = 0): DerinKayit {
+        val k = DerinKayit(basi, maxOf(son, basi), hedef, isi, masada, odak, engel, acilan, enUzun, dagilma)
         basi = 0L; gecici.clear()
         return k
     }
@@ -87,6 +93,8 @@ class Derin {
     companion object {
         const val GECICI_SURE = 3 * 60_000L
         const val ILK_BEKLEME = 20
+        const val BOSLUK = 5_000L
+        const val AYNI_DENEME = 10_000L
         const val EN_COK_BEKLEME = 180
 
         /** yaz() ile saklanan yarım kaydı okur. masada ve odak dışarıdan hesaplanır. */
