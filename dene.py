@@ -68,7 +68,7 @@ def selfie(sonra, ek=""):
     kapali = False; s0 = time.time(); once = ""
     while time.time() - s0 < 300:
         l = bak(); t = yazilar(l)
-        if any(sonra in x for x in t): return True
+        if any(sonra in x for x in t): cek("09-gunaydin" + ("-" + ek if ek else "")); return True
         i = next((x for x in t if x in ESLE), None)
         if any("açılamadı" in x for x in t): yaz("!! MODEL AÇILMADI", iz(n=12)); return False
         if not i: time.sleep(1); continue
@@ -79,6 +79,7 @@ def selfie(sonra, ek=""):
         yaz("  istek", i, "|", [x for x in yazilar() if x not in ("Selfie çek",)][-3:]); kapali = True; time.sleep(1.5)
     yaz("!! selfie bitmedi"); cek("hata-selfie")
 
+yaz("SURUM", os.environ.get("GITHUB_SHA", ""))
 def bolum(ad, f):
     yaz("=====", ad)
     try: f()
@@ -109,7 +110,7 @@ def c_cal():
     cek("07-salla-1"); salla(12); cek("07-salla-2"); yaz(yazilar()); salla(14)
     if "salla" in " ".join(yazilar()): yaz("sallama eksik, bir tur daha", yazilar()[-1]); salla(16)
     time.sleep(.5); cek("07-salla-3"); time.sleep(3); yaz(yazilar())
-    selfie("Günaydın"); time.sleep(.5); cek("09-gunaydin"); yaz(yazilar()); time.sleep(7); yaz(iz(n=14)); yaz("servis", sh(f"dumpsys activity services {P} | grep -c ServiceRecord")); yaz("ses geri", ses()); yaz(ustte())
+    selfie("Günaydın"); yaz(yazilar()); time.sleep(7); yaz(iz(n=14)); yaz("servis", sh(f"dumpsys activity services {P} | grep -c ServiceRecord")); yaz("ses geri", ses()); yaz(ustte())
 def d_yokla():
     saat("1228" + sh("date +%H") + "%02d" % ((int(sh("date +%M")) + 5) % 60) + "2026." + sh("date +%S")); time.sleep(12); cek("10-yoklama"); yaz(ustte(), yazilar()); time.sleep(62)
     yaz(iz("yanıt", 2)); cek("11-yeniden"); yaz(yazilar())
@@ -122,7 +123,7 @@ def f_yeniden():
     while time.time() - t < 240 and sh("getprop sys.boot_completed") != "1": time.sleep(3)
     time.sleep(28); yaz("kilit hiç açılmadan:", ustte(), "kullanıcı", sh("dumpsys user | grep -m1 -E 'State: '")); cek("13-yeniden-baslayinca"); yaz(yazilar()); yaz(iz(n=8)); yaz("ses", ses())
     dokun("Başla"); time.sleep(2); matematik(); time.sleep(2.5); salla(34); time.sleep(3.5)
-    selfie("Günaydın", "kilitli-"); cek("14-kilitliyken-bitti"); time.sleep(7); yaz(iz(n=6))
+    selfie("Günaydın", "kilitli-"); time.sleep(7); yaz(iz(n=6))
 def g_ekler():
     sh("input keyevent 224; wm dismiss-keyguard"); time.sleep(1); sh("input text 1234; input keyevent 66"); time.sleep(3); sh("locksettings clear --old 1234")
     sh(f"am start -W -n {P}/.AnaEkran"); time.sleep(4); cek("15-liste-sonra"); yaz(yazilar()); dokun("Yeni alarm"); time.sleep(2)
