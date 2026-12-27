@@ -1,0 +1,79 @@
+== 2.1 ile kayıt
+dokundu Derin çalışma [2088, 1384, 2480, 1496]
+dokundu Uygulama seç [1648, 648, 2512, 762]
+dokundu Calendar [1760, 362, 1894, 408]
+dokundu 1 sa [1648, 302, 1780, 400]
+dokundu Başla [1648, 1246, 2512, 1360]
+dokundu Bitir [2144, 1412, 2480, 1520]
+  özet yok: Derin çalışma: 1
+BULUNAMADI Tamam
+== 2.2 üstüne
+Performing Streamed Install
+Success
+dokundu Geçmiş [2308, 116, 2404, 212]
+== sayfa işlemi kapanınca
+dokundu Derin çalışma [2088, 1384, 2480, 1496]
+dokundu Başla [1648, 1246, 2512, 1360]
+  önce: I/Cinar   ( 4847): YUK sure 13 sn, durum MASADA, derinde true
+  uygulama işlemi aynı mı: 4847 4847
+  sonra: I/Cinar   ( 4847): YUK sure 21 sn, durum MASADA, derinde true
+  sayfa geri geldi, var: Bitir
+== sayfa arkadayken kapanınca
+dokundu Calendar [1648, 1168, 1852, 1368]
+  dönünce sayfa, var: Bitir
+== saat ileri alınınca
+  önce: I/Cinar   ( 4847): YUK sure 48 sn, durum MASADA, derinde true
+  1 sa ileri: I/Cinar   ( 4847): YUK sure 61 sn, durum MASADA, derinde true
+  geri alınınca: I/Cinar   ( 4847): YUK sure 75 sn, durum MASADA, derinde true
+== yine de aç, kalan süre
+dokundu Yine de aç [980, 1160, 1580, 1264]
+dokundu 3 dakika aç [980, 1160, 1580, 1264]
+== izin kapatılınca
+  ekran yok: Engelleme kapalı
+  izin dönünce yok: Engelleme kapalı
+== çökme
+  zen önce: 1
+  zen çökünce, 0 olmalı: 1
+  kart yok: kesildi
+BULUNAMADI Hata kaydını paylaş
+BULUNAMADI Kapat
+BULUNAMADI Tamam
+== sistem kapatınca
+BULUNAMADI Başlat
+  kart var: kesildi
+dokundu Kapat [852, 844, 948, 942]
+== kapatıp açınca kart olmamalı
+dokundu Başlat [1680, 1384, 2064, 1496]
+  kart yok: kesildi
+== yedek
+  I/Cinar   ( 6134): YUK yedek once [2, 1, 3, 1, 0], silinince [0, 0, 0, 0, 0], sonra [2, 1, 3, 1, 0], uygulamalar true
+== bozulan veritabanı
+/data/data/com.tarikbulbul.cinar/databases:
+total 132
+drwxrwx--x  2 u0_a209 u0_a209  4096 2026-12-27 09:59 .
+drwx------ 10 u0_a209 u0_a209  4096 2026-12-27 09:58 ..
+-rw-rw----  1 u0_a209 u0_a209 45056 2026-12-27 10:07 cinar.db
+-rw-rw----  1 u0_a209 u0_a209     0 2026-12-27 10:07 cinar.db-journal
+-rw-rw----  1 u0_a209 u0_a209 57344 2026-12-27 09:59 com.google.android.datatransport.events
+-rw-rw----  1 u0_a209 u0_a209     0 2026-12-27 09:59 com.google.android.datatransport.events-journal
+
+/data/data/com.tarikbulbul.cinar/no_backup:
+total 192
+drwxrwx--x  2 u0_a209 u0_a209   4096 2026-12-27 10:07 .
+drwx------ 10 u0_a209 u0_a209   4096 2026-12-27 09:58 ..
+-rw-rw----  1 u0_a209 u0_a209   4096 2026-12-27 09:58 androidx.work.workdb
+-rw-------  1 u0_a209 u0_a209  32768 2026-12-27 10:06 androidx.work.workdb-shm
+-rw-------  1 u0_a209 u0_a209 127752 2026-12-27 10:06 androidx.work.workdb-wal
+total 132
+drwxrwx--x  2 u0_a209 u0_a209  4096 2026-12-27 10:07 .
+drwx------ 10 u0_a209 u0_a209  4096 2026-12-27 09:58 ..
+-rw-rw----  1 u0_a209 u0_a209 45056 2026-12-27 10:07 cinar.db
+-rw-rw----  1 u0_a209 u0_a209     0 2026-12-27 10:07 cinar.db-journal
+-rw-rw----  1 u0_a209 u0_a209 57344 2026-12-27 09:59 com.google.android.datatransport.events
+-rw-rw----  1 u0_a209 u0_a209     0 2026-12-27 09:59 com.google.android.datatransport.events-journal
+  I/Cinar   ( 6307): YUK yedek once [0, 0, 0, 0, 0], silinince [0, 0, 0, 0, 0], sonra [0, 0, 0, 0, 0], uygulamalar true
+  I/Cinar   ( 6307): YUK yedek once [0, 0, 0, 0, 0], silinince [0, 0, 0, 0, 0], sonra [0, 0, 0, 0, 0], uygulamalar true
+== iki yıllık kayıt
+  I/Cinar   ( 6307): YUK cok kayit: yedek 2716 KB 931 ms, geri yukleme 4374 aralik 1494 ms, durum 1 ms, gecmis 19 ms
+dokundu Başlat [1680, 1384, 2064, 1496]
+dokundu Durdur [2262, 1384, 2480, 1496]
