@@ -43,6 +43,8 @@ android {
     }
 
     packaging {
+        // Ekran kartı hızlandırıcısı kullanılmıyor; yüz modelleri işlemcide yeterince hızlı.
+        jniLibs.excludes += "**/libLiteRtClGlAccelerator.so"
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "META-INF/DEPENDENCIES", "META-INF/*.version")
     }
 }

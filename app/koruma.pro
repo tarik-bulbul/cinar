@@ -1,3 +1,4 @@
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
 -keep class com.google.mediapipe.** { *; }
 -keep class com.google.protobuf.** { *; }
 -keep class org.tensorflow.lite.** { *; }
