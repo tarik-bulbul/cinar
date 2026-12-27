@@ -155,21 +155,20 @@ def j_hafiza():
     import numpy as np
     sh(f"am force-stop {P}; am start -W -n {P}/.AnaEkran"); time.sleep(6); dokun("Her gün"); time.sleep(3)
     w, h = map(int, re.findall(r"\d+", sh("wm size"))[:2]); sh(f"input swipe {w//2} {h*3//4} {w//2} {h*2//5} 600"); time.sleep(1.5); dokun("Hafıza"); time.sleep(1.5); dokun("Hafıza dene"); time.sleep(.2)
-    yer = None; s0 = time.time(); dizi = []; son = -1; tur = 0
+    s0 = time.time(); dizi = []; son = -1; tur = 0
+    RENK = np.array([[0xE4,0x48,0x3F],[0xF7,0xB3,0x2B],[0x2E,0x9C,0x8F],[0x4C,0x6F,0xBF],[0xE2,0x70,0x3A],[0x8A,0x6B,0xC1],[0x63,0xA9,0x4E],[0xD9,0x67,0x9B],[0x3B,0xA3,0xC9]])
     def kare():
-        b = subprocess.run(["adb", "exec-out", "screencap"], capture_output=True, timeout=30).stdout; gw, gh = np.frombuffer(b[:8], "<u4"); return np.frombuffer(b[-gw*gh*4:], np.uint8).reshape(gh, gw, 4)
-    oran = lambda n, t: (int(w * (.2 + .275 * (n % 3))), t[n // 3])
-    # ekrandaki kareler: 1080x2400 ekranda ölçülen yerler
-    Y = [int(h * v) for v in (.4555, .578, .704)]
+        b = subprocess.run(["adb", "exec-out", "screencap"], capture_output=True, timeout=30).stdout; gw, gh = int.from_bytes(b[:4], "little"), int.from_bytes(b[4:8], "little")
+        return np.frombuffer(b[len(b) - gw * gh * 4:], np.uint8).reshape(gh, gw, 4)
+    X = [int(w * v) for v in (.225, .5, .775)]; Y = [int(h * v) for v in (.4555, .578, .704)]; yer = [(X[n % 3], Y[n // 3]) for n in range(9)]; bos = 0; n0 = 0
     while time.time() - s0 < 100 and tur < 3:
-        g = kare(); d = [int(g[oran(n, Y)[1], oran(n, Y)[0], :3].astype(int).max()) - int(g[oran(n, Y)[1], oran(n, Y)[0], :3].astype(int).min()) for n in range(9)]
-        y = int(np.argmax(d)) if max(d) > 105 else -1
-        if y >= 0 and y != son: dizi.append(y); bos = time.time()
-        if y >= 0: bos = time.time()
-        if y >= 0: son = y
+        g = kare(); n0 += 1; d = [np.abs(g[y, x, :3].astype(int) - RENK[n]).sum() for n, (x, y) in enumerate(yer)]; k = int(np.argmin(d))
+        if d[k] < 60:
+            if k != son: dizi.append(k)
+            son = k; bos = time.time()
         if len(dizi) == 3 + tur and time.time() - bos > .8:
-            yaz("sıra", dizi); time.sleep(.4); sh("; ".join(f"input tap {oran(n, Y)[0]} {oran(n, Y)[1]}; sleep 0.15" for n in dizi)); time.sleep(.5); dizi = []; son = -1; tur += 1
-            yaz([x for x in yazilar() if "/" in x or "izle" in x or "sen" in x or "Tamam" in x or "Günaydın" in x]) if tur == 3 else None
+            yaz("sıra", [q + 1 for q in dizi]); time.sleep(.3); sh("; ".join(f"input tap {yer[q][0]} {yer[q][1]}; sleep 0.15" for q in dizi)); time.sleep(.45); dizi = []; son = -1; tur += 1
+    yaz("kare sayısı", n0, "sn", round(time.time() - s0))
     time.sleep(1.2); cek("24-hafiza-son"); yaz(tur, yazilar()[:5])
 for ad, f in (("a ilk açılış", a_ilk), ("b alarm kur", b_kur), ("c kilitliyken çal", c_cal), ("d uyanık mısın", d_yokla), ("e süreç öldür", e_oldur), ("f yeniden başlat", f_yeniden), ("g öteki görevler", g_ekler), ("h tablet", h_tablet), ("i telefon paketi", i_arm), ("j hafıza", j_hafiza)):
     if len(sys.argv) < 2 or ad[0] in sys.argv[1]: bolum(ad, f)
