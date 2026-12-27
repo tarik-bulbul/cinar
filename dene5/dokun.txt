@@ -1,0 +1,74 @@
+== API 36
+dokundu Derin çalışma [2088, 1384, 2480, 1496]
+dokundu Uygulama seç [1648, 648, 2512, 762]
+dokundu Calendar [1760, 362, 1894, 408]
+dokundu Yağmur [2022, 982, 2210, 1080]
+dokundu 1 sa [1648, 302, 1780, 400]
+dokundu Başla [1648, 1484, 2512, 1536]
+  zen derinde: 1
+  başta: I/Cinar   ( 4395): YUK sure 11 sn, durum MASADA, derinde true
+dokundu Calendar [1648, 1168, 1852, 1368]
+  üstte: com.google.android.gms/.auth.uiflows.minutemaid.MinuteMaidActivity
+  üstte: com.tarikbulbul.cinar/.AnaEkran
+== kapalı uygulama
+12-27 12:08:10.548 I/Cinar   ( 4395): perde açıldı: com.google.android.contacts
+12-27 12:08:13.300 I/ActivityTaskManager(  654): Displayed com.google.android.contacts/com.android.contacts.activities.PeopleActivity for user 0: +750ms
+12-27 12:08:13.879 I/Cinar   ( 4395): perde açıldı: com.google.android.contacts
+dokundu Çınar'a dön [980, 840, 1580, 956]
+  üstte: com.tarikbulbul.cinar/.AnaEkran
+  dönünce perde yok: Derin çalışmada kapalı
+== masadan kalkma
+  önce: I/Cinar   ( 4395): YUK sure 52 sn, durum MASADA, derinde true
+  80 sn yok: I/Cinar   ( 4395): YUK sure 55 sn, durum DISARIDA, derinde true
+  döndü: I/Cinar   ( 4395): YUK sure 71 sn, durum MASADA, derinde true
+== uyarı
+dokundu Dalmıştım [880, 374, 1252, 476]
+== çökme ve devam
+  önce: I/Cinar   ( 4395): YUK sure 294 sn, durum MASADA, derinde true
+  bildirim: android.title=String (Ölçüm kesildi, dokun ve devam et)
+  zen çökünce: 0
+dokundu Hata kaydını paylaş [362, 1016, 736, 1118]
+dokundu Devam et [120, 1016, 348, 1118]
+  devam: I/Cinar   ( 6291): YUK sure 348 sn, durum MASADA, derinde true
+  zen devam: 1
+== ekran kapalı
+  ekran açılınca: I/Cinar   ( 6291): YUK sure 378 sn, durum MASADA, derinde true
+  üstte: com.tarikbulbul.cinar/.AnaEkran
+dokundu Bitir [2144, 1404, 2480, 1512]
+  zen bitince: 0
+dokundu Tamam [120, 1016, 920, 1118]
+== günlük hedef
+dokundu Ayarlar [2404, 116, 2500, 212]
+dokundu Geçmiş [2308, 116, 2404, 212]
+== yüklenirken durdurma
+dokundu Başlat [1680, 1384, 2064, 1496]
+  kamera 1: 
+  I/Cinar   ( 6291): YUK sure 0 sn, durum BOSTA, derinde false
+dokundu Başlat [1680, 1384, 2064, 1496]
+  kamera 2: 
+  I/Cinar   ( 6291): YUK sure 0 sn, durum BOSTA, derinde false
+dokundu Başlat [1680, 1384, 2064, 1496]
+  kamera 3: 
+  I/Cinar   ( 6291): YUK sure 0 sn, durum BOSTA, derinde false
+dokundu Başlat [1680, 1384, 2064, 1496]
+  kamera 4: 
+  I/Cinar   ( 6291): YUK sure 0 sn, durum BOSTA, derinde false
+dokundu Başlat [1680, 1384, 2064, 1496]
+  kamera 5: Camera ID: 0 Client Package Name: com.tarikbulbul.cinar 
+  I/Cinar   ( 6291): YUK sure 0 sn, durum ARANIYOR, derinde false
+12-27 12:13:58.289 I/Cinar   ( 6291): komut null, durum BOSTA, sürüyor false
+12-27 12:14:37.263 I/Cinar   ( 6291): komut baslatSon, durum BOSTA, sürüyor false
+12-27 12:16:06.719 I/Cinar   ( 6291): komut baslat, durum BOSTA, sürüyor false
+12-27 12:16:07.037 I/Cinar   ( 6291): komut durdur, durum BOSTA, sürüyor true
+12-27 12:16:19.920 I/Cinar   ( 6291): komut baslat, durum BOSTA, sürüyor false
+12-27 12:16:20.244 I/Cinar   ( 6291): komut durdur, durum BOSTA, sürüyor true
+12-27 12:16:29.326 I/Cinar   ( 6291): komut baslat, durum BOSTA, sürüyor false
+12-27 12:16:29.769 I/Cinar   ( 6291): komut durdur, durum BOSTA, sürüyor true
+12-27 12:16:39.439 I/Cinar   ( 6291): komut baslat, durum BOSTA, sürüyor false
+12-27 12:16:40.015 I/Cinar   ( 6291): komut durdur, durum BOSTA, sürüyor true
+12-27 12:16:48.965 I/Cinar   ( 6291): komut durdur, durum BOSTA, sürüyor false
+12-27 12:16:48.968 I/Cinar   ( 6291): komut baslat, durum BOSTA, sürüyor false
+== yük
+  I/Cinar   ( 6291): YUK bitti: 21220 çağrı, hata 0, ana en uzun 761 ms, durum BOSTA, derinde false, dilim 4 çakışan 0, derin 1 çakışan 0 tutarsız 0, ipler {olcum=24}, sessiz null
+  kamera sonra: 
+  çökme: 1

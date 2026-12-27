@@ -1,2 +1,0 @@
-12-27 12:00:49.599 I/Cinar   ( 4139): liste [com.tarikbulbul.cinar] görünür true
-12-27 12:00:49.785 I/Cinar   ( 4139): perde kapandı
