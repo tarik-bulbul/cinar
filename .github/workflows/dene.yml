@@ -10,7 +10,7 @@ jobs:
     timeout-minutes: 50
     strategy:
       fail-fast: false
-      matrix: { t: [dene, dene2] }
+      matrix: { t: [dene2] }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -41,7 +41,7 @@ jobs:
           mkdir -p sonuc; tail -150 derleme.txt > sonuc/derleme.txt; true
           U="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
           for i in 1 2 3 4 5; do
-            rm -rf /tmp/s; git clone -q --depth 1 -b deneme-sonuc "$U" /tmp/s && cd /tmp/s
+            cd $GITHUB_WORKSPACE; rm -rf /tmp/s; git clone -q --depth 1 -b deneme-sonuc "$U" /tmp/s && cd /tmp/s
             [ "$(cat sha 2>/dev/null)" = "${{ github.sha }}" ] || { git rm -rqf . ; echo "${{ github.sha }}" > sha; }
             rm -rf ${{ matrix.t }}; cp -r $GITHUB_WORKSPACE/sonuc ${{ matrix.t }}; git add -A
             git -c user.name=deneme -c user.email=deneme@localhost commit -qm sonuc && git push -q origin deneme-sonuc && break
