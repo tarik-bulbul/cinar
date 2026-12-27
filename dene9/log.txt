@@ -1,7 +1,0 @@
-12-27 12:13:11.112 I/Cinar   ( 4096): YUK sure 192 sn, durum MASADA, derinde true
-12-27 12:13:40.453 I/Cinar   ( 4096): YUK kayit dilim 1 masada 209 sn, derin 91109:209
-12-27 12:15:32.767 I/Cinar   ( 4096): YUK sure 97 sn, durum MASADA, derinde true
-12-27 12:16:01.896 I/Cinar   ( 5942): YUK kayit dilim 2 masada 302 sn, derin 91109:209, 32619:93
-12-27 12:16:13.907 I/Cinar   ( 5942): komut baslatSon, durum BOSTA, sürüyor false
-12-27 12:16:28.464 I/Cinar   ( 5942): YUK sure 153 sn, durum MASADA, derinde true
-12-27 12:22:41.480 I/Cinar   ( 5942): YUK kayit dilim 2 masada 723 sn, derin 91109:209, 32619:514
