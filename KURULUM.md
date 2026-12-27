@@ -2,7 +2,7 @@
 
 ## Hazır APK
 
-`cinar-2.3.apk` dosyasına dokun. Önceki 2.x sürümlerin üstüne kurulur, kayıtlar kalır. Hep aynı anahtarla imzalanır, sonraki sürümler üstüne kurulur.
+`cinar-3.0.apk` dosyasına dokun. Önceki 2.x sürümlerin üstüne kurulur, kayıtlar kalır. Hep aynı anahtarla imzalanır, sonraki sürümler üstüne kurulur.
 
 GitHub Actions'taki `cinar-apk` her derlemede başka imza taşır, birbirinin üstüne kurulmaz. Yalnızca derlemenin denetimi içindir.
 
@@ -58,7 +58,7 @@ Ana ekrandaki **Derin çalışma** düğmesiyle başlar. Üç izin gerekir: Kull
 2. Eski Çınar'ı kaldır, yenisini kur.
 3. Ayarlar > **Yedek yükle**.
 
-Aynı anahtarla imzalanan sonraki sürümler eskisinin üstüne kurulur. Çalışma alanı ilk oturumda bir kez baştan öğrenilir.
+Aynı anahtarla imzalanan sonraki sürümler eskisinin üstüne kurulur. Önceki alan haritaları kalıcı eğitimin ilk örnekleri olur.
 
 ## İzinler
 
@@ -71,6 +71,28 @@ Kamera dışındakiler isteğe bağlıdır, ilgili ayar açılınca sorulur.
 | Ölçerken Rahatsız Etme | Rahatsız Etme erişimi. Tablete gelen aramalar da sessiz kalabilir. |
 
 Hızlı kutu: bildirim panelinde düzenle simgesine dokun, Çınar'ı panele sürükle.
+
+## Algoritma eğitimi
+
+Dikkat > **Eğitim**.
+
+- **Çalışma modeli:** Modeli seç, **Eğit**'e dokun, olağan biçimde çalış. Süreyi sen belirlersin, **Eğitimi bitir** ile biter. Eğitim sürerken uyarı gelmez.
+- **Tanıma yüzdesi:** Sıradaki beş dakikanın tanıdık çıkma olasılığının tahmini. %80'i geçince o açıda ilk dakikalarda öğrenme beklenmez.
+- **Kendiliğinden eğitim:** Her oturumun ilk dakikaları kalıcı eğitimle karşılaştırılır. Tanıdık olan hiçbir şeyi değiştirmez, yalnızca yeni olan eklenir.
+- **Kendini eğitmeyi sürdür:** Kapatınca eldeki eğitim kullanılır, hiç değişmez. Yeni bir açı yalnız o oturum için öğrenilir.
+- **Kamera açısı:** Tablet başka açıya konursa fark edilir. Bilinen bir açıysa ona geçilir, değilse yeni açı öğrenilir.
+
+Nasıl işler:
+
+| Adım | Yöntem |
+|---|---|
+| Saklanan | Ortalama değil, birbirinden farklı en çok 16 gerçek beş dakikalık örnek |
+| Aynı mı, yeni mi | İki bakış dağılımının örtüşmesi (Bhattacharyya katsayısı) ve göz davranışının farkı |
+| Yeterli mi | Bir kez görülen örneklerin payı (Good-Turing kapsam tahmini) |
+| Çalışma alanı | Bakışların %93'ünü taşıyan en yoğun bölge (Hyndman) |
+| Anlık davranış | Tek seferlik dalma elenir, dönülen yer kalır |
+| Göz kapağı | Kapalı sayılma sınırı bakışın yüksekliğine göre değişir, kitaba bakmak göz kapama sayılmaz |
+| Karar | Belirtilerin ağırlıklı toplamı (lojistik regresyon), gizli Markov süzgeci, beş dakikalık birikim |
 
 ## Günlük hedef ve haftalık ölçüler
 
@@ -102,6 +124,8 @@ Web sürümünde Ayarlar > Yedek indir. Android sürümünde Ayarlar > Yedek yü
 | `cekirdek/Bolge.kt` | Öğrenilen bakış alanının haritası |
 | `cekirdek/Alan.kt` | Bakış alanları, kamera açıları, oturuşa hizalama |
 | `cekirdek/Belirtiler.kt` | Dalgınlık belirtileri |
+| `cekirdek/Hafiza.kt` | Kalıcı eğitim: örnekler, yineleme denetimi, tanıma yüzdesi |
+| `cekirdek/Kimilti.kt` | Tabletin yerinden oynatıldığını anlar |
 | `cekirdek/OdakModeli.kt` | Yanıtlardan ve bilinçli eğitimden öğrenen model |
 | `cekirdek/DikkatMotoru.kt` | Öğrenme, puan, uyarı kararı |
 | `cekirdek/Tempo.kt` | Kimse yokken arama sıklığı, tabletin yönü |

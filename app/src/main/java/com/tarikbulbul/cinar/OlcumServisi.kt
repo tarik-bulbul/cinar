@@ -7,6 +7,10 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.media.AudioManager
 import android.media.Image
 import android.os.Handler
@@ -24,6 +28,7 @@ import com.tarikbulbul.cinar.cekirdek.Bas
 import com.tarikbulbul.cinar.cekirdek.BasSuzgeci
 import com.tarikbulbul.cinar.cekirdek.Durum
 import com.tarikbulbul.cinar.cekirdek.KisiSecici
+import com.tarikbulbul.cinar.cekirdek.Kimilti
 import com.tarikbulbul.cinar.cekirdek.Kutu
 import com.tarikbulbul.cinar.cekirdek.Tempo
 import java.io.ByteArrayOutputStream
@@ -186,12 +191,34 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             if (!basladi) return@post                 // modeller yüklenirken vazgeçildi
             secici.sifirla(); sonInsan = SystemClock.uptimeMillis(); kimseYok = 0; bolge = null; bas = null; oyalayan = false
             Merkez.basla(sonOgrenilen)
+            yonuDinle(Merkez.ayar.dikkat)
             kamerayiAc()
             isci.removeCallbacks(tik)
             isci.post(tik)
             derinSayac = 0
             derinBaslat()
         }
+    }
+
+    // ---- Tabletin yeri ----
+
+    private val kimilti = Kimilti { egim, oynadi -> Merkez.tabletYeri(egim, oynadi) }
+    private val yonDinleyici = object : SensorEventListener {
+        private val q = FloatArray(4)
+        override fun onSensorChanged(e: SensorEvent) {
+            SensorManager.getQuaternionFromVector(q, e.values)
+            kimilti.ekle(SystemClock.uptimeMillis(), q)
+        }
+        override fun onAccuracyChanged(s: Sensor?, d: Int) = Unit
+    }
+
+    /** Tablet başka bir açıya konunca bu hemen anlaşılsın. Saniyede beş ölçüm yeter. */
+    private fun yonuDinle(ac: Boolean) {
+        val m = getSystemService(SensorManager::class.java)
+        m.unregisterListener(yonDinleyici)
+        if (!ac) return
+        kimilti.sifirla()
+        m.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)?.let { m.registerListener(yonDinleyici, it, 200_000, isci) }
     }
 
     private fun kamerayiAc() = kamera.ac(Merkez.ayar.onKamera, if (Merkez.ayar.dikkat) 1920 else 1280)
@@ -449,6 +476,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     private fun topla() {
         basladi = false
         isci.removeCallbacks(tik); derinIsci.removeCallbacks(derinTik)
+        yonuDinle(false)
         isci.post { kamera.kapat(); algi.kapat() }
         birakKilit()
         yuzen.kaldir()
@@ -471,6 +499,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     override fun onDestroy() {
         basladi = false
         unregisterReceiver(kulaklikAlici)
+        yonuDinle(false)
         if (Merkez.dinleyici === this) Merkez.dinleyici = null
         if (Merkez.calisiyor) Merkez.durdur() else Merkez.derinBitir()
         isci.post { kamera.kapat(); algi.kapat() }

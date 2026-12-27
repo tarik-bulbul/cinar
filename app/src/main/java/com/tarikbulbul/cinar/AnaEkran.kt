@@ -300,6 +300,10 @@ class AnaEkran : Activity() {
 
         @JavascriptInterface fun egitim(): String = Merkez.egitimJson()
         @JavascriptInterface fun egitimBasla(ad: String): String = Merkez.egitimBasla(ad)
+
+        /** Seçilen çalışma modeliyle uzun eğitim. Ölçüm kapalıysa onu da başlatır. */
+        @JavascriptInterface
+        fun ogretimBasla(isi: Int): String = Merkez.ogretimBasla(isi).also { m -> if (m.isEmpty() && !Merkez.calisiyor) runOnUiThread { baslat(false) } }
         @JavascriptInterface fun gozBasla(): String { runOnUiThread { yeriOlc() }; return Merkez.gozBasla() }
         @JavascriptInterface fun gozNokta(u: Double, v: Double) { val y = sayfaYeri; Merkez.gozNokta(y[0] + u.toFloat() * y[2], y[1] + v.toFloat() * y[3]) }
         @JavascriptInterface fun gozBitir(): String = Merkez.gozBitir()
@@ -355,6 +359,7 @@ class AnaEkran : Activity() {
                 "isSil" -> Merkez.isSil(deger)
                 "alanSil" -> Merkez.alanSil(deger)
                 "egitimVazgec" -> Merkez.egitimVazgec()
+                "ogretimBitir" -> Merkez.ogretimBitir()
                 "yerSil" -> if (!Merkez.yerSil(deger)) bilgi("Bu açı şu an kullanılıyor")
                 "alanOgren" -> Merkez.alanOgren(deger)
                 "modelSil" -> { Merkez.modeliSifirla(); bilgi("Yanıtlar silindi") }

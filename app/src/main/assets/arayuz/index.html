@@ -163,9 +163,21 @@
 <dialog id="egitim">
   <header><h2>Eğitim</h2><button type="button" class="kapat" aria-label="Kapat">✕</button></header>
   <p class="egitim-yer" id="e-yer"></p>
-  <h3>Odak</h3>
+  <section class="ogretim" id="e-ogretim" hidden>
+    <span id="e-ogretim-ad"></span>
+    <strong id="e-ogretim-sure"></strong>
+    <span class="odak-cubuk"><i id="e-ogretim-dolu"></i></span>
+    <small id="e-ogretim-durum"></small>
+    <button type="button" class="ana genis" data-komut="ogretimBitir">Eğitimi bitir</button>
+  </section>
+  <div id="e-model-bolum">
+    <h3>Çalışma modeli</h3>
+    <div id="e-modeller"></div>
+  </div>
+  <form data-ayar><label>Kendini eğitmeyi sürdür<input type="checkbox" name="egitim"></label></form>
+  <h3>Kısa kayıt: odak</h3>
   <div id="e-odak"></div>
-  <h3>Dalgınlık</h3>
+  <h3>Kısa kayıt: dalgınlık</h3>
   <div id="e-dalgin"></div>
   <form data-ayar>
     <h3>Sağlıklı odak koşulları</h3>
@@ -174,7 +186,7 @@
     <label>Uyarı eşiği, 5 dakikada<select name="sabirSn"><option value="0">Otomatik</option><option value="30">30 sn</option><option value="60">1 dk</option><option value="90">1 dk 30 sn</option><option value="120">2 dk</option><option value="180">3 dk</option></select></label>
   </form>
   <div id="e-yer-bolum"><h3>Kamera açıları</h3><div id="e-yerler"></div></div>
-  <button type="button" class="yan genis" id="e-sil">Eğitimi sil</button>
+  <button type="button" class="yan genis" id="e-sil">Kısa kayıtları sil</button>
 </dialog>
 
 <dialog id="uygulamalar">

@@ -45,8 +45,9 @@ class OdakModeli {
     /**
      * isi, yer: şimdiki iş türü ve kamera açısı. Başka iş ve açıdan gelen örnekler daha az sayılır.
      * oturum: bu oturumun öğrenme süresindeki odaklı hâlin belirtileri. Payı hepsinden büyüktür.
+     * kalici: kalıcı eğitimdeki farklı çalışma örnekleri. Kaç tane olurlarsa olsunlar toplam payları sabittir.
      */
-    fun ogren(yanitlar: List<Yanit>, simdi: Long, isi: Int = 0, yer: Int = 0, egitimler: List<Egitim> = emptyList(), oturum: List<FloatArray> = emptyList()) {
+    fun ogren(yanitlar: List<Yanit>, simdi: Long, isi: Int = 0, yer: Int = 0, egitimler: List<Egitim> = emptyList(), oturum: List<FloatArray> = emptyList(), kalici: List<FloatArray> = emptyList()) {
         yanitSayisi = yanitlar.size
         val l = ArrayList<Ornek>()
         // Günlük yanıtların etkisi 60 günde yarıya iner.
@@ -60,6 +61,7 @@ class OdakModeli {
             val w = KAYIT_PAYI / e.ornekler.size * yakin(e.isi) * (if (yer == 0 || e.yer == 0 || e.yer == yer) 1f else 0.6f)
             e.ornekler.map { f -> Ornek(f, if (dalgin) 1f else 0f, w) }
         }, if (dalgin) EGITIM_DALGIN else EGITIM_ODAK)
+        if (kalici.isNotEmpty()) l.addAll(kalici.map { Ornek(it, 0f, KALICI_PAYI / kalici.size) })
         if (oturum.isNotEmpty()) l.addAll(oturum.map { Ornek(it, 0f, OTURUM_PAYI / oturum.size) })
         uydur(l)
     }
@@ -90,7 +92,7 @@ class OdakModeli {
                 g[i] += BAGLILIK * (agirlik[i] - ONCUL[i])
                 agirlik[i] = (agirlik[i] - adim * g[i]).coerceIn(0f, 6f)
             }
-            sapma = (sapma - adim * (gb + BAGLILIK * (sapma - ONCUL_SAPMA))).coerceIn(-6f, -1f)
+            sapma = (sapma - adim * (gb + SAPMA_BAGLILIK * (sapma - ONCUL_SAPMA))).coerceIn(-6f, -1f)
         }
     }
 
@@ -121,9 +123,12 @@ class OdakModeli {
         // Sıra: alan dışı, dikkat tamponu, geçiş sıklığı, dağılma, baş hareketi,
         //       göz kapanması, kırpma, telefon, yüzün dönmesi, gözün donması, oyalayan uygulama
         const val ADET = 11
-        val ONCUL = floatArrayOf(2.2f, 1.4f, 1.2f, 0.6f, 0.5f, 1.6f, 0.4f, 2.0f, 2.0f, 0.3f, 2.0f)
+        val ONCUL = floatArrayOf(2.2f, 1.4f, 1.2f, 0.6f, 0.5f, 1.6f, 0.4f, 2.5f, 2.0f, 0.3f, 2.0f)
         const val ONCUL_SAPMA = -2.2f
         private const val BAGLILIK = 0.6f
+        /** Yalnız "odaktaydı" örnekleri varken genel eşik kaymasın. Yoksa her oturum biraz daha hoşgörülü olurdu. */
+        private const val SAPMA_BAGLILIK = 2.5f
+        private const val KALICI_PAYI = 4f
         private const val OTURUM_PAYI = 8f
         private const val EGITIM_ODAK = 4f
         private const val EGITIM_DALGIN = 6f

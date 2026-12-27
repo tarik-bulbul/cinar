@@ -34,8 +34,8 @@ object Yuk {
         val hata = java.util.concurrent.atomic.AtomicInteger(); var enUzun = 0L; val sayac = java.util.concurrent.atomic.AtomicInteger()
         fun ip(ad: String, is_: (Random) -> Unit) = thread(name = ad) { val r = Random(ad.hashCode()); while (sur) try { is_(r); sayac.incrementAndGet() } catch (e: Throwable) { hata.incrementAndGet(); Log.e("Cinar", "YUK HATA $ad", e); Thread.sleep(200) } }
         ip("y-oku") { k.durum(); k.isler(); k.ayarlar(); k.alan(); if (it.nextInt(8) == 0) { k.gecmis(14); k.hafta() }; Thread.sleep(3) }
-        ip("y-oku2") { k.durum(); k.derinHazirlik(); k.onizleme(); if (it.nextInt(40) == 0) k.egitim(); Thread.sleep(5) }
-        ip("y-ayar") { k.ayarYaz(JSONObject().put("ortam", listOf("sessiz", "yagmur", "dere", "ugultu").random(it)).put("ortamDuzeyi", it.nextInt(10, 100)).put("duyarlilik", it.nextInt(3)).put("rahatsiz", it.nextBoolean()).put("yuzen", it.nextBoolean()).toString()); Thread.sleep(120) }
+        ip("y-oku2") { k.durum(); k.derinHazirlik(); k.onizleme(); if (it.nextInt(60) == 0) k.ogretimBasla(it.nextInt(1, 4)); if (it.nextInt(40) == 0) k.komut("ogretimBitir", 0); if (it.nextInt(40) == 0) k.egitim(); Thread.sleep(5) }
+        ip("y-ayar") { k.ayarYaz(JSONObject().put("ortam", listOf("sessiz", "yagmur", "dere", "ugultu").random(it)).put("ortamDuzeyi", it.nextInt(10, 100)).put("duyarlilik", it.nextInt(3)).put("rahatsiz", it.nextBoolean()).put("egitim", it.nextBoolean()).put("yuzen", it.nextBoolean()).toString()); Thread.sleep(120) }
         ip("y-komut") {
             when (it.nextInt(16)) {
                 0, 1, 2 -> k.derinBasla(listOf(0, 60, 120).random(it)); 3, 4 -> k.komut("derinBitir", 0); 5 -> k.komut("duraklat", 0); 6 -> k.komut("devam", 0); 7 -> k.komut("mola", 5); 8 -> k.komut("molaBitir", 0)

@@ -310,6 +310,13 @@ table { font-size: 15.5px; }
 input[type="text"] { flex: 1; min-width: 0; min-height: 48px; padding: 0 14px; border: 2px solid var(--toprak-cizgi); border-radius: 12px; background: var(--toprak-acik); }
 input[type="text"]::placeholder { color: var(--kum-soluk); }
 .egitim-yer { margin: 0; color: var(--kum-soluk); }
+.ogretim { display: grid; gap: 8px; margin: 14px 0 6px; }
+.ogretim[hidden] { display: none; }
+.ogretim strong { font-size: 44px; line-height: 1.05; }
+.ogretim small { font-size: 16px; color: var(--kum-soluk); }
+.ogretim .odak-cubuk { background: var(--toprak-cizgi); }
+.ogretim .odak-cubuk i { background: var(--yaprak); }
+.ogretim .ana { margin-top: 8px; }
 #uygulamalar label { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; border-bottom: 1px solid var(--toprak-acik); }
 #uygulamalar input { flex: none; width: 28px; height: 28px; accent-color: var(--yaprak); }
 

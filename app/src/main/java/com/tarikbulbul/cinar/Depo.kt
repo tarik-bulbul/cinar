@@ -61,6 +61,19 @@ class Depo(context: Context) : SQLiteOpenHelper(context, AD, null, 3, Kurtarici(
         }
     }
 
+    /** Sürüm numarası değişmeden eklenir. Böylece önceki sürüme dönülürse veritabanı yine açılır. */
+    override fun onOpen(db: SQLiteDatabase) { if (!db.isReadOnly) db.execSQL(HAFIZA_TABLOSU) }
+
+    // ---- Kalıcı eğitim ----
+
+    fun hafizalar(): Map<Pair<Int, Int>, String> = oku("SELECT isi, yer, veri FROM hafiza WHERE isi >= ?", 0L) { (it.getInt(0) to it.getInt(1)) to it.getString(2) }.toMap()
+    fun hafizaYaz(isi: Int, yer: Int, veri: String) = koy("hafiza", ContentValues().apply { put("isi", isi); put("yer", yer); put("veri", veri) })
+    /** null: hepsi. */
+    fun hafizaSil(isi: Int?, yer: Int?) {
+        val k = listOfNotNull(isi?.let { "isi = $it" }, yer?.let { "yer = $it" })
+        try { writableDatabase.delete("hafiza", if (k.isEmpty()) null else k.joinToString(" AND "), null) } catch (e: SQLiteException) { Log.e("Cinar", "silinemedi", e) }
+    }
+
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE dilim (b INTEGER PRIMARY KEY, s INTEGER NOT NULL, t TEXT NOT NULL)")
         db.execSQL("CREATE TABLE odak (b INTEGER PRIMARY KEY, s INTEGER NOT NULL)")
@@ -179,7 +192,7 @@ class Depo(context: Context) : SQLiteOpenHelper(context, AD, null, 3, Kurtarici(
 
     fun hepsiniSil() {
         val db = writableDatabase
-        for (t in listOf("dilim", "odak", "dakika", "uyari", "yanit", "egitim", "derin")) db.delete(t, null, null)
+        for (t in listOf("dilim", "odak", "dakika", "uyari", "yanit", "egitim", "derin", "hafiza")) db.delete(t, null, null)
         kopyayiSil()
     }
 
@@ -265,6 +278,7 @@ class Depo(context: Context) : SQLiteOpenHelper(context, AD, null, 3, Kurtarici(
         const val AD = "cinar.db"
         fun yedekDosyasi(c: Context) = File(c.noBackupFilesDir, "cinar-kopya.db")
         const val DERIN_TABLOSU = "CREATE TABLE derin (b INTEGER PRIMARY KEY, s INTEGER NOT NULL, hedef INTEGER, isi INTEGER, masada INTEGER, odak INTEGER, engel INTEGER, acilan INTEGER)"
+        const val HAFIZA_TABLOSU = "CREATE TABLE IF NOT EXISTS hafiza (isi INTEGER NOT NULL, yer INTEGER NOT NULL, veri TEXT NOT NULL, PRIMARY KEY (isi, yer))"
         const val EGITIM_TABLOSU = "CREATE TABLE egitim (z INTEGER PRIMARY KEY, senaryo TEXT NOT NULL, isi INTEGER, yer INTEGER, f TEXT)"
     }
 }

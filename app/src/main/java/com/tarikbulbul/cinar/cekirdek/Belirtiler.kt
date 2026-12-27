@@ -19,14 +19,25 @@ class Taban(
     val kapaliEsik: Float = 0.6f,
     val oynama: Float = 0f,            // bakışın saniyeden saniyeye yer değiştirmesi, derece
     val basPay: Float = 0f,            // ölçümün ne kadarı baş yönünden geldi
+    val kapak: FloatArray? = null,     // göz kapağının bakış yüksekliğine göre olağan inikliği
 ) {
+    /**
+     * Gözün kapalı sayıldığı sınır. Kitaba bakınca kapak da iner. Sabit sınır, okuyan kişiyi gözü kapalı sayardı.
+     * y: bakışın yüksekliği, ham açı. O yükseklik hiç öğrenilmediyse kapağın genel inişi kullanılır.
+     */
+    fun esik(y: Float): Float {
+        val o = kapak?.let { Kapak.deger(it, y) } ?: Float.NaN
+        val e = if (o.isNaN()) minOf(0.10f + 0.014f * max(0f, -10f - y), 0.44f) + 0.30f else o + 0.22f
+        return max(kapaliEsik, e).coerceAtMost(0.84f)
+    }
+
     fun yaz() = dizi().joinToString(" ")
     private fun dizi() = listOf(disari, gecis, dagilma, hareket, kapali, kirpma, telefon, boyut, yuzYok, kapaliEsik, oynama, basPay)
 
     fun karistir(y: Taban, oran: Float): Taban {
         val a = dizi(); val b = y.dizi()
         // 10: bakışın, 3: başın hareketi. 0 ise bu ölçüm henüz yapılmamıştır.
-        return kur(List(a.size) { if (a[it] == 0f && (it == 10 || it == 3)) b[it] else a[it] * (1 - oran) + b[it] * oran })
+        return kur(List(a.size) { if (a[it] == 0f && (it == 10 || it == 3)) b[it] else a[it] * (1 - oran) + b[it] * oran }, Kapak.birlestir(listOfNotNull(kapak, y.kapak)))
     }
 
     companion object {
@@ -38,8 +49,37 @@ class Taban(
             return if (p.size == 12) kur(p) else null
         }
 
-        private fun kur(p: List<Float>) = Taban(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11])
+        private fun kur(p: List<Float>, kapak: FloatArray? = null) = Taban(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11], kapak)
     }
+}
+
+/** Göz kapağı eğrisi: bakışın on derecelik her dilimi için ortanca iniklik. Ölçülmeyen dilim -1. */
+object Kapak {
+    const val ADET = 8
+    private const val Y0 = -60f; private const val ADIM = 10f
+
+    private fun dilim(y: Float) = ((y - Y0) / ADIM).toInt().coerceIn(0, ADET - 1)
+
+    fun kur(ys: FloatArray, kapali: FloatArray, enAz: Int = 40): FloatArray? {
+        val g = Array(ADET) { ArrayList<Float>() }
+        for (i in ys.indices) g[dilim(ys[i])].add(kapali[i])
+        val e = FloatArray(ADET) { if (g[it].size < enAz) -1f else g[it].sorted()[g[it].size / 2] }
+        return if (e.all { it < 0 }) null else e
+    }
+
+    fun deger(e: FloatArray, y: Float): Float {
+        val k = ((y - Y0) / ADIM - 0.5f).coerceIn(0f, ADET - 1f)
+        val a = k.toInt(); val b = minOf(a + 1, ADET - 1); val p = k - a
+        return when {
+            e[a] >= 0 && e[b] >= 0 -> e[a] * (1 - p) + e[b] * p
+            e[a] >= 0 && p < 0.75f -> e[a]
+            e[b] >= 0 && p > 0.25f -> e[b]
+            else -> Float.NaN
+        }
+    }
+
+    /** Ölçümlerin en inik olanı geçerlidir. */
+    fun birlestir(l: List<FloatArray>): FloatArray? = if (l.isEmpty()) null else FloatArray(ADET) { i -> l.maxOf { it[i] } }
 }
 
 /**
@@ -53,7 +93,7 @@ class Taban(
  *  - Göz görünmüyorsa (yandan görünüş, tablet kenarda) aynı kurallar başın yönüyle işler.
  *  - Baş öne eğilip yüz kaybolduysa kişi yazıyor ya da okuyor sayılır.
  */
-class Belirtiler(private val bolge: AlanKumesi, private val etkin: BooleanArray, private val bakisPayi: Float, private val dusunmePayi: Float, private val tamponSuresi: Float) {
+class Belirtiler(var bolge: AlanKumesi, private val etkin: BooleanArray, private val bakisPayi: Float, private val dusunmePayi: Float, private val tamponSuresi: Float) {
 
     private class Saniye(
         val yuz: Boolean, val disari: Float, val gecis: Int, val x: Float, val y: Float,
@@ -137,7 +177,7 @@ class Belirtiler(private val bolge: AlanKumesi, private val etkin: BooleanArray,
         else if (t - sonGoz < 1500) return
 
         // Göz kapanması ve kırpma
-        val kapaliMi = u == Uzay.GOZ && b.kapali > taban.kapaliEsik
+        val kapaliMi = u == Uzay.GOZ && b.kapali > taban.esik(b.y)
         if (u == Uzay.GOZ) nGoz++
         if (kapaliMi) {
             nKapali++
@@ -161,7 +201,7 @@ class Belirtiler(private val bolge: AlanKumesi, private val etkin: BooleanArray,
         if (u != sonUzay) { sonKonumlar.clear(); sonUzay = u }
         hamX += x; hamY += y
         // Dağılma, bakılan alanın ortasına göre ölçülür. Tabletten kitaba geçmek dağılma sayılmaz.
-        val yer = bolge.enYakin(u, x, y)
+        val yer = bolge.enYakin(u, x, y).enYakinAda(x, y)
         topX += x - yer.ortaX; topY += y - yer.ortaY
 
         // Tek karelik sıçramayı ele: son üç karenin çoğunluğu.
