@@ -1,0 +1,10 @@
+== önceki:     versionName=3.0
+dokundu Başlat [1680, 1384, 2064, 1496]
+dokundu Durdur [2262, 1384, 2480, 1496]
+== güncelleme
+Performing Streamed Install
+Success
+      versionName=3.1
+== ilk öğrenme
+dokundu Başlat [1680, 1384, 2064, 1496]
+== ileri eğitim, sayfanın düğmeleriyle
