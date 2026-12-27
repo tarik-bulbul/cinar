@@ -14,4 +14,4 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip -q install requests && python ara.py; ./gonder.sh alarm-bilgi
+      - run: pip -q install datasets pillow mediapipe opencv-python-headless && python olc.py 2>&1 | tee gunluk.txt; mkdir -p sonuc; tail -40 gunluk.txt > sonuc/gunluk.txt; ./gonder.sh alarm-bilgi
