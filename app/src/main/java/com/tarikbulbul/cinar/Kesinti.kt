@@ -39,8 +39,7 @@ object Kesinti {
     fun ara(c: Context, son: Long) {
         // Arada tablet kapanıp açıldıysa sorun uygulamada değildir.
         if (System.currentTimeMillis() - SystemClock.elapsedRealtime() > son) return
-        val bilgi = runCatching { c.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(c.packageName, 0, 5) }.getOrNull()
-            ?.firstOrNull { it.processName == c.packageName && it.timestamp > son - 60_000 } ?: return
+        val bilgi = sonKapanis(c)?.takeIf { it.timestamp > son - 60_000 } ?: return
         val neden = when (bilgi.reason) {
             ApplicationExitInfo.REASON_CRASH, ApplicationExitInfo.REASON_CRASH_NATIVE -> "Uygulama hata verip kapandı."
             ApplicationExitInfo.REASON_ANR -> "Uygulama yanıt vermedi, sistem kapattı."
@@ -52,7 +51,8 @@ object Kesinti {
             else -> return
         }
         val pil = neden.endsWith("kaldır.")
-        kart = JSONObject().put("z", son).put("neden", neden).put("pil", pil).put("kayit", !pil && bilgi.reason != ApplicationExitInfo.REASON_PACKAGE_UPDATED && metin(c, bilgi).isNotEmpty())
+        val hata = bilgi.reason in listOf(ApplicationExitInfo.REASON_CRASH, ApplicationExitInfo.REASON_CRASH_NATIVE, ApplicationExitInfo.REASON_ANR)
+        kart = JSONObject().put("z", son).put("neden", neden).put("pil", pil).put("kayit", hata)
     }
 
     fun kart(): JSONObject? = kart
@@ -60,9 +60,13 @@ object Kesinti {
 
     /** Paylaşılacak hata kaydı. */
     fun metin(c: Context): String {
-        val b = runCatching { c.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(c.packageName, 0, 1) }.getOrNull()?.firstOrNull() ?: return ""
-        return metin(c, b)
+        return metin(c, sonKapanis(c) ?: return "")
     }
+
+    /** Uygulamanın kendi işleminin son kapanışı. Sayfayı çizen yardımcı işlemler aynı listede durur, sayılmaz. */
+    private fun sonKapanis(c: Context): ApplicationExitInfo? = runCatching {
+        c.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(c.packageName, 0, 20)
+    }.getOrNull()?.firstOrNull { it.processName == c.packageName }
 
     private fun metin(c: Context, b: ApplicationExitInfo): String {
         val iz = if (b.reason == ApplicationExitInfo.REASON_CRASH) runCatching { dosya(c).readText() }.getOrDefault("")
