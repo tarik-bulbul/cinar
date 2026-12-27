@@ -30,10 +30,9 @@ def coz(x):
 ds = load_dataset("MichalMlodawski/closed-open-eyes", split="train", streaming=True)
 ilk = next(iter(ds)); yaz({k: (type(x).__name__, (list(x) if isinstance(x, dict) else str(x)[:80])) for k, x in ilk.items()})
 yaz(ds.features)
-ds = ds.cast_column("Image_data", Resim(decode=False)) if "Image" in str(type(ds.features.get("Image_data"))) else ds
 S = []; orn = collections.defaultdict(list); say = collections.Counter()
 for k in ds.shuffle(seed=5, buffer_size=400).take(4200):
-    e = str(k.get("Label")); b = coz(k.get("Image_data"))
+    e = str(k.get("Label")); b = k["Image_data"]["file"]; b = None if b is None else cv2.cvtColor(np.array(b.convert("RGB")), cv2.COLOR_RGB2BGR)
     if b is None: say["okunmadi"] += 1; continue
     say[e] += 1
     if say[e] > 1500: continue
