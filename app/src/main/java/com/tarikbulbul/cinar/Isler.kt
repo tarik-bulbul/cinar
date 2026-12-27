@@ -14,7 +14,7 @@ class Is(val id: Int, var ad: String, val alanlar: ArrayList<AlanAdi>)
 /** Tabletin durduğu yer: önde, solda, sağda. Bütün işlerde ortaktır. */
 class Yer(val id: Int, var ad: String, val govde: Float)
 
-class Isler(private val ayar: Ayarlar, private val depo: Depo) {
+class Isler(private val ayar: Ayarlar, private val depo: Depo, private val akislar: AkisDeposu) {
     val liste = ArrayList<Is>()
     val yerler = ArrayList<Yer>()
     var secili: Is
@@ -57,7 +57,7 @@ class Isler(private val ayar: Ayarlar, private val depo: Depo) {
     }
 
     private fun hafizaYaz(isi: Int, yer: Int, m: String) { if (hafizalar.put(isi to yer, m) != m) depo.hafizaYaz(isi, yer, m) }
-    private fun hafizaSil(isi: Int?, yer: Int?) { hafizalar.keys.removeAll { (isi == null || it.first == isi) && (yer == null || it.second == yer) }; depo.hafizaSil(isi, yer) }
+    private fun hafizaSil(isi: Int?, yer: Int?) { hafizalar.keys.removeAll { (isi == null || it.first == isi) && (yer == null || it.second == yer) }; depo.hafizaSil(isi, yer); akislar.sil(isi, yer) }
     fun hafiza(isi: Int, yer: Int): Hafiza? = hafizalar[isi to yer]?.let { Hafiza.oku(it) }
 
     fun yerAdi(id: Int) = yerler.firstOrNull { it.id == id }?.ad ?: ""
@@ -141,14 +141,17 @@ class Isler(private val ayar: Ayarlar, private val depo: Depo) {
     }
 
     /** Birden çok alanı olan işin ileri eğitimi, alanların tek başına ileri eğitimine dayanır. Bu açıda eksik olanların adları. yer 0: hiçbir açıda olmayanlar. */
-    fun ileriEksik(isi: Int, yer: Int): List<String> {
+    fun ileriEksik(isi: Int, yer: Int): List<String> = ileriTemel(isi)
+            .filter { t -> yerler.none { y -> (yer == 0 || y.id == yer) && hafizalar[t.id to y.id]?.contains("\nileri ") == true } }.map { it.ad }
+
+    /** Birden çok alanı olan işin dayandığı tek alanlı işler. */
+    fun ileriTemel(isi: Int): List<Is> {
         val i = liste.firstOrNull { it.id == isi }?.takeIf { it.alanlar.size > 1 } ?: return emptyList()
         return i.alanlar.mapNotNull { a -> liste.firstOrNull { it.alanlar.size == 1 && it.alanlar[0].ad == a.ad } }
-            .filter { t -> yerler.none { y -> (yer == 0 || y.id == yer) && hafizalar[t.id to y.id]?.contains("\nileri ") == true } }.map { it.ad }
     }
 
     fun ileriOzet(isi: Int, yer: Int): LongArray? = hafizalar[isi to yer]?.lineSequence()?.firstOrNull { it.startsWith("ileri ") }?.substring(6)?.split(' ')?.mapNotNull { it.toLongOrNull() }?.takeIf { it.size == Hafiza.ILERI_OZET }?.toLongArray()
-    fun ileriSil(isi: Int, yer: Int) { hafiza(isi, yer)?.let { h -> h.ileriSil(); hafizaYaz(isi, yer, h.yaz()) } }
+    fun ileriSil(isi: Int, yer: Int) { hafiza(isi, yer)?.let { h -> h.ileriSil(); hafizaYaz(isi, yer, h.yaz()) }; akislar.sil(isi, yer) }
 
     /** Öğretilirken bilinen bir alanla aynı yerde çıktı. Ayrı haritası yoktur, yeniden sorulmaz. */
     fun ayniSay(yer: Int, id: Int) { if (yer > 0) ayar.sakla(anahtar(secili.id, yer, id), AYNI) }
@@ -178,7 +181,7 @@ class Isler(private val ayar: Ayarlar, private val depo: Depo) {
     }
 
     fun yedek(): JSONObject = JSONObject().put("taban", TABAN).put("isler", json(true)).put("yerler", yerJson())
-        .put("hafiza", JSONArray().also { a -> for ((k, m) in hafizalar) a.put(JSONObject().put("is", k.first).put("yer", k.second).put("veri", m)) })
+        .put("hafiza", JSONArray().also { a -> for ((k, m) in hafizalar) a.put(JSONObject().put("is", k.first).put("yer", k.second).put("veri", m)) }).put("akis", akislar.yedek())
 
     fun yukle(o: JSONObject) {
         haritalariSil()
@@ -195,6 +198,7 @@ class Isler(private val ayar: Ayarlar, private val depo: Depo) {
         if (o.optString("taban") != TABAN) tabanlariYenile()
         val h = o.optJSONArray("hafiza")
         if (h == null) eskidenGec() else for (i in 0 until h.length()) h.getJSONObject(i).let { q -> q.getString("veri").let { m -> if (Hafiza.oku(m) != null) hafizaYaz(q.getInt("is"), q.getInt("yer"), m) } }
+        akislar.yukle(o.optJSONArray("akis"))
     }
 
     private fun metin(i: Int, y: Int, a: Int) = ayar.oku(anahtar(i, y, a))

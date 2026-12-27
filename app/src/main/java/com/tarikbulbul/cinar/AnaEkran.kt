@@ -323,7 +323,10 @@ class AnaEkran : Activity() {
         @JavascriptInterface fun ileriListesi(): String = Merkez.ileriListesi()
         @JavascriptInterface fun ileriResim(no: Int): String { gizliMi(); return Merkez.ileriResim(no) }
         @JavascriptInterface fun ileriEtiketle(no: Int, dagilma: Boolean): Int = Merkez.ileriEtiketle(no, dagilma)
-        @JavascriptInterface fun ileriEtikete(): String = Merkez.ileriEtikete()
+        @JavascriptInterface fun ileriHazirla(): String = Merkez.ileriHazirla()
+        @JavascriptInterface fun ileriAn(satir: Int, k: Int): String { gizliMi(); return Merkez.ileriAn(satir, k) }
+        @JavascriptInterface fun ileriSinir(satir: Int, dagilma: Boolean) = Merkez.ileriSinir(satir, dagilma)
+        @JavascriptInterface fun ileriAdlandir(satir: Int, ad: Int) = Merkez.ileriAdlandir(satir, ad)
         @JavascriptInterface fun ileriKotuye(): String = Merkez.ileriKotuye()
         @JavascriptInterface fun ileriSil(isi: Int, yer: Int) = Merkez.ileriSil(isi, yer)
         @JavascriptInterface fun fotoResim(id: Int): String = Merkez.fotoResim(id)
@@ -387,6 +390,7 @@ class AnaEkran : Activity() {
                 "egitimVazgec" -> Merkez.egitimVazgec()
                 "ogretimBitir" -> Merkez.ogretimBitir()
                 "ileriYanit" -> Merkez.ileriYanitla(deger)
+                "ileriDagilmaBitir" -> Merkez.ileriDagilmaBitir()
                 "ileriBitir" -> Merkez.ileriBitir()
                 "ileriKapat" -> Merkez.ileriVazgec()
                 "ileriSonuc" -> Merkez.ileriSonuc(deger == 1)

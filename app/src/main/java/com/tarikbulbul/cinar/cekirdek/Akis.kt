@@ -1,0 +1,144 @@
+package com.tarikbulbul.cinar.cekirdek
+
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.ln
+import kotlin.math.roundToInt
+
+/**
+ * Davranışın sayı akışı: saniyede beş satır, satırda yirmi ölçü. Tek bir an değil, ne yapıldığı ve ne kadar sürdüğü
+ * saklanır. İleri eğitimin tamamı bu biçimde kalır, algoritma gelişince aynı kayıtla yeniden eğitilebilir.
+ * Görüntü içermez.
+ */
+class Akis {
+    /** Aynı etiketi taşıyan aralık, satır numarasıyla: [b, s). ad: davranışın adı ya da dağılma adımı. */
+    class Aralik(val b: Int, var s: Int, val dagilma: Boolean, val ad: Int, /** Kullanıcı mı söyledi. */ val etiketli: Boolean)
+
+    var n = 0
+        private set
+    private var d = FloatArray(KANAL * 4096)
+    /** Bu satırla öncekinin arası kopuk: masadan kalkıldı, hizalama yapıldı, soru soruldu. */
+    val kopuk = java.util.BitSet()
+    /** Dağılma bölümünün adımları ve kullanıcının adlandırdığı aralıklar. Hiçbirine girmeyen satır, adsız çalışmadır. */
+    val araliklar = ArrayList<Aralik>()
+
+    operator fun get(i: Int, k: Int) = d[i * KANAL + k]
+
+    fun ekle(v: FloatArray, kopukMu: Boolean = false) {
+        if ((n + 1) * KANAL > d.size) d = d.copyOf(d.size * 2)
+        v.copyInto(d, n * KANAL)
+        if (kopukMu) kopuk.set(n)
+        n++
+    }
+
+    /** Son kopyadan beri silinen en baştaki satır. Kümeleme, silinen satırların ölçülerini yeniden çıkarır. */
+    var enAz = Int.MAX_VALUE
+        private set
+
+    /** Son k satırı siler. Soru ekrana gelmeden önceki birkaç saniye için. */
+    fun geriAl(k: Int) { val y = (n - k).coerceAtLeast(0); kopuk.clear(y, n + 1); n = y; enAz = minOf(enAz, y); araliklar.removeAll { it.b >= y }; araliklar.forEach { if (it.s > y) it.s = y } }
+
+    fun pencere(b: Int, uzunluk: Int = PENCERE): FloatArray = d.copyOfRange(b * KANAL, (b + uzunluk) * KANAL)
+
+    /** Kopukluk içermeyen pencerelerin başları. */
+    fun baslar(kaydirma: Int, bas: Int = 0, son: Int = n, uzunluk: Int = PENCERE): List<Int> {
+        val l = ArrayList<Int>(); var i = bas
+        while (i + uzunluk <= son) { val k = kopuk.nextSetBit(i + 1); if (k in (i + 1) until i + uzunluk) { i = k; continue }; l.add(i); i += kaydirma }
+        return l
+    }
+
+    /** Pencerenin yarısından çoğunu kaplayan aralık. */
+    fun aralik(b: Int, uzunluk: Int = PENCERE): Aralik? = araliklar.filter { minOf(it.s, b + uzunluk) - maxOf(it.b, b) > uzunluk / 2 }.maxByOrNull { if (it.etiketli) 1 else 0 }
+
+    fun kopya() = Akis().also { a -> a.d = d.copyOf(maxOf(KANAL, n * KANAL)); a.n = n; a.kopuk.or(kopuk); for (r in araliklar) a.araliklar.add(Aralik(r.b, r.s, r.dagilma, r.ad, r.etiketli)); a.enAz = enAz; enAz = Int.MAX_VALUE }
+
+    /** "Çalışma yerinin dışı" bilgisini bugünkü haritaya göre yeniler. Harita sonradan büyümüş olabilir. */
+    fun haritala(disarida: (goz: Boolean, x: Float, y: Float) -> Boolean) {
+        for (i in 0 until n) { val o = i * KANAL; d[o + DISARI] = disHesapla(d, o, disarida) }
+    }
+
+    /** Bir ölçüyü baştan sona aynı miktarda kaydırır. Başka kamera açısının kaydını bu açıya oturtmak için. */
+    fun kaydir(k: Int, u: Float, bas: Int = 0) { if (u != 0f) for (i in bas until n) d[i * KANAL + k] += u }
+
+    /** Öteki kaydı sona ekler. */
+    fun ekle(o: Akis) { val u = n; for (i in 0 until o.n) ekle(o.d.copyOfRange(i * KANAL, (i + 1) * KANAL), i == 0 || o.kopuk[i]); for (r in o.araliklar) araliklar.add(Aralik(r.b + u, r.s + u, r.dagilma, r.ad, r.etiketli)) }
+
+    /** Baştan k satırı atar. */
+    fun bastanAt(k: Int) { if (k <= 0) return; val o = kopya(); n = 0; kopuk.clear(); araliklar.clear(); for (i in k until o.n) ekle(o.d.copyOfRange(i * KANAL, (i + 1) * KANAL), i == k || o.kopuk[i]); for (r in o.araliklar) if (r.s > k) araliklar.add(Aralik(maxOf(0, r.b - k), r.s - k, r.dagilma, r.ad, r.etiketli)) }
+    /** Ölçünün çalışma sırasındaki ortancası. */
+    fun ortanca(k: Int): Float { val l = ArrayList<Float>(); val dag = araliklar.filter { it.dagilma }; for (i in 0 until n step 5) { val v = d[i * KANAL + k]; if (!v.isNaN() && dag.none { i in it.b until it.s }) l.add(v) }; if (l.isEmpty()) return Float.NaN; l.sort(); return l[l.size / 2] }
+
+    fun yaz(): ByteArray {
+        val y = buildString {
+            append("akis 1 ").append(KANAL).append(' ').append(n).append('\n')
+            append(generateSequence(kopuk.nextSetBit(0)) { kopuk.nextSetBit(it + 1) }.takeWhile { it >= 0 }.joinToString(" ")).append('\n')
+            append(araliklar.joinToString(" ") { "${it.b},${it.s},${if (it.dagilma) 1 else 0},${it.ad},${if (it.etiketli) 1 else 0}" }).append('\n')
+        }.toByteArray()
+        val b = ByteBuffer.allocate(4 + y.size + n * KANAL * 2).order(ByteOrder.LITTLE_ENDIAN)
+        b.putInt(y.size).put(y)
+        for (i in 0 until n * KANAL) b.putShort(if (d[i].isNaN()) Short.MIN_VALUE else (d[i] * 1000).roundToInt().coerceIn(-32_767, 32_767).toShort())
+        return b.array()
+    }
+
+    companion object {
+        const val ADIM = 200L
+        const val KANAL = 20
+        /** 24 saniye. */
+        const val PENCERE = 120
+
+        // Kanallar
+        const val GX = 0; const val GY = 1; const val BX = 2; const val BY = 3; const val PX = 4; const val PY = 5; const val YAKIN = 6; const val GOVDE = 7; const val KAPAK = 8
+        const val BOYUN = 9; const val EL = 12; const val BILEK = 13; const val DISARI = 17; const val TELEFON = 18; const val YOK = 19
+
+        internal fun disHesapla(d: FloatArray, o: Int, disarida: (Boolean, Float, Float) -> Boolean): Float = when {
+            // Göz görülüyor ama kapalı: kırpma anının bakışı ölçülmez.
+            d[o + GX].isNaN() && !d[o + KAPAK].isNaN() -> Float.NaN
+            !d[o + GX].isNaN() -> if (disarida(true, d[o + GX] * 10f, d[o + GY] * 10f)) 1f else 0f
+            !d[o + BX].isNaN() -> if (disarida(false, d[o + BX] * 15f * Uzay.BAS_X, d[o + BY] * 15f * Uzay.BAS_Y)) 1f else 0f
+            else -> Float.NaN
+        }
+
+        fun oku(m: ByteArray): Akis? = try {
+            val b = ByteBuffer.wrap(m).order(ByteOrder.LITTLE_ENDIAN); val y = ByteArray(b.getInt()); b.get(y)
+            val s = String(y).split('\n'); val p = s[0].split(' ')
+            if (p[0] != "akis" || p[1] != "1" || p[2].toInt() != KANAL) null else Akis().also { a ->
+                val v = FloatArray(KANAL)
+                repeat(p[3].toInt()) { for (k in 0 until KANAL) { val x = b.getShort(); v[k] = if (x == Short.MIN_VALUE) Float.NaN else x / 1000f }; a.ekle(v) }
+                if (s[1].isNotEmpty()) s[1].split(' ').forEach { a.kopuk.set(it.toInt()) }
+                if (s[2].isNotEmpty()) s[2].split(' ').forEach { q -> val z = q.split(',').map { it.toInt() }; a.araliklar.add(Aralik(z[0], z[1], z[2] == 1, z[3], z[4] == 1)) }
+            }
+        } catch (e: RuntimeException) { null }
+    }
+}
+
+/** Kare akışını beşte bir saniyelik düzenli satırlara çevirir. Eğitimde ve günlük kullanımda aynıdır. */
+class AkisSuzgeci(private val satir: (FloatArray, Boolean) -> Unit) {
+    private var son: FloatArray? = null; private var sonT = -1L; private var sira = -1L; private var kopuk = true
+
+    fun kes() { son = null; sonT = -1; sira = -1; kopuk = true }
+
+    /** kapali: göz o an kapalı sayılıyor mu. */
+    fun kare(t: Long, b: Bakis?, kx: FloatArray, ky: FloatArray, vucut: FloatArray?, disarida: Boolean, telefon: Boolean, kapali: Boolean = false) {
+        if (sira >= 0 && t - sira > 3_000) kes()
+        if (b != null) { son = kur(b, kx, ky, vucut, disarida, telefon).also { if (kapali && b.gozVar) { it[Akis.GX] = Float.NaN; it[Akis.GY] = Float.NaN; it[Akis.DISARI] = Float.NaN } }; sonT = t }
+        if (sira < 0) { if (b == null) return; sira = t }
+        while (t - sira >= Akis.ADIM) {
+            sira += Akis.ADIM
+            // Yüz kısa süre kaçarsa son değer sürer, uzarsa satır "yüz yok" olur.
+            val v = son?.takeIf { sira - sonT <= 700 } ?: FloatArray(Akis.KANAL) { Float.NaN }.also { it[Akis.YOK] = 1f; it[Akis.TELEFON] = if (telefon) 1f else 0f }
+            satir(v, kopuk); kopuk = false
+        }
+    }
+
+    private fun kur(b: Bakis, kx: FloatArray, ky: FloatArray, vucut: FloatArray?, disarida: Boolean, telefon: Boolean): FloatArray {
+        val v = FloatArray(Akis.KANAL) { Float.NaN }
+        if (b.gozVar) { v[0] = (b.x - kx[0]) / 10f; v[1] = (b.y - ky[0]) / 10f; v[2] = (b.kafaX - kx[0]) / 15f; v[3] = (b.kafaY - ky[0]) / 15f; v[8] = b.kapali / 0.4f }
+        else b.bas?.let { v[2] = (it.sagaSola - kx[1] / Uzay.BAS_X) / 15f; v[3] = (it.yukariAsagi - ky[1] / Uzay.BAS_Y) / 15f }
+        if (b.boyut > 0.004f) { v[4] = b.yerX / b.boyut / 1.5f; v[5] = b.yerY / b.boyut / 1.5f; v[6] = ln(b.boyut) / 0.25f }
+        b.bas?.let { v[7] = it.govde / 25f }
+        if (vucut != null) { v[9] = vucut[1] / 3f; v[10] = vucut[2] / 3f; v[11] = vucut[3] / 3f; v[12] = vucut[5] / 3f; for (i in 0 until VucutHesabi.EKLEM) v[13 + i] = (vucut.getOrNull(VucutHesabi.ADET + i) ?: Float.NaN) / 1.5f }
+        v[17] = if (disarida) 1f else 0f; v[18] = if (telefon) 1f else 0f; v[19] = 0f
+        for (i in v.indices) if (!v[i].isNaN()) v[i] = v[i].coerceIn(-30f, 30f)
+        return v
+    }
+}

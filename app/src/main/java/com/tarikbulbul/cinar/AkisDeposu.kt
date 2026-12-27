@@ -1,0 +1,70 @@
+package com.tarikbulbul.cinar
+
+import android.util.Base64
+import android.util.Log
+import com.tarikbulbul.cinar.cekirdek.Akis
+import com.tarikbulbul.cinar.cekirdek.Davranis
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * İleri eğitimin sayı akışları ve onlardan eğitilen hareket modelleri, (iş, açı) başına. Görüntü içermez.
+ * a: eğitimin tamamı, y: kullanıcının uyarılara yanıtları, m: eğitilmiş model.
+ */
+class AkisDeposu(private val kok: File) {
+    init { kok.mkdirs() }
+
+    private fun dosya(tur: Char, isi: Int, yer: Int) = File(kok, "${tur}_${isi}_$yer")
+    private val yarimDosya = File(kok, "yarim")
+
+    /** Yazarken kapanırsa eski dosya bozulmadan kalır. */
+    private fun yaz(f: File, m: ByteArray) {
+        try { val g = File(f.path + ".yeni"); g.writeBytes(m); if (!g.renameTo(f)) { f.delete(); g.renameTo(f) } } catch (e: Exception) { Log.e("Cinar", "akış yazılamadı", e) }
+    }
+    private fun oku(f: File): ByteArray? = try { if (f.exists()) f.readBytes() else null } catch (e: Exception) { null }
+
+    @Synchronized fun varMi(isi: Int, yer: Int) = dosya('a', isi, yer).exists()
+    @Synchronized fun egitim(isi: Int, yer: Int): Akis? = oku(dosya('a', isi, yer))?.let(Akis::oku)
+    @Synchronized fun egitimYaz(isi: Int, yer: Int, a: Akis?) { if (a == null) dosya('a', isi, yer).delete() else yaz(dosya('a', isi, yer), a.yaz()); dosya('m', isi, yer).delete() }
+
+    @Synchronized fun yanit(isi: Int, yer: Int): Akis? = oku(dosya('y', isi, yer))?.let(Akis::oku)
+    /** En çok son yarım saatlik yanıt durur. */
+    @Synchronized fun yanitEkle(isi: Int, yer: Int, a: Akis) {
+        val h = yanit(isi, yer) ?: Akis(); h.ekle(a); if (h.n > YANIT_SINIR) h.bastanAt(h.n - YANIT_SINIR)
+        yaz(dosya('y', isi, yer), h.yaz()); dosya('m', isi, yer).delete()
+    }
+
+    @Synchronized fun model(isi: Int, yer: Int): Davranis? = oku(dosya('m', isi, yer))?.let(Davranis::oku)
+    @Synchronized fun modelYaz(isi: Int, yer: Int, m: Davranis?) { if (m == null) dosya('m', isi, yer).delete() else yaz(dosya('m', isi, yer), m.yaz()) }
+
+    @Synchronized fun yarim(): Akis? = oku(yarimDosya)?.let(Akis::oku)
+    @Synchronized fun yarimYaz(m: ByteArray?) { if (m == null) yarimDosya.delete() else yaz(yarimDosya, m) }
+
+    /** null: hepsi. */
+    @Synchronized fun sil(isi: Int?, yer: Int?) {
+        kok.listFiles()?.forEach { f -> val p = f.name.split('_'); if (p.size == 3 && (isi == null || p[1] == "$isi") && (yer == null || p[2] == "$yer")) f.delete() }
+        if (isi == null && yer == null) yarimDosya.delete()
+    }
+
+    /** Modeller yedeğe girmez, akıştan yeniden eğitilir. */
+    @Synchronized fun yedek(): JSONArray = JSONArray().also { a ->
+        kok.listFiles()?.sortedBy { it.name }?.forEach { f -> val p = f.name.split('_'); if (p.size == 3 && p[0] != "m" && !f.name.endsWith(".yeni")) oku(f)?.let { m ->
+            a.put(JSONObject().put("ad", f.name).put("veri", Base64.encodeToString(ByteArrayOutputStream().also { o -> GZIPOutputStream(o).use { it.write(m) } }.toByteArray(), Base64.NO_WRAP))) } }
+    }
+
+    @Synchronized fun yukle(a: JSONArray?) {
+        sil(null, null)
+        for (i in 0 until (a?.length() ?: 0)) a!!.getJSONObject(i).let { o ->
+            val p = o.getString("ad").split('_'); val isi = p.getOrNull(1)?.toIntOrNull(); val yer = p.getOrNull(2)?.toIntOrNull()
+            if (p.size != 3 || p[0] !in setOf("a", "y") || isi == null || yer == null) return@let
+            runCatching { GZIPInputStream(ByteArrayInputStream(Base64.decode(o.getString("veri"), Base64.NO_WRAP))).use { it.readBytes() } }.getOrNull()?.let { m -> if (Akis.oku(m) != null) yaz(dosya(p[0][0], isi, yer), m) }
+        }
+    }
+
+    private companion object { const val YANIT_SINIR = 9_000 }
+}

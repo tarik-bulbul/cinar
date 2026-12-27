@@ -44,6 +44,7 @@
       <button type="button" class="kapat" id="kart-kapat" aria-label="Kapat">✕</button>
       <h2 id="kart-baslik"></h2>
       <img class="kart-resim" id="kart-resim" alt="" hidden>
+      <div class="serit" id="kart-serit" hidden></div>
       <p id="kart-metin"></p>
       <div class="kart-dugmeler" id="kart-dugmeler"></div>
     </aside>
@@ -225,29 +226,37 @@
     <strong id="i-sure"></strong>
     <span class="odak-cubuk"><i id="i-dolu"></i></span>
     <small id="i-durum"></small>
-    <button type="button" class="ana genis" id="i-etikete">Çalışmayı bitir</button>
-    <button type="button" class="yan genis" id="i-kapat" data-kisa>Yarıda bırak</button>
+    <button type="button" class="ana genis" id="i-hazirla">Dağılma bölümüne geç</button>
+    <button type="button" class="yan genis i-birak" data-kisa>Yarıda bırak</button>
   </section>
-  <section id="i-etiket" hidden>
-    <p class="egitim-yer">Bu anlarda çalışıyor muydun?</p>
-    <div class="fotolar" id="i-kareler"></div>
-    <button type="button" class="ana genis" id="i-kotuye">Dağılma bölümüne geç</button>
+  <section class="ogretim" id="i-hazir" hidden>
+    <span>Çalışma bölümü tamam</span>
+    <strong>Şimdi 10 dk dağılma</strong>
+    <button type="button" class="ana genis" id="i-kotuye">Hazırım</button>
+    <button type="button" class="yan genis i-birak" data-kisa>Yarıda bırak</button>
   </section>
   <section class="ogretim" id="i-kotu" hidden>
-    <span>Şimdi bilerek dağıl</span>
+    <span>Dilediğin gibi dağıl</span>
     <strong id="i-kotu-sure"></strong>
     <span class="odak-cubuk"><i id="i-kotu-dolu"></i></span>
-    <button type="button" class="ana genis" data-komut="ileriBitir">Bitir</button>
+    <small id="i-kotu-durum"></small>
+    <button type="button" class="ana genis" id="i-kotu-bitir" data-komut="ileriDagilmaBitir">Bitir</button>
+    <button type="button" class="yan genis i-birak" data-kisa>Yarıda bırak</button>
+  </section>
+  <section id="i-etiket" hidden>
+    <h3>Sınırdaki anlar</h3>
+    <div class="anlar" id="i-sinir"></div>
+    <h3>Farklı duruşlar</h3>
+    <div class="fotolar" id="i-kareler"></div>
+    <button type="button" class="ana genis" data-komut="ileriBitir">Bitir ve eğit</button>
+  </section>
+  <section id="i-gruplar" hidden>
+    <h3>Davranışlar</h3>
+    <div class="anlar" id="i-davranislar"></div>
   </section>
   <section id="i-sonuc" hidden>
     <p class="egitim-yer" id="i-sonuc-durum"></p>
-    <table class="ozet"><tbody>
-      <tr><th scope="row">Çalışma süresi</th><td id="i-s-sure"></td></tr>
-      <tr><th scope="row">Farklı duruş</th><td id="i-s-grup"></td></tr>
-      <tr><th scope="row">Öğrenilen</th><td id="i-s-kabul"></td></tr>
-      <tr><th scope="row">Sınama, çalışma</th><td id="i-s-calisma"></td></tr>
-      <tr><th scope="row">Sınama, dağılma</th><td id="i-s-dagilma"></td></tr>
-    </tbody></table>
+    <table class="ozet"><tbody id="i-tablo"></tbody></table>
     <div class="ikili" id="i-s-dugme">
       <button type="button" class="yan" id="i-sil" data-kisa>Sil</button>
       <button type="button" class="ana" id="i-kullan">Kullan</button>

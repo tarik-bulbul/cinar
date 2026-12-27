@@ -334,7 +334,18 @@ input[type="text"]::placeholder { color: var(--kum-soluk); }
 .fotolar [aria-pressed="true"] { border-color: var(--yaprak); background: rgba(157, 184, 101, .22); }
 .satir.alt { margin-left: 18px; }
 #ileri section[hidden], #i-liste[hidden] { display: none; }
-#i-kapat { margin-top: 4px; }
+#ileri h3 { margin: 18px 0 0; font-size: 18px; }
+.ogretim .i-birak { margin-top: 0; }
+.serit { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-width: 480px; }
+.serit[hidden] { display: none; }
+.serit img { width: 100%; height: auto; min-height: 0; aspect-ratio: 1 / 1; align-self: start; object-fit: cover; border-radius: 8px; display: block; }
+.serit .ayna { transform: scaleX(-1); }
+.anlar { display: grid; gap: 20px; margin: 12px 0 18px; }
+.anlar figure { margin: 0; display: grid; gap: 8px; }
+.anlar small { font-size: 15px; color: var(--kum-soluk); }
+.etiketler { display: flex; flex-wrap: wrap; gap: 8px; }
+.etiketler .yan { flex: none; padding: 0 14px; }
+.etiketler [aria-pressed="true"] { border-color: var(--yaprak); background: rgba(157, 184, 101, .22); }
 .kart-resim { width: min(220px, 60%); border-radius: 10px; display: block; margin: 6px 0; }
 .kart-resim[hidden] { display: none; }
 .kart-resim.ayna { transform: scaleX(-1); }

@@ -24,6 +24,7 @@ object Metin {
         Neden.DONUK -> "Yüz başka yöne dönük"
         Neden.UYGULAMA -> "Oyalayan uygulama açık"
         Neden.SABIT -> "Göz uzun süre aynı noktada"
+        Neden.HAREKET -> "Hareketlerin dağılmaya benziyor"
     }
 
     fun oneri(n: Neden, oturus: Long, molaDk: Int): String = when {
