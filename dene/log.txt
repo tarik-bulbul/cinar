@@ -1,64 +1,27 @@
-12-27 10:02:28.609 I/Cinar   ( 4847): YUK sure 13 sn, durum MASADA, derinde true
-12-27 10:02:30.005 E/Cinar   ( 4847): sayfa kapandı, çöktü: false
-12-27 10:02:37.323 I/Cinar   ( 4847): YUK sure 21 sn, durum MASADA, derinde true
-12-27 10:02:49.325 E/Cinar   ( 4847): sayfa kapandı, çöktü: false
-12-27 10:03:03.627 I/Cinar   ( 4847): YUK sure 48 sn, durum MASADA, derinde true
-12-27 11:03:16.299 I/Cinar   ( 4847): YUK sure 61 sn, durum MASADA, derinde true
-12-27 10:03:28.180 I/Cinar   ( 4847): YUK sure 75 sn, durum MASADA, derinde true
-12-27 10:04:11.307 I/Cinar   ( 4847): YUK sure 118 sn, durum MASADA, derinde true
-12-27 10:04:35.564 E/AndroidRuntime( 5301): FATAL EXCEPTION: main
-12-27 10:04:35.564 E/AndroidRuntime( 5301): Process: com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:2, PID: 5301
-12-27 10:04:35.564 E/AndroidRuntime( 5301): android.app.RemoteServiceException$CrashedByAdbException: shell-induced crash
-12-27 10:04:35.564 E/AndroidRuntime( 5301): 	at java.lang.reflect.Method.invoke(Native Method)
-12-27 10:04:35.564 E/AndroidRuntime( 5301): 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
-12-27 10:04:35.564 E/AndroidRuntime( 5301): 	at com.android.internal.os.ChildZygoteInit.runZygoteServer(ChildZygoteInit.java:136)
-12-27 10:04:35.564 E/AndroidRuntime( 5301): 	at com.android.internal.os.WebViewZygoteInit.main(WebViewZygoteInit.java:147)
-12-27 10:04:35.564 E/AndroidRuntime( 5301): 	at java.lang.reflect.Method.invoke(Native Method)
-12-27 10:04:35.564 E/AndroidRuntime( 5301): 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
-12-27 10:04:35.564 E/AndroidRuntime( 5301): 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
-12-27 10:04:35.565 F/chromium( 5301): [FATAL:java_exception_reporter.cc(94)] Uncaught exception
-12-27 10:04:38.093 F/DEBUG   ( 5301): *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
-12-27 10:04:38.093 F/DEBUG   ( 5301): Build fingerprint: 'google/sdk_gphone64_x86_64/emu64xa:15/AE3A.240806.043/12960925:userdebug/dev-keys'
-12-27 10:04:38.093 F/DEBUG   ( 5301): Revision: '0'
-12-27 10:04:38.093 F/DEBUG   ( 5301): ABI: 'x86_64'
-12-27 10:04:38.093 F/DEBUG   ( 5301): Timestamp: 2026-12-27 10:04:37.447469022+0000
-12-27 10:04:38.094 F/DEBUG   ( 5301): Process uptime: 108s
-12-27 10:04:38.094 F/DEBUG   ( 5301): Cmdline: com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:2
-12-27 10:04:38.094 F/DEBUG   ( 5301): pid: 5301, tid: 5301, name: ocessService0:2  >>> com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:2 <<<
-12-27 10:04:38.094 F/DEBUG   ( 5301): uid: 99005
-12-27 10:04:38.094 F/DEBUG   ( 5301): signal 5 (SIGTRAP), code 128 (SI_KERNEL), fault addr --------
-12-27 10:04:38.094 F/DEBUG   ( 5301): Abort message: '[FATAL:java_exception_reporter.cc(94)] Uncaught exception'
-12-27 10:04:38.094 F/DEBUG   ( 5301):     rax 0000000000000000  rbx 00007fff5b1481a8  rcx 0000000000000001  rdx 0000000000000002
-12-27 10:04:38.094 F/DEBUG   ( 5301):     r8  00007fff5b1c30a0  r9  0000000000000000  r10 ffffffffffffffff  r11 0000000000000246
-12-27 10:04:38.094 F/DEBUG   ( 5301):     r12 00007fff5b147d30  r13 0000000000000039  r14 00001ff200ea3b80  r15 00007fff5b147d30
-12-27 10:04:38.094 F/DEBUG   ( 5301):     rdi 000072a23b5fb310  rsi 000072a233d8ba9c
-12-27 10:04:38.094 F/DEBUG   ( 5301):     rbp 000000000000005e  rsp 00007fff5b147cd0  rip 000072a23672e20c
-12-27 10:04:38.094 F/DEBUG   ( 5301): 21 total frames
-12-27 10:04:38.094 F/DEBUG   ( 5301): backtrace:
-12-27 10:04:38.094 F/DEBUG   ( 5301):       #00 pc 0000000002d2820c  /data/app/~~Sm5vZjIwT7BK8BUGUHYhpg==/com.google.android.trichromelibrary_636771938-uKy5r-Xe-pHkzHtov6dv_w==/TrichromeLibrary.apk!libmonochrome_64.so (offset 0x8cc000) (BuildId: 2fdf3a989203643cc036b36c2d7975dfe53e8ca3)
-12-27 10:04:38.094 F/DEBUG   ( 5301):       #01 pc 00000000053e63c5  /data/app/~~Sm5vZjIwT7BK8BUGUHYhpg==/com.google.android.trichromelibrary_636771938-uKy5r-Xe-pHkzHtov6dv_w==/TrichromeLibrary.apk!libmonochrome_64.so (offset 0x8cc000) (BuildId: 2fdf3a989203643cc036b36c2d7975dfe53e8ca3)
-12-27 10:04:38.094 F/DEBUG   ( 5301):       #02 pc 0000000005427a43  /data/app/~~Sm5vZjIwT7BK8BUGUHYhpg==/com.google.android.trichromelibrary_636771938-uKy5r-Xe-pHkzHtov6dv_w==/TrichromeLibrary.apk!libmonochrome_64.so (offset 0x8cc000) (Java_J_N_MLlibBXh+419) (BuildId: 2fdf3a989203643cc036b36c2d7975dfe53e8ca3)
-12-27 10:04:38.094 F/DEBUG   ( 5301):       #03 pc 00000000000a4a90  /system/framework/x86_64/boot.oat (art_jni_trampoline+144) (BuildId: 68b5d9df423be4ebd4a6c38087fc90e635afb135)
-12-27 10:04:38.094 F/DEBUG   ( 5301):       #04 pc 0000000000208a15  /apex/com.android.art/lib64/libart.so (nterp_helper+165) (BuildId: 62338b1c62e3991543c9b8b8bae2b361)
-12-27 10:04:38.094 F/DEBUG   ( 5301):       #05 pc 000000000019be96  /data/app/~~4fgz7U6NOjYH3FwO4PvqQg==/com.google.android.webview-gG0dWrf8_y1Il7ycquq3RQ==/WebViewGoogle.apk
-12-27 10:04:38.094 F/DEBUG   ( 5301):       #06 pc 000000000020a565  /apex/com.android.art/lib64/libart.so (nterp_helper+7157) (BuildId: 62338b1c62e3991543c9b8b8bae2b361)
-12-27 10:04:38.094 F/DEBUG   ( 5301):       #07 pc 0000000000116578  /apex/com.android.art/javalib/core-oj.jar
-12-27 10:04:38.094 F/DEBUG   ( 5301):       #08 pc 0000000000209808  /apex/com.android.art/lib64/libart.so (nterp_helper+3736) (BuildId: 62338b1c62e3991543c9b8b8bae2b361)
-12-27 10:04:38.094 F/DEBUG   ( 5301):       #09 pc 0000000000116564  /apex/com.android.art/javalib/core-oj.jar
-12-27 10:04:38.094 F/DEBUG   ( 5301):       #10 pc 000000000020a565  /apex/com.android.art/lib64/libart.so (nterp_helper+7157) (BuildId: 62338b1c62e3991543c9b8b8bae2b361)
-12-27 10:04:38.094 F/DEBUG   ( 5301):       #11 pc 0000000000117742  /apex/com.android.art/javalib/core-oj.jar
-12-27 10:04:38.094 F/DEBUG   ( 5301):       #12 pc 0000000000212154  /apex/com.android.art/lib64/libart.so (art_quick_invoke_stub+756) (BuildId: 62338b1c62e3991543c9b8b8bae2b361)
-12-27 10:04:38.094 F/DEBUG   ( 5301):       #13 pc 0000000000474bf5  /apex/com.android.art/lib64/libart.so (art::ArtMethod::Invoke(art::Thread*, unsigned int*, unsigned int, art::JValue*, char const*)+181) (BuildId: 62338b1c62e3991543c9b8b8bae2b361)
-12-27 10:04:38.094 F/DEBUG   ( 5301):       #14 pc 00000000008d4f3e  /apex/com.android.art/lib64/libart.so (art::Thread::Destroy(bool)+2094) (BuildId: 62338b1c62e3991543c9b8b8bae2b361)
-12-27 10:04:38.094 F/DEBUG   ( 5301):       #15 pc 00000000008ece74  /apex/com.android.art/lib64/libart.so (art::ThreadList::Unregister(art::Thread*, bool)+148) (BuildId: 62338b1c62e3991543c9b8b8bae2b361)
-12-27 10:04:38.094 F/DEBUG   ( 5301):       #16 pc 000000000087df58  /apex/com.android.art/lib64/libart.so (art::Runtime::DetachCurrentThread(bool)+136) (BuildId: 62338b1c62e3991543c9b8b8bae2b361)
-12-27 10:04:38.094 F/DEBUG   ( 5301):       #17 pc 0000000000683794  /apex/com.android.art/lib64/libart.so (art::JII::DetachCurrentThread(_JavaVM*)+52) (BuildId: 62338b1c62e3991543c9b8b8bae2b361)
-12-27 10:04:38.094 F/DEBUG   ( 5301):       #18 pc 00000000000f302b  /system/lib64/libandroid_runtime.so (android::AndroidRuntime::start(char const*, android::Vector<android::String8> const&, bool)+1051) (BuildId: 74e467b22a4c3107eac51948743c9977)
-12-27 10:04:38.094 F/DEBUG   ( 5301):       #19 pc 0000000000004706  /system/bin/app_process64 (main+1638) (BuildId: 2919fb70658f9ff2e805cbbbdd33a33b)
-12-27 10:04:38.094 F/DEBUG   ( 5301):       #20 pc 0000000000057c82  /apex/com.android.runtime/lib64/bionic/libc.so (__libc_init+114) (BuildId: eb58b4d427279994f00c0e1818477e4f)
-12-27 10:04:38.400 E/Cinar   ( 4847): sayfa kapandı, çöktü: true
-12-27 10:07:15.348 I/Cinar   ( 6134): YUK yedek once [2, 1, 3, 1, 0], silinince [0, 0, 0, 0, 0], sonra [2, 1, 3, 1, 0], uygulamalar true
-12-27 10:07:24.086 E/Cinar   ( 6307): veritabanı bozuldu, kopyadan dönülüyor
-12-27 10:07:40.787 I/Cinar   ( 6307): YUK yedek once [0, 0, 0, 0, 0], silinince [0, 0, 0, 0, 0], sonra [0, 0, 0, 0, 0], uygulamalar true
-12-27 10:07:47.187 I/Cinar   ( 6307): YUK yedek once [0, 0, 0, 0, 0], silinince [0, 0, 0, 0, 0], sonra [0, 0, 0, 0, 0], uygulamalar true
-12-27 10:07:57.340 I/Cinar   ( 6307): YUK cok kayit: yedek 2716 KB 931 ms, geri yukleme 4374 aralik 1494 ms, durum 1 ms, gecmis 19 ms
+12-27 10:18:03.283 I/Cinar   ( 4381): YUK sure 83 sn, durum MASADA, derinde true
+12-27 10:18:04.672 E/AndroidRuntime( 4381): FATAL EXCEPTION: main
+12-27 10:18:04.672 E/AndroidRuntime( 4381): Process: com.tarikbulbul.cinar, PID: 4381
+12-27 10:18:04.672 E/AndroidRuntime( 4381): java.lang.IllegalStateException: deneme
+12-27 10:18:04.672 E/AndroidRuntime( 4381): 	at com.tarikbulbul.cinar.Yuk.niyet$lambda$0(Yuk.kt:17)
+12-27 10:18:04.672 E/AndroidRuntime( 4381): 	at com.tarikbulbul.cinar.Yuk$$ExternalSyntheticLambda4.run(D8$$SyntheticClass:0)
+12-27 10:18:04.672 E/AndroidRuntime( 4381): 	at java.lang.reflect.Method.invoke(Native Method)
+12-27 10:18:04.672 E/AndroidRuntime( 4381): 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+12-27 10:18:04.672 E/AndroidRuntime( 4381): 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+12-27 10:18:38.329 I/Cinar   ( 4981): YUK sure 118 sn, durum MASADA, derinde true
+12-27 10:18:59.685 I/Cinar   ( 4981): YUK sure 139 sn, durum MASADA, derinde true
+12-27 10:19:00.815 I/Cinar   ( 4981): YUK kayit dilim 0 masada 0 sn, derin 98310:81
+12-27 10:19:44.600 I/Cinar   ( 5219): YUK sure 184 sn, durum MASADA, derinde true
+12-27 10:20:27.132 I/Cinar   ( 5460): YUK sure 226 sn, durum MASADA, derinde true
+12-27 10:20:43.106 I/Cinar   ( 5460): YUK kayit dilim 1 masada 236 sn, derin 98310:236
+12-27 10:21:15.757 E/AndroidRuntime( 5460): FATAL EXCEPTION: main
+12-27 10:21:15.757 E/AndroidRuntime( 5460): Process: com.tarikbulbul.cinar, PID: 5460
+12-27 10:21:15.757 E/AndroidRuntime( 5460): java.lang.IllegalStateException: deneme
+12-27 10:21:15.757 E/AndroidRuntime( 5460): 	at com.tarikbulbul.cinar.Yuk.niyet$lambda$0(Yuk.kt:17)
+12-27 10:21:15.757 E/AndroidRuntime( 5460): 	at com.tarikbulbul.cinar.Yuk$$ExternalSyntheticLambda4.run(D8$$SyntheticClass:0)
+12-27 10:21:15.757 E/AndroidRuntime( 5460): 	at java.lang.reflect.Method.invoke(Native Method)
+12-27 10:21:15.757 E/AndroidRuntime( 5460): 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+12-27 10:21:15.757 E/AndroidRuntime( 5460): 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+12-27 10:22:47.013 I/Cinar   ( 6181): YUK kayit dilim 2 masada 326 sn, derin 98310:236
+12-27 10:22:48.789 E/Cinar   ( 6326): veritabanı bozuldu, kopyadan dönülüyor
+12-27 10:22:58.321 I/Cinar   ( 6326): YUK kayit dilim 2 masada 326 sn, derin 98310:236
+12-27 10:23:00.398 I/Cinar   ( 6326): YUK yedek once [2, 1, 4, 1, 1], silinince [0, 0, 0, 0, 0], sonra [2, 1, 4, 1, 1], uygulamalar true
