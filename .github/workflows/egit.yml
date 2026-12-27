@@ -1,4 +1,4 @@
-name: Goz olcumu
+name: Horoz deneme
 on:
   push:
     branches: [alarm-egitim]
@@ -7,15 +7,29 @@ permissions:
 env:
   TOKEN: ${{ github.token }}
 jobs:
-  ifade:
+  dene:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - run: |
-          sudo apt-get -qq update; sudo apt-get -qq install -y libegl1 libgles2 libgl1 > /dev/null
-          pip -q install requests datasets pillow mediapipe opencv-python-headless ai-edge-litert
-          python ifade.py 2>&1 | tee gunluk.txt
-          mkdir -p sonuc; tail -40 gunluk.txt > sonuc/gunluk.txt; ./gonder.sh alarm-ifade
+      - name: Imza ve izinler
+        run: |
+          mkdir -p sonuc; B=$(ls -d $ANDROID_HOME/build-tools/* | tail -1)
+          { $B/apksigner verify --verbose --print-certs horoz.apk; $B/zipalign -c -v 4 horoz.apk | tail -1; $B/aapt2 dump badging horoz.apk | grep -E "package|sdkVersion|uses-permission|native"; ls -la horoz.apk; } > sonuc/apk.txt 2>&1; cat sonuc/apk.txt
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          ram-size: 4096M
+          disable-animations: false
+          pre-emulator-launch-script: ./poster.sh
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back virtualscene -camera-front none
+          script: python3 dene.py $(cat bolumler.txt)
+      - if: always()
+        run: ./gonder.sh alarm-bilgi
