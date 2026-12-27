@@ -264,7 +264,7 @@ object Merkez {
     @Synchronized fun derinOzetKapat() { derinOzet = null }
 
     /** Ekrandaki izinsiz uygulamalardan engellenecek ilki. */
-    @Synchronized fun derinEngel(izinsiz: List<String>): String? = derin.engellenecek(izinsiz, simdi()) { false }
+    @Synchronized fun derinEngel(izinsiz: List<String>, bosluk: Boolean): String? = derin.engellenecek(izinsiz, simdi(), bosluk) { false }
     @Synchronized fun derinArala(paket: String) { derin.arala(paket, simdi()) }
     @Synchronized fun derinYineAc(paket: String) { derin.yineAc(paket, simdi()) }
 
