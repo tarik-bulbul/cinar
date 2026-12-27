@@ -2,7 +2,7 @@
 
 ## Hazır APK
 
-`cinar-3.0.apk` dosyasına dokun. Önceki 2.x sürümlerin üstüne kurulur, kayıtlar kalır. Hep aynı anahtarla imzalanır, sonraki sürümler üstüne kurulur.
+`cinar-3.1.apk` dosyasına dokun. Önceki sürümlerin üstüne kurulur, kayıtlar kalır. Hep aynı anahtarla imzalanır, sonraki sürümler üstüne kurulur.
 
 GitHub Actions'taki `cinar-apk` her derlemede başka imza taşır, birbirinin üstüne kurulmaz. Yalnızca derlemenin denetimi içindir.
 
@@ -90,18 +90,19 @@ Dikkat > **Eğitim**.
 
 Eğitim > **İleri eğitim**. Sıra: önce Okuma (kitap), sonra Genel (tablet), en son Ders (ikisi birlikte). Ders, o kamera açısında ilk ikisi yapılmadan başlamaz ve onların üstüne kurulur.
 
-1. **Çalışma, 60 dakika.** Olağan biçimde çalış, duruşunu istediğin gibi değiştir. Masadan kalkınca süre durur. En az 20 dakika gerekir. Çınar ekrandayken yaklaşık 10 dakikada bir (Ders'te 6) bir kare sorulur, 45 saniyede yanıtlanmazsa geçilir.
-2. **Etiketleme.** Az görülen ve birbirinden farklı 12 kareye **Odak** ya da **Dağılma** de. Emin olmadığını boş bırak.
-3. **Dağılma, 3 dakika.** Tablet yerinden oynamadan telefona bak, pencereye dal, boş bak.
-4. **Hesap.** Yarım dakika kadar sürer, ölçüm durmaz. Sonucu **Kullan** ya da **Sil**.
+1. **Çalışma, 50 dakika.** Görülen her şey odak sayılır. Olağan biçimde çalış, duruşunu değiştir, notlarına bak, düşün. Masadan kalkınca süre durur, en az 20 dakika gerekir. Çınar ekrandayken 2 dakikada bir (Ders'te bir buçuk) soru gelir, 45 saniyede yanıtlanmazsa geçilir. Sorunun 3 saniye öncesi ve 5 saniye sonrası eğitime girmez.
+2. **Uyarı.** Ses çalar, pencere açılır. **Hazırım** deyince 5 saniye sonra dağılma başlar. Aradaki süre eğitime girmez.
+3. **Dağılma, 10 dakika.** Dilediğin gibi dağıl. 3 dakikadan sonra **Bitir** ile kısaltılabilir.
+4. **Etiketleme.** Sınırdaki anlara (odağa benzeyen dağılma, dağılmaya benzeyen odak) ve farklı duruşlara **Odak** ya da **Dağılma** de. Emin olmadığını boş bırak.
+5. **Hesap.** Ölçüm durmaz. Sonucu **Kullan** ya da **Sil**.
 
-- Görülen her kare benzerlerinin grubuna yazılır, gruptan tek gerçek kare saklanır. Uzun süren duruşun ağırlığı kısa sürenden fazla olmaz.
-- En az üç ayrı dakikada görülen grup öğrenilir. Seyrek olması engel değildir. Bir iki kez görülen elenir.
-- Çalışma yerinin dışına kısa bakışlar öğrenilmez, dağılma da sayılmaz.
-- Eğitim yalnız o kamera açısında geçerlidir. Yakınlık ya da oturuş çok farklıysa model susar, bakış haritası karar verir.
-- Aynı açıda yeniden yapılırsa yalnız eksik kalan duruşlar eklenir. Yeni açıda ayrıca yapılır.
+- Sürenin tamamı sayı olarak saklanır: saniyede 5 satır, satırda 20 ölçü (göz, baş, boyun, gövde, bilekler, yakınlık), saatte yaklaşık 700 KB. Görüntü saklanmaz, soru görüntüleri yalnız bellekte durur.
+- Model son 24 saniyenin davranışına bakar. Kararda en çok %85 pay alır; pay, sınamadaki başarısı ve şimdiki davranışı tanımasıyla değişir. Tanımadığı duruşta bakış haritası ve kare modeli karar verir.
+- Sonuçtaki yüzdeler aynı günün saklanan bölümleriyle ölçülür. Başka günlerde daha düşük çıkabilir.
+- Düşünme en az 10 dakika dağılma sayılmaz. Eğitimde daha uzun düşünüldüyse pay da uzar, en çok 20 dakika.
+- Uyarıya verilen "Çalışıyordum" ve "Dalmıştım" yanıtları ile modelin emin olamadığında sorduğu soruların yanıtları eğitime katılır.
+- Aynı açıda yeniden yapılırsa öncekinin üstüne eklenir. Yeni açıda önceki eğitimle eşleşme yüzdesi görünür; %85 olunca 10 dakika yeter.
 - Tablet başka açıya konursa bölüm durur. Yarıda kalan çalışma **Sürdür** ile devam eder.
-- Görüntüler yalnız bellekte durur, bölüm bitince silinir.
 
 Nasıl işler:
 
@@ -152,7 +153,12 @@ Web sürümünde Ayarlar > Yedek indir. Android sürümünde Ayarlar > Yedek yü
 | `cekirdek/Hafiza.kt` | Kalıcı eğitim: örnekler, yineleme denetimi, tanıma yüzdesi |
 | `cekirdek/Kare.kt` | Bir anın bütün ölçüleri, benzerlik, örnek seçimi |
 | `cekirdek/KareModeli.kt` | Etiketli karelerden öğrenen model ve sınaması |
-| `cekirdek/Ileri.kt` | İleri eğitim: gruplama, sayma, soru ve seçim |
+| `cekirdek/Ileri.kt` | İleri eğitim: bölümler, kare grupları, soru ve seçim |
+| `cekirdek/Akis.kt` | Hareket akışı: saniyede beş satır, yirmi ölçü |
+| `cekirdek/Hareket.kt` | 24 saniyelik pencerenin özellikleri, MiniRocket |
+| `cekirdek/Kume.kt` | Davranış kümeleme: k-medoids, siluet, sorulacak an |
+| `cekirdek/Davranis.kt` | Hareket modeli: LIBSVM, çapraz sınama, ayıklama |
+| `AkisDeposu.kt` | Akış ve model dosyaları |
 | `cekirdek/Olasilik.kt` | Vücut duruşu ve duruş olasılığı |
 | `libsvm/` | LIBSVM 3.37, değiştirilmeden |
 | `cekirdek/Kimilti.kt` | Tabletin yerinden oynatıldığını anlar |

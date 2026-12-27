@@ -69,8 +69,8 @@ class Davranis private constructor(
         val tanidik = (2f - e1 / taniSinir).coerceIn(0f, 1f)
         val oy = yakin.filter { it >= 0 }.groupBy { temsilAd[it] }.maxByOrNull { it.value.size }; val ad = oy?.key ?: Ad.ADSIZ
         val l = (egim * (f - sinir)).coerceIn(-4f, 4f)
-        // En yakın beş örneğin en az dördü kullanıcının düşünme hâliyse dağılma denmez. Süresini izin() sınırlar.
-        return Karar(if (ad == Ad.DUSUNME && oy!!.value.size >= 4) min(l, -0.3f) else l, tanidik * sonuc.guc, ad)
+        // En yakın beş örneğin en az üçü kullanıcının düşünme hâliyse dağılma denmez. Süresini izin() sınırlar.
+        return Karar(if (ad == Ad.DUSUNME && oy!!.value.size >= 3) min(l, -0.3f) else l, tanidik * sonuc.guc, ad)
     }
 
     /** Pencerelerin yüzde kaçı bu modelin tanıdığı çalışmadır. Yeni ortamda neyin eksik olduğunu gösterir. */
@@ -106,9 +106,9 @@ class Davranis private constructor(
     companion object {
         private const val SURUM = 1
         private const val EN_COK_PAY = 0.85f
-        private const val EN_COK_CALISMA = 750; private const val EN_COK_DAGILMA = 420; private const val EN_COK_YAPAY = 480; private const val EN_COK_KUME = 1_000
+        private const val EN_COK_CALISMA = 700; private const val EN_COK_DAGILMA = 420; private const val EN_COK_YAPAY = 420; private const val EN_COK_UZUN = 130; private const val EN_COK_KUME = 1_000
         private const val YANLIS_PAY = 0.05f; private const val YANLIS_TEK = 0.15f
-        private const val TEMSIL_CALISMA = 170; private const val TEMSIL_DAGILMA = 90
+        private const val TEMSIL_CALISMA = 170; private const val TEMSIL_DAGILMA = 130
 
         init { svm.svm_set_print_string_function { } }
 
@@ -160,6 +160,18 @@ class Davranis private constructor(
             for (i in 0 until n) { val o = i * Akis.KANAL; q[o + Akis.GX] = 2 * mx - q[o + Akis.GX]; q[o + Akis.BX] = 2 * mb - q[o + Akis.BX]; q[o + Akis.BOYUN + 2] = -q[o + Akis.BOYUN + 2]
                 val d = Akis.disHesapla(q, o, disarida); q[o + Akis.DISARI] = d; if (!d.isNaN()) { var_++; if (d > 0.5f) dis++ } }
             return if (var_ >= n / 2 && dis >= var_ * 0.6f) q else null
+        }
+
+        /**
+         * Dağılma kısa aralıklarla gösterilir, günlük hayatta ise dakikalarca sürebilir. Beş on saniyelik bir bölüm ileri geri
+         * oynatılarak 24 saniyeye uzatılır; model aynı dağılmanın kesintisiz hâlini de görür. Bakış çalışma yerindeyse kullanılmaz.
+         */
+        private fun uzat(p: FloatArray, r: Random): FloatArray? {
+            val n = p.size / Akis.KANAL; val boy = 25 + r.nextInt(30); val b = r.nextInt(n - boy); var dis = 0; var olc = 0
+            for (i in b until b + boy) { val d = p[i * Akis.KANAL + Akis.DISARI]; if (!d.isNaN()) { olc++; if (d > 0.5f) dis++ } }
+            if (olc < boy / 2 || dis < olc * 0.7f) return null
+            val q = FloatArray(p.size); for (i in 0 until n) { val u = i % (2 * boy - 2); val k = b + if (u < boy) u else 2 * boy - 2 - u; p.copyInto(q, i * Akis.KANAL, k * Akis.KANAL, (k + 1) * Akis.KANAL) }
+            return q
         }
 
         private fun haritala(p: FloatArray, disarida: (Boolean, Float, Float) -> Boolean) { for (o in p.indices step Akis.KANAL) p[o + Akis.DISARI] = Akis.disHesapla(p, o, disarida) }
@@ -232,7 +244,8 @@ class Davranis private constructor(
                 val mx = kayitlar[0].akis.ortanca(Akis.GX).let { if (it.isNaN()) 0f else it }; val mb = kayitlar[0].akis.ortanca(Akis.BX).let { if (it.isNaN()) 0f else it }
                 val ek = kos(kotu.filterIndexed { i, _ -> i % 2 == 0 }) { o -> ayna(kayitlar[o.kayit].akis.pencere(o.bas), mx, mb, disarida)?.let { Ornek(h.cikar(it), true, o.ad, o.kayit, o.bas, o.blok, o.kat, true) } }.filterNotNull() +
                     (iyi.filter { it.kat > 1 || r.nextFloat() < 0.2f }.map { it to false } + seyrelt(iyi.filter { it.ad == Ad.DUSUNME }, 40).flatMap { o -> List(3) { o to true } } + kotu.mapIndexed { i, o -> o to (i % 2 == 0) }).let { l -> val t = l.map { (o, y) -> o to oynat(kayitlar[o.kayit].akis.pencere(o.bas), r, y) }; kos(t) { (o, p) -> Ornek(h.cikar(p.also { haritala(it, disarida) }), o.dagilma, o.ad, o.kayit, o.bas, o.blok, 1, true, o.davranis) } }
-                val butun = iyi + kotu + ek.shuffled(r).take(EN_COK_YAPAY)
+                val uzun = kos(kotu.shuffled(r).take(EN_COK_UZUN * 2).map { it to uzat(kayitlar[it.kayit].akis.pencere(it.bas), r) }.filter { it.second != null }.take(EN_COK_UZUN)) { (o, p) -> Ornek(h.cikar(p!!), true, o.ad, o.kayit, o.bas, o.blok, 1, true) }
+                val butun = iyi + kotu + uzun + ek.shuffled(r).take(EN_COK_YAPAY)
                 val ayik = ayikla(butun, isParcacigi, havuz)
                 val l = butun.filter { q -> !q.dagilma || (q.kayit to q.bas) !in ayik }; val n = l.size
                 if (l.count { it.dagilma && !it.yapay } < 20) return null
@@ -367,7 +380,7 @@ class Davranis private constructor(
                 while (r.size < n) { val i = d.indices.maxByOrNull { d[it] }!!; r.add(s[i]); for (k in d.indices) d[k] = min(d[k], uzaklik(z[s[k]], z[s[i]])) }
                 return r }
             fun pay(s: List<Int>, n: Int) = s.groupBy { l[it].ad }.values.flatMap { sec(it, max(8, n * it.size / s.size)) }
-            return pay(gercek.filter { !l[it].dagilma }, TEMSIL_CALISMA) + pay(gercek.filter { l[it].dagilma }, TEMSIL_DAGILMA)
+            return pay(gercek.filter { !l[it].dagilma }, TEMSIL_CALISMA) + pay(l.indices.filter { l[it].dagilma }, TEMSIL_DAGILMA)
         }
 
         /** Başka bir beş dakikanın penceresi en yakın temsilciye ne kadar uzak: yüzde 95'i bunun altında. */
