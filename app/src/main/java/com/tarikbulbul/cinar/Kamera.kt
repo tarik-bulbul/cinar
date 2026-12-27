@@ -34,7 +34,8 @@ class Kamera(
 ) {
     private val yonetici = context.getSystemService(CameraManager::class.java)
     private val ekranlar = context.getSystemService(DisplayManager::class.java)
-    private val yurutucu = Executor { isci.post(it) }
+    // Kamera açılırken durdurulduysa işçi kapanmış olabilir. Yanıt yine de işlenmeli, yoksa kamera açık kalır.
+    private val yurutucu = Executor { if (!isci.post(it)) it.run() }
 
     private var istenen = false
     private var on = true
