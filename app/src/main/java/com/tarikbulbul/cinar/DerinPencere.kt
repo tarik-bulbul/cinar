@@ -21,6 +21,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
+import android.util.Log
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -229,6 +230,7 @@ class DerinPencere(private val c: Context, private val uyg: DerinUygulamalar) {
         ).apply { fitInsetsTypes = 0; layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; windowAnimations = android.R.style.Animation_Toast }
         if (runCatching { pencere.addView(kok, p) }.isFailure) return
         perde = kok; perdePaket = paket
+        Log.i("Cinar", "perde açıldı: $paket")
         ses.requestAudioFocus(odak)
     }
 

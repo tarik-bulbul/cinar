@@ -7,10 +7,10 @@ permissions:
 jobs:
   dene:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix: { include: [ { t: dene5, api: 36 }, { t: dene6, api: 35 } ] }
+      matrix: { include: [ { t: dene5, api: 36 }, { t: dene7, api: 36 } ] }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }

@@ -2,7 +2,7 @@
 
 ## Hazır APK
 
-`cinar-2.2.apk` dosyasına dokun. 2.0 ve 2.1'in üstüne kurulur, kayıtlar kalır. Hep aynı anahtarla imzalanır, sonraki sürümler üstüne kurulur.
+`cinar-2.3.apk` dosyasına dokun. Önceki 2.x sürümlerin üstüne kurulur, kayıtlar kalır. Hep aynı anahtarla imzalanır, sonraki sürümler üstüne kurulur.
 
 GitHub Actions'taki `cinar-apk` her derlemede başka imza taşır, birbirinin üstüne kurulmaz. Yalnızca derlemenin denetimi içindir.
 
@@ -71,6 +71,16 @@ Kamera dışındakiler isteğe bağlıdır, ilgili ayar açılınca sorulur.
 | Ölçerken Rahatsız Etme | Rahatsız Etme erişimi. Tablete gelen aramalar da sessiz kalabilir. |
 
 Hızlı kutu: bildirim panelinde düzenle simgesine dokun, Çınar'ı panele sürükle.
+
+## Günlük hedef ve haftalık ölçüler
+
+- **Günlük hedef:** Ayarlar > Süreler. Masada geçecek süredir. Ana ekranda kalan süre, Geçmiş'te hedef çizgisi görünür.
+- **Dağılma, saatte:** Masadayken odağın bozulma sıklığı. Masadan kalkmak sayılmaz.
+- **Toparlanma:** Dağıldıktan sonra odağa dönene kadar geçen ortalama süre.
+
+## Kare hızı
+
+Göz net görünürken saniyede 5, zor görünürken, öğrenirken ve oturuş değişirken 8 kare incelenir. Benzetimde ikisi aynı başarıyı verir, ilki dörtte bir daha az iş yapar. Tablet ısınırsa hız 3 kareye iner, ölçüm bundan etkilenmez.
 
 ## Yedekler
 
