@@ -1,23 +1,200 @@
-12-27 11:08:41.343 I/Cinar   ( 4178): YUK sure 8 sn, durum MASADA, derinde true
-12-27 11:09:26.054 I/Cinar   ( 4178): YUK sure 53 sn, durum MASADA, derinde true
-12-27 11:10:49.339 I/Cinar   ( 4178): YUK sure 54 sn, durum DISARIDA, derinde true
-12-27 11:11:07.503 I/Cinar   ( 4178): YUK sure 70 sn, durum MASADA, derinde true
-12-27 11:16:08.242 I/Cinar   ( 4178): YUK sure 371 sn, durum MASADA, derinde true
-12-27 11:16:09.964 E/AndroidRuntime( 4178): FATAL EXCEPTION: main
-12-27 11:16:09.964 E/AndroidRuntime( 4178): Process: com.tarikbulbul.cinar, PID: 4178
-12-27 11:16:09.964 E/AndroidRuntime( 4178): java.lang.IllegalStateException: deneme
-12-27 11:16:09.964 E/AndroidRuntime( 4178): 	at com.tarikbulbul.cinar.Yuk.niyet$lambda$0(Yuk.kt:17)
-12-27 11:16:09.964 E/AndroidRuntime( 4178): 	at com.tarikbulbul.cinar.Yuk$$ExternalSyntheticLambda4.run(D8$$SyntheticClass:0)
-12-27 11:16:09.964 E/AndroidRuntime( 4178): 	at java.lang.reflect.Method.invoke(Native Method)
-12-27 11:16:09.964 E/AndroidRuntime( 4178): 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:593)
-12-27 11:16:09.964 E/AndroidRuntime( 4178): 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:932)
-12-27 11:16:20.117 I/MediaProvider( 1603): Open with lower FS for /storage/emulated/0/Download/Cinar/.pending-1798974979-cinar-yedek-2026-12-27.json. Uid: 10216
-12-27 11:16:21.225 D/MediaProvider( 1603): Moving /storage/emulated/0/Download/Cinar/.pending-1798974979-cinar-yedek-2026-12-27.json to /storage/emulated/0/Download/Cinar/cinar-yedek-2026-12-27.json
-12-27 11:16:21.346 V/MediaProvider( 1603): Deleted backup of old file path: /storage/emulated/0/Download/Cinar/.pending-1798974979-cinar-yedek-2026-12-27.json
-12-27 11:17:12.639 I/Cinar   ( 6785): YUK sure 371 sn, durum MASADA, derinde true
-12-27 11:17:43.815 I/Cinar   ( 6785): YUK sure 402 sn, durum MASADA, derinde true
-12-27 11:18:47.028 I/Cinar   ( 6785): YUK sure 0 sn, durum BOSTA, derinde false
-12-27 11:18:57.552 I/Cinar   ( 6785): YUK sure 0 sn, durum ARANIYOR, derinde false
-12-27 11:19:07.127 I/Cinar   ( 6785): YUK sure 0 sn, durum BOSTA, derinde false
-12-27 11:19:16.602 I/Cinar   ( 6785): YUK sure 0 sn, durum BOSTA, derinde false
-12-27 11:19:27.074 I/Cinar   ( 6785): YUK sure 0 sn, durum ARANIYOR, derinde false
+12-27 11:41:19.790 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:20.183 I/Cinar   ( 6396): komut duraklat, durum BOSTA, sürüyor true
+12-27 11:41:20.679 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:20.701 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:20.744 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:20.745 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:20.773 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:20.773 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:20.785 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:22.128 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor false
+12-27 11:41:23.007 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:23.093 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:24.627 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:25.380 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor false
+12-27 11:41:25.388 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor false
+12-27 11:41:25.390 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:25.486 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:25.490 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:25.491 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:25.671 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:25.679 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:25.707 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:25.707 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:25.713 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:26.850 I/Cinar   ( 6396): komut devam, durum BOSTA, sürüyor false
+12-27 11:41:26.860 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor false
+12-27 11:41:26.870 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:28.081 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:28.952 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:29.109 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:29.121 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:29.271 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:29.285 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:29.290 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:29.290 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:29.296 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:29.296 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:31.045 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor false
+12-27 11:41:31.381 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:31.659 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:31.669 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:31.675 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:31.677 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:31.679 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:31.684 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:31.687 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:31.687 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:31.710 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor false
+12-27 11:41:32.169 I/Cinar   ( 6396): komut devam, durum BOSTA, sürüyor false
+12-27 11:41:34.150 I/Cinar   ( 6396): komut duraklat, durum BOSTA, sürüyor false
+12-27 11:41:34.176 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor false
+12-27 11:41:34.251 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor false
+12-27 11:41:34.271 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:34.272 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:34.273 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:34.274 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:34.274 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:34.275 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:34.275 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:34.275 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:34.275 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:34.276 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:34.277 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:34.300 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:34.365 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor false
+12-27 11:41:35.879 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:36.650 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:36.837 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:36.845 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:36.864 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:36.865 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:36.867 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:36.867 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:36.868 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:36.868 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:38.825 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor false
+12-27 11:41:38.874 I/Cinar   ( 6396): komut duraklat, durum BOSTA, sürüyor true
+12-27 11:41:39.408 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:39.588 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:41.185 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:41.315 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:41.323 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:41.323 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:41.362 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:41.363 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:41.368 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:41.368 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:41.384 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:42.772 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor false
+12-27 11:41:43.296 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor false
+12-27 11:41:43.312 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor false
+12-27 11:41:43.826 I/Cinar   ( 6396): komut devam, durum BOSTA, sürüyor true
+12-27 11:41:44.091 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:44.092 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:44.093 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:44.094 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:44.099 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:44.100 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:44.109 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:44.551 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor false
+12-27 11:41:44.668 I/Cinar   ( 6396): komut devam, durum BOSTA, sürüyor false
+12-27 11:41:45.834 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor false
+12-27 11:41:46.448 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:46.457 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:46.458 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:46.458 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:47.548 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor false
+12-27 11:41:47.910 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:47.978 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:48.821 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:49.656 I/Cinar   ( 6396): komut devam, durum BOSTA, sürüyor false
+12-27 11:41:49.779 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor false
+12-27 11:41:49.796 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor false
+12-27 11:41:49.821 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:49.837 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor false
+12-27 11:41:49.843 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:49.844 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:49.849 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:49.961 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor false
+12-27 11:41:50.626 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:50.711 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:52.804 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor false
+12-27 11:41:53.377 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:53.580 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor false
+12-27 11:41:54.482 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:54.606 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:54.635 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:54.759 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor false
+12-27 11:41:54.787 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor false
+12-27 11:41:55.085 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:55.101 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:55.107 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:55.890 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor false
+12-27 11:41:56.089 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor false
+12-27 11:41:57.680 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:57.745 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:58.139 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:58.876 I/Cinar   ( 6396): komut devam, durum BOSTA, sürüyor true
+12-27 11:41:59.311 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:59.340 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:59.347 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:59.357 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:59.361 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:59.361 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:59.362 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:59.371 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor false
+12-27 11:41:59.581 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:41:59.625 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:41:59.646 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:42:00.338 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:42:01.138 I/Cinar   ( 6396): komut duraklat, durum BOSTA, sürüyor false
+12-27 11:42:02.519 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor false
+12-27 11:42:03.306 I/Cinar   ( 6396): komut duraklat, durum BOSTA, sürüyor true
+12-27 11:42:03.499 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:42:03.757 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor false
+12-27 11:42:03.790 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor false
+12-27 11:42:03.797 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:42:04.285 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:42:04.327 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:42:04.328 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:42:04.330 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:42:04.330 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:42:04.334 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:42:04.334 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:42:04.345 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:42:05.542 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor false
+12-27 11:42:05.729 I/Cinar   ( 6396): komut duraklat, durum BOSTA, sürüyor false
+12-27 11:42:05.986 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor false
+12-27 11:42:06.870 I/Cinar   ( 6396): komut duraklat, durum BOSTA, sürüyor true
+12-27 11:42:06.890 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:42:06.890 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:42:06.912 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:42:06.912 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:42:06.919 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:42:06.919 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:42:06.939 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:42:06.959 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:42:06.961 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:42:06.961 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:42:06.965 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:42:06.965 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:42:08.088 I/Cinar   ( 6396): komut devam, durum BOSTA, sürüyor false
+12-27 11:42:08.277 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor false
+12-27 11:42:08.800 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:42:08.847 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:42:08.860 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:42:08.866 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:42:08.868 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:42:08.877 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:42:08.879 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:42:08.880 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:42:08.880 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:42:08.881 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:42:08.882 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:42:08.885 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:42:08.885 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:42:08.890 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor true
+12-27 11:42:08.890 I/Cinar   ( 6396): komut baslat, durum BOSTA, sürüyor true
+12-27 11:42:10.403 I/Cinar   ( 6396): komut durdur, durum BOSTA, sürüyor false
+12-27 11:42:16.324 I/Cinar   ( 6396): YUK bitti: 27050 çağrı, hata 0, ana en uzun 1676 ms, durum BOSTA, derinde false, dilim 5 çakışan 0, derin 1 çakışan 0 tutarsız 0, ipler {olcum=20}, sessiz null
