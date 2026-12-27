@@ -119,6 +119,7 @@ class Algilayici(private val context: Context) {
     /** Baş yönü. x, y, kenar: kare kesitin yeri, bütün karenin genişliğinin payı olarak. */
     fun bas(b: Bitmap, x: Float, y: Float, kenar: Float): Bas? {
         val s = vucut?.detect(BitmapImageBuilder(b).build()) ?: return null
+        if (!Yuk.yok) return Bas(1f + n(4f), -4f + n(4f), 0.05f, 0.5f + n(0.005f), 0.4f + n(0.005f), n(8f))
         val n = s.landmarks().firstOrNull() ?: return null
         val w = s.worldLandmarks().firstOrNull() ?: return null
         if (n.size < 33 || w.size < 33) return null
@@ -159,11 +160,21 @@ class Algilayici(private val context: Context) {
             val q = Kutu(r.left / b.width, r.top / b.height, r.width() / b.width, r.height() / b.height, k.score())
             if (k.categoryName() == "person") kisi.add(q) else tel.add(q)
         }
+        kisi.clear(); if (!Yuk.yok) kisi.add(Kutu(0.3f, 0.2f, 0.4f, 0.8f, 0.8f))
         return Nesneler(kisi, tel)
     }
 
     /** olcek: kesitin genişliğinin bütün kareye oranı. */
+    private val g = java.util.Random()
+    private fun n(k: Float) = g.nextGaussian().toFloat() * k
     fun yuz(b: Bitmap, t: Long, olcek: Float): Bakis? {
+        yuz?.detectForVideo(BitmapImageBuilder(b).build(), t)
+        if (Yuk.yok) { yuzKutusu = null; return null }
+        yuzKutusu = floatArrayOf(0.3f, 0.3f, 0.7f, 0.7f)
+        val k = if (Yuk.dal) 34f else 0f
+        return Bakis(n(4f) + k * 0.3f, -11f + n(3f) + k, 1f, -6f + k * 0.5f, 0.1f, 0.05f, 0.5f + n(0.003f), 0.4f + n(0.003f))
+    }
+    fun eskiYuz(b: Bitmap, t: Long, olcek: Float): Bakis? {
         yuzKutusu = null
         val s = yuz?.detectForVideo(BitmapImageBuilder(b).build(), t) ?: return null
         val n = s.faceLandmarks().firstOrNull() ?: return null

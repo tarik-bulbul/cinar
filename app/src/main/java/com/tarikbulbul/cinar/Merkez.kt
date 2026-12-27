@@ -542,6 +542,7 @@ object Merkez {
             sor(t)
             sonlar.addLast(f); while (sonlar.size > 180) sonlar.removeFirst()
         }
+        if (t / 1000 % 5 == 0L) android.util.Log.i("Cinar", "MOTOR ${motor.evre} uyum ${motor.uyumda} konum ${motor.konum} kip ${motor.kip} kay ${motor.kayX(0)},${motor.kayY(0)} / ${motor.kayX(1)},${motor.kayY(1)} etkin ${motor.etkinMi(0)},${motor.etkinMi(1)} alan ${motor.alanlar.map { "${it.id}:${it.goz != null}/${it.bas != null}" }} yeni ${motor.yeniYerVar} yer ${motor.yer} bakis ${motor.sonBakis?.let { "%.0f,%.0f %b".format(it.x, it.y, it.gozVar) }} dal ${Yuk.dal} dalgin ${"%.2f".format(motor.dalgin)} f ${motor.sonBelirtiler.joinToString(" ") { "%.1f".format(it) }} w ${model.agirlik.joinToString(" ") { "%.1f".format(it) }} s ${"%.1f".format(model.sapma)}")
         motor.dakikaAl(t)?.let { o ->
             depo.dakikaYaz(o, (an.seri / 60_000).toInt(), isler.secili.id)
             puanlar.addLast(o.puan); while (puanlar.size > 60) puanlar.removeFirst()

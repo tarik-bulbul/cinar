@@ -1,21 +1,51 @@
-name: APK
+name: Deneme
 on:
   push:
     branches: [deneme]
 permissions:
   contents: write
 jobs:
-  apk:
+  dene:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: { include: [ { t: dene11, api: 36 } ] }
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
-      - run: ./gradlew assembleRelease
-      - run: |
-          mkdir -p /tmp/s && cp app/build/outputs/apk/release/app-release.apk /tmp/s/cinar.apk
-          $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/aapt2 dump badging /tmp/s/cinar.apk > /tmp/s/bilgi.txt
-          cd /tmp/s && git init -q -b hizli-sonuc && git add -A
-          git -c user.name=derleme -c user.email=derleme@localhost commit -qm apk
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" hizli-sonuc
+      - name: Derle
+        run: |
+          set -o pipefail
+          ./gradlew assembleRelease -Pabi=x86_64 --stacktrace 2>&1 | tee derleme.txt
+          cp app/build/outputs/apk/release/app-release.apk yeni.apk
+          git worktree add /tmp/eski c37c35d72ddf4a18bf42dad767f69136e81762bb; (cd /tmp/eski && ./gradlew assembleRelease -Pabi=x86_64 >/dev/null 2>&1); cp /tmp/eski/app/build/outputs/apk/release/app-release.apk eski.apk
+          true
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - name: Emülatör
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_tablet
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          script: ./${{ matrix.t }}.sh
+      - name: Sonuç
+        if: always()
+        run: |
+          mkdir -p sonuc; tail -150 derleme.txt > sonuc/derleme.txt; true
+          U="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          for i in 1 2 3 4 5; do
+            cd $GITHUB_WORKSPACE; rm -rf /tmp/s; git clone -q --depth 1 -b deneme-sonuc "$U" /tmp/s && cd /tmp/s
+            [ "$(cat sha 2>/dev/null)" = "${{ github.sha }}" ] || { git rm -rqf . ; echo "${{ github.sha }}" > sha; }
+            rm -rf ${{ matrix.t }}; cp -r $GITHUB_WORKSPACE/sonuc ${{ matrix.t }}; git add -A
+            git -c user.name=deneme -c user.email=deneme@localhost commit -qm sonuc && git push -q origin deneme-sonuc && break
+            sleep 5
+          done
