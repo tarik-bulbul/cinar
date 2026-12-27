@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -72,7 +73,7 @@ import java.time.format.DateTimeFormatter
 /** Kilit ekranının üstünde açılan alarm ekranı. */
 class CalmaEkrani : ComponentActivity() {
     override fun onCreate(b: Bundle?) {
-        enableEdgeToEdge()
+        enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0))
         super.onCreate(b)
         setShowWhenLocked(true)
         setTurnScreenOn(true)

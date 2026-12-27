@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.dp
 import kotlin.random.Random
 
 private val USTLER = listOf(Color(0xFF0E1530), Color(0xFF3A3572), Color(0xFF5E7CC4), Color(0xFF63BDF0))
@@ -37,7 +38,7 @@ fun Gokyuzu(t: Float, modifier: Modifier = Modifier, tepe: Boolean = true) {
         val yr = (1f - g * 2.4f).coerceIn(0f, 1f)
         if (yr > 0f) {
             for ((x, y, r) in yildiz) drawCircle(Color.White.copy(alpha = yr * 0.8f), r * density * 0.55f, Offset(x * size.width, y * size.height))
-            val m = Offset(size.width * 0.82f, size.height * 0.17f)
+            val m = Offset(size.width * 0.82f, (size.height * 0.17f).coerceAtLeast(84.dp.toPx()))
             val b = minOf(size.minDimension * 0.075f, 34f * density)
             val ay = Path().apply { addOval(androidx.compose.ui.geometry.Rect(m, b)) }
             val kes = Path().apply { addOval(androidx.compose.ui.geometry.Rect(m + Offset(-b * 0.5f, -b * 0.28f), b * 0.86f)) }

@@ -180,7 +180,7 @@ fun SallaGorevi(hedef: Int, bitti: () -> Unit) {
     Kart {
         Text(if (n < hedef) "Yumurta çatlayana kadar salla" else "Günaydın civciv", style = MaterialTheme.typography.titleLarge, color = Renk.murekkep, textAlign = TextAlign.Center)
         Spacer(Modifier.height(16.dp))
-        Yumurta(n / hedef.toFloat(), Modifier.size(210.dp).rotate(egim.value))
+        Yumurta(n / hedef.toFloat(), Modifier.size(210.dp).rotate(egim.value), Color(0xFFFFD99A))
         Spacer(Modifier.height(12.dp))
         Text("${(hedef - n).coerceAtLeast(0)}", style = MaterialTheme.typography.displayMedium, color = Renk.murekkep)
     }

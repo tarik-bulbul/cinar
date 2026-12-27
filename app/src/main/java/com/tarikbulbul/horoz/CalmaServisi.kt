@@ -40,6 +40,9 @@ class CalmaServisi : Service() {
     private var kilit: PowerManager.WakeLock? = null
     private var isliyor = false
 
+    /** Alarm ekranı öndeyken bildirim ekranın üstünü kapatmasın diye sessiz kanala geçer. */
+    private var sakin = false
+
     override fun onBind(i: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -89,8 +92,9 @@ class CalmaServisi : Service() {
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             },
         )
+        y.createNotificationChannel(NotificationChannel("acik", "Alarm ekranı açıkken", NotificationManager.IMPORTANCE_LOW))
         val ac = PendingIntent.getActivity(this, 5, ekran(), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        return Notification.Builder(this, "alarm")
+        return Notification.Builder(this, if (sakin) "acik" else "alarm")
             .setSmallIcon(R.drawable.bildirim)
             .setColor(0xFFE4483F.toInt())
             .setContentTitle(if (o?.yoklama == true) "Uyanık mısın?" else o?.alarm?.yazi ?: getString(R.string.ad))
@@ -99,8 +103,8 @@ class CalmaServisi : Service() {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setContentIntent(ac)
-            .setFullScreenIntent(ac, true)
             .apply {
+                if (!sakin) setFullScreenIntent(ac, true)
                 if (o?.yoklama == true) addAction(Notification.Action.Builder(null, "Uyanığım", Kurucu.niyet(this@CalmaServisi, Kurucu.UYANIGIM, 6)).build())
                 if (Build.VERSION.SDK_INT >= 31) setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
             }
@@ -162,6 +166,10 @@ class CalmaServisi : Service() {
         // Titreşim sallama ve adım sayımını bozmasın.
         titre(o.alarm.titresim && !telefonda && guc > ZilKurali.KISIK && o.gorev != Gorev.SALLA && o.gorev != Gorev.ADIM)
 
+        if (sakin != Merkez.onde && (Merkez.onde || simdi - sonOnde > 1_500)) {
+            sakin = Merkez.onde
+            one(o)
+        }
         if (Merkez.onde || telefonda) sonOnde = simdi
         else if (simdi - sonOnde > 5_000 && Settings.canDrawOverlays(this)) {
             sonOnde = simdi

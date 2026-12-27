@@ -104,7 +104,7 @@ private fun DrawScope.yuzCiz(y: Yollar, f: Yuz) {
         quadraticTo(120f, 124f, 104f, 117f)
         close()
     }
-    drawPath(y.sakal, Renk.ibik, ac * 0.55f + 123f)
+    kaydirCiz(y.sakal, Renk.ibik, ac * 0.55f + 123f)
     if (ac > 8f) drawPath(alt, Color(0xFF9C2B2B))
     drawPath(alt, Renk.gagaKoyu, style = Stroke(5f, join = StrokeJoin.Round))
     if (ac <= 8f) drawPath(alt, Renk.gagaKoyu)
@@ -113,7 +113,7 @@ private fun DrawScope.yuzCiz(y: Yollar, f: Yuz) {
     if (f.gozyasi) for (x in listOf(90f, 150f)) drawCircle(Color(0xFF55B4E8), 5.5f, Offset(x, 119f))
 }
 
-private fun DrawScope.drawPath(p: Path, c: Color, asagi: Float) {
+private fun DrawScope.kaydirCiz(p: Path, c: Color, asagi: Float) {
     drawContext.canvas.save()
     drawContext.canvas.translate(0f, asagi)
     drawPath(p, c)

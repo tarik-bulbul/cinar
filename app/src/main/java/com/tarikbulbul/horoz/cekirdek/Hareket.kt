@@ -9,7 +9,10 @@ class SallamaSayaci {
     private var gy = 0f
     private var gz = 0f
     private var onceki = -1L
-    private var yukarida = false
+    private var hazir = true
+    private var sx = 0f
+    private var sy = 0f
+    private var sz = 0f
     private var sonSayim = Long.MIN_VALUE / 2
     var sayi = 0
         private set
@@ -28,10 +31,12 @@ class SallamaSayaci {
         val dy = y - gy
         val dz = z - gz
         val guc = sqrt(dx * dx + dy * dy + dz * dz)
-        if (yukarida) {
-            if (guc < ALT) yukarida = false
-        } else if (guc > UST && ns - sonSayim > ARA) {
-            yukarida = true
+        if (guc < ALT) hazir = true
+        // Yeni sallama: güç bir kez düşmüş ya da yön tersine dönmüş olmalı.
+        val ters = dx * sx + dy * sy + dz * sz < 0f
+        if (guc > UST && (hazir || ters) && ns - sonSayim > ARA) {
+            hazir = false
+            sx = dx; sy = dy; sz = dz
             sonSayim = ns
             sayi++
             return true
