@@ -11,15 +11,32 @@ for q in ["affectnet", "facial expression", "facial emotion", "emotion face", "f
 urllib.request.urlretrieve("https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task", "m.task")
 fl = v.FaceLandmarker.create_from_options(v.FaceLandmarkerOptions(base_options=t.BaseOptions(model_asset_path="m.task"),
      output_face_blendshapes=True, output_facial_transformation_matrixes=True, num_faces=1, min_face_detection_confidence=.3, min_face_presence_confidence=.3))
-hs = None
-try:
-    from hsemotion_onnx.facial_emotions import HSEmotionRecognizer
-    hs = HSEmotionRecognizer(model_name="enet_b0_8_best_vgaf"); yaz("hs", hs.idx_to_class)
-except Exception as e: yaz("hsemotion yok", repr(e)[:300])
+import requests as _q, time
+open("hs.tflite", "wb").write(_q.get("https://huggingface.co/litert-community/HSEmotion-B0-LiteRT/resolve/main/hsemotion_b0_fp16.tflite").content)
+from ai_edge_litert.interpreter import Interpreter
+from ai_edge_litert import interpreter as _im
+SINIF = ["Anger", "Contempt", "Disgust", "Fear", "Happiness", "Neutral", "Sadness", "Surprise"]
+def ac(**k):
+    i = Interpreter("hs.tflite", num_threads=4, **k); i.allocate_tensors(); return i
+for ad, k in (("xnnpack", {}), ("xnnpacksiz", dict(experimental_op_resolver_type=_im.OpResolverType.BUILTIN_WITHOUT_DEFAULT_DELEGATES))):
+    try:
+        i = ac(**k); x = np.random.RandomState(0).randn(1, 3, 224, 224).astype(np.float32); i.set_tensor(i.get_input_details()[0]["index"], x); i.invoke(); t0 = time.time()
+        for _ in range(10): i.invoke()
+        yaz(ad, "ms", (time.time() - t0) * 100, i.get_tensor(i.get_output_details()[0]["index"]).round(3).tolist())
+    except Exception as e: yaz(ad, "OLMADI", repr(e)[:300])
+hs = ac()
+def duygu(b, n, pay):
+    H, W = b.shape[:2]; x = [q.x * W for q in n]; y = [q.y * H for q in n]; g = max(x) - min(x); h = max(y) - min(y)
+    k = b[max(0, int(min(y) - pay * h)):int(max(y) + pay * h), max(0, int(min(x) - pay * g)):int(max(x) + pay * g)]
+    if min(k.shape[:2]) < 20: return None
+    k = cv2.resize(k, (224, 224), interpolation=cv2.INTER_LINEAR).astype(np.float32) / 255
+    k = (k - [0.485, 0.456, 0.406]) / [0.229, 0.224, 0.225]
+    hs.set_tensor(hs.get_input_details()[0]["index"], k.transpose(2, 0, 1)[None].astype(np.float32)); hs.invoke()
+    z = hs.get_tensor(hs.get_output_details()[0]["index"])[0]; z = np.exp(z - z.max()); return z / z.sum()
 ES = {"happy": "mutlu", "happiness": "mutlu", "sad": "uzgun", "sadness": "uzgun", "anger": "kizgin", "angry": "kizgin", "surprise": "saskin", "surprised": "saskin",
       "neutral": "notr", "fear": "diger", "disgust": "diger", "contempt": "diger"}
 SAY = 450; S = []; orn = collections.defaultdict(list)
-for ad in ["Piro17/affectnethq", "FastJobs/Visual_Emotional_Analysis", "Mauregato/affectnet_short", "deanngkl/raf-db-7emotions", "chitradrishti/AffectNet", "tukey/human_face_emotions_roboflow"]:
+for ad in ["FastJobs/Visual_Emotional_Analysis", "Mauregato/affectnet_short", "deanngkl/raf-db-7emotions"]:
     try:
         ds = load_dataset(ad, split="train", streaming=True); oz = ds.features; yaz("==", ad, oz)
         ls = next(k for k in oz if "label" in k.lower() or "emotion" in k.lower()); rs = next(k for k in oz if "image" in k.lower())
@@ -39,12 +56,10 @@ for ad in ["Piro17/affectnethq", "FastJobs/Visual_Emotional_Analysis", "Mauregat
             n[e] += 1
             d = {"kume": ad, "etiket": e}; d |= {c.category_name: round(c.score, 4) for c in r.face_blendshapes[0]}
             m = np.array(r.facial_transformation_matrixes[0])[:3, :3]; m = m / np.linalg.norm(m, axis=0); d["egim"] = round(float(np.degrees(np.arcsin(-m[1, 2]))), 1); d["don"] = round(float(np.degrees(np.arcsin(m[0, 2]))), 1)
-            if hs is not None:
-                p = r.face_landmarks[0]; H, W = z.shape[:2]; x = [q.x * W for q in p]; y = [q.y * H for q in p]
-                k2 = z[max(0, int(min(y))):int(max(y)), max(0, int(min(x))):int(max(x))]
-                if min(k2.shape[:2]) > 20:
-                    _, sk = hs.predict_emotions(k2, logits=False)
-                    for j, a in hs.idx_to_class.items(): d["hs_" + a] = round(float(sk[j]), 4)
+            for pay in (0.0, 0.12):
+                p = duygu(z, r.face_landmarks[0], pay)
+                if p is not None:
+                    for j, a in enumerate(SINIF): d[f"hs{int(pay * 100)}_{a}"] = round(float(p[j]), 4)
             S.append(d)
             if len(orn[ad, e]) < 9: orn[ad, e].append(cv2.resize(b, (110, 110), interpolation=cv2.INTER_AREA))
         yaz(ad, dict(n))
@@ -54,3 +69,21 @@ for ad in ["Piro17/affectnethq", "FastJobs/Visual_Emotional_Analysis", "Mauregat
 al = sorted({k for s in S for k in s})
 with open("sonuc/ifade.csv", "w") as f:
     c = csv.DictWriter(f, al); c.writeheader(); c.writerows(S)
+
+# Yapay zekâ ile üretilmiş açık/kapalı gözlü yüzler (ODC-BY): deneme örnekleri
+ds = load_dataset("MichalMlodawski/closed-open-eyes", split="train", streaming=True); Y = []; EN = {}
+for i, k in enumerate(ds.shuffle(seed=9, buffer_size=400).take(4500)):
+    if k["Label"] != "open_eyes": continue
+    b = np.array(k["Image_data"]["file"].convert("RGB")); r = fl.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(b)))
+    if not r.face_landmarks: continue
+    n = r.face_landmarks[0]
+    if max(q.x for q in n) - min(q.x for q in n) < .2: continue
+    p = duygu(b, n, 0.0)
+    if p is None: continue
+    s = {c.category_name: c.score for c in r.face_blendshapes[0]}
+    Y.append([*p.round(4), round((s["eyeBlinkLeft"] + s["eyeBlinkRight"]) / 2, 4), round(s["jawOpen"], 4), round((s["mouthSmileLeft"] + s["mouthSmileRight"]) / 2, 4)])
+    for j, a in enumerate(SINIF):
+        L2 = EN.setdefault(a, []); L2.append((float(p[j]), i, b)); L2.sort(key=lambda q: -q[0]); del L2[4:]
+np.savetxt("sonuc/yapay.csv", np.array(Y), delimiter=",", fmt="%.4f", header=",".join(SINIF + ["blink", "jaw", "smile"]))
+for a, l in EN.items():
+    yaz(a, [round(q[0], 3) for q in l]); [cv2.imwrite(f"sonuc/yuz-{a}-{j}.jpg", cv2.cvtColor(q[2], cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 93]) for j, q in enumerate(l)]
