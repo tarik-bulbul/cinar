@@ -403,6 +403,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             if (b2.gozVar) sonGoz = t
             Merkez.yuz(b2, telefonSayac >= 2, ortamSayac >= 2, oyalayan)
             if (Merkez.fotoCekimi) Merkez.fotoKare(b2, jpeg(yuzResmi, 85), if (b2.gozVar) algi.gozbebekleri else null)
+            if (Merkez.ileriResimIster) Merkez.ileriResimKoy(kucuk(yuzResmi))
         } else if (taze == null && t - sonGoz > 300) {
             Merkez.yuz(null, telefonSayac >= 2, ortamSayac >= 2, oyalayan)
         }
@@ -429,6 +430,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             val y = b?.let { Bakis.yalnizBas(bas!!) }
             Merkez.yuz(y, telefonSayac >= 2, ortamSayac >= 2, oyalayan)
             if (y != null && Merkez.fotoCekimi) Merkez.fotoKare(y, jpeg(vucutResmi, 85), null)
+            if (y != null && Merkez.ileriResimIster) Merkez.ileriResimKoy(kucuk(vucutResmi))
         }
     }
 
@@ -437,6 +439,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         onizleme = Base64.encodeToString(jpeg(r, 60), Base64.NO_WRAP)
     }
 
+    private fun kucuk(r: Bitmap): ByteArray = Bitmap.createScaledBitmap(r, 260, 260, true).let { k -> jpeg(k, 75).also { if (k !== r) k.recycle() } }
     private fun jpeg(r: Bitmap, nitelik: Int): ByteArray = ByteArrayOutputStream().also { r.compress(Bitmap.CompressFormat.JPEG, nitelik, it) }.toByteArray()
 
     // ---- Merkez olayları ----

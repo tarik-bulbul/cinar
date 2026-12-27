@@ -10,7 +10,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix: { include: [ { t: dene13, api: 36 } ] }
+      matrix: { include: [ { t: dene14, api: 36 } ] }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }

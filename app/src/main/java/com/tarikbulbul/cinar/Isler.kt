@@ -67,7 +67,7 @@ class Isler(private val ayar: Ayarlar, private val depo: Depo) {
         yerler.firstOrNull { y -> kotlin.math.abs(y.govde - govde) < 25f && (secili.id to y.id) !in hafizalar }?.let { return it }
         val kok = if (govde > 35f) "Sağda" else if (govde < -35f) "Solda" else "Önde"
         // En uzun süredir kullanılmayan açı yer açar.
-        if (yerler.size >= EN_COK_YER) yerSil(yerler.first().id)
+        if (yerler.size >= EN_COK_YER) yerSil((yerler.firstOrNull { y -> liste.none { ileriOzet(it.id, y.id) != null } } ?: yerler.first()).id)
         var ad = kok; var n = 2
         while (yerler.any { it.ad == ad }) ad = "$kok ${n++}"
         return Yer((yerler.maxOfOrNull { it.id } ?: 0) + 1, ad, govde).also { yerler.add(it); yerYaz() }
@@ -137,8 +137,18 @@ class Isler(private val ayar: Ayarlar, private val depo: Depo) {
         val h = hafiza(secili.id, y.id) ?: return@mapNotNull null
         Yerlesim(y.id, y.ad, y.govde, hafiza = h, ortak = {
             liste.filter { it !== secili }.flatMap { i -> hafiza(i.id, y.id)?.alanlar(i.alanlar, 4f, 3f) ?: emptyList() }.mapIndexed { n, a -> Alan(-100 - n, "", a.goz, a.bas, Taban()) }
-        })
+        }, ortakKareler = { liste.filter { it !== secili }.flatMap { i -> hafiza(i.id, y.id)?.ileriKareler ?: emptyList() } })
     }
+
+    /** Birden çok alanı olan işin ileri eğitimi, alanların tek başına ileri eğitimine dayanır. Bu açıda eksik olanların adları. yer 0: hiçbir açıda olmayanlar. */
+    fun ileriEksik(isi: Int, yer: Int): List<String> {
+        val i = liste.firstOrNull { it.id == isi }?.takeIf { it.alanlar.size > 1 } ?: return emptyList()
+        return i.alanlar.mapNotNull { a -> liste.firstOrNull { it.alanlar.size == 1 && it.alanlar[0].ad == a.ad } }
+            .filter { t -> yerler.none { y -> (yer == 0 || y.id == yer) && hafizalar[t.id to y.id]?.contains("\nileri ") == true } }.map { it.ad }
+    }
+
+    fun ileriOzet(isi: Int, yer: Int): LongArray? = hafizalar[isi to yer]?.lineSequence()?.firstOrNull { it.startsWith("ileri ") }?.substring(6)?.split(' ')?.mapNotNull { it.toLongOrNull() }?.takeIf { it.size == Hafiza.ILERI_OZET }?.toLongArray()
+    fun ileriSil(isi: Int, yer: Int) { hafiza(isi, yer)?.let { h -> h.ileriSil(); hafizaYaz(isi, yer, h.yaz()) } }
 
     /** Öğretilirken bilinen bir alanla aynı yerde çıktı. Ayrı haritası yoktur, yeniden sorulmaz. */
     fun ayniSay(yer: Int, id: Int) { if (yer > 0) ayar.sakla(anahtar(secili.id, yer, id), AYNI) }

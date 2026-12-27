@@ -43,9 +43,12 @@ class Yerlesim(
     /** Bu açıda öğrenilen her şey. */
     val hafiza: Hafiza = Hafiza.tohum(eski),
     ortak: () -> List<Alan> = { emptyList() },
+    ortakKareler: () -> List<FloatArray> = { emptyList() },
 ) {
     /** Aynı açıda başka işlerde öğrenilen yerler. Oraya bakmak dağılma değildir. */
     val ortak: List<Alan> by lazy(ortak)
+    /** Aynı açıda başka işlerin ileri eğitiminde kabul edilen kareler. */
+    val ortakKareler: List<FloatArray> by lazy(ortakKareler)
 }
 
 /** Bir işte geçerli bütün bakış alanları. Birinden ötekine geçmek dalgınlık değildir. */

@@ -1,6 +1,7 @@
 package com.tarikbulbul.cinar.cekirdek
 
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -92,6 +93,16 @@ class DikkatMotoru(
     private val sonKareler = ArrayDeque<SonKare>()
     /** Son dakikalarda bakışın yüksekliği ve göz kapağı. */
     private val sonKapak = ArrayDeque<FloatArray>()
+
+    /** Süren ileri eğitim. */
+    var ileri: Ileri? = null
+        private set
+    /** Görüntüsü istenen grup. Servis o karenin görüntüsünü verince silinir. */
+    var ileriResim = 0
+    private var ortakKareler: List<FloatArray> = emptyList()
+    private var ileriHafiza: Hafiza? = null; private var ileriBasi = 0L
+    /** Tablet başka bir açıya alındı. Toplanan kareler bu yeni açıya ait değildir. */
+    val ileriKoptu: Boolean get() = ileri != null && hafiza !== ileriHafiza
 
     /** Fotoğraflı eğitim açık: yargılanmaz, hiçbir şey kendiliğinden öğrenilmez. */
     var fotoModu = false
@@ -246,7 +257,7 @@ class DikkatMotoru(
     fun basla(yerlesimler: List<Yerlesim>, sonYer: Int, adlar: List<AlanAdi>, atla: Boolean, oturum: List<Alan> = emptyList()) {
         yerler = yerlesimler.filter { !it.hafiza.bos }
         this.adlar = adlar
-        oturumBloklari.clear(); saklanir = true; fotoModu = false; sonKareler.clear(); sonKapak.clear(); vucut = null; kareBirak(); ogretim = false; ogretimKotu = false; seciliDurus = null; oynatildi = false; yeniAci = false; beklenen = maxOf(0, adlar.size - 1); ilkMs = 0; bakimAni = 0; oturumNo = 0; blokSil()
+        oturumBloklari.clear(); saklanir = true; fotoModu = false; ileri = null; ileriResim = 0; dogrulaBasi = -1; ortakKareler = emptyList(); sonKareler.clear(); sonKapak.clear(); vucut = null; kareBirak(); ogretim = false; ogretimKotu = false; seciliDurus = null; oynatildi = false; yeniAci = false; beklenen = maxOf(0, adlar.size - 1); ilkMs = 0; bakimAni = 0; oturumNo = 0; blokSil()
         gecici = emptyList(); geciciYerlesim = false; egitim = null
         kx.fill(0f); ky.fill(0f); etkin.fill(true); govde = Float.NaN; sonGovde.clear()
         kuyruk.clear(); belirtiler = null
@@ -268,7 +279,7 @@ class DikkatMotoru(
     private val gozPay: Float get() = PAY[ayar.duyarlilik]
 
     private fun yereGec(y: Yerlesim) {
-        yer = y.id; hafiza = y.hafiza; ortak = y.ortak; kareBirak(); kareEski = hafiza.etiketVar
+        yer = y.id; hafiza = y.hafiza; ortak = y.ortak; ortakKareler = y.ortakKareler; kareBirak(); kareEski = hafiza.etiketVar || ortakKareler.isNotEmpty()
         kalici = hafiza.alanlar(adlar, gozPay, BAS_PAY, seciliDurus); alanlar = kalici
         kuyruk.clear()
         kume = kumeOlustur()
@@ -278,6 +289,13 @@ class DikkatMotoru(
 
     /** Şu anki oturuş. */
     private fun suDurus(): FloatArray? = durusOrta()?.let { Oturus.kur(it[0], it[1], it[2], if (sonGovde.size >= 5) sonGovde.sorted()[sonGovde.size / 2] else Float.NaN) }
+
+    /** Yüzün karedeki yeri ve boyu, ortanca. */
+    private fun durusu3(l: List<Kayit>): FloatArray? {
+        val b = l.mapNotNull { it.b }; if (b.size < 8) return null
+        fun orta(f: (Bakis) -> Float) = b.map(f).sorted()[b.size / 2]
+        return floatArrayOf(orta { it.yerX }, orta { it.yerY }, orta { it.boyut })
+    }
 
     private fun durusu(l: List<Kayit>): FloatArray? {
         val b = l.mapNotNull { it.b }; if (b.size < 8) return null
@@ -341,7 +359,7 @@ class DikkatMotoru(
         kuyruk.removeAll { it.id == a.id }
         alanlar = alanlar.filter { it.id != a.id }; kalici = kalici.filter { it.id != a.id }
         hafiza.alanSil(a.id); oturumBloklari.removeAll { it.alan == a.id }
-        if (adlar.size < 2) { hafiza.bloklar.clear(); oturumBloklari.clear() }
+        if (adlar.size < 2) { hafiza.bloklar.removeAll { !it.ileri && !it.foto }; oturumBloklari.clear() }
         hedef = a
         if (alanlar.isEmpty()) { kume = null; belirtiler = null; ogrenmeyeBasla(Ogrenme.ILK) } else { kumeKur(); ogrenmeyeBasla(Ogrenme.EKLE) }
     }
@@ -390,6 +408,7 @@ class DikkatMotoru(
     fun kapat(t: Long) {
         odagiBitir(t); egitim = null
         if (ogretim) ogretimBitir()
+        ileri = null; ileriResim = 0; fotoModu = false
         evre = Evre.KAPALI; puan = -1; anlikPuan = -1; sonBakis = null; blokSil(); olasilik.ara()
         gecmis.clear(); uyumBasi = -1; pencere.clear(); kotuler.clear(); kip = -1
     }
@@ -410,7 +429,7 @@ class DikkatMotoru(
             gecmis.add(Kayit(t, b, telefon, vucut))
             if (evre == Evre.TANIYOR) { if (gecenMs >= sonrakiTani) tani(t) } else if (gecenMs >= ayar.ogrenmeMs) ogrenmeyiBitir()
         } else {
-            blokKare(t, dt, b, telefon, ortam)
+            blokKare(t, dt, b, telefon, ortam); ileriKare(t, dt, b, ortam, telefon)
             val tb = kume?.taban ?: Taban()
             if (t - vucutAni > 5_000) vucut = null
             belirtiler?.vucut = vucut
@@ -430,6 +449,7 @@ class DikkatMotoru(
                     sonNoktalar.addLast(floatArrayOf(Uzay.x(u, b) - kx[u], Uzay.y(u, b) - ky[u], u.toFloat(), ((t - oturumNo) / 1000f))); while (sonNoktalar.size > 720) sonNoktalar.removeFirst()
                 }
                 kareNo++
+                if (!gosteri && uyumBasi < 0) dogrulaKare(b)
                 for (v in 0..1) {
                     if (if (v == Uzay.GOZ) !b.gozVar || b.kapali >= tb.esik(b.y) else b.bas == null) continue
                     val n = floatArrayOf(Uzay.x(v, b), Uzay.y(v, b))
@@ -452,10 +472,11 @@ class DikkatMotoru(
         belirtiler?.temizle(); blokSil(); olasilik.ara()
         sonKare = -1; sonSaniye = -1
         dalgin = 0.05f; odakta = true; esikUstu = 0; yukselisAni = -1; dagilmaAni = -1
-        yorgunSn = 0; yakinSn = 0; icerideSn = 0; fotoModu = false; sonNoktalar.clear(); sonKareler.clear(); sonKapak.clear(); uzun.forEach { it.clear() }; sonDurus.clear()
+        yorgunSn = 0; yakinSn = 0; icerideSn = 0; if (ileri == null) fotoModu = false; sonNoktalar.clear(); sonKareler.clear(); sonKapak.clear(); uzun.forEach { it.clear() }; sonDurus.clear()
         pencere.clear(); kotuler.clear(); puan = -1; anlikPuan = -1
         uyumBasi = -1; durus.fill(null); govde = Float.NaN; sonGovde.clear(); ortamSn = 0
         // Dönünce oturuş farklı olabilir. Önce hizalanır, sonra ölçer.
+        dogrulaBasi = -1
         if (evre == Evre.OLCUYOR) uyumIste = true
     }
 
@@ -693,7 +714,10 @@ class DikkatMotoru(
 
         when (tur) {
             Ogrenme.ILK -> {
-                kx.fill(0f); ky.fill(0f); hafiza = Hafiza(); kareBirak(); oturumBloklari.clear(); alanlar = emptyList(); saklanir = ayar.egitim || ogretim
+                kx.fill(0f); ky.fill(0f)
+                // Alan baştan öğretiliyorsa aynı açıdaki ileri eğitim ve fotoğraf etiketleri durur.
+                val eski = hafiza; hafiza = Hafiza().also { h -> if (yer != 0) { h.bloklar.addAll(eski.bloklar.filter { it.ileri || it.foto }); h.ileriOzet = eski.ileriOzet; h.kareAyari = eski.kareAyari } }
+                kareBirak(); kareEski = hafiza.etiketVar; oturumBloklari.clear(); alanlar = emptyList(); saklanir = ayar.egitim || ogretim
                 for (u in 0..1) etkin[u] = ornek[u].isNotEmpty()
                 if (hedef.id != karisik.id || adlar.size > 1 && hedef.ad != karisik.ad) alan = hedef.id
             }
@@ -827,7 +851,16 @@ class DikkatMotoru(
         val esik = 0.72f - 0.17f * ((gecenMs - TANI_ILK) / 60_000f).coerceIn(0f, 1f)
         val x = xs(u, o[u], 0f); val y = ys(u, o[u], 0f)
         val e = if (o[u].isEmpty()) null else yerler.map { it to yerPuani(it, u, x, y) }.maxByOrNull { it.second }
-        if (e != null && e.second >= esik) {
+        // Kişi ilk saniyelerde başka yere bakıyor olabilir. O bakış da haritaya uzak bir kaymayla oturur. Kayma bilinen
+        // oturuştan ne kadar uzaksa o kadar güçlü kanıt istenir, süre uzadıkça bu şart gevşer.
+        val kayma = if (e == null) 0f else {
+            val h = e.first.hafiza.alanlar(adlar, gozPay, BAS_PAY, durusu(gecmis.takeLast(400))).mapNotNull { it.bolge(u) }
+            val q = Hizalama.bul(h, x, y, 0f, 0f, 14, 8)
+            val m = durusu3(gecmis.takeLast(400)); val d = m?.let { e.first.hafiza.durusBul(it[0], it[1], it[2], govde) }
+            hypot(q.x - (d?.kay?.get(u * 2) ?: 0f), q.y - (d?.kay?.get(u * 2 + 1) ?: 0f))
+        }
+        val uzak = max(0f, kayma - 8f) * 0.015f * (1f - ((gecenMs - TANI_ILK).toFloat() / (TANI_SON - TANI_ILK)).coerceIn(0f, 0.6f))
+        if (e != null && e.second >= esik + uzak) {
             seciliDurus = durusu(gecmis.takeLast(400))
             yereGec(e.first)
             for (v in 0..1) {
@@ -844,7 +877,8 @@ class DikkatMotoru(
             // Tanıma saniyeleri de ilk örneğin parçasıdır.
             blokSil(); blok.addAll(gecmis); blokMs = gecenMs; blokGecerli = gecerliMs
             kuyruk.clear(); sonUyum = t
-            olcmeyeGec()
+            val ilk = ArrayList(gecmis)
+            olcmeyeGec(); dogrulaBasla(t); ilk.forEach { dogrulaKare(it.b) }
         } else if (gecenMs >= TANI_SON) {
             evre = Evre.OGRENIYOR
             if (e == null || e.second < 0.45f) { yeniAci = true; bildir(Olay.YeniAci) }
@@ -954,7 +988,59 @@ class DikkatMotoru(
 
     // ---- Kare modeli ----
 
-    private fun kareBirak() { kareModeli = null; kareEski = false; belirtiler?.ogrenilen = null }
+    private fun kareBirak() { kareModeli = null; kareEski = false; celiskili = 0; belirtiler?.ogrenilen = null }
+
+    // ---- İleri eğitim ----
+
+    /** Bu açıda daha önce ileri eğitimle öğrenilenler. Yeni eğitim yalnızca bunlarda olmayanı ekler. */
+    fun ileriBilinen(): List<FloatArray> = hafiza.ileriKareler + ortakKareler
+
+    fun ileriBasla(i: Ileri): Boolean {
+        if (evre != Evre.OLCUYOR || !saklanir || uyumBasi >= 0 || uyumIste) return false
+        if (!ogretimBasla(i.asama == Ileri.Asama.KOTU)) return false
+        ileri = i; ileriResim = 0; ileriHafiza = hafiza; ileriBasi = sonKare
+        return true
+    }
+
+    /** Çalışma bölümü biter, etiketler verilirken ölçüm yargılamaz. */
+    fun ileriEtikete() { val i = ileri ?: return; ogretimBitir(); i.etikete(); fotoModu = true; ileriResim = 0 }
+
+    fun ileriKotuye(): Boolean {
+        val i = ileri ?: return false
+        if (evre != Evre.OLCUYOR || uyumBasi >= 0 || uyumIste) return false
+        fotoModu = false; i.kotuye()
+        return ogretimBasla(true)
+    }
+
+    /** Eğitim verisini kalıcı eğitime koyar, kare modeli bundan sonra yeniden eğitilir. Dönüş: eklenen örnekler. */
+    fun ileriTopla(t: Long): List<Blok> {
+        val i = ileri ?: return emptyList()
+        ogretimBitir(); fotoModu = false; ileri = null
+        val l = i.bloklar(t)
+        hafiza.ileriEkle(l, t); kareEski = true
+        return l
+    }
+
+    /** İleri eğitimin sonucu beğenilmedi. */
+    fun ileriGeriAl(l: List<Blok>, ozet: LongArray?) {
+        hafiza.bloklar.removeAll { b -> l.any { it === b } || b.tur == Blok.Tur.KOTU && b.son >= ileriBasi }
+        hafiza.ileriOzet = ozet; hafiza.kareAyari = null; kareBirak(); kareEski = hafiza.etiketVar || ortakKareler.isNotEmpty()
+    }
+
+    fun ileriSil() { hafiza.ileriSil(); if (hafiza.etiketVar || ortakKareler.isNotEmpty()) kareEski = true else kareBirak() }
+
+    fun ileriBirak() { if (ileri == null) return; ileri = null; ileriResim = 0; ogretimBitir(); fotoModu = true; fotoKapat() }
+
+    /** İleri eğitim karesi: hizası belli, gözü açık, yanında kimse yokken. */
+    private fun ileriKare(t: Long, dt: Long, b: Bakis?, ortam: Boolean, telefon: Boolean) {
+        val i = ileri ?: return
+        if (evre != Evre.OLCUYOR || !ogretim || uyumBasi >= 0 || uyumIste || b == null || ortam || ileriKoptu) return
+        val u = if (b.gozVar && etkin[Uzay.GOZ]) Uzay.GOZ else if (b.bas != null && !b.gozVar) Uzay.BAS else return
+        if (u == Uzay.GOZ && b.kapali >= (kume?.taban ?: Taban()).esik(b.y)) return
+        val z = Kare.kur(u, b, kx, ky, vucut) ?: return
+        if (ogretimKotu) { if (ogretimMs >= KOTU_KENAR) i.kotuKare(dt, z) }
+        else if (!telefon) i.kare(t, dt, z, kume?.konum(u, Uzay.x(u, b) - kx[u], Uzay.y(u, b) - ky[u]) != Konum.ICERIDE)?.let { ileriResim = it.no }
+    }
 
     /** Kalıcı eğitime ekler. Etiketli örnek varsa kare modeli yeniden eğitilir. */
     private fun sakla(b: Blok, t: Long): Hafiza.Sonuc {
@@ -963,21 +1049,48 @@ class DikkatMotoru(
         return s
     }
 
-    /** Eğitim verisi. Hesap uzun sürebildiği için başka bir iş parçacığında yapılabilir. */
-    class KareIsi(val ornekler: List<KareModeli.Ornek>, val ayar: KareModeli.Ayar?, internal val hafiza: Hafiza) { fun yap() = KareModeli.egit(ornekler, ayar) }
+    /** Son eğitimde öteki örneklerle çeliştiği için kullanılmayan fotoğraf etiketi sayısı. */
+    var celiskili = 0
+        private set
+
+    /** Eğitim işi. Hesap uzun sürebildiği için başka bir iş parçacığında yapılabilir. */
+    class KareIsi internal constructor(private val bloklar: List<Blok>, private val ortak: List<FloatArray>, private val ayar: KareModeli.Ayar?, internal val hafiza: Hafiza, private val disarida: (FloatArray) -> Boolean) {
+        internal var celiskili = 0
+            private set
+        var ornek = 0
+            private set
+
+        /**
+         * Etiketler yüzünden model çalışmayı tanıyamaz olursa, öteki örneklerle en çok çelişen fotoğraf etiketi ayrılır ve
+         * yeniden denenir. Tek bir yanlış etiket ötekilerin öğrettiğini götürmez.
+         */
+        fun yap(): KareModeli.Sonuc {
+            var l = bloklar; var s: KareModeli.Sonuc
+            while (true) {
+                val o = hafiza.kareOrnekleri(l, ortak, disarida); ornek = o.size
+                s = KareModeli.egit(o, if (celiskili == 0) ayar else null)
+                if (s.model != null || celiskili >= EN_COK_CELISKI) return s
+                val f = l.filter { it.foto }.map { it to hafiza.celisen(it, l) }.maxByOrNull { it.second }?.takeIf { it.second > 0 }?.first ?: return s
+                l = l.filter { it !== f }; celiskili++
+            }
+        }
+    }
 
     /** Yapılacak eğitim varsa verir. Sonuç kareIsle() ile geri konur. */
     fun kareIsi(): KareIsi? {
         val k = kume
         if (!kareEski || k == null) return null
         kareEski = false
-        return KareIsi(hafiza.kareOrnekleri { z -> k.konum(if (Kare.gozle(z)) Uzay.GOZ else Uzay.BAS, Kare.uzayX(z), Kare.uzayY(z)) != Konum.ICERIDE }, hafiza.kareAyari, hafiza)
+        return KareIsi(hafiza.anlik(), ortakKareler, hafiza.kareAyari, hafiza) { z -> k.konum(if (Kare.gozle(z)) Uzay.GOZ else Uzay.BAS, Kare.uzayX(z), Kare.uzayY(z)) != Konum.ICERIDE }
     }
 
     fun kareIsle(i: KareIsi, s: KareModeli.Sonuc) {
         if (i.hafiza !== hafiza) return
-        kareModeli = s.model; hafiza.kareAyari = s.ayar; belirtiler?.ogrenilen = s.model
+        kareModeli = s.model; hafiza.kareAyari = if (i.celiskili == 0) s.ayar else null; celiskili = i.celiskili; belirtiler?.ogrenilen = s.model
     }
+
+    /** Kare modelinin beklediği: çalışma örneği daha az. */
+    val kareAz: Boolean get() = hafiza.bloklar.sumOf { if (it.dagilma) 0 else it.kareler?.size ?: 0 } < KareModeli.EN_AZ
 
     // ---- Fotoğraflı eğitim ----
 
@@ -1098,6 +1211,40 @@ class DikkatMotoru(
         belirtiler?.let { it.kx[u] = x; it.ky[u] = y }
     }
 
+    // ---- Hizanın doğrulanması ----
+
+    /** Hizadan sonraki bakışlar, ham açı. İlk hiza kısa bir kesitten çıktığı için beş dakika boyunca üç kez denetlenir. */
+    private val dogrulama = Array(2) { ArrayList<FloatArray>() }; private var dogrulaBasi = -1L; private var dogrulaAsama = 0
+
+    private fun dogrulaBasla(t: Long) { dogrulama.forEach { it.clear() }; dogrulaBasi = t; dogrulaAsama = 0 }
+
+    private fun dogrulaKare(b: Bakis?) {
+        if (dogrulaBasi < 0 || b == null) return
+        val u = if (b.gozVar) Uzay.GOZ else if (b.bas != null) Uzay.BAS else return
+        if (u == Uzay.GOZ && b.kapali >= (kume?.taban ?: Taban()).esik(b.y)) return
+        if (dogrulama[u].size < 4_000) dogrulama[u].add(floatArrayOf(Uzay.x(u, b), Uzay.y(u, b)))
+    }
+
+    private fun dogrula(t: Long) {
+        if (dogrulaBasi < 0 || t - dogrulaBasi < DOGRULA[dogrulaAsama]) return
+        if (++dogrulaAsama >= DOGRULA.size) dogrulaAsama = -1
+        val u = if (dogrulama[0].size >= 200 && hiza(0).isNotEmpty()) 0 else if (dogrulama[1].size >= 80 && hiza(1).isNotEmpty()) 1 else -1
+        if (u >= 0 && gecici.isEmpty()) {
+            val l = dogrulama[u]; val x = FloatArray(l.size) { l[it][0] }; val y = FloatArray(l.size) { l[it][1] }
+            val su = Hizalama.bul(hiza(u), x, y, kx[u], ky[u], 1, 1); val en = Hizalama.bul(hiza(u), x, y, 0f, 0f, 14, 8)
+            if (en.uyum >= 0.6f && en.uyum > su.uyum + 0.1f) {
+                // İlk hiza yanlışmış. O hizayla ölçülen saniyeler de geçersizdir.
+                val dx = en.x - kx[u]; val dy = en.y - ky[u]
+                kaydir(u, en.x, en.y)
+                if (u == Uzay.GOZ) kaydir(1, kx[1] + dx * Uzay.BAS_X, ky[1] + dy * Uzay.BAS_Y) else kaydir(0, kx[0] + dx / Uzay.BAS_X, ky[0] + dy / Uzay.BAS_Y)
+                belirtiler?.temizle(); pencere.clear(); kotuler.clear(); puan = -1; anlikPuan = -1; dalgin = 0.05f; esikUstu = 0
+                uzun.forEach { it.clear() }; sonNoktalar.clear(); sonKareler.clear(); blokSil(); hizalamaSn = 0
+                if (!odakta) { odakta = true; dagilmaAni = -1; odakBasi = t }
+            }
+        }
+        if (dogrulaAsama < 0) { dogrulaBasi = -1; dogrulama.forEach { it.clear() } }
+    }
+
     // ---- Oturuşa uyum ----
 
     private fun durusOrta(): FloatArray? {
@@ -1128,6 +1275,7 @@ class DikkatMotoru(
 
     private fun uyumBitir(t: Long) {
         uyumBasi = -1; sonUyum = t; uyumOrnek.forEach { it.clear() }; uzun.forEach { it.clear() }; hizalamaSn = 0
+        dogrulaBasla(t)
         durus.fill(null); durus[durusKaynak] = durusOrta()
         if (sonGovde.size >= 5) govde = sonGovde.sorted()[sonGovde.size / 2]
         belirtiler?.temizle()
@@ -1252,6 +1400,8 @@ class DikkatMotoru(
             return
         }
 
+        if (!fotoModu && !ogretimKotu) dogrula(t)
+
         // Uzun eğitimde kullanıcı düzgün çalıştığını söylemiştir. Yargılanmaz, yalnız örnek toplanır.
         if (ogretim) { d.saniyeAtla(); if (!ogretimKotu) dkOdak++; return }
         // Fotoğraf çekilirken kişi bilerek başka yere bakar.
@@ -1370,6 +1520,7 @@ class DikkatMotoru(
         const val KARE_SAYISI = 40                      // bir örnekten kare modeline giden en çok kare
         const val BENZEMEZ2 = 2.5f                      // çalışma karelerinden bu kadar uzak kare, başka bir hâldir
         const val BAKIM_ARASI = 20 * 60_000L            // ilk dakikalardan sonra örnek alma aralığı
+        val DOGRULA = longArrayOf(90_000L, 180_000L, 300_000L)
         const val TANI_ILK = 30_000L; const val TANI_SON = 150_000L
         const val EGITIM_SN = 120
         val TAMPON = floatArrayOf(70f, 45f, 30f)        // dikkat tamponunun boşalma süresi, saniye
@@ -1379,6 +1530,7 @@ class DikkatMotoru(
         const val DALMA = 1f / 480f                     // saniyede odaktan dalgınlığa olağan geçiş
         const val DONUS = 1f / 45f                      // saniyede dalgınlıktan odağa olağan geçiş
         const val YUMUSATMA = 0.14f
+        const val EN_COK_CELISKI = 5                    // eğitimden ayrılabilecek en çok çelişkili fotoğraf etiketi
         const val CELISKI2 = 4.5f                       // ters etiketli bir kareye bundan yakın fotoğrafta onay istenir
         const val FOTO_OYNAK2 = 4f                      // çekim sırasında bakış bundan çok oynadıysa kare kullanılmaz
         const val EN_AZ_OGRENME = 120_000L

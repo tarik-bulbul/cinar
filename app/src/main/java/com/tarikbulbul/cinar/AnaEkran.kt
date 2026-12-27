@@ -173,7 +173,9 @@ class AnaEkran : Activity() {
 
     /** Fotoğraflar açıkken ekran görüntüsü alınamaz, son uygulamalar listesine de görüntü düşmez. */
     private fun gizle(evet: Boolean) { if (evet) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
-    private fun fotoKapat() { Merkez.fotoKapat(); gizle(false) }
+    private var gizliHali = false
+    private fun gizliMi() { val g = Merkez.gizli; if (g != gizliHali) { gizliHali = g; runOnUiThread { gizle(g) } } }
+    private fun fotoKapat() { Merkez.fotoKapat(); gizliMi() }
 
     private fun ekraniTut() {
         if (Merkez.ayar.ekranAcik && Merkez.calisiyor) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -255,7 +257,7 @@ class AnaEkran : Activity() {
 
     /** Sayfanın çağırdığı işlevler. */
     inner class Kopru {
-        @JavascriptInterface fun durum(): String = Merkez.durumJson()
+        @JavascriptInterface fun durum(): String { gizliMi(); return Merkez.durumJson() }
         @JavascriptInterface fun gecmis(gun: Int): String = Merkez.gecmisJson(gun.coerceIn(1, 60))
         @JavascriptInterface fun alan(): String = Merkez.alanJson()
         @JavascriptInterface fun isler(): String = Merkez.islerJson()
@@ -283,6 +285,7 @@ class AnaEkran : Activity() {
         @JavascriptInterface
         fun derinBasla(hedef: Int): String {
             if (!izin("kullanim") || !izin("ust") || !izin("sessiz")) return "Önce izinleri tamamla"
+            if (Merkez.ileriSuruyor) return "Önce ileri eğitimi bitir"
             Merkez.ayar.yaz(JSONObject().put("derinHedef", hedef))
             runOnUiThread {
                 dinleme.kapat()
@@ -312,8 +315,18 @@ class AnaEkran : Activity() {
         /** Bilerek dağılma: bu süre dağılma örneği olarak öğrenilir. */
         @JavascriptInterface fun dagilmaBasla(): String = Merkez.dagilmaBasla()
 
-        @JavascriptInterface fun fotoBasla(adet: Int, gecikme: Int): String = Merkez.fotoBasla(adet, gecikme).also { if (it.isEmpty()) runOnUiThread { gizle(true) } }
+        @JavascriptInterface fun fotoBasla(adet: Int, gecikme: Int): String = Merkez.fotoBasla(adet, gecikme).also { gizliMi() }
         @JavascriptInterface fun foto(): String = Merkez.fotoJson()
+
+        /** İleri eğitim. Ölçüm kapalıysa onu da başlatır. */
+        @JavascriptInterface
+        fun ileriBasla(isi: Int, surdur: Boolean): String = Merkez.ileriBasla(isi, surdur).also { m -> if (m.isEmpty() && !Merkez.calisiyor) runOnUiThread { baslat(false) } }
+        @JavascriptInterface fun ileriListesi(): String = Merkez.ileriListesi()
+        @JavascriptInterface fun ileriResim(no: Int): String { gizliMi(); return Merkez.ileriResim(no) }
+        @JavascriptInterface fun ileriEtiketle(no: Int, dagilma: Boolean): Int = Merkez.ileriEtiketle(no, dagilma)
+        @JavascriptInterface fun ileriEtikete(): String = Merkez.ileriEtikete()
+        @JavascriptInterface fun ileriKotuye(): String = Merkez.ileriKotuye()
+        @JavascriptInterface fun ileriSil(isi: Int, yer: Int) = Merkez.ileriSil(isi, yer)
         @JavascriptInterface fun fotoResim(id: Int): String = Merkez.fotoResim(id)
         @JavascriptInterface fun fotoEtiketle(id: Int, dagilma: Boolean, emin: Boolean): String = Merkez.fotoEtiketle(id, dagilma, emin)
         @JavascriptInterface fun fotoAt(id: Int) = Merkez.fotoAt(id)
@@ -374,6 +387,11 @@ class AnaEkran : Activity() {
                 "alanSil" -> Merkez.alanSil(deger)
                 "egitimVazgec" -> Merkez.egitimVazgec()
                 "ogretimBitir" -> Merkez.ogretimBitir()
+                "ileriYanit" -> Merkez.ileriYanitla(deger)
+                "ileriBitir" -> Merkez.ileriBitir()
+                "ileriKapat" -> Merkez.ileriVazgec()
+                "ileriSonuc" -> Merkez.ileriSonuc(deger == 1)
+                "ileriYarimSil" -> Merkez.ileriYarimSil()
                 "fotoGeriAl" -> Merkez.fotoSil(false)
                 "fotoSil" -> Merkez.fotoSil(true)
                 "yerSil" -> if (!Merkez.yerSil(deger)) bilgi("Bu açı şu an kullanılıyor")

@@ -331,6 +331,13 @@ input[type="text"]::placeholder { color: var(--kum-soluk); }
 .fotolar small { font-size: 15px; color: var(--kum-soluk); }
 .fotolar p { font-size: 16px; }
 .fotolar .ikili { flex-wrap: wrap; align-content: start; }
+.fotolar [aria-pressed="true"] { border-color: var(--yaprak); background: rgba(157, 184, 101, .22); }
+.satir.alt { margin-left: 18px; }
+#ileri section[hidden], #i-liste[hidden] { display: none; }
+#i-kapat { margin-top: 4px; }
+.kart-resim { width: min(220px, 60%); border-radius: 10px; display: block; margin: 6px 0; }
+.kart-resim[hidden] { display: none; }
+.kart-resim.ayna { transform: scaleX(-1); }
 .gozbebegi { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 2px solid var(--yaprak); border-radius: 50%; }
 
 #uygulamalar label { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; border-bottom: 1px solid var(--toprak-acik); }

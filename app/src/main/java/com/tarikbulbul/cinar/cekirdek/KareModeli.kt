@@ -51,6 +51,8 @@ class KareModeli private constructor(
     companion object {
         /** Haritanın dışını temsil eden yapay kareler. Sınamaya girmezler. */
         const val ARKA = -1
+        /** Gereken en az çalışma karesi. */
+        const val EN_AZ = 8
         /** En yakın örneğe bundan az benzeyen kare tanınmıyor sayılır. */
         private const val TANIDIK = 0.35
         const val PAY = 0.1f
@@ -84,7 +86,7 @@ class KareModeli private constructor(
          * Model null dönerse kararı harita verir.
          */
         fun egit(l: List<Ornek>, onceki: Ayar? = null): Sonuc {
-            if (l.count { !it.kotu } < 8) return Sonuc(null, null)
+            if (l.count { !it.kotu } < EN_AZ) return Sonuc(null, null)
             // Ölçülemeyen değerin yerine o ölçünün ortancası konur.
             val doldur = FloatArray(Kare.ADET) { i -> l.map { it.z[i] }.filter { !it.isNaN() }.sorted().let { if (it.isEmpty()) 0f else it[it.size / 2] } }
             val dugum = java.util.IdentityHashMap<Ornek, Array<svm_node>>().also { h -> for (o in l) h[o] = dugumler(doldurulmus(o.z, doldur)) }

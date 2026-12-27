@@ -57,6 +57,9 @@ object Kare {
         return t
     }
 
+    /** Yalnız bakış yönünün farkı. */
+    fun bakisUzakligi2(a: FloatArray, b: FloatArray): Float = (a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1])
+
     fun enYakin2(l: List<FloatArray>, z: FloatArray): Float = l.minOfOrNull { uzaklik2(it, z) } ?: Float.MAX_VALUE
 
     /**

@@ -86,6 +86,23 @@ Dikkat > **Eğitim**.
 - **Kare modeli:** Etiketlerle eğitilen modelin kendi sınamasında aldığı sonuç. Görmediği çalışma örneklerinde yanlışı artıran model kullanılmaz, kararı bakış haritası verir.
 - **Kamera açısı:** Tablet başka açıya konursa fark edilir. Bilinen bir açıysa ona geçilir, değilse yeni açı öğrenilir.
 
+### İleri eğitim
+
+Eğitim > **İleri eğitim**. Sıra: önce Okuma (kitap), sonra Genel (tablet), en son Ders (ikisi birlikte). Ders, o kamera açısında ilk ikisi yapılmadan başlamaz ve onların üstüne kurulur.
+
+1. **Çalışma, 60 dakika.** Olağan biçimde çalış, duruşunu istediğin gibi değiştir. Masadan kalkınca süre durur. En az 20 dakika gerekir. Çınar ekrandayken yaklaşık 10 dakikada bir (Ders'te 6) bir kare sorulur, 45 saniyede yanıtlanmazsa geçilir.
+2. **Etiketleme.** Az görülen ve birbirinden farklı 12 kareye **Odak** ya da **Dağılma** de. Emin olmadığını boş bırak.
+3. **Dağılma, 3 dakika.** Tablet yerinden oynamadan telefona bak, pencereye dal, boş bak.
+4. **Hesap.** Yarım dakika kadar sürer, ölçüm durmaz. Sonucu **Kullan** ya da **Sil**.
+
+- Görülen her kare benzerlerinin grubuna yazılır, gruptan tek gerçek kare saklanır. Uzun süren duruşun ağırlığı kısa sürenden fazla olmaz.
+- En az üç ayrı dakikada görülen grup öğrenilir. Seyrek olması engel değildir. Bir iki kez görülen elenir.
+- Çalışma yerinin dışına kısa bakışlar öğrenilmez, dağılma da sayılmaz.
+- Eğitim yalnız o kamera açısında geçerlidir. Yakınlık ya da oturuş çok farklıysa model susar, bakış haritası karar verir.
+- Aynı açıda yeniden yapılırsa yalnız eksik kalan duruşlar eklenir. Yeni açıda ayrıca yapılır.
+- Tablet başka açıya konursa bölüm durur. Yarıda kalan çalışma **Sürdür** ile devam eder.
+- Görüntüler yalnız bellekte durur, bölüm bitince silinir.
+
 Nasıl işler:
 
 | Adım | Yöntem |
@@ -135,6 +152,7 @@ Web sürümünde Ayarlar > Yedek indir. Android sürümünde Ayarlar > Yedek yü
 | `cekirdek/Hafiza.kt` | Kalıcı eğitim: örnekler, yineleme denetimi, tanıma yüzdesi |
 | `cekirdek/Kare.kt` | Bir anın bütün ölçüleri, benzerlik, örnek seçimi |
 | `cekirdek/KareModeli.kt` | Etiketli karelerden öğrenen model ve sınaması |
+| `cekirdek/Ileri.kt` | İleri eğitim: gruplama, sayma, soru ve seçim |
 | `cekirdek/Olasilik.kt` | Vücut duruşu ve duruş olasılığı |
 | `libsvm/` | LIBSVM 3.37, değiştirilmeden |
 | `cekirdek/Kimilti.kt` | Tabletin yerinden oynatıldığını anlar |

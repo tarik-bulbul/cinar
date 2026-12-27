@@ -87,10 +87,12 @@ class Blok(
     /**
      * CALISMA: çalışma örneği. ONAY: kullanıcı "çalışıyordum" dedi. OLCUM: yalnız göz davranışı. KOTU: dağılma örneği.
      * FOTO_IYI, FOTO_KOTU: kullanıcının tek bir an için verdiği etiket. Görüntü değil, yalnızca ölçüler saklanır.
+     * ILERI, ILERI_KOTU: ileri eğitimde kabul edilen çalışma grupları ve gösterilen dağılmalar.
      */
-    enum class Tur { CALISMA, ONAY, OLCUM, KOTU, FOTO_IYI, FOTO_KOTU }
+    enum class Tur { CALISMA, ONAY, OLCUM, KOTU, FOTO_IYI, FOTO_KOTU, ILERI, ILERI_KOTU }
     val foto: Boolean get() = tur == Tur.FOTO_IYI || tur == Tur.FOTO_KOTU
-    val dagilma: Boolean get() = tur == Tur.KOTU || tur == Tur.FOTO_KOTU
+    val dagilma: Boolean get() = tur == Tur.KOTU || tur == Tur.FOTO_KOTU || tur == Tur.ILERI_KOTU
+    val ileri: Boolean get() = tur == Tur.ILERI || tur == Tur.ILERI_KOTU
 
     /** Yeri tek başına kalıcı sayılır mı: bilerek öğretildi, onaylandı ya da en az bir kez yinelendi. */
     val kesin: Boolean get() = bilincli || tur == Tur.ONAY || oturum >= 2 || tekrar >= 2
@@ -151,6 +153,8 @@ class Hafiza {
     val duruslar = ArrayList<Durus>()
     /** Tabletin eğimi: yerçekiminin tablete göre yönü. Bilinmiyorsa null. */
     var egim: FloatArray? = null
+    /** İleri eğitimin tarihi, süresi (dk), grup sayısı ve sınama sonuçları. */
+    var ileriOzet: LongArray? = null
     /** Kare modelinin sınamayla seçilmiş ayarı. Örnekler değişmedikçe yeniden aranmaz. */
     var kareAyari: KareModeli.Ayar? = null
 
@@ -226,20 +230,37 @@ class Hafiza {
     /** Kare modeline ders olabilecek etiket var mı. Yalnız çalışma örneğiyle harita zaten aynı şeyi bilir. */
     val etiketVar: Boolean get() = bloklar.any { it.tur != Blok.Tur.CALISMA && it.kareler != null }
 
-    /** Bu kareye benzeyen fotoğrafların en yakınının etiketi: true dağılma. Benzeyen yoksa null. */
-    private fun fotoEtiketi(z: FloatArray): Boolean? = bloklar.filter { it.foto }.minByOrNull { Kare.uzaklik2(it.kareler!![0], z) }?.takeIf { Kare.uzaklik2(it.kareler!![0], z) < ESLESME2 }?.dagilma
+    /**
+     * Bu kareye benzeyen fotoğrafların en yakınının etiketi: true dağılma. Benzeyen yoksa null. Karenin kendi etiketini
+     * tersine çevirmek için aynı şeyi söyleyen en az iki fotoğraf gerekir, tek bir yanlış dokunuş yetmez.
+     */
+    private fun fotoEtiketi(z: FloatArray, dagilma: Boolean, bloklar: List<Blok>): Boolean? {
+        val l = bloklar.filter { it.foto }.map { it to Kare.uzaklik2(it.kareler!![0], z) }
+        val e = l.minByOrNull { it.second }?.takeIf { it.second < ESLESME2 }?.first ?: return null
+        return e.dagilma.takeIf { it == dagilma || l.count { (b, d) -> b.dagilma == it && d < ESLESME2 * 2 } >= 2 }
+    }
 
     /** Bu ana benzeyen, eğitimde saklı kare sayısı. */
     fun benzeyen(z: FloatArray): Int = bloklar.filter { !it.foto }.sumOf { b -> b.kareler?.count { Kare.uzaklik2(it, z) < ESLESME2 } ?: 0 }
 
+    /** Kare modeli başka bir iş parçacığında eğitilir. Bu sırada kayıt değişebilir, eğitim bu andaki hâliyle yapılır. */
+    fun anlik(): List<Blok> = bloklar.filter { it.kareler != null }.map { it.kopya() }
+
+    /** Bu fotoğraf etiketine, kendisi dışında ters etiketli kaç kare benziyor. */
+    fun celisen(b: Blok, l: List<Blok>): Int = l.filter { !it.foto && it.dagilma != b.dagilma }.sumOf { q -> q.kareler!!.count { Kare.uzaklik2(it, b.kareler!![0]) < ESLESME2 } }
+
     /** Kare modelinin örnekleri. disarida: kareyi bakış haritası dışarıda mı sayıyor. */
-    fun kareOrnekleri(disarida: (FloatArray) -> Boolean): List<KareModeli.Ornek> = bloklar.withIndex().flatMap { (n, b) ->
+    fun kareOrnekleri(bloklar: List<Blok>, ortak: List<FloatArray> = emptyList(), disarida: (FloatArray) -> Boolean): List<KareModeli.Ornek> = bloklar.withIndex().flatMap { (n, b) ->
         val w = if (b.foto) FOTO_AGIRLIK + b.tekrar - 1 else if (b.tur == Blok.Tur.ONAY) 2 else 1
         b.kareler?.map { z ->
             // Fotoğraf etiketi en üstündür. Saklanan karelerden ona benzeyenler de aynı etiketi alır.
-            val e = if (b.foto) null else fotoEtiketi(z)
+            val e = if (b.foto) null else fotoEtiketi(z, b.dagilma, bloklar)
             if (e == null) KareModeli.Ornek(z, b.dagilma, w, n, disarida(z)) else KareModeli.Ornek(z, e, ESLESEN_AGIRLIK, n, disarida(z))
         } ?: emptyList()
+    }.let { l ->
+        // Aynı açıda başka işin ileri eğitiminde kabul edilen kareler. Bu işin kendi dağılma örneği onlardan üstündür.
+        val k = l.filter { it.kotu }.map { it.z }
+        l + ortak.filter { Kare.enYakin2(k, it) >= ESLESME2 }.mapIndexed { n, z -> KareModeli.Ornek(z, false, 1, ORTAK + n / 40, disarida(z)) }
     }.let { l ->
         // Haritanın dışı da bir bilgidir. Gerçek çalışma kareleri rastgele bir yöne çevrilir, dışarıda kalanlar zayıf
         // dağılma örneği olur. Kullanıcının etiketi olduğu yerde bunlara üstün gelir.
@@ -281,7 +302,7 @@ class Hafiza {
 
     /** Kalıcı alanlar. Her alan, şimdiki duruma ait örneklerin birleşimidir. Örnekler değişmedikçe yeniden hesaplanmaz. */
     fun alanlar(adlar: List<AlanAdi>, gozPay: Float, basPay: Float, durus: FloatArray? = null): List<Alan> {
-        val d = durum(durus).filter { !it.foto }; val o = (olgunluk * 4).roundToInt() / 4f
+        val d = durum(durus).filter { !it.foto && !it.ileri }; val o = (olgunluk * 4).roundToInt() / 4f
         val a: List<Any> = d.map { Triple(it, min(it.tekrar, DONMA), it.kesin) } + adlar.map { it.id to it.ad } + listOf(gozPay, basPay, o)
         if (a != sonAnahtar) { sonAlanlar = alanlariKur(d, adlar, gozPay * (1 - 0.25f * o), basPay * (1 - 0.25f * o), 1 - 0.4f * o); sonAnahtar = a }
         return sonAlanlar
@@ -349,6 +370,18 @@ class Hafiza {
     /** Alan silinince ona ait örnekler de gider. */
     fun alanSil(id: Int) { bloklar.removeAll { it.alan == id } }
 
+    /** İleri eğitimin sonucu. Bu açıda önceki ileri eğitim varsa üstüne eklenir. */
+    fun ileriEkle(l: List<Blok>, t: Long) {
+        for (b in l) if (b.foto) ekle(b, t, t) else bloklar.add(b)
+        // Yer sınırı. En çok benzeyen kareler çıkar, çeşitlilik kalır.
+        for ((tur, sinir) in listOf(Blok.Tur.ILERI to 1_000, Blok.Tur.ILERI_KOTU to 300)) while (bloklar.filter { it.tur == tur }.sumOf { it.kareler?.size ?: 0 } > sinir) {
+            val b = bloklar.filter { it.tur == tur }.maxByOrNull { it.kareler!!.size }!!; b.kareler = Kare.sec(b.kareler!!, b.kareler!!.size * 9 / 10, false)
+        }
+        kareAyari = null
+    }
+    val ileriKareler: List<FloatArray> get() = bloklar.filter { it.tur == Blok.Tur.ILERI }.flatMap { it.kareler ?: emptyList() }
+    fun ileriSil() { bloklar.removeAll { it.ileri }; ileriOzet = null; kareAyari = null }
+
     fun fotoSil() { bloklar.removeAll { it.foto }; kareAyari = null }
     /** Son eklenen fotoğraf etiketini geri alır. */
     fun fotoGeriAl(): Boolean = bloklar.filter { it.foto }.maxByOrNull { it.son }?.let { bloklar.remove(it) } ?: false
@@ -357,16 +390,19 @@ class Hafiza {
         append("1 ").append(egim?.joinToString(" ") ?: "-")
         append('\n').append(duruslar.joinToString(";") { d -> listOf(d.yerX, d.yerY, d.boyut, d.govde, d.kay[0], d.kay[1], d.kay[2], d.kay[3], d.n.toFloat()).joinToString(" ") }.ifEmpty { "-" })
         kareAyari?.let { append("\nkare ").append(it.yaz()) }
+        ileriOzet?.let { append("\nileri ").append(it.joinToString(" ")) }
         for (b in bloklar) append('\n').append(b.yaz())
     }
 
     companion object {
         const val HAM = 12
+        const val ILERI_OZET = 6
         const val OLCUM = HAM + 3
         const val EN_COK = 16
         private const val EN_COK_DURUS = 12
         private const val EN_COK_FOTO = 40
         private const val ARKA_PLAN = 60
+        private const val ORTAK = 10_000
         private const val FOTO_AGIRLIK = 8
         private const val ESLESEN_AGIRLIK = 3
         /** Bundan yakın iki kare aynı baş, boyun, göz ve vücut birleşimidir. */
@@ -419,7 +455,7 @@ class Hafiza {
             val h = Hafiza()
             h.egim = s[0].substring(2).split(' ').mapNotNull { it.toFloatOrNull() }.takeIf { it.size == 3 }?.toFloatArray()
             if (s[1] != "-") for (d in s[1].split(';')) d.split(' ').mapNotNull { it.toFloatOrNull() }.takeIf { it.size == 9 }?.let { h.duruslar.add(Durus(it[0], it[1], it[2], it[3], floatArrayOf(it[4], it[5], it[6], it[7]), it[8].toInt())) }
-            for (i in 2 until s.size) if (s[i].startsWith("kare ")) h.kareAyari = KareModeli.Ayar.oku(s[i].substring(5)) else Blok.oku(s[i])?.let { if (!it.foto || it.kareler?.size == 1) h.bloklar.add(it) }
+            for (i in 2 until s.size) if (s[i].startsWith("kare ")) h.kareAyari = KareModeli.Ayar.oku(s[i].substring(5)) else if (s[i].startsWith("ileri ")) h.ileriOzet = s[i].substring(6).split(' ').mapNotNull { it.toLongOrNull() }.toLongArray().takeIf { it.size == ILERI_OZET } else Blok.oku(s[i])?.let { if (!it.foto || it.kareler?.size == 1) h.bloklar.add(it) }
             return h
         }
     }
