@@ -1,0 +1,50 @@
+== başlangıç
+dokundu Derin çalışma [2088, 1384, 2480, 1496]
+dokundu Uygulama seç [1648, 648, 2512, 762]
+dokundu Calendar [1760, 362, 1894, 408]
+dokundu Clock [1760, 734, 1842, 780]
+dokundu Yağmur [2022, 982, 2210, 1080]
+dokundu 1 sa [1648, 302, 1780, 400]
+dokundu Başla [1648, 1246, 2512, 1360]
+  zen derinde: 1
+  başlangıç: I/Cinar   ( 3874): YUK sure 3 sn, durum MASADA, derinde true
+== izinli uygulama
+dokundu Calendar [1640, 1168, 1844, 1368]
+  üstte: com.google.android.calendar/.launch.oobe.WhatsNewFullScreen
+  üstte: com.tarikbulbul.cinar/.AnaEkran
+== masadan kalkma
+  kalkmadan önce: I/Cinar   ( 3874): YUK sure 22 sn, durum MASADA, derinde true
+  75 sn sonra: I/Cinar   ( 3874): YUK sure 24 sn, durum DISARIDA, derinde true
+  105 sn sonra: I/Cinar   ( 3874): YUK sure 24 sn, durum DISARIDA, derinde true
+  dönünce: I/Cinar   ( 3874): YUK sure 30 sn, durum MASADA, derinde true
+  20 sn sonra: I/Cinar   ( 3874): YUK sure 51 sn, durum MASADA, derinde true
+== uyarı
+  uyarı yok: Mola ver
+dokundu Dalmıştım [880, 374, 1252, 476]
+== başka uygulamadayken uyarı
+dokundu Clock [1852, 1168, 2056, 1368]
+dokundu Clock [1852, 1168, 2056, 1368]
+== pencereler
+dokundu Ortam sesi [2308, 60, 2404, 156]
+dokundu Dere [2228, 164, 2368, 260]
+dokundu Dikkat [2212, 68, 2308, 164]
+== döndürme
+== ekran kapalı
+  üstte: com.tarikbulbul.cinar/.AnaEkran
+  ekran açılınca: I/Cinar   ( 3874): YUK sure 376 sn, durum MASADA, derinde true
+== bitirme
+dokundu Bitir [2144, 1412, 2480, 1520]
+  kısa basış, var: Bitir
+dokundu Bitir [2144, 1412, 2480, 1520]
+  özet var: Derin çalışma: 
+  zen bitince: 0
+  ses bitince: 0
+dokundu Tamam [120, 1016, 920, 1118]
+dokundu Geçmiş [2308, 116, 2404, 212]
+== ölçüm sürerken derin çalışma
+dokundu Başlat [1680, 1384, 2064, 1496]
+dokundu Derin çalışma [1456, 1384, 1786, 1496]
+dokundu Başla [1648, 1246, 2512, 1360]
+dokundu Bitir [2144, 1412, 2480, 1520]
+  ölçüm sürüyor, var: Ara ver
+dokundu Durdur [2262, 1384, 2480, 1496]
