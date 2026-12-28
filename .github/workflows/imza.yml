@@ -1,0 +1,16 @@
+name: İmza denetimi
+on:
+  push:
+    branches: [ana-surum]
+permissions:
+  contents: read
+jobs:
+  imza:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          B=$(ls -d $ANDROID_HOME/build-tools/* | tail -1)
+          $B/apksigner verify -v --print-certs --min-sdk-version 30 cinar-ana.apk
+          $B/zipalign -c -P 16 4 cinar-ana.apk && echo HIZALI
+          $B/aapt2 dump badging cinar-ana.apk | head -3
