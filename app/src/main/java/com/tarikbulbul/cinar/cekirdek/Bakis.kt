@@ -5,6 +5,7 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
@@ -126,9 +127,12 @@ object BakisHesabi {
         val boyut = hypot((nx[263] - nx[33]) * en, (ny[263] - ny[33]) * boy) /
             max(0.5f, cos(kafaX / DERECE)) / tamEn
 
+        // Göz başa göre ölçülür. Baş yana eğikse gözün yönü de eğiklik kadar döner.
+        val egik = atan2(m[1], m[5]); val c = cos(egik); val s = sin(egik)
+        val sag = gx; val yukari = 1.5f * gy + 14f * dikeyIfade
         return Bakis(
-            x = kafaX + gx + 0.15f * kafaX,
-            y = kafaY + 1.5f * gy + 14f * dikeyIfade,
+            x = kafaX + sag * c - yukari * s + 0.15f * kafaX,
+            y = kafaY + sag * s + yukari * c,
             kafaX = kafaX,
             kafaY = kafaY,
             kapali = (ifade("eyeBlinkLeft") + ifade("eyeBlinkRight")) / 2f,

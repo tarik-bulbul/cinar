@@ -183,6 +183,43 @@ A1'den sonra, A2'den önce yap. A2 öğrenme yöntemidir, bu iş ölçülerin ke
 - 4.0 ve 4.1 kayıt dosyaları yeni kodla açılır, veri kaybı olmaz.
 - Gerçek kamerada denenmemiş olan açıkça yazılır. Görüntü kaydı isteme.
 
+**Sonuç (28 Aralık): D1 ve D6 yapıldı. D2-D5, D7 ve D8 denendi, kazanç çıkmadı, eklenmedi.** Bütün sayılar yapay noktalardan ve yapay kişilerdendir, gerçek başarı değildir. Gerçek kamerada hiçbiri denenmedi.
+
+Geometri testi (yüz ve vücut noktaları bilinen açıyla kuruldu, uygulamanın kendi hesabından geçirildi):
+
+| Ölçü | Eski | Yeni | Sınır |
+|---|---|---|---|
+| Baş 10, 20, 30 derece eğikken en büyük bakış sapması | 4,8 / 9,7 / 14,4 | 0,8 / 1,7 / 2,4 derece | 4 |
+| Aynısı, kapak düzeltmesi %25 fazla ya da eksikken, 30 derecede | - | 2,7 / 2,4 derece | 4 |
+| Görünmeyen bileğin uzaklığı | 1,30 ("uzakta") | bilinmiyor | bilinmiyor |
+| Omuz eğimi (gerçeği 3 derece), baş eğikliği (8 derece) | 3,0 / 7,9 | aynı | 3 derece |
+| Boyun yüksekliği (0,62), yana kayma (0,05) | 0,62 / 0,05 | aynı | 0,1 omuz |
+
+Ağın hiç görmediği günlerdeki sonucu (12 yapay kişi, 21 gün, günde 8 yanıt). Kod aynı kalıp yalnız eğitimin rastgele tohumu değişince denge 87,2 ile 87,9 arasında oynuyor; bundan küçük fark kazanç sayılmadı.
+
+| Deneme | Odak | Dağılma | Denge | Elle okuma (odak) | Elle dalma (dağılma) |
+|---|---|---|---|---|---|
+| Eski kod | 94,2 | 80,4 | 87,3 | 84 | 42 |
+| **D1: görünmeyen el bilinmiyor** | 94,6 | 80,4 | 87,5 | 84 | 43 |
+| **D6: bakış eğiklikten arındırıldı** | 94,2 | 80,1 | 87,1 | 84 | 41 |
+| D7: güven düşükse bakış yok | 94,1 | 76,3 | 85,2 | 82 | 34 |
+| D8: yüz yokken vücut ölçüleri | 94,3 | 80,2 | 87,3 | 84 | 41 |
+| D4: omuz eğimi kanalı | 94,0 | 81,5 | 87,7 | 86 | 43 |
+| D4: yana kayma kanalı | 94,4 | 81,3 | 87,8 | 86 | 44 |
+| D5: yüzden eğiklik kanalı | 93,6 | 79,8 | 86,7 | 85 | 40 |
+| D2: parmaklarla en yakın el kanalı | 95,0 | 80,4 | 87,7 | 84 | 40 |
+| D4 ve D5 birlikte | 94,1 | 79,5 | 86,8 | 84 | 37 |
+| D2, D4 ve D5 birlikte | 93,7 | 78,8 | 86,2 | 82 | 36 |
+| D1-D8 hepsi, sağ ve sol el ayrı | 91,5 | 75,7 | 83,6 | 77 | 33 |
+
+- D1 ve D6 ağın yüzdesini değiştirmedi. Eklenme nedenleri ölçünün kendisi: eskisi yanlıştı, yenisi doğru. D6 ayrıca haritanın kullandığı bakışı düzeltir; eğik başta "dışarıda" sanılma 14 derecelik kaymadan geliyordu.
+- Eli olağan çalışmada hiç görünmeyen kişi için de denendi (12 yapay kişi): denge eski 87,0, yeni 87,3. Bir de "el görünüyor" kanalı denendi, 86,1'e düşürdü, eklenmedi.
+- D7'de ölçü, bozuk noktayı bulurken sağlam ama titrek noktayı da atıyor. Ağ bakışı kaybedince dalmayı tanıyamıyor. Bozuk noktayla öğrenmek, noktasız öğrenmekten iyi çıktı.
+- Yeni kanallar tek tek gürültü kadar oynattı, birlikte zarar verdi. Yanıt azdır, her yeni kanal ezberlenecek yeni bir şeydir. Ayrı el modeli bu yüzden de denenmedi.
+- Dosya biçimi değişmedi, kanal sayısı 20 kaldı. Eski kayıtta tam 1,3 olan el okunurken "bilinmiyor" sayılır; görünen el artık en çok 1,29 yazılır. Eski kodla yazılan ileri eğitim kaydı, bellek ve model yeni kodda açıldı, an ve satır kaybı yok.
+- Duruş sayacı ve kare modeli görünmeyen eli eskisi gibi ayrı bir değerle tanır, kayıtlı duruşlar bozulmaz.
+- Kalan risk: gerçek MediaPipe noktalarının eğik baştaki hatası bilinmiyor. "Kitaba bakma", "baş masada", "gözlük", "ikinci kişi" gibi durumlar gerçek kamerada denenmeli. Elle dalma hâlâ yarıdan az tanınıyor, bu A2'nin konusudur.
+
 ## 6. Sınama
 
 1. Çekirdeği JVM'de derle, yapay kullanıcıyla çalıştır. Yapay kullanıcıyı kendin yaz, depoya koyma. Davranışlar: okuma, kitap, yazma, düşünme, yandaki nota bakma; pencereye bakma, kucakta telefon, etrafa bakma, dalma, uyuklama, elin yüzde olması. Günlük oturuş farkı, gürültü ve %5 yanlış yanıt ekle.

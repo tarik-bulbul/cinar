@@ -33,7 +33,7 @@ object Kare {
         z[7] = (b.bas?.govde ?: Float.NaN) / BIRIM[7]
         z[8] = if (u == Uzay.GOZ) b.kapali / BIRIM[8] else 0f
         // VucutHesabi: 1 boynun yüksekliği, 2 öne kayması, 3 başın yana eğimi, 5 elin yüze uzaklığı.
-        for ((i, k) in intArrayOf(1, 2, 3, 5).withIndex()) z[9 + i] = (vucut?.get(k) ?: Float.NaN) / BIRIM[9 + i]
+        for ((i, k) in intArrayOf(1, 2, 3, 5).withIndex()) z[9 + i] = (vucut?.get(k)?.let { if (k == VucutHesabi.EL) VucutHesabi.elUzak(it) else it } ?: Float.NaN) / BIRIM[9 + i]
         z[14] = (vucut?.get(0) ?: Float.NaN) / BIRIM[14]; z[15] = (vucut?.get(4) ?: Float.NaN) / BIRIM[15]
         for (i in 0 until VucutHesabi.EKLEM) z[16 + i] = (vucut?.getOrNull(VucutHesabi.ADET + i) ?: Float.NaN) / BIRIM[16 + i]
         z[BIC] = if (u == Uzay.GOZ) 0f else BICIM

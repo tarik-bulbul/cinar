@@ -1292,7 +1292,7 @@ class DikkatMotoru(
     fun fotoSil(hepsi: Boolean) { if (hepsi) hafiza.fotoSil() else hafiza.fotoGeriAl(); hafiza.kareAyari = null; if (hafiza.etiketVar) kareEski = true else kareBirak() }
 
     /** Vücut noktalarından çıkan duruş, ardından eklemler. Saniyede yaklaşık bir. */
-    fun vucutGor(v: FloatArray, t: Long) { vucut = v; vucutAni = t; if (!fotoModu && !ogretimKotu) olasilik.gor(v.copyOf(VucutHesabi.ADET)) }
+    fun vucutGor(v: FloatArray, t: Long) { vucut = v; vucutAni = t; if (!fotoModu && !ogretimKotu) olasilik.gor(v.copyOf(VucutHesabi.ADET).also { it[VucutHesabi.EL] = VucutHesabi.elUzak(it[VucutHesabi.EL]) }) }
 
     /** "Dalmıştım": son bir buçuk dakikada çalışma alanının dışında ağırlıklı bakılan yer, dağılma yeri olarak saklanır. */
     fun daldim() {

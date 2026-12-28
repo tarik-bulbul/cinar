@@ -159,7 +159,7 @@ class Bellek {
         val b = ByteBuffer.wrap(m).order(ByteOrder.LITTLE_ENDIAN)
         if (b.getInt() != SURUM) false else {
             val n = b.getInt(); require(n >= 0 && b.remaining() == n * KAYIT) // yarım ya da bozuk dosya
-            val l = List(n) { val z = b.getLong(); val o = b.getLong(); val i = b.getInt(); val y = b.getInt(); val e = b.get().toInt(); val s = b.get().toInt() == 1; Ani(z, i, y, e, o, s, ShortArray(Ag.T * Ag.OLCU) { b.getShort() }) }
+            val l = List(n) { val z = b.getLong(); val o = b.getLong(); val i = b.getInt(); val y = b.getInt(); val e = b.get().toInt(); val s = b.get().toInt() == 1; Ani(z, i, y, e, o, s, ShortArray(Ag.T * Ag.OLCU) { k -> b.getShort().let { if (VucutHesabi.eskiYok(k % Ag.OLCU, it)) Ani.BOS else it } }) }
             anilar.addAll(l.filter { it.etiket in Etiket.YOK..Etiket.DAGILMA }); true
         }
     } catch (e: RuntimeException) { false }

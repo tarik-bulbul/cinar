@@ -103,7 +103,7 @@ class Akis {
             val s = String(y).split('\n'); val p = s[0].split(' ')
             if (p[0] != "akis" || p[1] != "1" || p[2].toInt() != KANAL) null else Akis().also { a ->
                 val v = FloatArray(KANAL)
-                repeat(p[3].toInt()) { for (k in 0 until KANAL) { val x = b.getShort(); v[k] = if (x == Short.MIN_VALUE) Float.NaN else x / 1000f }; a.ekle(v) }
+                repeat(p[3].toInt()) { for (k in 0 until KANAL) { val x = b.getShort(); v[k] = if (x == Short.MIN_VALUE || VucutHesabi.eskiYok(k, x)) Float.NaN else x / 1000f }; a.ekle(v) }
                 if (s[1].isNotEmpty()) s[1].split(' ').forEach { a.kopuk.set(it.toInt()) }
                 if (s[2].isNotEmpty()) s[2].split(' ').forEach { q -> val z = q.split(',').map { it.toInt() }; a.araliklar.add(Aralik(z[0], z[1], z[2] == 1, z[3], z[4] == 1)) }
             }
@@ -136,7 +136,7 @@ class AkisSuzgeci(private val satir: (FloatArray, Boolean) -> Unit) {
         else b.bas?.let { v[2] = (it.sagaSola - kx[1] / Uzay.BAS_X) / 15f; v[3] = (it.yukariAsagi - ky[1] / Uzay.BAS_Y) / 15f }
         if (b.boyut > 0.004f) { v[4] = b.yerX / b.boyut / 1.5f; v[5] = b.yerY / b.boyut / 1.5f; v[6] = ln(b.boyut) / 0.25f }
         b.bas?.let { v[7] = it.govde / 25f }
-        if (vucut != null) { v[9] = vucut[1] / 3f; v[10] = vucut[2] / 3f; v[11] = vucut[3] / 3f; v[12] = vucut[5] / 3f; for (i in 0 until VucutHesabi.EKLEM) v[13 + i] = (vucut.getOrNull(VucutHesabi.ADET + i) ?: Float.NaN) / 1.5f }
+        if (vucut != null) { v[9] = vucut[1] / 3f; v[10] = vucut[2] / 3f; v[11] = vucut[3] / 3f; v[12] = vucut[VucutHesabi.EL] / 3f; for (i in 0 until VucutHesabi.EKLEM) v[13 + i] = (vucut.getOrNull(VucutHesabi.ADET + i) ?: Float.NaN) / 1.5f }
         v[17] = if (disarida) 1f else 0f; v[18] = if (telefon) 1f else 0f; v[19] = 0f
         for (i in v.indices) if (!v[i].isNaN()) v[i] = v[i].coerceIn(-30f, 30f)
         return v

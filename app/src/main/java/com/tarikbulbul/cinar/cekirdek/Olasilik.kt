@@ -16,7 +16,10 @@ object VucutHesabi {
     /** Her ölçünün birimi. Bu kadar fark, belirgin bir duruş farkıdır. */
     private val BIRIM = floatArrayOf(9f, 0.13f, 0.17f, 11f, 0.13f, 0.35f)
 
-    /** dunya: 33 noktanın metre cinsinden konumu (x sağa, y aşağı, z kameradan uzağa). kameraYukari: kameranın ufka göre açısı. */
+    /**
+     * dunya: 33 noktanın metre cinsinden konumu (x sağa, y aşağı, z kameradan uzağa). kameraYukari: kameranın ufka göre açısı.
+     * İki bilek de görünmüyorsa elin uzaklığı NaN'dır: yüze dayanan elin bileği çoğu kez kadraj dışındadır, "uzakta" demek yanlış olur.
+     */
     fun hesapla(dunya: FloatArray, gorunur: FloatArray, kameraYukari: Float): FloatArray? {
         if (dunya.size < 99 || gorunur.size < 33 || gorunur[11] < 0.5f || gorunur[12] < 0.5f || maxOf(gorunur[7], gorunur[8]) < 0.4f) return null
         fun p(i: Int) = floatArrayOf(dunya[i * 3], dunya[i * 3 + 1], dunya[i * 3 + 2])
@@ -37,12 +40,12 @@ object VucutHesabi {
         val boyun = fark(kulak, gogus)
         val kulakCizgi = fark(p(7), p(8)); val kb = boy(kulakCizgi).coerceAtLeast(1e-4f)
         val omuzEgim = asin((ic(omuz, yukari) / en).coerceIn(-1f, 1f)) * DERECE
-        val el = listOf(15, 16).filter { gorunur[it] > 0.6f }.minOfOrNull { boy(fark(p(it), agiz)) / en } ?: UZAK
+        val el = listOf(15, 16).filter { gorunur[it] > 0.6f }.minOfOrNull { (boy(fark(p(it), agiz)) / en).coerceIn(0.3f, EN_UZAK) } ?: Float.NaN
         val o = floatArrayOf(
             omuzEgim, ic(boyun, yukari) / en, ic(boyun, on) / onBoy * isaret / en,
-            asin((ic(kulakCizgi, yukari) / kb).coerceIn(-1f, 1f)) * DERECE - omuzEgim, ic(boyun, yan) / en, el.coerceIn(0.3f, UZAK),
+            asin((ic(kulakCizgi, yukari) / kb).coerceIn(-1f, 1f)) * DERECE - omuzEgim, ic(boyun, yan) / en, el,
         )
-        return FloatArray(ADET) { (o[it] / BIRIM[it]).coerceIn(-12f, 12f) }.takeIf { v -> v.none { it.isNaN() } }
+        return FloatArray(ADET) { (o[it] / BIRIM[it]).coerceIn(-12f, 12f) }.takeIf { v -> (0 until EL).none { v[it].isNaN() } }
     }
 
     /**
@@ -56,11 +59,22 @@ object VucutHesabi {
         return FloatArray(EKLEM) { n -> val i = if (n < 2) 15 else 16; val k = n % 2; if (gorunur[i] < 0.6f) Float.NaN else ((p(i, k) - (p(11, k) + p(12, k)) / 2) / en).coerceIn(-4f, 4f) }
     }
     const val EKLEM = 4
+    const val EL = 5
+
+    /** Duruş sayacı ile kare modeli görünmeyen eli ayrı bir değerle tanır. Kayıtlı duruşlar ve kareler böyle ölçüldü, değişmez. */
+    fun elUzak(v: Float) = if (v.isNaN()) UZAK / BIRIM[EL] else v
+
+    /**
+     * Akışın eski kayıtlarında görünmeyen el [UZAK] diye yazılıydı. Görünen el en çok [EN_UZAK] yazılır, bu değere hiç gelmez.
+     * x: akış dosyasındaki sayı, binde bir.
+     */
+    fun eskiYok(kanal: Int, x: Short) = kanal == Akis.EL && x == ESKI_YOK
 
     fun uzaklik(a: FloatArray, b: FloatArray): Float { var t = 0f; for (i in a.indices) t += (a[i] - b[i]) * (a[i] - b[i]); return sqrt(t / a.size) }
 
     private const val DERECE = 57.29578f
-    private const val UZAK = 1.3f
+    private const val UZAK = 1.3f; private const val EN_UZAK = 1.29f
+    private val ESKI_YOK = (UZAK / BIRIM[EL] / 3f * 1000).roundToInt().toShort()
 }
 
 /**
