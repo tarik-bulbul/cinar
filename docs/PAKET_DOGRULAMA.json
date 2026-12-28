@@ -1,0 +1,334 @@
+{
+  "archiveName": "Organik_Atolye_Kaynak.zip",
+  "rootDirectory": "Organik_Atolye",
+  "packagedDate": "2026-10-19",
+  "applicationVersion": "1.6",
+  "androidVersionCode": 7,
+  "packageId": "org.organikatolye.offline",
+  "sourceBaselineSha256": "b00b9abfa67615bf472555dec72b115cbbeef985eb7b8868ac8a5b42cced166c",
+  "originalFileCount": 57,
+  "originalFilesPreservedByteForByte": true,
+  "applicationCodeChanged": false,
+  "testCodeChanged": false,
+  "signingKeyPreservedByteForByte": true,
+  "addedDocumentationAndIntegrityFiles": [
+    "PAKETI_OKU.md",
+    "PAKET_SHA256SUMS.txt",
+    "docs/DERLEME.md",
+    "docs/DOSYA_REHBERI.md",
+    "docs/KIMYA_MOTORU.md",
+    "docs/MIMARI.md",
+    "docs/PAKET_DOGRULAMA.json",
+    "docs/SURUM_VE_KAPSAM.md",
+    "docs/TESTLER.md",
+    "docs/VERI_VE_YEDEKLEME.md"
+  ],
+  "archiveFileCount": 67,
+  "bundledWebAssetsComparedWithRecordedApk": 10,
+  "allWebAssetsMatchApk": true,
+  "recordedApk": {
+    "name": "Organik_Atolye_1.6.apk",
+    "sha256": "c87bf740124d946724f9f4c972758b47ad406d86b54f8b6648614e985a189ea5",
+    "bytes": 74663,
+    "includedInSourceArchive": false
+  },
+  "originalReleaseValidationReport": "DOGRULAMA.json",
+  "longApplicationTestSuitesRerunForPackaging": false,
+  "packageChecks": {
+    "originalSourceArchiveCrc": "passed",
+    "allOriginalFilesByteComparison": "passed",
+    "sourceToApkAssetComparison": "passed",
+    "versionAndPackageConsistency": "passed",
+    "relativeDocumentationLinks": "passed",
+    "checksumCoverage": "passed",
+    "outputArchiveCrc": "passed",
+    "duplicateOrUnsafeZipPaths": 0
+  },
+  "originalFiles": [
+    {
+      "path": ".gitignore",
+      "bytes": 62,
+      "sha256": "3119526c201528dde917dd773fd53cd6ed7b82d635d253da4a19a9e314ddd91f"
+    },
+    {
+      "path": "DOGRULAMA.json",
+      "bytes": 16771,
+      "sha256": "0d7f399e388fb744758506599c3fd96ccb008198bf746e59ee3d0a307f565d2e"
+    },
+    {
+      "path": "GUNCELLEME_1.1.md",
+      "bytes": 4152,
+      "sha256": "05274d12c8c18af1e71192523957d0458817f7bfe471acdbb3ef4dd18d27740a"
+    },
+    {
+      "path": "GUNCELLEME_1.2.md",
+      "bytes": 5093,
+      "sha256": "8aee69b136ce47110a8705719fb68403fcd61cd175f8c608586fa00e43bdc943"
+    },
+    {
+      "path": "GUNCELLEME_1.3.md",
+      "bytes": 2201,
+      "sha256": "335b6072b654369b25e9c2f808704441e63c491ee92164a941662649655487c9"
+    },
+    {
+      "path": "GUNCELLEME_1.4.md",
+      "bytes": 3422,
+      "sha256": "8c0b9bf8fae6f0df905dc314538216e325e5d59ec3ecd162af2c7f8060dc8b24"
+    },
+    {
+      "path": "GUNCELLEME_1.5.md",
+      "bytes": 2458,
+      "sha256": "e2643713d036f4264d0b50a29e6f168e60a35d12d57ae502c1686cf093ae8f70"
+    },
+    {
+      "path": "GUNCELLEME_1.6.md",
+      "bytes": 2041,
+      "sha256": "4f7a5b965498f313a0b537563a1754171e1c6ab04520410427835b2c4560c92a"
+    },
+    {
+      "path": "README.md",
+      "bytes": 7011,
+      "sha256": "811be2535c5fd822f78e49abcc4a5f355071ff8703968d3eaa933ab83e863fc9"
+    },
+    {
+      "path": "app/build.gradle",
+      "bytes": 336,
+      "sha256": "58dfab37f65cce083783255c7a7e47fd3bc6cc5ebc4d2f687d3559516b24dc08"
+    },
+    {
+      "path": "app/src/main/AndroidManifest.xml",
+      "bytes": 833,
+      "sha256": "a25df4c02ae6f4ca070998f350abf1977047bcf612739045108749c77fb79fa3"
+    },
+    {
+      "path": "app/src/main/assets/app.js",
+      "bytes": 20742,
+      "sha256": "62c6eb2386c07cba3990586b05cfb522f80e8ee7e9893c83b33cfc6f9c558c61"
+    },
+    {
+      "path": "app/src/main/assets/chemistry.js",
+      "bytes": 57107,
+      "sha256": "14d57765255fd245e108c8257a25e5f9fcab0b1a2d9310c274a4864e7b81e6c1"
+    },
+    {
+      "path": "app/src/main/assets/curriculum.js",
+      "bytes": 6365,
+      "sha256": "eedfcdeb0cbbf20c9d609bfae0e0e0bdf1767cd4551248d6fc2c75eba39c904a"
+    },
+    {
+      "path": "app/src/main/assets/examples-chemistry.js",
+      "bytes": 5349,
+      "sha256": "0d956cdc85306cffb10e508ba199c206571a470ccad14fa264fe4a995dbfeb4f"
+    },
+    {
+      "path": "app/src/main/assets/examples.js",
+      "bytes": 2875,
+      "sha256": "3d3587a0a123f5187ff509e34b09b0b7aabfe6c32a497dfd6c13d9308d04ae5f"
+    },
+    {
+      "path": "app/src/main/assets/functional-chemistry.js",
+      "bytes": 12360,
+      "sha256": "b176b1ac72a89165bd59e412aed44eb60b701205eb7a1659e9d6761ae64fac90"
+    },
+    {
+      "path": "app/src/main/assets/functional.js",
+      "bytes": 8596,
+      "sha256": "e05b78d5334ada6955bae350e851abe5ea47e3755c1bb61d5ae78d6fce987349"
+    },
+    {
+      "path": "app/src/main/assets/index.html",
+      "bytes": 17616,
+      "sha256": "c3ae8c0f8991775e2c43f4bcfa717b1e64978d263646c9682861639d6ad84532"
+    },
+    {
+      "path": "app/src/main/assets/render.js",
+      "bytes": 7845,
+      "sha256": "dad0d588751935364f04798e936f5673e4dc369c09e5146265bd0cfff735cf42"
+    },
+    {
+      "path": "app/src/main/assets/style.css",
+      "bytes": 21627,
+      "sha256": "37eaac43dcdfcb5d16f6f220a221fc0190a3346777579e72916c104a254651f7"
+    },
+    {
+      "path": "app/src/main/java/org/organikatolye/offline/MainActivity.java",
+      "bytes": 7222,
+      "sha256": "1f0f662aab5b3b1a5822344d2562b3a22dc42828ca14624f0c21ec4f70569418"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_launcher.xml",
+      "bytes": 658,
+      "sha256": "a2c65c7d5401b6eb30ec7c945edcc0f8000dc9d41bd1ca474a9812063b76f176"
+    },
+    {
+      "path": "app/src/main/res/values/styles.xml",
+      "bytes": 608,
+      "sha256": "8a6d00f0e442acce8af743c5ed07bfe0ed61fada72a53d57e185c1636b8b27a7"
+    },
+    {
+      "path": "build-apk.sh",
+      "bytes": 2420,
+      "sha256": "950acb7b1ac86904414fd6e0e7f8a505a0175ca66d9d18f747a5cd85391d6143"
+    },
+    {
+      "path": "build.gradle",
+      "bytes": 69,
+      "sha256": "8ebf0602839be8fd4c06f07a93e45da6b4a04444fa1b38df8b9def9c1b5c8032"
+    },
+    {
+      "path": "gradle.properties",
+      "bytes": 55,
+      "sha256": "cd182132d5f082be3b0a11dc361c1a5bc915aeeb5786215991ebaf1bc0616e99"
+    },
+    {
+      "path": "package.json",
+      "bytes": 1028,
+      "sha256": "fb440bbf65a61922c51b1807af80e7400c1e84f84ccbe43ea1af67579b17aeef"
+    },
+    {
+      "path": "settings.gradle",
+      "bytes": 274,
+      "sha256": "6f68e2574a2e730c3bd569f2f545484ff87f2731012aea5c4f89e917b3d3fcb9"
+    },
+    {
+      "path": "signing/organik-atolye.p12",
+      "bytes": 2666,
+      "sha256": "4ca318ee1ac58e2b429c46965e2095032f82e6fbff0a095b5011d4f6aabdb5d2"
+    },
+    {
+      "path": "tests/browser.test.cjs",
+      "bytes": 4948,
+      "sha256": "22eed65ce9c072feebf734abd507ba22d380c106d0cfe47a5c52ff401c59d325"
+    },
+    {
+      "path": "tests/chemistry.test.cjs",
+      "bytes": 3017,
+      "sha256": "bdf8e9b2643de786c0921da2984c2ba90e2f440eefe85399109e3c74d20129a7"
+    },
+    {
+      "path": "tests/drawing.test.cjs",
+      "bytes": 1443,
+      "sha256": "8ac4647f28951a02e0d22a45e05ae5df8bf848eab8da5f770befb706ac98f509"
+    },
+    {
+      "path": "tests/examples-browser.test.cjs",
+      "bytes": 3500,
+      "sha256": "9e2c9708e9b856535a442ca4db514a6e429e5fc4f92d320999a800e8bea0531b"
+    },
+    {
+      "path": "tests/examples-ui.test.cjs",
+      "bytes": 3785,
+      "sha256": "c789db5063b27f9d051a051d973f6621a82df60f80b214ac48a6a20ad0c20fa7"
+    },
+    {
+      "path": "tests/examples.test.cjs",
+      "bytes": 3836,
+      "sha256": "7a9a98de0eb8abbf8cedac9f18b9358add56fbdb781b2ea371a9eab1b45bdbb3"
+    },
+    {
+      "path": "tests/examples_rdkit.py",
+      "bytes": 3188,
+      "sha256": "e5c4a1281aeaf86a926ce11196fec4c93f61a4bda64dc057187f53d560b9b30c"
+    },
+    {
+      "path": "tests/fixtures.json",
+      "bytes": 100086,
+      "sha256": "77100ccc95def78906505a74dd402af3810956a2ee528175035e6078388aacf4"
+    },
+    {
+      "path": "tests/functional-browser.test.cjs",
+      "bytes": 4614,
+      "sha256": "7a21056985035927650519df9f81610c5df6501f33da526156c0422190a2ef19"
+    },
+    {
+      "path": "tests/functional-ui.test.cjs",
+      "bytes": 6966,
+      "sha256": "6ef2e92b7dce771ba3d24e7042245241860324aac80ac1ed918e941ef124e90e"
+    },
+    {
+      "path": "tests/functional.test.cjs",
+      "bytes": 4004,
+      "sha256": "dd39299bf74af6d619fcf63431a035f6ad9b01931e78d49973c0afa91941c079"
+    },
+    {
+      "path": "tests/functional_rdkit.py",
+      "bytes": 2517,
+      "sha256": "082e4aed91faa8ef1591a4ee54443926de22aa3b586e598e45ee8187c4300fcc"
+    },
+    {
+      "path": "tests/locants-browser.test.cjs",
+      "bytes": 3739,
+      "sha256": "0d6cf2aacdbe88221597d7e355fd9025e539a82cb4c4f65e36fb5d1aed873300"
+    },
+    {
+      "path": "tests/locants-ui.test.cjs",
+      "bytes": 3470,
+      "sha256": "c46595ffcda1f7aa2685a4ab330e6845ecd8c32b40c141fefe27177e7c49e794"
+    },
+    {
+      "path": "tests/locants.test.cjs",
+      "bytes": 5768,
+      "sha256": "2af71bbf5f0feda886b11ab365ea494e0b3db3704d53afa8b67ab04b63b4d5e7"
+    },
+    {
+      "path": "tests/make_fixtures.py",
+      "bytes": 6888,
+      "sha256": "5e8e4e3a3131b10bad1bf0203a81be16c8427397d796ba2ae435f95a91d11c24"
+    },
+    {
+      "path": "tests/naming-hint-browser.test.cjs",
+      "bytes": 3536,
+      "sha256": "be15ddf0546871b3139b45d80ef14c034764107844e435331492c0ed651d3cf2"
+    },
+    {
+      "path": "tests/naming-hint-ui.test.cjs",
+      "bytes": 5550,
+      "sha256": "32032ce0358a41f54922c4169dc935a30fa47b08baa02acdf4551414027dbe09"
+    },
+    {
+      "path": "tests/naming-hint.test.cjs",
+      "bytes": 3437,
+      "sha256": "953d1d27c0165f4819806d5445d2eeb1ac7118ef2a0e94e455a54a3a7958b012"
+    },
+    {
+      "path": "tests/naming_hint_rdkit.py",
+      "bytes": 2257,
+      "sha256": "7a306b239bb2887348b412e38a8cdf7732a07515caf79f940e7b5ceca2c50e26"
+    },
+    {
+      "path": "tests/nomenclature.test.cjs",
+      "bytes": 4687,
+      "sha256": "20c10f02f606bc3da9352c10de88c4b2b8e1258c3327fe9482a1d57c8cc61529"
+    },
+    {
+      "path": "tests/rdkit_validate.py",
+      "bytes": 1867,
+      "sha256": "6c4c6bf5eee205f02de522b269992a9576a93ec54c88b4b16450a4090e34859b"
+    },
+    {
+      "path": "tests/retained-prefix-browser.test.cjs",
+      "bytes": 2977,
+      "sha256": "c90704e662ac4b954fcfe032c8d41e8380c9f8032cbd74ea41917cfdbbe5496e"
+    },
+    {
+      "path": "tests/retained-prefix-fixture.cjs",
+      "bytes": 425,
+      "sha256": "d5ac83810ae1d310aeebd78addab950e542f512487a1b15419ac5331a92192ab"
+    },
+    {
+      "path": "tests/retained-prefix-ui.test.cjs",
+      "bytes": 3717,
+      "sha256": "e602fa91b55f67403ae80f8c5154435aaf0db6d2bfd85c8dfb3ea32dddaacf69"
+    },
+    {
+      "path": "tests/retained-prefix.test.cjs",
+      "bytes": 8753,
+      "sha256": "dd25fe72253df6066a83fee3bb21f1820a7fab0ff9ba66228b0128f89c30f40d"
+    },
+    {
+      "path": "tests/ui.test.cjs",
+      "bytes": 7830,
+      "sha256": "d87c42de88c85a40b3aff3aa20c42b036c2f8214d98f80a0914a9a443ad3285e"
+    }
+  ]
+}

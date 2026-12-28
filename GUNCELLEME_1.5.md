@@ -1,20 +1,13 @@
-# Organik Atölye 1.5 · 28 Aralık 2026
+# Organik Atölye 1.5 · 8 Ekim 2026
 
-Üretim kuralları (konular, zorluk, en çok 10 C, dal/grup sayıları) değişmedi. Aynı rastgele tohumla 1.4 ve 1.5 aynı molekülleri üretir. Yalnız adlandırma ve cevap okuma düzeltildi.
+IUPAC sekmesindeki Bileşik oluştur bölümü, mevcut çizim ve adlandırma motoru ile öğretici örnekler gösterir. Grup/sınıf seçimi isteğe bağlıdır ve en fazla bir seçim yapılır. Halojen, çift bağ ve üçlü bağ birbirinden bağımsız ek özelliklerdir. Rastgele organik bileşik düğmesi seçili filtrelere ve oyun ayarlarına bağlı değildir. Yeni örnek oluşturma puan, soru, yanlış veya ilerleme kayıtlarını değiştirmez.
 
-**Adlandırma**
-- Tek karbonlu dalda ve metan iskeletinde gereksiz 1 yazılmaz: 2-(bromometil), diklorometan, klorometanol.
-- Sayı taşımayan bileşik dallar da paranteze alınır; tekrarında bis/tris kullanılır: 3,3-bis(klorometil)pentan.
-- Ek grup varsa gerekli 1 yazılır: 2-kloroetan-1-ol, 3-kloroprop-1-en, 2-metilsiklohekzan-1-karboksilik asit.
-- Tek çift + iki üçlü bağda gereksiz "a" kalktı: hekz-1-en-3,5-diin.
-- Eşit uzunluktaki zincirlerde bütün adaylar karşılaştırılır: 2-(1-hidroksietil)-3-metilbütanal.
-- Eterlerde ana zincir tüm molekülden seçilir: 1-(bütan-2-iloksi)bütan. Eski ad da kabul edilir.
+Seçimler mevcut karbon iskeleti üreticisinin atom/bağ grafikleri üzerine uygulanır; adlandırma ve çizim ortak motorlara aittir. Seçili gruplar tam olarak birer kez bulunur; seçili olmayan diğer gruplar eklenmez. Aromatik bağlar ek C=C seçeneği sayılmaz. Açil halojenürdeki X ana grubun parçasıdır; ek halojen seçimi ayrı bir C–X bağı oluşturur. Birleşik ester ve asit türevi grupları tek grup olarak değerlendirilir.
 
-**Yanlışken doğru sayılanlar**
-- 2-metoksipropan için "2-metilpropan" artık kabul edilmez.
-- 2-hidroksipropandioik asit için "laktik asit" artık kabul edilmez.
+Ana iskelet mevcut 10 karbon sınırındadır; dallar ve ester/eter bölümleri toplam karbon sayısını artırabilir. Örnekler bir hazır soru listesine dayanmaz. Yakın tekrarlar azaltılır, dar seçimlerde tekrar aralığı gerektiğinde yenilenir; üretim herhangi bir liste sonunda durmaz. Bu, sınırlı çalışma kapsamında bütün yapıların sonsuza kadar benzersiz olacağı iddiası değildir.
 
-**Cevap okuma**
-- Parantez, tire, virgül ve boşluk önemsizdir. "2 2 dimetil" yazılabilir.
-- Küçük harf hataları hoş görülür. Yazılan şey başka bir gerçek ada benziyorsa (etil/metil, an/en/in) kabul edilmez. Sayılar tam olmalıdır.
-- 1.4'ün gösterdiği ve doğru yapıyı anlatan adlar kabul edilmeyi sürdürür.
+Ad, yapı formülü, molekül formülü, gruplar ve bilinen yaygın adlar birlikte görünür. Çizgi–bağ / yarı açık görünüm, ücretsiz numaralandırma ve büyütme bölümün kendi kontrolleridir. Oyunların ayarlarını değiştirmezler. Sekmeler arası geçişte son örnek durur; örnek bölümünün geçmişi puan yedeğine eklenmez.
+
+Önceki adlandırma, eşdeğer ad kabulü, numaralandırma ve grup yardımının puan kuralları, tek gruplu oyun, yanlış arşivi ve yedekleme korunur. Tek gruplu oyun açil halojenür için aynı sınırlarda devam eder; öğretici bölümdeki çoklu bağ desteği yalnız örnek oluşturma tarafından kullanılır. Sübstitüe veya doymamış açil halojenürlere yanlış doymuş yaygın ad atanmaz.
+
+Uygulamanın içinde yazılımın nasıl geliştirildiğini anlatan metinler gösterilmez; kimyasal açıklamalar ve mevcut kurallar korunur. Test özeti DOGRULAMA.json içindedir. Fiziksel Android cihazı veya emülatöründe kurulum denenmedi. Paket kimliği ve imza korunur; 1.5 sürüm kodu 6'dır ve mevcut kurulumun üzerine yüklenebilir.

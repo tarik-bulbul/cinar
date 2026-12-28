@@ -1,35 +1,95 @@
 {
-  "version": "1.4",
+  "version": "1.6",
+  "baselineVersion": "1.5",
   "referenceFixtures": {
     "checked": 81,
-    "aliasesChecked": true,
     "failures": []
   },
   "previousReleaseComparison": {
-    "baselineVersion": "1.3",
-    "namingStructures": 7800,
-    "functionalStructures": 4680,
-    "latestEngineRechecked": true,
-    "canonicalChangesLimitedToSimpleMultipliers": true,
-    "namingMultiplierCorrections": 0,
-    "functionalMultiplierCorrections": 0,
-    "structureIdentitiesAndMainChainUnchanged": true,
-    "commonNameInformationUnchanged": true,
-    "generationFunctionsUnchanged": true,
-    "rendererAndGameControllersUnchanged": true,
-    "numberAndGroupHintsUnchanged": true
+    "baselineVersion": "1.5",
+    "namingStructuresCompared": 7800,
+    "standardNamesAndParentChainsUnchanged": true,
+    "commonNamesUnchanged": true,
+    "allPreviousAcceptedNamesPreserved": true,
+    "newOptionalLocantFormsChecked": 726,
+    "noNewAliasCollisions": true,
+    "structureAndTopicGeneratorsUnchanged": true,
+    "scoringSettingsAndStateCodeUnchanged": true,
+    "otherGamesAndEducationalFeatureUnchanged": true,
+    "drawingStyleAndCurriculumUnchanged": true,
+    "errors": []
   },
-  "nomenclatureRegressions": {
-    "checks": 32,
-    "internationalPrefixOrder": true,
-    "localeIndependent": true,
-    "internalMultipliers": true,
-    "numericTieBreaks": true,
-    "cyclicAlkeneLocants": true,
-    "noDroppedGroupAliases": true,
-    "commonNames": true,
-    "formatTolerance": true,
-    "failures": []
+  "locantChecks": {
+    "checks": 360,
+    "reportedMissingPositionExplained": true,
+    "necessaryPositionsPreserved": true,
+    "earlierRedundantOneAccepted": true,
+    "optionalPositionsDerivedFromParentGraph": true,
+    "positionIsomersRejected": true,
+    "multipleGroupsProtected": true,
+    "partialLocantListsExplained": true,
+    "mononuclearAndCompleteSubstitution": true,
+    "suffixAndBondCases": true,
+    "atomOrderIndependent": true,
+    "noGraphMutation": true,
+    "errors": []
+  },
+  "locantUi": {
+    "missingRequiredPositionExplained": true,
+    "redundantOneAccepted": true,
+    "scoringAndBothHintsPreserved": true,
+    "separateGameUnchanged": true,
+    "historyAndBackupPreserved": true,
+    "reopenPersistsExplanation": true,
+    "reviewRewardUnchanged": true,
+    "noDoubleAward": true,
+    "jsErrors": []
+  },
+  "locantOfflineBrowser": {
+    "screens": [
+      {
+        "width": 360,
+        "height": 800,
+        "requiredLocantExplained": true,
+        "optionalLocantAccepted": true,
+        "pointsAndBothHintsPreserved": true,
+        "otherGameUnchanged": true,
+        "persistence": true,
+        "noHorizontalOverflow": true
+      },
+      {
+        "width": 768,
+        "height": 1024,
+        "requiredLocantExplained": true,
+        "optionalLocantAccepted": true,
+        "pointsAndBothHintsPreserved": true,
+        "otherGameUnchanged": true,
+        "persistence": true,
+        "noHorizontalOverflow": true
+      },
+      {
+        "width": 1024,
+        "height": 768,
+        "requiredLocantExplained": true,
+        "optionalLocantAccepted": true,
+        "pointsAndBothHintsPreserved": true,
+        "otherGameUnchanged": true,
+        "persistence": true,
+        "noHorizontalOverflow": true
+      },
+      {
+        "width": 1536,
+        "height": 960,
+        "requiredLocantExplained": true,
+        "optionalLocantAccepted": true,
+        "pointsAndBothHintsPreserved": true,
+        "otherGameUnchanged": true,
+        "persistence": true,
+        "noHorizontalOverflow": true
+      }
+    ],
+    "networkRequests": 0,
+    "jsErrors": []
   },
   "generatedStructureTests": {
     "fixtures": 81,
@@ -52,10 +112,42 @@
     "repeatFreeMixedSession": 800,
     "failures": []
   },
-  "independentRDKitValidation": {
-    "checked": 7800,
-    "distinctStructures": 4444,
-    "errors": []
+  "nomenclatureRegressions": {
+    "checks": 32,
+    "internationalPrefixOrder": true,
+    "localeIndependent": true,
+    "internalMultipliers": true,
+    "numericTieBreaks": true,
+    "cyclicAlkeneLocants": true,
+    "noDroppedGroupAliases": true,
+    "commonNames": true,
+    "formatTolerance": true,
+    "failures": []
+  },
+  "functionalGeneration": {
+    "generated": 4680,
+    "perGroup": {
+      "alkene": 360,
+      "alkyne": 360,
+      "aromatic": 360,
+      "halo": 360,
+      "alcohol": 360,
+      "ether": 360,
+      "aldehyde": 360,
+      "ketone": 360,
+      "acid": 360,
+      "ester": 360,
+      "amine": 360,
+      "nitro": 360,
+      "acyl": 360
+    },
+    "exactlyOneGroup": true,
+    "compositeGroupsNotDoubleCounted": true,
+    "referenceNames": true,
+    "endlessSession": 420,
+    "allFamiliesReached": true,
+    "maxGenerationMs": 1492,
+    "averageGenerationMs": 54
   },
   "uiFlowTests": {
     "offlineFirstLaunch": true,
@@ -72,6 +164,120 @@
     "optionalHyphensAndCase": true,
     "iupacSections": 12,
     "networkRequests": 0,
+    "jsErrors": []
+  },
+  "functionalUiFlow": {
+    "separatePanel": true,
+    "namingStateUnchanged": true,
+    "separateScoresAndMistakes": true,
+    "noNamesBeforeAnswer": true,
+    "namesAndCommonAfterAnswer": true,
+    "persistenceAndBackup": true,
+    "reviewAcrossDays": true,
+    "preventDoubleRewards": true,
+    "summaryGroups": 13,
+    "noAuthorAttribution": true,
+    "networkRequests": 0,
+    "jsErrors": []
+  },
+  "namingGroupHint": {
+    "fixtures": 81,
+    "generated": 7800,
+    "compositeGroupsNotDoubleCounted": true,
+    "phenolDistinctFromAlcohol": true,
+    "multipleAndRepeatedGroups": true,
+    "hydrazineSupported": true,
+    "atomOrderInvariant": true,
+    "namingNamesAndIdentitiesUnchanged": true
+  },
+  "namingGroupHintScoringAndPersistence": {
+    "defaultAwards": [
+      10,
+      15
+    ],
+    "numberHintAward": 5,
+    "groupHintAwards": [
+      7,
+      12
+    ],
+    "bothHintsAward": 2,
+    "reviewWithGroupHint": 1,
+    "wrongAndUnknownZero": true,
+    "chargedOnlyOnce": true,
+    "freeAfterAnswer": true,
+    "hintPersistenceAndBackup": true,
+    "legacyMigration": true,
+    "groupsDoNotNumberChain": true,
+    "attributionsRemoved": true,
+    "originalNumberHintAndSeparateGamePreserved": true,
+    "jsErrors": []
+  },
+  "iupacAlternativePrefixChecks": {
+    "checks": 86,
+    "reportedAnswerAccepted": true,
+    "reportedPreferredNameUnchanged": true,
+    "retainedPrefixesReordered": true,
+    "parentNumberingRecomputed": true,
+    "tertButylAndSystematicAlternatives": true,
+    "cycloalkylAndAlkylSynonyms": true,
+    "acyclicFreeValenceLocantsPreserved": true,
+    "mixedValidPrefixForms": true,
+    "simpleVersusCompoundMultipliers": true,
+    "obsoletePrefixesRejected": true,
+    "commonNamesPreservedAsInformation": true,
+    "repeatedGroups": true,
+    "decoratedAndCompoundGroupsProtected": true,
+    "wrongIsomersRejected": true,
+    "implicitRingAlcoholLocantRestricted": true,
+    "atomOrderIndependent": true
+  },
+  "reportedAnswerUiAndMigration": {
+    "reportedInputCorrectInApp": true,
+    "originalScoreAndSeparateGamePreserved": true,
+    "bothHintsAndInputPersist": true,
+    "existingMistakesUseNewAliases": true,
+    "noAutomaticScoreRecalculation": true,
+    "jsErrors": []
+  },
+  "educationalGeneration": {
+    "selectionCombinations": 88,
+    "selectedStructures": 8800,
+    "distinctSelectedStructures": 7457,
+    "randomStructures": 500,
+    "randomTopics": [
+      "acid",
+      "alcohol",
+      "aldehyde",
+      "alkane",
+      "alkene",
+      "alkyne",
+      "aromatic",
+      "cyclic",
+      "ester",
+      "ether",
+      "halo",
+      "ketone",
+      "nitrogen"
+    ],
+    "continuousStrictFilter": 450,
+    "exactSelectedMotifs": true,
+    "sharedNamingAndDrawing": true,
+    "traditionalAcylNamesProtected": true,
+    "referenceNames": 5,
+    "noNewScope": true,
+    "errors": []
+  },
+  "educationalUi": {
+    "exclusiveOptionalGroup": true,
+    "independentExtraFeatures": true,
+    "selectionAndRandom": true,
+    "selectedFeaturesExact": true,
+    "nameAndStructureVisible": true,
+    "viewsNumbersAndZoom": true,
+    "androidBack": true,
+    "unchangedGameStateAndSaveCalls": true,
+    "originalRulesPreserved": true,
+    "noImplementationNarration": true,
     "jsErrors": []
   },
   "offlineBrowserTests": {
@@ -126,53 +332,6 @@
       }
     ],
     "drawings": 455,
-    "networkRequests": 0,
-    "jsErrors": []
-  },
-  "functionalGeneration": {
-    "generated": 4680,
-    "perGroup": {
-      "alkene": 360,
-      "alkyne": 360,
-      "aromatic": 360,
-      "halo": 360,
-      "alcohol": 360,
-      "ether": 360,
-      "aldehyde": 360,
-      "ketone": 360,
-      "acid": 360,
-      "ester": 360,
-      "amine": 360,
-      "nitro": 360,
-      "acyl": 360
-    },
-    "exactlyOneGroup": true,
-    "compositeGroupsNotDoubleCounted": true,
-    "referenceNames": true,
-    "endlessSession": 420,
-    "allFamiliesReached": true,
-    "maxGenerationMs": 2129,
-    "averageGenerationMs": 88
-  },
-  "functionalIndependentSMARTS": {
-    "checked": 4680,
-    "distinctStructures": 1280,
-    "independentSMARTS": true,
-    "exactlyOneGroup": true,
-    "formulaAndValence": true,
-    "errors": []
-  },
-  "functionalUiFlow": {
-    "separatePanel": true,
-    "namingStateUnchanged": true,
-    "separateScoresAndMistakes": true,
-    "noNamesBeforeAnswer": true,
-    "namesAndCommonAfterAnswer": true,
-    "persistenceAndBackup": true,
-    "reviewAcrossDays": true,
-    "preventDoubleRewards": true,
-    "summaryGroups": 13,
-    "noAuthorAttribution": true,
     "networkRequests": 0,
     "jsErrors": []
   },
@@ -231,44 +390,6 @@
     "networkRequests": 0,
     "jsErrors": []
   },
-  "namingGroupHint": {
-    "fixtures": 81,
-    "generated": 7800,
-    "compositeGroupsNotDoubleCounted": true,
-    "phenolDistinctFromAlcohol": true,
-    "multipleAndRepeatedGroups": true,
-    "hydrazineSupported": true,
-    "atomOrderInvariant": true,
-    "namingNamesAndIdentitiesUnchanged": true
-  },
-  "namingGroupHintScoringAndPersistence": {
-    "defaultAwards": [
-      10,
-      15
-    ],
-    "numberHintAward": 5,
-    "groupHintAwards": [
-      7,
-      12
-    ],
-    "bothHintsAward": 2,
-    "reviewWithGroupHint": 1,
-    "wrongAndUnknownZero": true,
-    "chargedOnlyOnce": true,
-    "freeAfterAnswer": true,
-    "hintPersistenceAndBackup": true,
-    "legacyMigration": true,
-    "groupsDoNotNumberChain": true,
-    "attributionsRemoved": true,
-    "originalNumberHintAndSeparateGamePreserved": true,
-    "jsErrors": []
-  },
-  "namingGroupHintIndependentSMARTS": {
-    "checked": 7800,
-    "independentSMARTS": true,
-    "allLabelsAndCountsCorrect": true,
-    "errors": []
-  },
   "namingGroupHintOfflineBrowser": {
     "screens": [
       {
@@ -323,33 +444,6 @@
     "networkRequests": 0,
     "jsErrors": []
   },
-  "iupacAlternativePrefixChecks": {
-    "checks": 86,
-    "reportedAnswerAccepted": true,
-    "reportedPreferredNameUnchanged": true,
-    "retainedPrefixesReordered": true,
-    "parentNumberingRecomputed": true,
-    "tertButylAndSystematicAlternatives": true,
-    "cycloalkylAndAlkylSynonyms": true,
-    "acyclicFreeValenceLocantsPreserved": true,
-    "mixedValidPrefixForms": true,
-    "simpleVersusCompoundMultipliers": true,
-    "obsoletePrefixesRejected": true,
-    "commonNamesPreservedAsInformation": true,
-    "repeatedGroups": true,
-    "decoratedAndCompoundGroupsProtected": true,
-    "wrongIsomersRejected": true,
-    "implicitRingAlcoholLocantRestricted": true,
-    "atomOrderIndependent": true
-  },
-  "reportedAnswerUiAndMigration": {
-    "reportedInputCorrectInApp": true,
-    "originalScoreAndSeparateGamePreserved": true,
-    "bothHintsAndInputPersist": true,
-    "existingMistakesUseNewAliases": true,
-    "noAutomaticScoreRecalculation": true,
-    "jsErrors": []
-  },
   "reportedAnswerOfflineBrowser": {
     "screens": [
       {
@@ -400,28 +494,101 @@
     "networkRequests": 0,
     "jsErrors": []
   },
+  "educationalOfflineBrowser": {
+    "screens": [
+      {
+        "width": 320,
+        "height": 740,
+        "exactSelectedFeatures": true,
+        "exclusiveGroup": true,
+        "randomIndependent": true,
+        "gameStateUnchanged": true,
+        "noHorizontalOverflow": true,
+        "zoomAndAndroidBack": true,
+        "offline": true
+      },
+      {
+        "width": 360,
+        "height": 800,
+        "exactSelectedFeatures": true,
+        "exclusiveGroup": true,
+        "randomIndependent": true,
+        "gameStateUnchanged": true,
+        "noHorizontalOverflow": true,
+        "zoomAndAndroidBack": true,
+        "offline": true
+      },
+      {
+        "width": 768,
+        "height": 1024,
+        "exactSelectedFeatures": true,
+        "exclusiveGroup": true,
+        "randomIndependent": true,
+        "gameStateUnchanged": true,
+        "noHorizontalOverflow": true,
+        "zoomAndAndroidBack": true,
+        "offline": true
+      },
+      {
+        "width": 1024,
+        "height": 768,
+        "exactSelectedFeatures": true,
+        "exclusiveGroup": true,
+        "randomIndependent": true,
+        "gameStateUnchanged": true,
+        "noHorizontalOverflow": true,
+        "zoomAndAndroidBack": true,
+        "offline": true
+      },
+      {
+        "width": 1536,
+        "height": 960,
+        "exactSelectedFeatures": true,
+        "exclusiveGroup": true,
+        "randomIndependent": true,
+        "gameStateUnchanged": true,
+        "noHorizontalOverflow": true,
+        "zoomAndAndroidBack": true,
+        "offline": true
+      }
+    ],
+    "networkRequests": 0,
+    "jsErrors": []
+  },
   "referenceDrawingTests": {
     "referenceDrawings": 162,
     "cisTransHydrogens": true,
     "cisTransGeometry": true,
     "errors": []
   },
-  "functionalScope": {
-    "groups": 13,
-    "amideNotGenerated": true,
-    "compositeGroupsAreSingleUnits": true,
-    "singleGroupGameExcludesRepeatedOccurrences": true
+  "previousIndependentStructureValidation": {
+    "release": "1.5",
+    "generatorsUnchanged": true,
+    "educationalIndependentSMARTS": {
+      "checked": 9300,
+      "selectedChecked": 8800,
+      "distinctStructures": 7804,
+      "independentSMARTS": true,
+      "exactSelectedFeatures": true,
+      "formulaAndValence": true,
+      "allDisplayedLabelsCorrect": true,
+      "errors": []
+    },
+    "rerunForThisRelease": false
   },
-  "attributionCleanup": {
-    "publisherAndBookReferencesRemoved": true,
-    "pageMappingsAndExternalLinksRemoved": true,
-    "chemicalTopicsAndSummaryPreserved": true
+  "scope": {
+    "namingAndGraphGenerationPreserved": true,
+    "oneGroupGamePreserved": true,
+    "unscoredFeatureGeneratorPreserved": true,
+    "pointsHintsAndBackupSchemaPreserved": true,
+    "unapprovedRadicalPrefixesStillRejected": true,
+    "necessaryLocantsNeverGloballyRemoved": true,
+    "optionalLocantsGeneratedFromParentGraph": true
   },
   "apk": {
-    "version": "1.4",
-    "versionCode": 5,
+    "version": "1.6",
+    "versionCode": 7,
     "package": "org.organikatolye.offline",
-    "minimumAndroid": "8.0",
     "minSdk": 26,
     "targetSdk": 35,
     "permissions": [],
@@ -430,11 +597,10 @@
     "sameSigningCertificateAsPreviousRelease": true,
     "certificateSha256": "58552689ac12330a75916fd8ba86b9ecc65df11b37841fa8f854e8e9f0d1b051",
     "bundledAssetsMatchSources": true,
-    "bytes": 70429,
-    "sha256": "20078a6c9efb35feea91e6b4bac4872ebabab5feb1ded547a366302d4267486e"
+    "bytes": 74663,
+    "sha256": "c87bf740124d946724f9f4c972758b47ad406d86b54f8b6648614e985a189ea5"
   },
   "physicalAndroidDeviceTested": false,
   "androidEmulatorTested": false,
-  "scope": "Procedural nomenclature and single functional-group recognition games within the existing chemical topic scope.",
-  "validationLimits": "Random structure coverage and reference naming checks; RDKit independently checks valence, formula, identity and SMARTS group motifs, not a universal IUPAC naming proof."
+  "validationLimits": "Reference and generated naming, optional/necessary locant regressions, alias preservation/collision checks and offline browser UI tests. Not a universal proof of every possible nomenclature form."
 }

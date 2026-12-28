@@ -1,11 +1,11 @@
 {
   "name": "organik-atolye-local-tests",
-  "version": "1.5.0",
+  "version": "1.7.0",
   "private": true,
   "description": "Offline Android app verification dependencies; not bundled in the APK",
   "scripts": {
-    "test": "node tests/chemistry.test.cjs && node tests/v15.test.cjs && node tests/nomenclature.test.cjs && node tests/drawing.test.cjs && node tests/ui.test.cjs && node tests/functional.test.cjs && node tests/functional-ui.test.cjs && node tests/naming-hint.test.cjs && node tests/naming-hint-ui.test.cjs && node tests/retained-prefix.test.cjs && node tests/retained-prefix-ui.test.cjs",
-    "test:browser": "node tests/browser.test.cjs && node tests/functional-browser.test.cjs && node tests/naming-hint-browser.test.cjs && node tests/retained-prefix-browser.test.cjs"
+    "test": "node tests/chemistry.test.cjs && node tests/v17.test.cjs && node tests/nomenclature.test.cjs && node tests/drawing.test.cjs && node tests/ui.test.cjs && node tests/functional.test.cjs && node tests/functional-ui.test.cjs && node tests/naming-hint.test.cjs && node tests/naming-hint-ui.test.cjs && node tests/retained-prefix.test.cjs && node tests/retained-prefix-ui.test.cjs && node tests/examples.test.cjs && node tests/examples-ui.test.cjs && node tests/locants.test.cjs && node tests/locants-ui.test.cjs",
+    "test:browser": "node tests/browser.test.cjs && node tests/functional-browser.test.cjs && node tests/naming-hint-browser.test.cjs && node tests/retained-prefix-browser.test.cjs && node tests/examples-browser.test.cjs && node tests/locants-browser.test.cjs"
   },
   "devDependencies": {
     "jsdom": "30.1.2",

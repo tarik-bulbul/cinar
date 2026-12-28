@@ -20,6 +20,15 @@ jobs:
           mkdir -p sonuc
           gradle assembleRelease 2>&1 | tee sonuc/derleme.txt
           cp app/build/outputs/apk/release/*.apk sonuc/imzasiz.apk
+      - name: Temel testler
+        run: |
+          set +e
+          (npm install --no-audit --no-fund && npm test) > /tmp/test.txt 2>&1; echo "npm test: $?" | tee sonuc/ozet.txt
+          tail -40 /tmp/test.txt > sonuc/test.txt
+          pip install -q rdkit py2opsin
+          node tests/opsin_export.cjs 400 > /tmp/adlar.json 2> sonuc/opsin.txt
+          python tests/opsin_check.py /tmp/adlar.json >> sonuc/opsin.txt 2>&1; echo "opsin: $?" | tee -a sonuc/ozet.txt
+          true
       - name: İmza kontrolü
         run: |
           B=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
