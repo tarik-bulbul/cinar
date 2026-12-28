@@ -8,6 +8,8 @@ import kotlin.math.max
  *
  * 1. CALISMA, 50 dakika. Görülen her şey odaklanmış davranıştır, ön kabul budur. Saniyede beş satır, akışa tam olarak
  *    yazılır; hareket modeli bunun tamamından öğrenir. Ayrıca kareler gruplanır: grup gerçek bir karedir, ortalama alınmaz.
+ *    İlk dakikaları kalibrasyondur: tabletin yeri birkaç kez hafifçe değiştirilir, her yerde bir dakika çalışılır.
+ *    İstek ekrandayken ve tablet taşınırken ölçüm durur, hiçbir şey yazılmaz.
  * 2. HAZIR. Uyarı verilir, kullanıcı hazır olunca geçilir. Aradaki süre eğitime girmez.
  * 3. KOTU, 10 dakika. Kullanıcı dilediği gibi dağılır, türlerini program kümeler. Kayıt birer dakikalık dilimlere ayrılır:
  *    bir bölüm dilimden öğrenen model ötekilerde sınanır.
@@ -63,6 +65,22 @@ class Ileri(val hibrit: Boolean, private val bilinen: List<FloatArray> = emptyLi
     private var ilkNo = 0
     private var haric = 0L
     private var sonSoruMs = 0L
+    /** Kalibrasyonda tabletin kaçıncı yeri. 0: başladığı yer, KONUM_SAYISI: yeniden ilk yeri. */
+    var konum = 0
+        private set
+    private var konumBasi = 0L
+    /** Tabletin yeri değiştiriliyor. Ölçüm ve kayıt durur. */
+    var tasiniyor = false
+        private set
+    private var hazirAni = -1L
+    /** İstek ekranda, "Hazır" bekleniyor. */
+    val konumIstegi: Boolean get() = tasiniyor && hazirAni < 0
+    /** Tablet kalibrasyon için ilk yerinden kaydırılmış. */
+    val konumda: Boolean get() = asama == Asama.CALISMA && konum in 1 until KONUM_SAYISI
+    private var konumBitti = false
+    /** Yer değiştirildi, kalibrasyon sürüyor. */
+    val kalibre: Boolean get() = asama == Asama.CALISMA && konum > 0 && !konumBitti
+    val konumVakti: Boolean get() = asama == Asama.CALISMA && !tasiniyor && !konumBitti && sureMs - konumBasi >= KONUM_SURE
     private class Atama(val t: Long, val g: Grup, val yeniDk: Int, val ic: Boolean)
     private val sonAtamalar = ArrayDeque<Atama>()
     // Çalışma yerinin dışına süren bakış
@@ -72,7 +90,7 @@ class Ileri(val hibrit: Boolean, private val bilinen: List<FloatArray> = emptyLi
 
     /** Çalışma karesi. disarida: bakış haritasına göre çalışma yerinin dışında. Görüntüsü istenen grup varsa onu döndürür: kare en az üç kez görülmüş, demek ki rastlantı değildir. */
     fun kare(t: Long, z: FloatArray, disarida: Boolean): Grup? {
-        if (asama != Asama.CALISMA || t < haric) return null
+        if (asama != Asama.CALISMA || tasiniyor || t < haric) return null
         while (sonAtamalar.isNotEmpty() && t - sonAtamalar.first().t > ONCE) sonAtamalar.removeFirst()
         val dk = (sureMs / DAKIKA).toInt()
         // Bir iki karelik içeri düşme, süren bakışı bölmez.
@@ -90,7 +108,7 @@ class Ileri(val hibrit: Boolean, private val bilinen: List<FloatArray> = emptyLi
 
     /** Akışın bir satırı. Çalışma bölümünde görülen hiçbir şey atlanmaz. */
     fun satir(t: Long, v: FloatArray, kopuk: Boolean) {
-        if (t < haric || hazirlik || kotuBitti || asama != Asama.CALISMA && asama != Asama.KOTU) { ara = true; return }
+        if (t < haric || tasiniyor || hazirlik || kotuBitti || asama != Asama.CALISMA && asama != Asama.KOTU) { ara = true; return }
         akis.ekle(v, kopuk || ara); ara = false
         if (asama == Asama.CALISMA) { if (v[Akis.YOK] < 0.5f) sureMs += Akis.ADIM }
         else (acik ?: Akis.Aralik(akis.n - 1, akis.n, true, Ad.ADIM, false).also { acik = it; akis.araliklar.add(it) }).s = akis.n
@@ -120,7 +138,41 @@ class Ileri(val hibrit: Boolean, private val bilinen: List<FloatArray> = emptyLi
         return if (g.sayi == RESIM_SAYISI) g.also { it.satir = akis.n } else null
     }
 
-    /** İlk hiza yanlışmış. Bu oturumda açılan gruplar düzeltilir. */
+    // ---- Kalibrasyon ----
+
+    /** Sıradaki yer istenir. O andan "Hazır" denip eller çekilene kadar hiçbir şey yazılmaz. */
+    fun konumIste() {
+        if (!konumVakti) return
+        if (konum >= KONUM_SAYISI) { konumBitti = true; return }
+        konum++; istegiAc()
+    }
+
+    private fun istegiAc() { tasiniyor = true; hazirAni = -1; ara = true; disBitir(); sonAtamalar.clear() }
+
+    /** Tablet yerinde. Düğmeden işe dönüş de yazılmaz. */
+    fun konumHazir(t: Long) { if (konumIstegi) hazirAni = t + SONRA }
+
+    /** Kalan yerler istenmez. */
+    fun konumAtla(t: Long) { if (!konumIstegi) return; konumHazir(t); konumBitti = true }
+
+    /** Taşıma bitti mi. Bittiği anda bir kez true döner, ölçüm yeni yere hizalanarak sürer. */
+    fun konumSur(t: Long): Boolean {
+        if (!tasiniyor || hazirAni < 0 || t < hazirAni) return false
+        tasiniyor = false; hazirAni = -1; konumBasi = sureMs; ara = true
+        return true
+    }
+
+    /** Bakış bu yerde çalışma alanına oturmadı. Kalan yerler atlanır, tablet ilk yerine istenir. */
+    fun konumUymadi(): Boolean {
+        if (!konumda || tasiniyor) return false
+        konum = KONUM_SAYISI; istegiAc()
+        return true
+    }
+
+    /** Yeni bir hiza başladı. Sonradan yanlış çıkarsa yalnız bundan sonra yazılanlar düzeltilir. */
+    fun hizalandi() { ilkSatir = akis.n; ilkNo = no }
+
+    /** İlk hiza yanlışmış. O hizayla açılan gruplar düzeltilir. */
     fun kaydir(u: Int, dx: Float, dy: Float) {
         for (g in gruplar) if (g.no > ilkNo) Kare.kaydir(g.z, u, dx, dy)
         val x = if (u == Uzay.GOZ) dx else dx / Uzay.BAS_X; val y = if (u == Uzay.GOZ) dy else dy / Uzay.BAS_Y
@@ -142,7 +194,7 @@ class Ileri(val hibrit: Boolean, private val bilinen: List<FloatArray> = emptyLi
     fun soruKapandi(t: Long) { haric = t + SONRA }
 
     /** Soru sorma vakti geldi mi. Karışık çalışmada daha sık sorulur. */
-    val soruVakti: Boolean get() = asama == Asama.CALISMA && sureMs >= ILK_SORU && sureMs - sonSoruMs >= (if (hibrit) SORU_HIBRIT else SORU)
+    val soruVakti: Boolean get() = asama == Asama.CALISMA && !tasiniyor && konumBitti && sureMs >= ILK_SORU && sureMs - sonSoruMs >= (if (hibrit) SORU_HIBRIT else SORU)
 
     /** Kullanıcı bir bölümün adını söyledi. b: pencerenin başı. Dağılma bölümündeki an için ad: ADSIZ odak, DAGILMA dağılma. */
     fun adlandir(b: Int, ad: Int) {
@@ -205,7 +257,7 @@ class Ileri(val hibrit: Boolean, private val bilinen: List<FloatArray> = emptyLi
     }
 
     /** Çalışma bölümü bitti. Kullanıcı hazır olana kadar hiçbir şey yazılmaz. */
-    fun hazirla() { if (asama == Asama.CALISMA) { asama = Asama.HAZIR; ara = true; haric = 0L } }
+    fun hazirla() { if (asama == Asama.CALISMA) { tasiniyor = false; konumBitti = true; asama = Asama.HAZIR; ara = true; haric = 0L } }
     fun kotuye() { if (asama == Asama.HAZIR) { asama = Asama.KOTU; hazirMs = 0; adimMs = 0; acik = null; ara = true } }
     fun etikete() { if (asama == Asama.KOTU || asama == Asama.HAZIR && kotuBitti) { asama = Asama.ETIKET; acik = null } }
 
@@ -243,7 +295,9 @@ class Ileri(val hibrit: Boolean, private val bilinen: List<FloatArray> = emptyLi
     // ---- Yarıda kalırsa ----
 
     fun yaz(): String = buildString {
-        append("2 ").append(if (hibrit) 1 else 0).append(' ').append(sureMs).append(' ').append(bilinenSayi).append(' ').append(no).append(' ').append(asama.ordinal).append(' ').append(adim).append(' ').append(akis.n)
+        append("3 ").append(if (hibrit) 1 else 0).append(' ').append(sureMs).append(' ').append(bilinenSayi).append(' ').append(no).append(' ').append(asama.ordinal).append(' ').append(adim).append(' ').append(akis.n)
+            // İstek yanıtlanmadan kapandıysa aynı yer yeniden istenir. -1: kalibrasyon bitti.
+            .append(' ').append(if (konumBitti) -1 else if (konumIstegi) konum - 1 else konum)
         for ((l, on) in listOf(gruplar to "", kotuGruplar to "k")) for (g in l) append('\n').append(on).append(g.no).append(' ').append(g.ilkDk).append(' ').append(g.sayi).append(',').append(g.icSayi).append(',').append(g.enUzunDis).append(',').append(g.satir).append(' ').append(when (g.etiket) { null -> 0; true -> 2; else -> 1 }).append(' ').append(if (g.dogrudan) 1 else 0).append(' ').append(if (g.soruldu) 1 else 0)
             .append(' ').append(g.dakika.toLongArray().joinToString(",") { it.toString(36) }.ifEmpty { "-" }).append(' ').append(Kare.yaz(listOf(g.z)))
     }
@@ -264,15 +318,19 @@ class Ileri(val hibrit: Boolean, private val bilinen: List<FloatArray> = emptyLi
         private const val ONCE = 3_000L; private const val SONRA = 5_000L
         private const val ILK_SORU = 4 * DAKIKA; private const val SORU = 2 * DAKIKA; private const val SORU_HIBRIT = 90_000L; private const val KARE_SORU = 3 * DAKIKA
         const val HEDEF = 50 * DAKIKA; const val EN_AZ_SURE = 20 * DAKIKA
+        /** Kalibrasyon: istenen yer sayısı ve her yerde yazılan süre. Yerlerin adları Merkez'dedir. */
+        const val KONUM_SAYISI = 6; const val KONUM_SURE = 60_000L
         /** Dağılma bölümü, birer dakikalık dilimlerle. */
         const val EN_AZ_KOTU = 3 * DAKIKA; const val ADIM_SAYISI = 10; const val ADIM_SURE = 60_000L; const val HAZIRLIK = 5_000L
         private const val EN_COK_GRUP = 2_000; private const val EN_COK_IYI = 600; private const val EN_COK_KOTU = 400
 
         fun oku(m: String, bilinen: List<FloatArray>, akis: Akis?): Ileri? {
             val s = m.split('\n'); val b = s[0].split(' ').map { it.toLongOrNull() ?: return null }
-            if (b.size != 8 || b[0] != 2L) return null
+            if (b.isEmpty() || b.size != (if (b[0] == 3L) 9 else 8) || b[0] !in 2L..3L) return null
             val n = b[7].toInt(); if (akis != null) { if (akis.n < n) return null; akis.geriAl(akis.n - n) }
             val i = Ileri(b[1] == 1L, bilinen, akis ?: Akis()); i.sureMs = b[2]; i.bilinenSayi = b[3].toInt(); i.no = b[4].toInt(); i.ilkNo = i.no; i.sonSoruMs = b[2]
+            // Kalibrasyondan önceki sürümün kaydında yer yoktur, kalibrasyonsuz sürer.
+            i.konumBasi = i.sureMs; val k = if (b[0] == 3L) b[8].toInt() else -1; i.konumBitti = k < 0; i.konum = k.coerceIn(0, KONUM_SAYISI)
             // Dağılma ya da etiketleme sırasında kapandıysa hazırlık ekranından, kaldığı adımdan sürer.
             i.asama = if (b[5] == Asama.CALISMA.ordinal.toLong()) Asama.CALISMA else Asama.HAZIR; i.adim = b[6].toInt().coerceIn(0, ADIM_SAYISI)
             // Yarım kalan dakikanın satırları atılır.

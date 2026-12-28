@@ -1,7 +1,7 @@
 # Çınar: derin öğrenme motoru, ajan görevleri
 
 Bu belge başka bir Claude ajanına talimattır. Baştan sona oku, sonra başla.
-Son güncelleme: 28 Aralık 2026, 15.30 (İstanbul). Durum sütunu değişebilir, işe başlamadan önce belgeyi yeniden çek.
+Son güncelleme: 28 Aralık 2026, akşam (İstanbul). A1-A9 bitti. Durum sütunu değişebilir, işe başlamadan önce belgeyi yeniden çek.
 
 ## 1. Proje
 
@@ -315,6 +315,33 @@ Denendi, eklenmedi:
 - Doğrusal yargıyı daha sıkı düzenlemek. Kazanç yok.
 
 Kalan risk: yazma anlarını odak sayma 90'dan 85'e indi. Sayılar yapaydır, tablette denenmedi. Az dağılan kişide bu ayarın kendisi değil, daha küçük kaymalı hâli ölçüldü (aynı koşulda 86,4'ten 88,4'e).
+
+### A9. Kalibrasyonlu ileri eğitim
+
+**Yapıldı.** Kullanıcının isteği: program onu ve koşullarını hızlı tanısın, tableti hafifçe oynatmasını istesin, bu sırada ölçüm dursun.
+
+- Çalışma bölümünün başında altı yer istenir: hafif sağa, sola, sola dönük, sağa dönük, geriye yatık, ilk yeri. Her yerde bir dakika yazılır.
+- İstek geldiği andan **Hazır** denip 5 saniye geçene kadar hiçbir kare işlenmez: ölçüm, yargı, kayıt, örnek, soru, görüntü yok.
+- Sonra bakış baştan hizalanır. Yüzün karedeki yerine bakan hızlı hizalama kalibrasyonda kapalıdır, çünkü testte 3 derece saptı. Tam hizalamada sapma 1 derece.
+- Bakış yeni yere oturmazsa "yeni kamera açısı" sayılmaz, eğitim kopmaz, tablet ilk yerine istenir.
+- Yanlış çıkan hizanın düzeltmesi artık yalnız o hizayla yazılan satırlara uygulanır. Eskiden bütün oturumun satırları kayıyordu, yani moladan önceki doğru satırlar da bozuluyordu.
+- Yarım kayıt biçimi 3 oldu, eski biçim (2) okunur ve kalibrasyonsuz sürer.
+
+Sınama (testler depoda değil): durum makinesi, yapay bakışla motor, `Merkez` ve arayüz. Hepsi geçti. Eski kodda böyle bir bölüm yoktu.
+
+Kalibrasyonun öğrenmeye etkisi, bir saatlik eğitimden sonra, hiç yanıt yokken, 8 yapay kişi, denge (iki model birlikte):
+
+| Sınama günleri | Kalibrasyonsuz | Kalibrasyonlu |
+|---|---|---|
+| Benzer koşul | 95,3 | 96,2 |
+| Tablet biraz kaymış | 95,5 | 95,9 |
+| Bambaşka oturuş | 93,6 | 92,7 |
+
+- Kazanç küçüktür ve hareket modelinden gelir. Derin ağ tek başına değişmedi (96,8 ve 96,4).
+- Bambaşka oturuşta 0,9 puan kayıp var: odağı dağılma sayma artıyor (odak 94,8'den 88,6'ya). Benzer koşulda çalışan kullanıcı için kabul edildi.
+- Dağılma bölümünde de tableti oynatmak denendi: benzer koşulda 96,1. Kazanç yok, eklenmedi.
+
+Kalan risk: gerçek tablette denenmedi. Yapay deneyde yüzün yeri ve bakışın kayması benzetildi, kameranın kendisi değil.
 
 ## 6. Sınama
 

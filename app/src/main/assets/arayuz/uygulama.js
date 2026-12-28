@@ -61,7 +61,7 @@ function ustCiz() {
 const ogrenmeAdi = (k) => (k.tur === 'ekle' ? `${k.hedef} öğreniliyor` : 'Öğreniyor');
 const ogrenmeSuresi = (k) => `${Math.floor(k.ogrenme * ayarlar.ogrenme)}/${ayarlar.ogrenme} dk`;
 
-const ILERI_AD = { bekliyor: 'Konum tanınıyor', calisma: 'İleri eğitim', hazir: 'Dağılma bölümüne hazırlan', etiket: 'İleri eğitim, etiketleme', kotu: 'İleri eğitim, dağılma', hesap: 'İleri eğitim hesaplanıyor' };
+const ILERI_AD = { bekliyor: 'Konum tanınıyor', calisma: 'İleri eğitim', konum: 'Ölçüm durdu', hazir: 'Dağılma bölümüne hazırlan', etiket: 'İleri eğitim, etiketleme', kotu: 'İleri eğitim, dağılma', hesap: 'İleri eğitim hesaplanıyor' };
 
 /** Aynı satır hem ana ekranda hem derin çalışmada durur. */
 function odakCiz() {
@@ -860,7 +860,7 @@ function ileriCiz() {
   const i = d.ileri;
   const asama = i ? i.asama : '';
   $('i-liste').hidden = !!asama;
-  const acik = { calisma: ['calisma', 'bekliyor'], hazir: ['hazir'], kotu: ['kotu'], etiket: ['etiket'], sonuc: ['sonuc', 'hesap'] };
+  const acik = { calisma: ['calisma', 'bekliyor'], konum: ['konum'], hazir: ['hazir'], kotu: ['kotu'], etiket: ['etiket'], sonuc: ['sonuc', 'hesap'] };
   for (const k of Object.keys(acik)) $(`i-${k}`).hidden = !acik[k].includes(asama);
   const gruplar = (asama === 'calisma' || asama === 'hazir' || asama === 'etiket') && i.gruplar?.length ? i.gruplar : [];
   $('i-gruplar').hidden = !gruplar.length;
@@ -875,9 +875,12 @@ function ileriCiz() {
     yaz('i-ad', i.is);
     yaz('i-sure', calisma ? `${Math.floor(i.sure / DK)}/${i.hedef / DK} dk` : 'Bekliyor');
     $('i-dolu').style.width = calisma ? `${Math.min(100, i.sure / i.hedef * 100)}%` : '0';
-    yaz('i-durum', calisma ? `${i.grup} farklı duruş${i.tanidik >= 0 ? `, önceki eğitimle eşleşen %${i.tanidik}` : ''}` : 'Konum tanınınca başlar');
+    yaz('i-durum', calisma && i.konum ? `Kalibrasyon ${i.konum}/${i.konumSayi}${i.uyum ? ', konum tanınıyor' : ''}` : calisma ? `${i.grup} farklı duruş${i.tanidik >= 0 ? `, önceki eğitimle eşleşen %${i.tanidik}` : ''}` : 'Konum tanınınca başlar');
     $('i-hazirla').hidden = !calisma;
     $('i-hazirla').disabled = !i.yeterli;
+  } else if (asama === 'konum') {
+    yaz('i-konum-ad', `Kalibrasyon ${i.konum}/${i.konumSayi}`);
+    yaz('i-konum-istek', i.istek);
   } else if (asama === 'hazir') {
     $('i-kotuye').textContent = i.kotu ? 'Sürdür' : 'Hazırım';
   } else if (asama === 'etiket') { ileriSinirlar(i.sinir, i.seciliyor); ileriKareler(i.liste); }
@@ -965,6 +968,8 @@ $('e-ileri').addEventListener('click', ileriAc);
 function ileriAc() { ileriAnahtar = ''; ileriSifirla(); if (!$('ileri').open) $('ileri').showModal(); ileriCiz(); }
 $('i-hazirla').addEventListener('click', () => { const m = Cinar.ileriHazirla(); if (m) bilgi(m); yenile(); });
 $('i-kotuye').addEventListener('click', () => { const m = Cinar.ileriKotuye(); if (m) bilgi(m); yenile(); });
+$('i-konum-hazir').addEventListener('click', () => { komut('ileriKonum', 1); $('ileri').close(); });
+onayli($('i-konum-atla'), () => { komut('ileriKonum', 0); $('ileri').close(); });
 document.querySelectorAll('.i-birak').forEach((b) => onayli(b, () => { komut('ileriKapat'); ileriAnahtar = ''; }));
 onayli($('i-sil'), () => { komut('ileriSonuc', 0); ileriAnahtar = ''; });
 $('i-kullan').addEventListener('click', () => { komut('ileriSonuc', 1); ileriAnahtar = ''; });
@@ -978,7 +983,7 @@ function ileriIzle() {
   const a = d.ileri?.asama || '';
   if (a === ileriAsama) return;
   ileriAsama = a;
-  if (['hazir', 'kotu', 'etiket', 'sonuc'].includes(a)) ileriAc();
+  if (['konum', 'hazir', 'kotu', 'etiket', 'sonuc'].includes(a)) ileriAc();
   else if (a === '') ileriSifirla();
 }
 

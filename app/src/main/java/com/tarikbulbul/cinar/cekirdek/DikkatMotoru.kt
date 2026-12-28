@@ -455,6 +455,8 @@ class DikkatMotoru(
         val dt = if (sonKare < 0) 0L else (t - sonKare).coerceIn(0L, 1000L)
         sonKare = t
         if (b != null) { sonBakis = b; sonBakisAni = t; kip = if (b.gozVar) Uzay.GOZ else Uzay.BAS } else if (t - sonBakisAni > 2000) kip = -1
+        // Kalibrasyonda tablet taşınıyor: ölçüm, yargı ve kayıt durur. Eller çekilince önce hizalanır, sonra sürer.
+        ileri?.let { if (it.tasiniyor) { if (!it.konumSur(t)) { sonSaniye = t; return }; uyumIste = true; uyumBasi = -1; oynatildi = false; sonDurus.clear(); sonGovde.clear() } }
         if (odakBasi < 0 && odakta) odakBasi = t
 
         if (oturumNo == 0L) oturumNo = t
@@ -956,7 +958,7 @@ class DikkatMotoru(
     /** Hareket algılayıcısı tabletin yerinden oynatılıp bırakıldığını gördü. g: yeni eğim. oynadi false: yalnız ilk ölçüm. */
     fun tabletYeri(g: FloatArray, oynadi: Boolean) {
         egim = g
-        if (!oynadi) return
+        if (!oynadi || ileri?.tasiniyor == true) return
         when (evre) {
             Evre.OLCUYOR -> { oynatildi = true; uyumIste = true; uyumBasi = -1; blokSil() }
             Evre.OGRENIYOR, Evre.TANIYOR -> if (gecenMs > 30_000) ogrenmeyiYinele()
@@ -1040,6 +1042,9 @@ class DikkatMotoru(
         akisKes(); ileri = i; ileriResim = 0; ileriHafiza = hafiza; ileriBasi = sonKare
         return true
     }
+
+    /** Kalibrasyonun sıradaki yeri istenir. Yarım kalan örnek iki yeri karıştırmasın diye atılır. */
+    fun ileriKonum() { val i = ileri ?: return; if (evre != Evre.OLCUYOR || uyumBasi >= 0 || uyumIste) return; i.konumIste(); if (i.tasiniyor) { blokSil(); ileriResim = 0; akisKes() } }
 
     /** Çalışma bölümü biter. Kullanıcı hazırlanırken ölçüm yargılamaz, hiçbir şey öğrenmez. */
     fun ileriHazirla() { val i = ileri ?: return; ogretimBitir(); i.hazirla(); fotoModu = true; ileriResim = 0; akisKes() }
@@ -1372,7 +1377,7 @@ class DikkatMotoru(
     /** Hizadan sonraki bakışlar, ham açı. İlk hiza kısa bir kesitten çıktığı için beş dakika boyunca üç kez denetlenir. */
     private val dogrulama = Array(2) { ArrayList<FloatArray>() }; private var dogrulaBasi = -1L; private var dogrulaAsama = 0
 
-    private fun dogrulaBasla(t: Long) { dogrulama.forEach { it.clear() }; dogrulaBasi = t; dogrulaAsama = 0 }
+    private fun dogrulaBasla(t: Long) { dogrulama.forEach { it.clear() }; dogrulaBasi = t; dogrulaAsama = 0; ileri?.hizalandi() }
 
     private fun dogrulaKare(b: Bakis?) {
         if (dogrulaBasi < 0 || b == null) return
@@ -1489,6 +1494,8 @@ class DikkatMotoru(
         if (t - uyumBasi < UYUM_ILK) {
             // Bu oturuş daha önce görüldüyse kayması bellidir. Kısa bir doğrulama yeter.
             uyumDenetim = minOf(t + 8_000, uyumBasi + UYUM_ILK)
+            // Kalibrasyonda tabletin oynadığı bilinir. Yüz karede aynı yerde diye eski kaymaya güvenilmez, tam hizalanır.
+            if (ileri?.kalibre == true) return
             val m = durusOrta() ?: return
             val d = hafiza.durusBul(m[0], m[1], m[2], if (sonGovde.size >= 5) sonGovde.sorted()[sonGovde.size / 2] else Float.NaN) ?: return
             val v = if (uyumOrnek[0].size >= 40 && hiza(0).isNotEmpty()) 0 else if (uyumOrnek[1].size >= 25 && hiza(1).isNotEmpty()) 1 else return
@@ -1521,6 +1528,8 @@ class DikkatMotoru(
             return
         }
         if (t - uyumBasi < UYUM_ILK * 2) return
+        // Kalibrasyonda tablet az oynar, bu yeni bir açı değildir. Oturmayan yer atlanır, eğitim sürer.
+        if (ileri?.konumUymadi() == true) { oynatildi = false; uyumBasi = -1; blokSil(); akisKes(); return }
         // Belki tablet, daha önce öğrenilmiş başka bir açıya alındı.
         val w = if (yeter[Uzay.GOZ]) Uzay.GOZ else if (yeter[Uzay.BAS]) Uzay.BAS else -1
         if (w >= 0 && yerler.size > 1) {

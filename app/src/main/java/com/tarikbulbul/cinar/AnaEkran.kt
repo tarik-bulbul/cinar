@@ -393,6 +393,7 @@ class AnaEkran : Activity() {
                 "ileriYanit" -> Merkez.ileriYanitla(deger)
                 "ileriDagilmaBitir" -> Merkez.ileriDagilmaBitir()
                 "ileriBitir" -> Merkez.ileriBitir()
+                "ileriKonum" -> Merkez.ileriKonum(deger == 1)
                 "ileriKapat" -> Merkez.ileriVazgec()
                 "ileriSonuc" -> Merkez.ileriSonuc(deger == 1)
                 "ileriYarimSil" -> Merkez.ileriYarimSil()

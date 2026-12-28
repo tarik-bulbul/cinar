@@ -125,6 +125,7 @@ Dosyaların sonunda sağlama (CRC32) vardır. Bozuk dosya açılmaz, ağ kalan b
 Eğitim > **İleri eğitim**. Sıra: önce Okuma (kitap), sonra Genel (tablet), en son Ders (ikisi birlikte). Ders, o kamera açısında ilk ikisi yapılmadan başlamaz ve onların üstüne kurulur.
 
 1. **Çalışma, 50 dakika.** Görülen her şey odak sayılır. Olağan biçimde çalış, duruşunu değiştir, notlarına bak, düşün. Masadan kalkınca süre durur, en az 20 dakika gerekir. Çınar ekrandayken 2 dakikada bir (Ders'te bir buçuk) soru gelir, 45 saniyede yanıtlanmazsa geçilir. Sorunun 3 saniye öncesi ve 5 saniye sonrası eğitime girmez.
+   **Kalibrasyon.** Çalışmanın başında tabletin yeri altı kez istenir: hafif sağa, hafif sola, hafif sola dönük, hafif sağa dönük, hafif geriye yatık, yine ilk yeri. İstek gelince ses çalar ve **ölçüm durur**. Tableti koyup **Hazır**'a dokun ve olağan biçimde çalış. 5 saniye sonra bakış yeniden hizalanır (yaklaşık 50 saniye), sonra o yerde bir dakika kaydedilir. Toplam 14 dakika kadar sürer, kaydedilen dakikalar çalışma süresine sayılır. Küçük oynatma yeterli: birkaç santim, 5-10 derece. Bakış yeni yerde oturmazsa kalan yerler atlanır ve tablet ilk yerine istenir. **Kalibrasyonu atla** hepsini geçer; 5 dakika yanıt gelmezse kendiliğinden geçilir.
 2. **Uyarı.** Ses çalar, pencere açılır. **Hazırım** deyince 5 saniye sonra dağılma başlar. Aradaki süre eğitime girmez.
 3. **Dağılma, 10 dakika.** Dilediğin gibi dağıl. 3 dakikadan sonra **Bitir** ile kısaltılabilir.
 4. **Etiketleme.** Sınırdaki anlara (odağa benzeyen dağılma, dağılmaya benzeyen odak) ve farklı duruşlara **Odak** ya da **Dağılma** de. Emin olmadığını boş bırak.
@@ -136,7 +137,7 @@ Eğitim > **İleri eğitim**. Sıra: önce Okuma (kitap), sonra Genel (tablet), 
 - Düşünme en az 10 dakika dağılma sayılmaz. Eğitimde daha uzun düşünüldüyse pay da uzar, en çok 20 dakika.
 - Uyarıya verilen "Çalışıyordum" ve "Dalmıştım" yanıtları ile modelin emin olamadığında sorduğu soruların yanıtları eğitime katılır.
 - Aynı açıda yeniden yapılırsa öncekinin üstüne eklenir. Yeni açıda önceki eğitimle eşleşme yüzdesi görünür; %85 olunca 10 dakika yeter.
-- Tablet başka açıya konursa bölüm durur. Yarıda kalan çalışma **Sürdür** ile devam eder.
+- Tablet kalibrasyon istemeden başka açıya konursa bölüm durur. Yarıda kalan çalışma **Sürdür** ile devam eder.
 
 Nasıl işler:
 
