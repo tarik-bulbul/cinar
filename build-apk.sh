@@ -25,6 +25,6 @@ PY
 if [ ! -f "$project_dir/signing/organik-atolye.p12" ]; then
  keytool -genkeypair -keystore "$project_dir/signing/organik-atolye.p12" -storepass "$ORGANIK_KEY_PASS" -keypass "$ORGANIK_KEY_PASS" -alias organik -keyalg RSA -keysize 2048 -validity 10000 -storetype PKCS12 -dname "CN=Organik Atolye, O=Personal Learning, C=TR"
 fi
-java -jar "$build_tools_dir/lib/apksigner.jar" sign --ks "$project_dir/signing/organik-atolye.p12" --ks-pass env:ORGANIK_KEY_PASS --key-pass env:ORGANIK_KEY_PASS --v1-signing-enabled false --out "$project_dir/build/Organik_Atolye_1.4.apk" "$build_dir/aligned.apk"
-java -jar "$build_tools_dir/lib/apksigner.jar" verify --verbose "$project_dir/build/Organik_Atolye_1.4.apk"
-echo "APK ready: $project_dir/build/Organik_Atolye_1.4.apk"
+java -jar "$build_tools_dir/lib/apksigner.jar" sign --ks "$project_dir/signing/organik-atolye.p12" --ks-pass env:ORGANIK_KEY_PASS --key-pass env:ORGANIK_KEY_PASS --v1-signing-enabled false --out "$project_dir/build/Organik_Atolye_1.5.apk" "$build_dir/aligned.apk"
+java -jar "$build_tools_dir/lib/apksigner.jar" verify --verbose "$project_dir/build/Organik_Atolye_1.5.apk"
+echo "APK ready: $project_dir/build/Organik_Atolye_1.5.apk"

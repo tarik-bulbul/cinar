@@ -1,14 +1,16 @@
-# Organik Atölye · 1.4
+# Organik Atölye · 1.5
 
 Türkçe, çevrimdışı Android adlandırma ve fonksiyonel grup çalışmaları. Telefon ve tablet için düzenlenmiştir. Molekül üretimi, adlandırma, çizim, cevap kontrolü, puan, yanlış arşivi ve IUPAC özeti APK'nın içindedir; ilk açılış dahil internet gerekmez. İnternet izni, hesap, sunucu veya indirilecek soru paketi yoktur.
+
+1.5 sürümü adlandırma ve cevap okuma hatalarını düzeltir; üretim motorunun kuralları değişmemiştir (GUNCELLEME_1.5.md).
 
 1.4 sürümü, korunmuş IUPAC dal adları ve geçerli sistematik eşdeğerlerinin kabulünü düzeltir. İzopropil, ter-bütil, sikloheksanil/sikloheksan-1-il gibi alternatifler grafikten hesaplanır; her ad için alfabetik sıra ve gerekirse numaralandırma yeniden belirlenir. İzobütil ve sek-bütil gibi onaylı olmayan ön ekler cevap olarak kabul edilmez. Yaygın ad bilgisi korunur. **Grupları göster**, numaralandırma yardımı, iki oyunun akışı ve kayıtları devam eder. Ayrıntılar **GUNCELLEME_1.4.md** dosyasındadır.
 
 ## Kurulum ve kullanım
 
-`Organik_Atolye_1.4.apk` dosyasını Android telefonuna veya tabletine indirip aç. Android 8.0 veya sonrası ve güncel Android System WebView gerekir. Mevcut uygulamayı kaldırmadan APK'yı üzerine kur; aynı paket kimliği ve imza sertifikası kullanılır. İlerlemeni ayrıca Ayarlar'dan yedekleyebilirsin.
+`Organik_Atolye_1.5.apk` dosyasını Android telefonuna veya tabletine indirip aç. Android 8.0 veya sonrası ve güncel Android System WebView gerekir. Mevcut uygulamayı kaldırmadan APK'yı üzerine kur; aynı paket kimliği ve imza sertifikası kullanılır. İlerlemeni ayrıca Ayarlar'dan yedekleyebilirsin.
 
-**Çalış** sekmesinde molekülün IUPAC adını yaz. Görünüm yarı açık veya çizgi–bağ olarak değiştirilebilir; büyütme ve ana zinciri numaralandırma yardımları vardır. Bileşiğin bilinen farklı yaygın adı varsa her uygun adlandırma sorusunda bilgi satırında gösterilir. Tire, boşluk, harf büyüklüğü ve Türkçe karakter farkları tolere edilir; yanlış lokant veya karbon sayısı eşdeğer sayılmaz.
+**Çalış** sekmesinde molekülün IUPAC adını yaz. Görünüm yarı açık veya çizgi–bağ olarak değiştirilebilir; büyütme ve ana zinciri numaralandırma yardımları vardır. Bileşiğin bilinen farklı yaygın adı varsa her uygun adlandırma sorusunda bilgi satırında gösterilir. Tire, boşluk, parantez, virgül, harf büyüklüğü, Türkçe karakter farkları ve küçük harf hataları tolere edilir; yanlış lokant veya karbon sayısı eşdeğer sayılmaz.
 
 **Grupları göster · −3**, moleküldeki grupların isimlerini ve tekrar sayılarını açar. Sonuç bağ grafiğinden hesaplanır; bileşik adı gösterilmez. Yardım doğru yanıt ödülünden bir kez 3 puan azaltır; mevcut toplam puandan peşin kesinti yapmaz. Cevaptan sonra yardım ücretsizdir. Grup yardımını açmak ana zincir numaralarını açmaz; iki yardım ayrı ayrı kullanılabilir.
 
@@ -51,7 +53,7 @@ export ANDROID_SDK_ROOT=/sdk/konumu
 bash build-apk.sh
 ```
 
-SDK konumu farklıysa `ANDROID_BUILD_TOOLS` ve `ANDROID_PLATFORM_JAR` doğrudan belirtilebilir. Çıktı `build/Organik_Atolye_1.4.apk` olur. Kişisel imza anahtarı `signing/organik-atolye.p12`; depoya konmaz; yalnız kişisel kaynak zipindedir. Eski kurulumun üzerine güncellemek için aynı anahtar ve paket kimliği korunmalıdır.
+SDK konumu farklıysa `ANDROID_BUILD_TOOLS` ve `ANDROID_PLATFORM_JAR` doğrudan belirtilebilir. Çıktı `build/Organik_Atolye_1.5.apk` olur. Kişisel imza anahtarı `signing/organik-atolye.p12`; depoya konmaz; yalnız kişisel kaynak zipindedir. Eski kurulumun üzerine güncellemek için aynı anahtar ve paket kimliği korunmalıdır.
 
 **DOGRULAMA.json** sonuçları içerir. Referans adlandırma kontrolleri, üretilmiş grafikleri bağımsız doğrulama, iki oyunun puan/kayıt/yedek akışları ve telefon/tablet arayüzleri kontrol edilir. RDKit; değerlik, formül, yapı kimliği ve SMARTS grup motiflerini denetler; genel IUPAC adlandırma doğruluğunu tek başına kanıtlamaz.
 
@@ -65,4 +67,4 @@ python3 tests/naming_hint_rdkit.py
 ORGANIK_BROWSER=/chromium/konumu npm run test:browser
 ```
 
-Bağımlılıklar geliştirme içindir, APK'ya dahil edilmez. APK v2/v3 imzası ve gömülü varlıkları kontrol edilir. **Fiziksel Android cihazında veya Android emülatöründe kurulum/çalıştırma testi yapılmadı.**
+Bağımlılıklar geliştirme içindir, APK'ya dahil edilmez. APK v2/v3 imzası ve gömülü varlıkları kontrol edilir. **1.5 sürümü henüz fiziksel Android cihazında veya emülatörde denenmedi.** DOGRULAMA.json 1.4 sonuçlarıdır; 1.5 kontrolleri tests/v15.test.cjs dosyasındadır.

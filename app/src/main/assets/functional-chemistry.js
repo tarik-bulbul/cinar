@@ -105,7 +105,10 @@
   }
   return [...rows.values()];
  }
- function answer(q,input){return GROUPS[q.functionalGroup]?.answers.some(a=>C.norm(a)===C.norm(input))||false;}
+ // One letter slip is forgiven unless it could mean another group (ester/eter).
+ function answer(q,input){const typed=C.norm(input),mine=(GROUPS[q.functionalGroup]?.answers||[]).map(C.norm);if(mine.includes(typed))return true;
+  const others=Object.entries(GROUPS).filter(([k])=>k!==q.functionalGroup).flatMap(([,g])=>g.answers.map(C.norm)).concat(C.norm('amid'),C.norm('alkan'));
+  return typed.length>=4&&!others.includes(typed)&&mine.some(a=>a.length>=5&&C.oneEdit(typed,a))&&!others.some(a=>C.oneEdit(typed,a));}
  root.FunctionalChem={GROUPS,detect,groupSummary,describe,generate,next,answer};
  if(typeof module!=='undefined')module.exports=root.FunctionalChem;
 })(typeof window!=='undefined'?window:globalThis);

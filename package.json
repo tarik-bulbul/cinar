@@ -1,10 +1,10 @@
 {
   "name": "organik-atolye-local-tests",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "description": "Offline Android app verification dependencies; not bundled in the APK",
   "scripts": {
-    "test": "node tests/chemistry.test.cjs && node tests/nomenclature.test.cjs && node tests/drawing.test.cjs && node tests/ui.test.cjs && node tests/functional.test.cjs && node tests/functional-ui.test.cjs && node tests/naming-hint.test.cjs && node tests/naming-hint-ui.test.cjs && node tests/retained-prefix.test.cjs && node tests/retained-prefix-ui.test.cjs",
+    "test": "node tests/chemistry.test.cjs && node tests/v15.test.cjs && node tests/nomenclature.test.cjs && node tests/drawing.test.cjs && node tests/ui.test.cjs && node tests/functional.test.cjs && node tests/functional-ui.test.cjs && node tests/naming-hint.test.cjs && node tests/naming-hint-ui.test.cjs && node tests/retained-prefix.test.cjs && node tests/retained-prefix-ui.test.cjs",
     "test:browser": "node tests/browser.test.cjs && node tests/functional-browser.test.cjs && node tests/naming-hint-browser.test.cjs && node tests/retained-prefix-browser.test.cjs"
   },
   "devDependencies": {

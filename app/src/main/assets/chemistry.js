@@ -24,7 +24,7 @@
  // or the device's locale. Outer di/tri/bis are added AFTER this comparison;
  // internal multipliers in compound substituents remain part of the name.
  const EN_ROOTS=['','meth','eth','prop','but','pent','hex','hept','oct','non','dec','undec','dodec','tridec','tetradec'];
- const PREFIX_WORDS={kloro:'chloro',floro:'fluoro',iyodo:'iodo',hidroksi:'hydroxy',okso:'oxo',karboksi:'carboxy',formil:'formyl',fenil:'phenyl',benzil:'benzyl',siklo:'cyclo',izopropil:'isopropyl',izobütil:'isobutyl',tersiyer:'tert-',sekonder:'sec-',ter:'tert',hekza:'hexa',okta:'octa',benzen:'benzene',toluen:'toluene',asit:'acid',alkol:'alcohol',eter:'ether',keton:'ketone'};
+ const PREFIX_WORDS={kloro:'chloro',floro:'fluoro',iyodo:'iodo',hidroksi:'hydroxy',okso:'oxo',karboksi:'carboxy',formil:'formyl',oksi:'oxy',fenil:'phenyl',benzil:'benzyl',siklo:'cyclo',izopropil:'isopropyl',izobütil:'isobutyl',tersiyer:'tert-',sekonder:'sec-',ter:'tert',hekza:'hexa',okta:'octa',benzen:'benzene',toluen:'toluene',asit:'acid',alkol:'alcohol',eter:'ether',keton:'ketone'};
  ROOTS.forEach((r,i)=>{if(i){PREFIX_WORDS[r+'il']=EN_ROOTS[i]+'yl';PREFIX_WORDS[r+'oksi']=EN_ROOTS[i]+'oxy';PREFIX_WORDS[r+'an']=EN_ROOTS[i]+'an';}});
  const latin=s=>String(s).toLocaleLowerCase('tr-TR').replace(/ı/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
  const wordMap=Object.fromEntries(Object.entries(PREFIX_WORDS).map(([k,v])=>[latin(k),v]));
@@ -37,6 +37,9 @@
   const numbers=s=>(internationalName(s).match(/\d+/g)||[]).map(Number);
   return cmp(numbers(a),numbers(b))||cmp([...internationalName(a)],[...internationalName(b)]);
  }
+ // The 1.4 namer defines the generation scope and remains an accepted spelling.
+ // name() runs it first (legacy=true), then computes the corrected 1.5 name.
+ let legacy=false;
  const alkane=n=>ROOTS[n]+'an';
  const alkyl=n=>ROOTS[n]+'il';
  function graph(){return {atoms:[],bonds:[],topic:'alkane',rings:[]};}
@@ -94,7 +97,7 @@
  function radical(m,start,blocked){
   const ids=component(m,start,blocked),set=new Set(ids);
   const rr=m.rings.find(r=>r.ids.every(i=>set.has(i)));
-  if(rr){
+  if(rr&&(legacy||rr.ids.includes(start))){
    if(ids.length!==rr.ids.length)throw Error('Karmaşık halkalı dal.');
    let best;
    for(const path of ringOrder(m,rr).filter(p=>p[0]===start)){
@@ -107,14 +110,18 @@
    const alternatives=rr.aromatic?[]:[prefixName(best.sub)+'siklo'+alkane(rr.ids.length)+'-1-il',...(!best.sub.length?['siklo'+alkane(rr.ids.length)+'il']:[])];
    return {name,common:name,count:ids.length,plain:!rr.aromatic&&!best.sub.length,alternatives};
   }
+  // A branch may itself carry a ring, e.g. benzyl or 1-phenylethyl.
+  if(rr)for(const i of rr.ids)set.delete(i);
   if(m.bonds.some(b=>set.has(b.a)&&set.has(b.b)&&b.order!==1))throw Error('Doymamış alkil dalı kapsam dışında.');
   function from(i,p){const subs=adj(m,i).filter(a=>set.has(a.id)&&a.id!==p);if(!subs.length)return [[i]];return subs.flatMap(a=>from(a.id,i).map(path=>[i,...path]));}
   const candidates=from(start,-1).sort((a,b)=>b.length-a.length);let best=null;
   for(const path of candidates.filter(p=>p.length===candidates[0].length)){
    const sub=substituents(m,path,null,features(m,ids),blocked),score=[-sub.length,0,...sub.map(s=>s.loc).sort((a,b)=>a-b),0,...sub.slice().sort((a,b)=>prefixCompare(a.name,b.name)||a.loc-b.loc).map(s=>s.loc)];
-   const n=path.length,name=prefixName(sub)+alkyl(n);if(!best||cmp(score,best.score)<0)best={name,score};
+   const n=path.length,name=prefixName(sub,false,!legacy&&n===1)+alkyl(n),order=best?cmp(score,best.score):-1;
+   if(order<0||!legacy&&order===0&&prefixCompare(name,best.name)<0)best={name,score};
   }
   const plain=ids.every(i=>adj(m,i).every(a=>set.has(a.id)||blocked.has(a.id)));
+  if(rr&&best.name==='fenilmetil')return {name:'benzil',common:'benzil',count:ids.length,plain:false,alternatives:['fenilmetil']};
   let common=best.name;
   if(plain&&ids.length===3&&adj(m,start).filter(a=>set.has(a.id)).length===2)common='izopropil';
   if(plain&&ids.length===4&&adj(m,start).filter(a=>set.has(a.id)).length===3)common='tersiyer bütil';
@@ -147,7 +154,15 @@
   return r.name;
  }
  const simpleRadical=new RegExp('^(?:siklo)?(?:'+ROOTS.filter(Boolean).join('|')+')(?:an)?(?:-\\d+-)?il$');
- function prefixName(subs,omit=false){const groups={};for(const s of subs)(groups[s.name]||(groups[s.name]=[])).push(s.loc);return Object.keys(groups).sort(prefixCompare).map(name=>{const loc=groups[name].sort((a,b)=>a-b),enclose=/\d/.test(name),compound=enclose&&!simpleRadical.test(name),multi=compound&&loc.length>1?({2:'bis',3:'tris',4:'tetrakis'}[loc.length]||''):MULT[loc.length]||'';return (omit&&subs.length===1?'':loc.join(',')+'-')+multi+(multi&&name==='ter-bütil'?'-':'')+(enclose?'('+name+')':name);}).join('-');}
+ const SIMPLE_PREFIXES=new Set(['floro','kloro','bromo','iyodo','nitro','amino','hidroksi','okso','karboksi','formil','fenil','benzil','fenoksi','metoksi','etoksi','propoksi','bütoksi','siklopropoksi','siklobütoksi','izopropoksi','ter-bütoksi','izopropil','izobütil','neopentil','ter-bütil','tersiyer bütil','sekonder bütil']);
+ // Compound prefixes (bromometil, 1-metiletil) need brackets and bis/tris even
+ // when they contain no digit. noLocants: a one-carbon parent has one position.
+ function prefixName(subs,omit=false,noLocants=false){const groups={};for(const s of subs)(groups[s.name]||(groups[s.name]=[])).push(s.loc);return Object.keys(groups).sort(prefixCompare).map(name=>{const loc=groups[name].sort((a,b)=>a-b),digits=/\d/.test(name),compound=legacy?digits&&!simpleRadical.test(name):!simpleRadical.test(name)&&!SIMPLE_PREFIXES.has(name),enclose=digits||compound,multi=compound&&loc.length>1?({2:'bis',3:'tris',4:'tetrakis'}[loc.length]||''):MULT[loc.length]||'';return (noLocants||omit&&subs.length===1?'':loc.join(',')+'-')+multi+(multi&&name.startsWith('ter-')?'-':'')+(enclose?'('+name+')':name);}).join(noLocants?'':'-');}
+ // methoxy ... butoxy, phenoxy and the short ring forms are contracted;
+ // pentyloxy and propan-2-yloxy are not. siklobütiloksi is accepted as well.
+ const alkoxy=name=>legacy||/(?:met|et|prop|büt)il$/.test(name)&&!/-il$/.test(name)||/fenil$/.test(name)?name.replace(/il$/,'oksi'):name+'oksi';
+ const ALKOXY_ALTERNATIVES={siklopropoksi:['siklopropiloksi'],siklobütoksi:['siklobütiloksi'],'propan-2-iloksi':['izopropoksi','1-metiletoksi'],'bütan-2-iloksi':['1-metilpropoksi'],'1,1-dimetiletoksi':['ter-bütoksi','2-metilpropan-2-iloksi']};
+ function alkoxyLabel(r,options){const name=alkoxy(r.name);return legacy?name:substituentLabel({name,alternatives:ALKOXY_ALTERNATIVES[name]},options);}
  function features(m,ids){const set=new Set(ids),f={acid:[],aldehyde:[],ketone:[],alcohol:[],amine:[]};
   for(const i of ids){const nn=adj(m,i),oxo=nn.some(a=>m.atoms[a.id].element==='O'&&a.order===2),oh=nn.some(a=>m.atoms[a.id].element==='O'&&a.order===1&&adj(m,a.id).length===1);
    if(oxo&&oh)f.acid.push(i);else if(oxo){if(nn.filter(a=>m.atoms[a.id].element==='C').length<=1){if(hydrogens(m,i)<1)throw Error('Keten yapısı kapsam dışında.');f.aldehyde.push(i);}else f.ketone.push(i);}else if(oh)f.alcohol.push(...nn.filter(a=>m.atoms[a.id].element==='O'&&a.order===1&&adj(m,a.id).length===1).map(()=>i));
@@ -163,19 +178,19 @@
    else if(el==='O'){
     if(a.order===2){if(!['acid','aldehyde','ketone'].includes(principal)||!feat[principal].includes(path[k]))subs.push({loc,name:'okso'});}
     else if(adj(m,a.id).length===1){if(!feat.acid.includes(path[k])&&principal!=='alcohol')subs.push({loc,name:'hidroksi'});}
-    else {const other=adj(m,a.id).find(b=>b.id!==path[k]);if(other&&m.atoms[other.id].element==='C'){const r=radical(m,other.id,new Set([...p,a.id]));if(/\d/.test(r.name))throw Error('Karmaşık alkoksi dalı.');subs.push({loc,name:r.name.replace(/il$/,'oksi'),common:r.common,ether:true});}}
+    else {const other=adj(m,a.id).find(b=>b.id!==path[k]);if(other&&m.atoms[other.id].element==='C'){const r=radical(m,other.id,new Set([...p,a.id]));if(legacy&&/\d/.test(r.name))throw Error('Karmaşık alkoksi dalı.');subs.push({loc,name:alkoxyLabel(r,options),ether:true});}}
    }
   }return subs;
  }
  function unsaturation(m,path){const d=[],t=[];for(let i=0;i<path.length-1;i++){const b=m.bonds.find(b=>(b.a===path[i]&&b.b===path[i+1])||(b.b===path[i]&&b.a===path[i+1]));if(b.order===2)d.push(i+1);if(b.order===3)t.push(i+1);}return {d,t};}
- function hydroName(n,u,hasSuffix=false){let base=ROOTS[n];if(!u.d.length&&!u.t.length)return base+'an';if(u.d.length>1||u.t.length>1)base+='a';if(u.d.length)base+=(n<=3&&u.d.length===1&&!u.t.length&&!hasSuffix?'':'-'+u.d.join(',')+'-')+(MULT[u.d.length]||'')+'en';if(u.t.length)base+=(n<=3&&u.t.length===1&&!u.d.length&&!hasSuffix?'':'-'+u.t.join(',')+'-')+(MULT[u.t.length]||'')+'in';return base;}
- function suffixName(n,u,principal,locs){const saturated=!u.d.length&&!u.t.length,base=hydroName(n,u,true),loc=locs.join(',');
-  if(!principal)return hydroName(n,u);
+ function hydroName(n,u,hasSuffix=false){let base=ROOTS[n];if(!u.d.length&&!u.t.length)return base+'an';if(u.d.length>1||u.t.length>1&&(legacy||!u.d.length))base+='a';if(u.d.length)base+=(n<=3&&u.d.length===1&&!u.t.length&&!hasSuffix?'':'-'+u.d.join(',')+'-')+(MULT[u.d.length]||'')+'en';if(u.t.length)base+=(n<=3&&u.t.length===1&&!u.d.length&&!hasSuffix?'':'-'+u.t.join(',')+'-')+(MULT[u.t.length]||'')+'in';return base;}
+ function suffixName(n,u,principal,locs,substituted=false){if(legacy)substituted=false;const saturated=!u.d.length&&!u.t.length,base=hydroName(n,u,true),loc=locs.join(',');
+  if(!principal)return hydroName(n,u,n===3&&substituted);
   if(principal==='acid')return base+(locs.length===1?'oik asit':'dioik asit');
   if(principal==='aldehyde')return base+(locs.length===1?'al':'dial');
   if(principal==='ketone')return base+'-'+loc+'-'+(MULT[locs.length]||'')+'on';
-  if(principal==='alcohol')return saturated&&n<=2&&locs.length===1?base+'ol':base+'-'+loc+'-'+(MULT[locs.length]||'')+'ol';
-  if(principal==='amine')return saturated&&n<=2&&locs.length===1?base+'amin':base+'-'+loc+'-'+(MULT[locs.length]||'')+'amin';
+  if(principal==='alcohol')return saturated&&(n===1||n===2&&!substituted)&&locs.length===1?base+'ol':base+'-'+loc+'-'+(MULT[locs.length]||'')+'ol';
+  if(principal==='amine')return saturated&&(n===1||n===2&&!substituted)&&locs.length===1?base+'amin':base+'-'+loc+'-'+(MULT[locs.length]||'')+'amin';
  }
  function nameChain(m,ids,options={}){
   const feat=features(m,ids),principal=['acid','aldehyde','ketone','alcohol','amine'].find(k=>feat[k].length)||null;
@@ -186,18 +201,19 @@
   let best;
   for(const path of cand){
    try{
-    if(options.mustInclude&&!options.mustInclude.every(i=>path.includes(i)))continue;
+    if(legacy&&options.mustInclude&&!options.mustInclude.every(i=>path.includes(i)))continue;
     // Curriculum names only use multiple bonds and heterogroups on the parent.
     if(m.bonds.some(b=>b.order>1&&m.atoms[b.a].element==='C'&&m.atoms[b.b].element==='C'&&ids.includes(b.a)&&ids.includes(b.b)&&(!path.includes(b.a)||!path.includes(b.b))))continue;
-    if(Object.values(feat).flat().some(i=>!path.includes(i)))continue;
+    if(legacy&&Object.values(feat).flat().some(i=>!path.includes(i)))continue;
     const subs=substituents(m,path,principal,feat,new Set(),options),u=unsaturation(m,path),locs=principal?feat[principal].map(i=>path.indexOf(i)+1).filter(i=>i>0).sort((a,b)=>a-b):[];
     const allLoc=subs.map(s=>s.loc).sort((a,b)=>a-b),alphabet=subs.slice().sort((a,b)=>prefixCompare(a.name,b.name)||a.loc-b.loc).map(s=>s.loc);
     const score=[...locs,0,...u.d.concat(u.t).sort((a,b)=>a-b),0,...(u.d.length&&u.t.length?u.d:[]),0,-subs.length,0,...allLoc,0,...alphabet];
-    if(!best||cmp(score,best.score)<0)best={path,subs,u,locs,score,principal,feat};
-   }catch(e){/* a complex off-path group is rejected, never guessed */}
+    const order=best?cmp(score,best.score):-1;
+    if(order<0||!legacy&&order===0&&prefixCompare(prefixName(subs),prefixName(best.subs))<0)best={path,subs,u,locs,score,principal,feat};
+   }catch(e){/* a complex off-path group is rejected, never guessed */if(!legacy)options.onSkip?.(e);}
   }
   if(!best)throw Error('Kapsam içi ana zincir seçilemedi.');
-  const n=best.path.length,pref=prefixName(best.subs,n<=2&&!principal),base=suffixName(n,best.u,principal,best.locs);
+  const n=best.path.length,pref=prefixName(best.subs,n<=2&&!principal,!legacy&&n===1),base=suffixName(n,best.u,principal,best.locs,best.subs.length>0);
   let name=pref+(pref?'':'')+base,aliases=[];
   if(pref&&/\d$/.test(pref))name=pref+'-'+base;
   // Prefix concatenation: 3-metilpentan, 2-bromo-3-metilpentan.
@@ -211,11 +227,22 @@
    if(principal==='ketone')return ub+'-'+best.locs.join(',')+'-'+(MULT[best.locs.length]||'')+'on';
    return null;
   })();
-  if(oldBase)aliases.push(pref+oldBase,pref+(pref?'-':'')+oldBase);
+  if(oldBase)aliases.push(pref+(pref?'-':'')+oldBase);
   // A retained radical name can change the alphabetic numbering tie-break.
   // Keep the simple, single-prefix variants; do not reuse the old numbering
   // blindly in a multi-prefix name whose spelling has changed.
-  const cp=prefixName(best.subs.map(s=>({...s,name:s.common||s.name})),n<=2&&!principal);if(cp!==pref&&best.subs.length===1){aliases.push(cp+base);if(oldBase)aliases.push(cp+oldBase,cp+'-'+oldBase);aliases.push(cp.replace(/tersiyer /g,'ter-').replace(/sekonder /g,'sec-')+base);}
+  const cp=prefixName(best.subs.map(s=>({...s,name:s.common||s.name})),n<=2&&!principal,!legacy&&n===1);if(cp!==pref&&best.subs.length===1){aliases.push(cp+base);if(oldBase)aliases.push(cp+'-'+oldBase);aliases.push(cp.replace(/tersiyer /g,'ter-').replace(/sekonder /g,'sec-')+base);}
+  if(!legacy){
+   const single=best.u.d.length+best.u.t.length===1,saturated=!best.u.d.length&&!best.u.t.length;
+   // Locants that cannot point anywhere else may be left out.
+   if(!principal&&n===3&&single&&!best.subs.length)aliases.push('prop-1-'+(best.u.d.length?'en':'in'));
+   if(best.subs.length&&(principal==='acid'||principal==='aldehyde')&&n===1+best.locs.length)aliases.push(prefixName(best.subs,false,true)+base);
+   if(principal==='ketone'&&n<=4&&best.locs.length===1&&saturated)aliases.push(pref+alkane(n)+'on');
+   if(principal==='amine'&&n>=2&&saturated)aliases.push(pref+(pref?'-':'')+best.locs.join(',')+'-'+alkane(n)+(MULT[best.locs.length]||'')+'amin');
+   // Functional class names of simple alkyl halides: etil klorür.
+   const halides=m.atoms.map((a,i)=>i).filter(i=>['F','Cl','Br','I'].includes(m.atoms[i].element));
+   if(!principal&&saturated&&halides.length===1&&m.atoms.every((a,i)=>a.element==='C'||i===halides[0])&&!m.rings.length){const r=radical(m,adj(m,halides[0])[0].id,new Set(halides)),word={F:'florür',Cl:'klorür',Br:'bromür',I:'iyodür'}[m.atoms[halides[0]].element];aliases.push(...new Set([r.name,r.common].map(x=>x+' '+word)));}
+  }
   if(principal==='aldehyde'&&best.locs.length===2&&!best.u.d.length&&!best.u.t.length)aliases.push(pref+best.locs.join(',')+'-'+base);
   if(!principal&&best.u.t.length===1&&!best.u.d.length&&!best.subs.length){const loc=best.u.t[0],sides=[loc-1,n-loc-1].filter(k=>k>0);if(sides.length===1)aliases.push(alkyl(sides[0])+' asetilen');else if(sides.length===2)aliases.push(sides[0]===sides[1]?'di'+alkyl(sides[0])+' asetilen':sides.map(alkyl).sort((a,b)=>prefixCompare(a,b)).join(' ')+' asetilen');}
   if(principal==='alcohol'&&best.locs.length===1&&best.u.d.length+best.u.t.length===0){const r=radical(m,best.path[best.locs[0]-1],new Set(adj(m,best.path[best.locs[0]-1]).filter(a=>m.atoms[a.id].element==='O').map(a=>a.id)));if(best.subs.every(s=>!['floro','kloro','bromo','iyodo','nitro','amino','okso','hidroksi'].includes(s.name)))aliases.push(r.common+' alkol');}
@@ -233,19 +260,19 @@
   }
   if(!principal&&!best.subs.length){if(n===2&&best.u.d.length===1&&!best.u.t.length)aliases.push('etilen');if(n===3&&best.u.d.length===1&&!best.u.t.length)aliases.push('propilen');if(n===2&&best.u.t.length===1&&!best.u.d.length)aliases.push('asetilen');}
   if(!principal&&!best.u.d.length&&!best.u.t.length){const k=norm(name);if(k===norm('2-metilpropan'))aliases.push('izobütan');if(k===norm('2-metilbütan'))aliases.push('izopentan');if(k===norm('2,2-dimetilpropan'))aliases.push('neopentan','tetrametilmetan');}
-  if(principal==='acid'&&n===3&&best.subs.length===1&&best.subs[0].loc===2&&best.subs[0].name==='hidroksi')aliases.push('laktik asit');
+  if(principal==='acid'&&n===3&&best.locs.length===1&&best.subs.length===1&&best.subs[0].loc===2&&best.subs[0].name==='hidroksi')aliases.push('laktik asit');
   if(principal==='acid'&&n===2&&best.subs.length===1&&best.subs[0].loc===2&&best.subs[0].name==='amino')aliases.push('glisin');
-  if(principal==='acid'&&n===3&&best.subs.length===1&&best.subs[0].loc===2&&best.subs[0].name==='amino')aliases.push('alanin');
+  if(principal==='acid'&&n===3&&best.locs.length===1&&best.subs.length===1&&best.subs[0].loc===2&&best.subs[0].name==='amino')aliases.push('alanin');
   if(principal==='ketone'&&best.locs.length===1&&best.subs.length===0&&best.u.d.length+best.u.t.length===0){const pos=best.locs[0],left=pos-1,right=n-pos;aliases.push(left===right?(MULT[2]+alkyl(left)+' keton'):[alkyl(left),alkyl(right)].sort((a,b)=>prefixCompare(a,b)).join(' ')+' keton');}
   if(principal==='ketone'&&best.locs.length===1&&m.atoms.every(a=>a.element==='C'||a.element==='O')&&m.atoms.filter(a=>a.element==='O').length===1&&!best.u.d.length&&!best.u.t.length){const center=feat.ketone[0],neighbors=adj(m,center).filter(a=>m.atoms[a.id].element==='C');if(neighbors.length===2){const names=neighbors.map(a=>radical(m,a.id,new Set([center])).common).sort(prefixCompare);aliases.push(names[0]===names[1]?(/\d/.test(names[0])?'bis('+names[0]+')':'di'+names[0])+' keton':names.map(s=>/\d/.test(s)?'('+s+')':s).join(' ')+' keton');if(names.includes('fenil')&&names.includes('metil'))aliases.push('asetofenon');}}
   const group=principal|| (best.u.d.length?'alkene':best.u.t.length?'alkyne':'alkane');
-  const steps=[principal?({acid:'Karboksil',aldehyde:'Aldehit',ketone:'Keton',alcohol:'Hidroksil',amine:'Amino'}[principal]+' grubu son eki belirler.'):'Önce karbon iskeletini ve varsa çoklu bağları bul.',`${n} karbonlu ana zincir seçilir: ${alkane(n)}.`,principal?`Ana gruba ${best.locs.join(', ')} numarası verilir; bu öncelik çoklu bağlardan önce gelir.`:(best.u.d.length||best.u.t.length?`Çoklu bağların lokantları: ${best.u.d.concat(best.u.t).sort((a,b)=>a-b).join(', ')}.`:'Numaralandırmada ilk farkta küçük lokant seçilir; numaralar toplanmaz.'),best.subs.length?`Dallar ve ön ekler: ${best.subs.slice().sort((a,b)=>prefixCompare(a.name,b.name)||a.loc-b.loc).map(s=>s.loc+'-'+s.name).join(', ')}. Sıra uluslararası ön ek adlarına göre belirlenir; basit grupların di/tri çarpanları sayılmaz.`:'Ek bir dal ya da ön ek yok.'];
-  return {name,aliases:[...new Set(aliases)],chain:best.path,steps,group,principal,locants:best.locs,unsaturation:best.u};
+  const steps=[principal?({acid:'Karboksil',aldehyde:'Aldehit',ketone:'Keton',alcohol:'Hidroksil',amine:'Amino'}[principal]+' grubu son eki belirler.'):'Önce karbon iskeletini ve varsa çoklu bağları bul.',`${n} karbonlu ana zincir seçilir: ${alkane(n)}.`,principal?`Ana gruba ${best.locs.join(', ')} numarası verilir; bu öncelik çoklu bağlardan önce gelir.`:(best.u.d.length||best.u.t.length?`Çoklu bağların lokantları: ${best.u.d.concat(best.u.t).sort((a,b)=>a-b).join(', ')}.`:'Numaralandırmada ilk farkta küçük lokant seçilir; numaralar toplanmaz.'),best.subs.length?`Dallar ve ön ekler: ${best.subs.slice().sort((a,b)=>prefixCompare(a.name,b.name)||a.loc-b.loc).map(s=>s.loc+'-'+(SIMPLE_PREFIXES.has(s.name)||/^[^\d]*$/.test(s.name)&&simpleRadical.test(s.name)?s.name:'('+s.name+')')).join(', ')}. Sıra uluslararası ön ek adlarına göre belirlenir; basit grupların di/tri çarpanları sayılmaz.`:'Ek bir dal ya da ön ek yok.'];
+  return {name,aliases:[...new Set(aliases)],score:best.score,chain:best.path,steps,group,principal,locants:best.locs,unsaturation:best.u};
  }
  function ringOrder(m,r){const out=[];for(const start of r.ids)for(const dir of [-1,1]){const k=r.ids.indexOf(start);out.push(r.ids.map((_,j)=>r.ids[(k+dir*j+r.ids.length*3)%r.ids.length]));}return out;}
  function ringSubs(m,path,excluded=new Set(),options={}){const p=new Set([...path,...excluded]),subs=[];for(let k=0;k<path.length;k++)for(const a of adj(m,path[k]).filter(a=>!p.has(a.id))){const el=m.atoms[a.id].element,loc=k+1;let name,kind='prefix';
    if(el==='C'){const nb=adj(m,a.id),oxo=nb.some(a=>m.atoms[a.id].element==='O'&&a.order===2),oh=nb.some(a=>m.atoms[a.id].element==='O'&&a.order===1&&adj(m,a.id).length===1);if(oxo&&oh){name='karboksi';kind='acid';}else if(oxo&&hydrogens(m,a.id)===1){name='formil';kind='aldehyde';}else if(oxo){throw Error('Aromatik keton: ayrı karbonil ana zinciri gerekir.');}else{name=substituentLabel(radical(m,a.id,p),options);}}
-   else if(el==='O'){if(a.order===2){name='okso';kind='ketone';}else if(adj(m,a.id).length===1){name='hidroksi';kind='alcohol';}else{const b=adj(m,a.id).find(b=>b.id!==path[k]);name=radical(m,b.id,new Set([...p,a.id])).name.replace(/il$/,'oksi');}}
+   else if(el==='O'){if(a.order===2){name='okso';kind='ketone';}else if(adj(m,a.id).length===1){name='hidroksi';kind='alcohol';}else{const b=adj(m,a.id).find(b=>b.id!==path[k]);name=alkoxyLabel(radical(m,b.id,new Set([...p,a.id])),options);}}
    else if(el==='N'){if(m.atoms[a.id].charge===1)name='nitro';else{name='amino';kind='amine';}}
    else name={F:'floro',Cl:'kloro',Br:'bromo',I:'iyodo'}[el];
    if(!name)throw Error('Kapsam dışı halka grubu.');subs.push({loc,name,kind,id:a.id});
@@ -260,8 +287,10 @@
    const score=[...major.map(s=>s.loc).sort((a,b)=>a-b),0,...(!r.aromatic?u.d:[]),0,...rest.map(s=>s.loc).sort((a,b)=>a-b),0,...rest.slice().sort((a,b)=>prefixCompare(a.name,b.name)||a.loc-b.loc).map(s=>s.loc)];
    if(!best||cmp(score,best.score)<0)best={path,subs,rest,major,u,score};
   }
-  const n=r.ids.length,base=r.aromatic?({acid:'benzoik asit',aldehyde:'benzaldehit',alcohol:'fenol',amine:'anilin'}[principal]||'benzen'):'siklo'+(principal==='acid'?alkane(n)+'karboksilik asit':principal==='aldehyde'?alkane(n)+'karbaldehit':suffixName(n,best.u,principal,best.major.map(s=>s.loc)));
+  const n=r.ids.length,base=r.aromatic?({acid:'benzoik asit',aldehyde:'benzaldehit',alcohol:'fenol',amine:'anilin'}[principal]||'benzen'):'siklo'+(principal==='acid'?alkane(n)+(!legacy&&best.rest.length?'-1-':'')+'karboksilik asit':principal==='aldehyde'?alkane(n)+'karbaldehit':suffixName(n,best.u,principal,best.major.map(s=>s.loc),best.rest.length>0));
   let prefix=prefixName(best.rest,!principal&&best.rest.length===1&&(r.aromatic||!best.u.d.length&&!best.u.t.length)),name=prefix+base,aliases=[];
+  if(!legacy&&!r.aromatic&&principal==='acid')aliases.push(prefix+'siklo'+alkane(n)+'-1-karboksilik asit');
+  if(!legacy&&!r.aromatic&&!principal&&best.u.d.length===1)aliases.push(prefix+'siklo'+ROOTS[n]+'en',prefix+'siklo'+ROOTS[n]+'-1-en',prefix+(prefix?'-':'')+'1-siklo'+ROOTS[n]+'en');
   if(r.aromatic&&principal&&['alcohol','amine'].includes(principal)&&best.rest.length===0)aliases.push(principal==='alcohol'?'hidroksibenzen':'aminobenzen');
   if(r.aromatic&&['alcohol','amine'].includes(principal))aliases.push(prefixName(best.subs,best.subs.length===1)+'benzen');
   if(r.aromatic&&!principal&&best.subs.some(s=>s.name==='metil')){
@@ -278,14 +307,25 @@
   if(r.aromatic&&principal==='alcohol'&&best.rest.length===1&&best.rest[0].name==='metil'){const pos={2:'o',3:'m',4:'p'}[best.rest[0].loc];if(pos)aliases.push(pos+'-krezol',{o:'orto',m:'meta',p:'para'}[pos]+'-krezol');}
   if(!r.aromatic&&principal==='alcohol'&&best.major.length===1){const b='siklo'+(best.u.d.length?hydroName(n,best.u,true):alkane(n))+'ol';if(!best.rest.length)aliases.push(b);else if(!best.u.d.length&&!best.u.t.length)aliases.push(prefix+b);}
   if(!r.aromatic&&principal==='ketone'&&best.major.length===1&&!best.u.d.length)aliases.push(prefix+'siklo'+alkane(n)+'on');
-  if(!r.aromatic&&!best.u.d.length&&['alcohol','amine'].includes(principal)){const locs=best.major.map(s=>s.loc).join(',');aliases.push(prefix+locs+'-siklo'+alkane(n)+(MULT[best.major.length]||'')+(principal==='alcohol'?'ol':'amin'));}
+  if(!r.aromatic&&!best.u.d.length&&['alcohol','amine'].includes(principal)){const locs=best.major.map(s=>s.loc).join(',');aliases.push(prefix+(prefix?'-':'')+locs+'-siklo'+alkane(n)+(MULT[best.major.length]||'')+(principal==='alcohol'?'ol':'amin'));}
   return {name,aliases,chain:best.path,group:r.aromatic?'aromatic':'cyclic',principal,steps:[r.aromatic?'Altıgen ve iç çember, benzenin delokalize aromatik bağlarını gösterir.':`${n} karbonlu tek halka: siklo${alkane(n)}.`,principal?'Ana fonksiyonel grubun bağlı olduğu halka karbonu 1 olur.':'Tüm başlangıçlar ve iki yön karşılaştırılır; ilk farkta küçük lokant seçilir.',best.subs.length?'Bağlı gruplar: '+best.subs.map(s=>s.loc+'-'+s.name).join(', ')+'.':'Halkaya ek grup bağlı değil.',r.aromatic&&best.subs.length===2?'İki grup arasındaki konum: 1,2 orto; 1,3 meta; 1,4 para.':'Aynı gruplar di/tri ile birleştirilir; ön ekler alfabetik yazılır.']};
  }
  function nameEther(m,options={}){const bridge=m.atoms.map((a,i)=>({a,i})).find(({a,i})=>a.element==='O'&&adj(m,i).length===2&&adj(m,i).every(a=>m.atoms[a.id].element==='C'));if(!bridge)throw Error('Eter köprüsü yok.');const two=adj(m,bridge.i).map(a=>a.id),parts=two.map(i=>({start:i,ids:component(m,i),r:radical(m,i,new Set([bridge.i]))}));
+  if(!legacy)return modernEther(m,parts,options);
   const mains=parts.slice().sort((a,b)=>b.ids.length-a.ids.length);let best;
   for(const main of mains){if(main.ids.length!==mains[0].ids.length)continue;try{const rr=m.rings.find(r=>r.ids.every(i=>main.ids.includes(i)));const result=rr?nameRing(m,rr,options):nameChain(m,main.ids,{...options,mustInclude:[main.start]});if(!best||prefixCompare(result.name,best.name)<0)best=result;}catch(e){}}
   if(!best)throw Error('Eterin ana zinciri seçilemedi.');
   const r=parts.map(p=>p.r.common).sort(prefixCompare);best.aliases.push((r[0]===r[1]?(/\d/.test(r[0])?'bis('+r[0]+')':'di'+r[0]):r.map(s=>/\d/.test(s)?'('+s+')':s).join(' '))+' eter');best.group='ether';best.steps=['C–O–C köprüsünde oksijene bağlı H yoktur; yapı eterdir.','Bu örnekte büyük karbon bölümü ana iskelet, diğer bölüm alkoksi ön ekidir.',...best.steps.slice(-2)];return best;
+ }
+ // Rings outrank chains; then the longest chain of the whole molecule, the
+ // larger number of prefixes and the lowest locants decide (P-44, P-45).
+ function modernEther(m,parts,options){
+  let best;
+  const found=parts.map(p=>{const rr=m.rings.find(r=>r.ids.every(i=>p.ids.includes(i)));return {ring:rr?1:0,result:rr?nameRing(m,rr,options):nameChain(m,p.ids,options)};});
+  for(const f of found){const rank=[-f.ring,-f.result.chain.length,...(f.result.score||[])],order=best?cmp(rank,best.rank):-1;if(order<0||order===0&&prefixCompare(f.result.name,best.result.name)<0)best={rank,result:f.result};}
+  const result=best.result,r=parts.map(p=>p.r.common).sort(prefixCompare);
+  result.aliases.push((r[0]===r[1]?(/\d/.test(r[0])?'bis('+r[0]+')':'di'+r[0]):r.map(s=>/\d/.test(s)?'('+s+')':s).join(' '))+' eter');result.group='ether';
+  result.steps=['C–O–C köprüsünde oksijene bağlı H yoktur; yapı eterdir.',(best.rank[0]?'Halka ana iskelet olur':'En uzun karbon zinciri ana iskelet olur')+'; oksijenle bağlı diğer bölüm alkoksi ön ekiyle yazılır.',...result.steps.slice(-2)];return result;
  }
  function nameEster(m,options={}){let center,oxygen,alcoholStart;
   for(let i=0;i<m.atoms.length;i++)if(m.atoms[i].element==='C'&&adj(m,i).some(a=>a.order===2&&m.atoms[a.id].element==='O')){const o=adj(m,i).find(a=>a.order===1&&m.atoms[a.id].element==='O'&&adj(m,a.id).length===2);if(o){center=i;oxygen=o.id;alcoholStart=adj(m,oxygen).find(a=>a.id!==i).id;break;}}
@@ -294,7 +334,7 @@
   // Turn the ester oxygen into OH in an independent, remapped acid graph.
   const remove=new Set(component(m,alcoholStart));const map=new Map(),newM=graph();newM.topic='acid';m.atoms.forEach((a,i)=>{if(!remove.has(i))map.set(i,atom(newM,a.element,a.charge));});for(const b of m.bonds)if(map.has(b.a)&&map.has(b.b))bond(newM,map.get(b.a),map.get(b.b),b.order);newM.rings=m.rings.filter(r=>r.ids.every(i=>map.has(i))).map(r=>({ids:r.ids.map(i=>map.get(i)),aromatic:r.aromatic}));
   const aromaticAcidRing=newM.rings.find(r=>adj(newM,map.get(center)).some(a=>r.ids.includes(a.id)));if(aromaticAcidRing)newM.topic=aromaticAcidRing.aromatic?'aromatic':'cyclic';
-  const acid=name(newM,options),acidName=acid.name.replace(/oik asit$/,'oat').replace(/benzoik asit$/,'benzoat').replace(/karboksilik asit$/,'karboksilat');
+  const acid=resolveName(newM,options),acidName=acid.name.replace(/oik asit$/,'oat').replace(/benzoik asit$/,'benzoat').replace(/karboksilik asit$/,'karboksilat');
   if(acidName===acid.name)throw Error('Ester asit adı çevrilemedi.');
   const radicalName=substituentLabel(radicalPart,options),result={name:radicalName+' '+acidName,aliases:[radicalPart.common+' '+acidName,acid.name+' '+radicalPart.common+' esteri'],chain:acid.chain.map(i=>[...map.entries()].find(e=>e[1]===i)[0]),group:'ester',steps:['Ester grubu C(=O)–O–C içerir; C=O ile köprü oksijeni yan yanadır.',`Oksijenin alkol tarafı: ${radicalName}. Bu ad önce gelir.`,`Asit tarafı: ${acid.name}. Karbonil karbonu asit tarafının sayımına dahildir.`,'Asit adı -oat (benzoik asitte -benzoat) olur; iki bölüm ayrı kelimedir.']};
   for(const alias of acid.aliases){const old=alias==='formik asit'?'formiyat':alias.replace(/ik asit$/,'at');if(old!==alias)result.aliases.push(radicalPart.common+' '+old,alias+' '+radicalPart.common+' esteri');}
@@ -322,8 +362,8 @@
   const classes=result.aliases.filter(s=>!/[\d]/.test(s)&&(/ (?:alkol|eter|keton|asetilen)$/.test(s)||/^(?:benzil (?:florür|klorür|bromür|iyodür))$/.test(s)||/ (?:formiyat|asetat|propiyonat|bütirat|valerat|oksalat|malonat|süksinat|laktat)$/.test(s)||/^(?:metil|etil|propil|izopropil|bütil)amin$/.test(s)));
   return [...new Set([...named,...classes])].filter(s=>norm(s)!==norm(result.name));
  }
- function name(m,options={}){const collectPrefixes=options.collectPrefixes||new Map(),result=nameRaw(m,{...options,collectPrefixes});
-  if(!options.prefixNames){
+ function resolveName(m,options={}){const collectPrefixes=options.collectPrefixes||new Map(),result=nameRaw(m,{...options,collectPrefixes});
+  if(!options.prefixNames&&!options.noVariants){
    let selections=[{}];
    for(const [prefix,alternatives] of collectPrefixes)selections=selections.flatMap(choice=>[choice,...alternatives.map(alternative=>({...choice,[prefix]:alternative}))]);
    for(const prefixNames of selections.slice(1)){
@@ -332,7 +372,18 @@
    }
   }
   result.aliases=[...new Set(result.aliases)];
-  if(m.stereo){const descriptor=m.stereo.type;if(!['cis','trans'].includes(descriptor))throw Error('Geometri tanımlanamadı.');result.aliases=[result.name,...result.aliases].flatMap(a=>[descriptor+'-'+a,'('+(descriptor==='cis'?'Z':'E')+')-'+a]);result.name=descriptor+'-'+result.name;result.steps.push(descriptor==='cis'?'Çift bağın iki karbonundaki karbon zincirleri aynı tarafta: cis.':'Çift bağın iki karbonundaki karbon zincirleri karşı tarafta: trans.');}result.commonNames=commonNamesFor(result);result.aliases=result.aliases.filter(s=>!unapprovedPrefix(s));return result;}
+  if(m.stereo){const descriptor=m.stereo.type;if(!['cis','trans'].includes(descriptor))throw Error('Geometri tanımlanamadı.');result.aliases=[result.name,...result.aliases].flatMap(a=>['',...(legacy?[]:[result.unsaturation.d[0]])].flatMap(n=>[...(n===''?[descriptor+'-'+a]:[]),'('+n+(descriptor==='cis'?'Z':'E')+')-'+a]));result.name=descriptor+'-'+result.name;result.steps.push(descriptor==='cis'?'Çift bağın iki karbonundaki karbon zincirleri aynı tarafta: cis.':'Çift bağın iki karbonundaki karbon zincirleri karşı tarafta: trans.');}result.commonNames=commonNamesFor(result);result.aliases=result.aliases.filter(s=>!unapprovedPrefix(s));return result;}
+ function name(m,options={}){
+  // Same scope as before: a structure the 1.4 namer rejects stays rejected.
+  let old;legacy=true;try{old=resolveName(m,{...options,noVariants:true});}finally{legacy=false;}
+  let result;try{result=resolveName(m,options);}catch(e){result=old;}
+  const seen=new Set([key(result.name)]);
+  result.aliases=result.aliases.filter(a=>{const k=key(a);if(seen.has(k))return false;seen.add(k);return true;});
+  delete result.score;return result;
+ }
+ // Redundant-locant spellings such as 2-(1-bromometil) are never shown, but an
+ // answer that was right in 1.4 stays right.
+ function earlierNames(m){legacy=true;try{const r=resolveName(m);return [r.name,...r.aliases];}catch(e){return [];}finally{legacy=false;}}
  function addBranches(m,backbone,level,budget){const repeats=level===1?rand(0,1):level===2?rand(0,2):rand(1,4);for(let k=0;k<repeats;k++){const candidates=backbone.filter(i=>hydrogens(m,i)>=1);if(!candidates.length||budget<=0)break;const target=pick(candidates);if(level===3&&budget>=3&&chance(.3)){const tertiary=budget>=4&&chance(.35),r=attach(m,target,'C');for(let j=0;j<(tertiary?3:2);j++)attach(m,r,'C');budget-=tertiary?4:3;}else{const size=level===3&&chance(.3)?Math.min(budget,rand(2,3)):1;addAlkyl(m,target,size);budget-=size;}}return budget;}
  function decorate(m,ids,count,types=['Cl','Br','F','I']){for(let k=0;k<count;k++){const available=ids.filter(i=>hydrogens(m,i)>0);if(!available.length)break;const target=pick(available),what=pick(types);if(what==='OH'){if(adj(m,target).some(a=>m.atoms[a.id].element==='O')||adj(m,target).some(a=>a.order>1))continue;addOH(m,target);}else if(what==='NH2')attach(m,target,'N');else if(what==='NO2')addNitro(m,target);else attach(m,target,what);}}
  function generate(topic,settings={}){
@@ -402,7 +453,36 @@
   for(let i=0;i<500;i++){try{return {...generate(pick(topics),settings),repeatWindowAdjusted:true};}catch(e){}}
   throw Error('Bu ayarlarda yapı üretilemedi; daha geniş kapsam seç.');
  }
- function answer(q,input){if(unapprovedPrefix(input))return false;const n=norm(input);return [q.name,...q.aliases].some(a=>norm(a)===n);}
- root.Chem={TOPICS,ROOTS,graph,atom,bond,chain,ring,attach,addAlkyl,addOH,addNitro,addCarbonyl,acidAt,addPhenyl,validate,formula,hydrogens,adj,fingerprint,name,generate,next,answer,norm,radical,internationalName,prefixCompare,prefixName};
+ // --- Answer reading -------------------------------------------------------
+ // Hyphens, spaces, brackets, commas and letter case never matter. Every locant
+ // here is a single digit, so "2 2 dimetil" and "2,2-dimetil" are the same.
+ const key=s=>norm(s).replace(/[,.;:'_*\/]/g,'').replace(/cyclo/g,'siklo').replace(/chl?oro/g,'kloro').replace(/fluoro/g,'floro').replace(/(^|[^y])i?[oy]?odo/g,(t,a)=>/iodo|yodo/.test(t)?a+'iyodo':t).replace(/hydro/g,'hidro').replace(/ph/g,'f').replace(/th/g,'t').replace(/x/g,'ks').replace(/oksy/g,'oksi').replace(/yl/g,'il').replace(/(^|\d)tbut/g,'$1terbut');
+ // Flat grammar of names in key() form. It is only used to protect against
+ // reading one real name as a misspelling of another (etil/metil, en/in/an).
+ const NAME=(()=>{
+  const R='(?:'+ROOTS.filter(Boolean).map(latin).sort((a,b)=>b.length-a.length).join('|')+')',M='(?:di|tri|tetra|penta|hekza|hepta|okta|bis|tris|tetrakis)?';
+  const A='(?:floro|kloro|bromo|iyodo|nitro|amino|hidroksi|okso|karboksi|formil|fenil|fenoksi|benzil|vinil|etenil|etinil|izopropil|izopropoksi|terbutil|terbutoksi|izobutil|sekbutil|neopentil|(?:siklo)?'+R+'(?:il|oksi|an\\d*il)(?:oksi)?)';
+  const S='(?:siklo)?'+R+'(?:a(?=\\d*(?:di|tri|tetra)))?(?:\\d*'+M+'(?:an|en|in))+(?:\\d*'+M+'(?:ol|on|al|amin|oikasit|oat|karboksilikasit|karboksilat|karbaldehit))?';
+  const P='(?:benzen|toluen|ksilen|krezol|anisol|fenol|anilin|benzaldehit|benzoikasit|benzoat|naftalin|hidrazin|bifenil|eter|esteri?|keton|alkol|amin|aldehit|asetilen|florur|klorur|bromur|iyodur|formiyat|asetat)';
+  return new RegExp('^(?:cis|trans|\\d?[ze]|orto|meta|para|[omp])?(?:\\d*'+M+A+')*\\d*(?:'+S+'|'+P+')(?:'+A+'esteri)?$');
+ })();
+ function oneEdit(a,b){ // one missing, extra, wrong or swapped letter
+  if(Math.abs(a.length-b.length)>1)return false;let i=0;while(i<a.length&&i<b.length&&a[i]===b[i])i++;
+  const x=a.slice(i),y=b.slice(i);return x.slice(1)===y.slice(1)||x===y.slice(1)||x.slice(1)===y||x.length>1&&x[0]===y[1]&&x[1]===y[0]&&x.slice(2)===y.slice(2);
+ }
+ const LETTERS='abcdefghijklmnoprstuvyz';
+ function neighbours(w){const out=new Set([w]);for(let i=0;i<=w.length;i++){const a=w.slice(0,i),b=w.slice(i);if(b){out.add(a+b.slice(1));if(b.length>1)out.add(a+b[1]+b[0]+b.slice(2));}for(const c of LETTERS){out.add(a+c+b);if(b)out.add(a+c+b.slice(1));}}return out;}
+ // Numbers must match exactly. A letter slip passes only when the typed text is
+ // not itself a name and could not equally well be a slip for another name.
+ function misspelled(typed,target,accepted){
+  const split=s=>s.match(/\d+|\D+/g)||[],a=split(typed),b=split(target);if(a.length!==b.length||NAME.test(typed))return false;
+  let slips=0;for(let i=0;i<a.length;i++)if(a[i]!==b[i]){
+   if(/\d/.test(a[i]+b[i])||++slips>2||!oneEdit(a[i],b[i]))return false;
+   for(const w of neighbours(a[i])){const other=[...b.slice(0,i),w,...b.slice(i+1)].join('');if(w!==b[i]&&NAME.test(other)&&!accepted.has(other))return false;}
+  }
+  return true;
+ }
+ function answer(q,input){if(unapprovedPrefix(input))return false;const typed=key(input);if(!typed)return false;const accepted=new Set([q.name,...q.aliases,...(q.molecule?earlierNames(q.molecule):[])].filter(a=>!unapprovedPrefix(a)).map(key));return accepted.has(typed)||[...accepted].some(k=>misspelled(typed,k,accepted));}
+ root.Chem={TOPICS,ROOTS,graph,atom,bond,chain,ring,attach,addAlkyl,addOH,addNitro,addCarbonyl,acidAt,addPhenyl,validate,formula,hydrogens,adj,fingerprint,name,generate,next,answer,earlierNames,norm,key,misspelled,NAME,oneEdit,radical,internationalName,prefixCompare,prefixName};
  if(typeof module!=='undefined')module.exports=root.Chem;
 })(typeof window!=='undefined'?window:globalThis);
