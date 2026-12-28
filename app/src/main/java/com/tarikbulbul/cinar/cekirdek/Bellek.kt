@@ -2,6 +2,7 @@ package com.tarikbulbul.cinar.cekirdek
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -41,6 +42,7 @@ class Ani(val z: Long, val isi: Int, val yer: Int, val etiket: Int, val olay: Lo
         const val OZET = SUREKLI * 2 + 3
         const val BOS = Short.MIN_VALUE
         private const val GUN = 86_400_000L
+        private const val HIZ_CARPANI = 4f
 
         /** 1970'ten beri kaçıncı hafta, pazartesiden başlar. Yerel saat farkı haftayı en çok birkaç saat kaydırır. */
         fun haftasi(z: Long) = ((z / GUN + 3) / 7).toInt()
@@ -65,8 +67,12 @@ class Ani(val z: Long, val isi: Int, val yer: Int, val etiket: Int, val olay: Lo
                 for (i in 0 until Ag.T) { val q = v[i * Ag.OLCU + k]; if (q != BOS) son = ((q / 1000f - m) / c).coerceIn(-4f, 4f); x[o + i] = son }
             }
             for (i in 0 until Ag.T) { x[Ag.OLCU * Ag.T + i] = if (v[i * Ag.OLCU] == BOS) 0f else 1f; x[(Ag.OLCU + 1) * Ag.T + i] = if (v[i * Ag.OLCU + Akis.BOYUN] == BOS) 0f else 1f }
+            hizla(x)
             return x
         }
+
+        /** Hız kanallarını ölçülerin kendisinden doldurur. */
+        fun hizla(x: FloatArray) { for (k in 0 until Ag.HIZLI) for (i in 1 until Ag.T) x[(Ag.HIZ + k) * Ag.T + i] = (abs(x[k * Ag.T + i] - x[k * Ag.T + i - 1]) * HIZ_CARPANI).coerceAtMost(4f) }
 
         /** Verilen parçaların olağan hâli. */
         fun baglam(l: List<ShortArray>): Baglam { val o = FloatArray(SUREKLI); val y = FloatArray(SUREKLI); val s = ShortArray(l.size * (Ag.T / 10))

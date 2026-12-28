@@ -13,9 +13,11 @@ Son güncelleme: 28 Aralık 2026, 15.30 (İstanbul). Durum sütunu değişebilir
 
 | Dosya | İş |
 |---|---|
-| `Ag.kt` | TCN: 60 adım × 22 kanal, 24 gizli kanal, aralık 1-2-4-8, ortalama ve en büyük havuzlama, ~11 bin ağırlık. İleri ve geri hesap, AdamW |
+| `Ag.kt` | TCN: 60 adım × 26 kanal (20 ölçü, 2 görünürlük, 4 hız), 24 gizli kanal, aralık 1-2-4-8, ortalama ve en büyük havuzlama, ~11 bin ağırlık. İleri ve geri hesap, AdamW |
 | `Bellek.kt` | 24 saniyelik anlar, haftalık dosyalar, benzerini eleyen sınır, açı başına `Baglam` (ortanca, yayılma), `Saglama` (CRC32), `yenilik` (etiketsiz tarama) |
 | `AgEgitimi.kt` | `AgModeli` (karar, pay, dosya) ve `AgEgitimi` (günlük, haftalık eğitim, sınama, kapı) |
+| `Dogrusal.kt` | Ağın yanındaki düzenli lojistik bağlanım, ortak puandaki payı %30 |
+| `AgTakvim.kt` | Eğitim günlüğü, günlük ve haftalık eğitimin vakti |
 | `Karne.kt` | Yanıttan önceki yargılar: denge, derin ağın payı, eski yöntemle karşılaştırma |
 | `DikkatMotoru.kt` | Belirtiler, hizalama, `derinle` (derin ağın karara katılması) |
 | `../Merkez.kt` | Sorular, eğitim zamanlaması, kayıt |
@@ -87,6 +89,60 @@ Yapay veride model çıkmayan iki durum: günde 2 rastgele soru, 6 hafta (13 da�
 - Önce öğrenme eğrisini çıkar: türden 2, 4, 8, 12 örnek varken tanınma yüzdesi.
 - Denenecekler, tek tek: seyrek örnekler arasında oynatmayı artırmak, tür kaybında grup ağırlığı (group DRO), izlere dayalı en yakın komşu yargısını küçük payla katmak.
 - Kabul: seyrek türde artış, olağan odağın tanınmasında 1 puandan çok düşüş yok.
+
+**Sonuç (28 Aralık): yapıldı. Kapı değişmedi, ağ iyileşti.** Bütün sayılar yapay kişilerdendir, gerçek başarı değildir.
+
+Önce eksiklik ölçüldü. Bir türden n örnek varken o türün tanınma yüzdesi (8 yapay kişi):
+
+| Tür | Kod | 2 örnek | 4 örnek | 8 örnek | 12 örnek |
+|---|---|---|---|---|---|
+| Dalma | eski | 23 | 32 | 46 | 55 |
+| Dalma | yeni | 72 | 81 | 92 | 94 |
+| El yüzdeyken dalma | eski | 33 | 36 | 49 | 55 |
+| El yüzdeyken dalma | yeni | 63 | 73 | 78 | 81 |
+
+Neden: ağ, duran göz ile gezen gözü ayıran şeyi (iki adım arasındaki mutlak farkı) az örnekle kendi bulamıyordu. Eklenenler:
+
+- Bakışın ve başın hızı dört ayrı kanal oldu (22 yerine 26 kanal). Bellek dosyası değişmedi, hız okurken hesaplanır.
+- Her ağın yanına, aynı günlerden öğrenen küçük bir doğrusal yargı kondu (`Dogrusal.kt`). Ortak puandaki payı %30. Dış bölümü o da görmez.
+- Eğitimde bakışa ve başa en çok 3 derecelik titreme ekleniyor.
+
+Baştan sona karşılaştırma. Denge, odak ve dağılma tanımanın ortalamasıdır:
+
+| Durum | Kişi | Eski odak / dağılma / denge | Yeni odak / dağılma / denge | Kapıdan geçen, eski → yeni |
+|---|---|---|---|---|
+| 42 gün, günde 2 yanıt | 1-16 | 94,6 / 74,9 / 84,8 | 96,8 / 85,7 / 91,3 | 12 → 15 (16 kişi) |
+| 28 gün, günde 8 yanıt, dağılma %6 | 1-16 | 88,8 / 71,0 / 79,9 | 93,1 / 82,3 / 87,7 | 5 → 8 (16 kişi) |
+| 21 gün, günde 8 yanıt | 1-16 | 94,7 / 81,2 / 87,9 | 97,6 / 93,2 / 95,4 | 16 → 16 (16 kişi) |
+| 42 gün, günde 2 yanıt | 17-24 | 93,9 / 67,1 / 80,5 | 96,8 / 83,7 / 90,2 | 3 → 6 (8 kişi) |
+| 28 gün, günde 8 yanıt, dağılma %6 | 17-24 | 86,8 / 64,6 / 75,7 | 94,3 / 82,1 / 88,2 | 2 → 5 (8 kişi) |
+| 21 gün, günde 8 yanıt | 17-24 | 95,7 / 78,5 / 87,1 | 98,3 / 93,0 / 95,6 | 8 → 8 (8 kişi) |
+
+Ayarlar 1-16 numaralı kişilere bakılarak seçildi. 17-24 hiçbir seçimde kullanılmadı, asıl doğrulama odur. 72 karşılaştırmanın 72'sinde denge yükseldi.
+
+Denenen ve alınmayanlar (kişi 1-8, denge; ilk sayı 42 gün, ikincisi 21 gün; eski kod 85,7 ve 86,9):
+
+| Deneme | Denge |
+|---|---|
+| Seyrek örnekler arasında karıştırma | 85,3 ve 86,7 |
+| Aynı karıştırmanın ikinci biçimi | 85,7 ve 86,8 |
+| En yakın komşu yargısı, %30 pay | 85,4 ve 86,7 |
+| Üç kat uzun ön eğitim | 84,1 ve 86,4 |
+| Doğrusal yargıya %50 pay | 89,0 ve 94,2 (%30 pay: 89,1 ve 94,1) |
+| Titremeyi 6 dereceye çıkarma | az dağılmada 87,7 yerine 86,4 |
+
+Tür kaybında grup ağırlığı (group DRO) denenmedi.
+
+Titreme bir takastır. Az dağılma görülen durumda dengeyi 88,7'den 87,7'ye indirir, sınama günlerindeki gürültü iki katına çıkınca 86,8'den 89,2'ye yükseltir. Gerçek kamerada gürültü yapay veriden farklı olacağı için alındı.
+
+Uyum: eski modelin 100 kararı yeni kodda bitine kadar aynı, eski modelin üstüne günlük eğitim çalışıyor, yarım model dosyası açılmıyor. Eski sürümden kalan ara kayıt atılır, eğitim baştan başlar. Türev denetiminde göreli fark %0,46. Haftalık eğitim bu bilgisayarda 39 yerine 44 saniye sürdü, günlük eğitim iki kodda da 11 saniye. Tabletteki süre ölçülmedi.
+
+Kalan risk:
+
+- "Yazma" türünün tanınması 21 günlük durumda kişi 1-16'da 96'dan 92'ye indi, kişi 17-24'te 98'den 97'ye. Olağan odağın bütünü düşmedi, arttı.
+- Kazancın çoğu duran gözü gezen gözden ayırmaktan geliyor. Yapay veride dalma böyle tanımlı. Gerçek dalma başka görünüyorsa kazanç daha az olur.
+- Dağılmanın %6 olduğu durumda 24 kişinin 11'inde kapı hâlâ ağa söz vermiyor.
+- Tablette ve gerçek kamerada denenmedi.
 
 ### A3. Haftalık eğitimin süresi
 Emülatörde 9 dakika sürdü. Tabletteki süre bilinmiyor.

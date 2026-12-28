@@ -8,9 +8,9 @@ import kotlin.math.sqrt
 import kotlin.random.Random
 
 /**
- * Derin ağ: genişleyen aralıklı zamansal evrişim (TCN). 24 saniyelik davranışı uçtan uca okur, elle yazılmış özellik kullanmaz.
+ * Derin ağ: genişleyen aralıklı zamansal evrişim (TCN). 24 saniyelik davranışı uçtan uca okur. Elle hesaplanan tek girdisi bakışın ve başın hızıdır.
  *
- * Giriş 60 adım × 22 kanal. Bir giriş evrişimi, aralıkları 1-2-4-8 olan dört artıklı evrişim, ardından iki özet: ortalama
+ * Giriş 60 adım × 26 kanal. Bir giriş evrişimi, aralıkları 1-2-4-8 olan dört artıklı evrişim, ardından iki özet: ortalama
  * (davranışın geneli) ve en büyük (bir iki saniyelik kısa belirti). En büyük özet olmasa nadir ve kısa belirti ortalamada erirdi.
  * İki çıkışı vardır: dağılma puanı ve kendini denetleyen öğrenme için kapatılan adımların tahmini. Yaklaşık 11 bin ağırlık.
  *
@@ -94,8 +94,11 @@ class Ag(val w: FloatArray) {
         const val T = 60
         /** Akışın yirmi ölçüsü. Son üçü 0 ya da 1. */
         const val OLCU = Akis.KANAL
-        /** Ölçüler ve iki bilgi: göz görünüyor mu, vücut görünüyor mu. */
-        const val K = OLCU + 2
+        /** İlk hız kanalı. Ondan önce ölçüler ve iki bilgi durur: göz görünüyor mu, vücut görünüyor mu. */
+        const val HIZ = OLCU + 2
+        /** Hızı ayrıca verilen ölçüler: bakışın ve başın iki yönü. Ağ, iki adımın mutlak farkını az örnekle kendi öğrenemiyor. */
+        const val HIZLI = 4
+        const val K = HIZ + HIZLI
         const val H = 24
         private const val G = 16; private const val KAT = 4; private const val B_GIR = 5; private const val B_KAT = 3; private const val SIZ = 0.1f; private const val EN = 0.5f
         private val ARALIK = intArrayOf(1, 2, 4, 8)
@@ -105,6 +108,11 @@ class Ag(val w: FloatArray) {
         const val O_ARA = N_GIR + KAT * N_KAT
         private const val O_SON = O_ARA + G * 2 * H + G; private const val O_TAM = O_SON + G + 1
         const val BOY = O_TAM + OLCU * H + OLCU
+
+        /** Hız kanalları yokken eğitilmiş ağırlıklar. Yeni kanalların ağırlığı sıfırdır, ağ eskisiyle aynı kararı verir. */
+        fun eskiden(w: FloatArray): FloatArray? { if (w.size != BOY - HIZLI * H * B_GIR) return null; val y = FloatArray(BOY)
+            for (h in 0 until H) System.arraycopy(w, h * HIZ * B_GIR, y, h * K * B_GIR, HIZ * B_GIR)
+            System.arraycopy(w, H * HIZ * B_GIR, y, H * K * B_GIR, w.size - H * HIZ * B_GIR); return y }
 
         fun kur(tohum: Int): Ag {
             val r = java.util.Random(tohum.toLong()); val w = FloatArray(BOY)

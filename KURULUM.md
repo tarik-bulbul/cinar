@@ -95,13 +95,14 @@ Eğitim > **Derin öğrenme**. Kendiliğinden çalışır, başlatmak gerekmez.
 1. Ölçüm sürerken 4-5 dakikada bir 24 saniyelik an belleğe yazılır. Yalnız sayı, görüntü yok.
 2. Ara ara "Şu an odakta mıydın?" sorulur: **Odaktaydım**, **Kısmen**, **Dalmıştım**. Aralık Ayarlar > Kısa soru'dan seçilir. Ağın tanımadığı ya da yanıtladıklarına hiç benzemeyen an ayrıca sorulur, günde en çok dört kez. Bu tarama etiket istemez, model yokken de çalışır. Derin çalışma bölünmez.
 3. Günde bir kez, en az üç yeni yanıt varsa, ağ küçük adımlarla güncellenir.
-4. Haftada bir, bütün bellekle baştan eğitilir. İleri eğitimden sonra da hemen eğitilir.
+4. Haftada bir, bütün bellekle baştan eğitilir. İleri eğitimden sonra da hemen eğitilir. Uygulama kapanırsa eğitim biten son bölümden sürer.
 
 İlk eğitim için en az 10 odak ve 6 dağılma yanıtı, üç ayrı güne dağılmış olmalı. İleri eğitim yapıldıysa beklenmez.
 
 | Konu | Önlem |
 |---|---|
-| Ağ | Zamansal evrişim (TCN), 60 adım × 22 kanal, yaklaşık 11 bin ağırlık, üç ağ birlikte karar verir. Göz, yüz ve vücut noktaları hazır MediaPipe ağlarından gelir |
+| Ağ | Zamansal evrişim (TCN), 60 adım × 26 kanal, yaklaşık 11 bin ağırlık, üç ağ birlikte karar verir. Bakışın ve başın hızı ayrı kanaldır. Göz, yüz ve vücut noktaları hazır MediaPipe ağlarından gelir |
+| Doğrusal yargı | Her ağın yanında, aynı günlerden öğrenen küçük bir doğrusal model durur: her ölçünün ortalaması, oynaklığı, hızı, durgun geçen payı; bakışın durma süresi, satır izleme, düzenli tekrar. Az yanıtta ağdan önce oturur. Ortak puandaki payı %30 |
 | Etiketsiz öğrenme | Haftalık eğitimde önce kapatılan adımları tahmin etmeyi öğrenir |
 | Aşırı eğitim | Günler üçe bölünür, her ağ bir bölümü hiç görmez, o bölüm yalnız sınamadır. Durma anını kalan günlerden ayrılan başka günler söyler; orada en az 4 dağılma yoksa devir sayısı sabittir (16), varsa en az 12'dir. AdamW sönümü, bırakma, oynatma, ağırlık ortalaması |
 | Sınama | Farklı günler, aynı oturum (ileri eğitim) ve dışarıda bırakılan kamera açısı ayrı ayrı ölçülür. Ölçek de sınanan bölümü görmez |
@@ -192,6 +193,8 @@ Web sürümünde Ayarlar > Yedek indir. Android sürümünde Ayarlar > Yedek yü
 | `cekirdek/Kume.kt` | Davranış kümeleme: k-medoids, siluet, sorulacak an |
 | `cekirdek/Davranis.kt` | Hareket modeli: LIBSVM, çapraz sınama, ayıklama |
 | `cekirdek/Ag.kt` | Derin ağ: ileri ve geri hesap, AdamW |
+| `cekirdek/Dogrusal.kt` | Ağın yanındaki doğrusal yargı |
+| `cekirdek/AgTakvim.kt` | Eğitim günlüğü ve eğitim vakti |
 | `cekirdek/AgEgitimi.kt` | Günlük ve haftalık eğitim, sınama, kapı |
 | `cekirdek/Bellek.kt` | Haftalık bellek, seyrek anların korunması |
 | `cekirdek/Karne.kt` | Yanıttan önceki yargılar, denge, haftalık sonuç |
