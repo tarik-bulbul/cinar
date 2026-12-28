@@ -191,6 +191,10 @@ Y1-Y7'yi ve `Merkez.agBak`, `agEgit`, `yanitla` akışını eleştirel oku: eşz
 
 **Sonuç (28 Aralık): yapıldı.** Altı hata bulundu ve düzeltildi. Bulgular ve kanıtları 8. bölümde.
 
+**Alışkanlık değişince.** Benzetimde oturuş ve okuma biçimi 2. haftada değişti, 4 hafta sürdü. Gerçek dağılma tanıma üç kişide %53, %93, %64. Kapı 1. kişide 5 kez "eskiyi unuttu", 3. kişide 10 kez "bir belirtiyi kaçırdı" dedi. Unutma kuralını "yeni haftalarda kazanç daha çoksa kabul et" diye gevşetmek denendi, hiçbir sayı değişmedi, eklenmedi. Aynısını yeniden deneme. Reddedilen adayların gerçekten daha iyi olup olmadığını önce ölç.
+
+**Yanlış yanıt.** Yanıtların beşte biri yanlışken (tek kişi, 3 hafta) gerçek tanıma odakta %78, dağılmada %56. Ağın payı kendiliğinden 0,13'e indi.
+
 ### A7. Duruş ve yüz durumlarını tanıma (öncelikli)
 
 A1'den sonra, A2'den önce yap. A2 öğrenme yöntemidir, bu iş ölçülerin kendisidir. Ölçü yanlışsa öğrenme düzeltemez.
