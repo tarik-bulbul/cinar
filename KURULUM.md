@@ -2,7 +2,7 @@
 
 ## Hazır APK
 
-`cinar-3.1.apk` dosyasına dokun. Önceki sürümlerin üstüne kurulur, kayıtlar kalır. Hep aynı anahtarla imzalanır, sonraki sürümler üstüne kurulur.
+`cinar-4.0.apk` dosyasına dokun. Önceki sürümlerin üstüne kurulur, kayıtlar kalır. Hep aynı anahtarla imzalanır, sonraki sürümler üstüne kurulur.
 
 GitHub Actions'taki `cinar-apk` her derlemede başka imza taşır, birbirinin üstüne kurulmaz. Yalnızca derlemenin denetimi içindir.
 
@@ -86,6 +86,37 @@ Dikkat > **Eğitim**.
 - **Kare modeli:** Etiketlerle eğitilen modelin kendi sınamasında aldığı sonuç. Görmediği çalışma örneklerinde yanlışı artıran model kullanılmaz, kararı bakış haritası verir.
 - **Kamera açısı:** Tablet başka açıya konursa fark edilir. Bilinen bir açıysa ona geçilir, değilse yeni açı öğrenilir.
 
+### Derin öğrenme
+
+Eğitim > **Derin öğrenme**. Kendiliğinden çalışır, başlatmak gerekmez.
+
+**Günlük akış**
+
+1. Ölçüm sürerken 4-5 dakikada bir 24 saniyelik an belleğe yazılır. Yalnız sayı, görüntü yok.
+2. Ara ara "Şu an odakta mıydın?" sorulur: **Odaktaydım**, **Kısmen**, **Dalmıştım**. Aralık Ayarlar > Kısa soru'dan seçilir. Ağın tanımadığı an ayrıca sorulur, günde en çok dört kez. Derin çalışma bölünmez.
+3. Günde bir kez, en az üç yeni yanıt varsa, ağ küçük adımlarla güncellenir.
+4. Haftada bir, bütün bellekle baştan eğitilir. İleri eğitimden sonra da hemen eğitilir.
+
+İlk eğitim için en az 10 odak ve 6 dağılma yanıtı, üç ayrı güne dağılmış olmalı. İleri eğitim yapıldıysa beklenmez.
+
+| Konu | Önlem |
+|---|---|
+| Ağ | Zamansal evrişim (TCN), 60 adım × 22 kanal, yaklaşık 11 bin ağırlık, üç ağ birlikte karar verir. Göz, yüz ve vücut noktaları hazır MediaPipe ağlarından gelir |
+| Etiketsiz öğrenme | Haftalık eğitimde önce kapatılan adımları tahmin etmeyi öğrenir |
+| Aşırı eğitim | Günler üçe bölünür, her ağ bir bölümü hiç görmez, o bölüm yalnız sınamadır. Durma anını kalan günlerden ayrılan başka günler söyler; orada en az 4 dağılma yoksa devir sayısı sabittir. AdamW sönümü, bırakma, oynatma, ağırlık ortalaması |
+| Sınama | Farklı günler, aynı oturum (ileri eğitim) ve dışarıda bırakılan kamera açısı ayrı ayrı ölçülür. Ölçek de sınanan bölümü görmez |
+| Kamera açısı | Ölçüler kişinin o açıdaki ortancasına göre alınır. Yayılmaya bölme, yalnız iç doğrulamada kazanç varsa kullanılır. Hiç yanıt verilmemiş açıda ağın payı ayrıca sınırlıdır |
+| Kendi kendini onaylama | Ağın tahmini hiçbir zaman etiket olmaz. Yalnız yanıtlar ve ileri eğitim etikettir |
+| Unutma | Eğitim her seferinde bütün belleği kullanır. Günlük güncelleme eski ağırlıklara bağlıdır |
+| Seyrek belirti | Anlar türlerine kümelenir, seyrek tür daha sık gösterilir. En büyük özet (max pooling) bir iki saniyelik belirtiyi korur. Bellek dolunca benzeri olmayan an çıkmaz |
+| Kapı | Aday, görmediği günlerde belirgin biçimde kötüyse, bir türü kaçırıyorsa ya da eski haftaları unuttuysa kullanılmaz |
+| İyimserlik ve katılık | Her sorudan önce yargı yazılır, sonra yanıtla karşılaştırılır. Yalnız rastgele sorular dengeyi belirler, kayma sınırlıdır |
+| Karardaki pay | En çok %85. Güven aralığının alt sınırı (Wilson, %95), farklı gün verisi (en az 5 gün, 15 odak, 10 dağılma; yoksa pay en çok %15), anın tanıdık olması, üç ağın uyuşması ve yanıtlardaki isabetle değişir |
+
+Tablet dönmeden kaydırılırsa hiza ölçüm sürerken denetlenir, yaklaşık 1,5-2,5 dakikada düzelir. 20 cm yükseltmede düzelmeyebilir, "Burada mı çalışıyorsun?" sorusu gelir.
+
+**Aynı sonuç**, modelin o yanıtı daha öğrenmeden verdiği yargıdır, ezberle yükselmez. En az üç hafta ve yirmi yanıttan sonra derin ağ eski yöntemden iyi değilse pencere ve haftalık bildirim bunu yazar. **İyimser**: odakta denip dağılma çıkan. **Katı**: dağılmış denip odak çıkan.
+
 ### İleri eğitim
 
 Eğitim > **İleri eğitim**. Sıra: önce Okuma (kitap), sonra Genel (tablet), en son Ders (ikisi birlikte). Ders, o kamera açısında ilk ikisi yapılmadan başlamaz ve onların üstüne kurulur.
@@ -158,6 +189,11 @@ Web sürümünde Ayarlar > Yedek indir. Android sürümünde Ayarlar > Yedek yü
 | `cekirdek/Hareket.kt` | 24 saniyelik pencerenin özellikleri, MiniRocket |
 | `cekirdek/Kume.kt` | Davranış kümeleme: k-medoids, siluet, sorulacak an |
 | `cekirdek/Davranis.kt` | Hareket modeli: LIBSVM, çapraz sınama, ayıklama |
+| `cekirdek/Ag.kt` | Derin ağ: ileri ve geri hesap, AdamW |
+| `cekirdek/AgEgitimi.kt` | Günlük ve haftalık eğitim, sınama, kapı |
+| `cekirdek/Bellek.kt` | Haftalık bellek, seyrek anların korunması |
+| `cekirdek/Karne.kt` | Yanıttan önceki yargılar, denge, haftalık sonuç |
+| `AgDeposu.kt` | Derin öğrenmenin dosyaları |
 | `AkisDeposu.kt` | Akış ve model dosyaları |
 | `cekirdek/Olasilik.kt` | Vücut duruşu ve duruş olasılığı |
 | `libsvm/` | LIBSVM 3.37, değiştirilmeden |

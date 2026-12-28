@@ -19,7 +19,8 @@ import kotlin.random.Random
 class AgModeli internal constructor(
     internal val aglar: List<Ag>,
     /** İş ve açı başına kişinin olağan hâli. */
-    private val ortalar: Map<Pair<Int, Int>, FloatArray>, private val genel: FloatArray,
+    private val baglamlar: Map<Pair<Int, Int>, Baglam>, private val genel: Baglam, /** Ortancaya ek olarak yayılmaya da bölünüyor mu. */ val olcekli: Boolean,
+    /** Yanıtla öğrenilmiş kamera açıları. Ötekilerde pay sınırı ayrıdır. */ private val acilar: Set<Int>,
     private val egim: Float, private val kayma: Float,
     /** Eğitimde görülmüş anların izleri. Yeni bir anın tanıdık olup olmadığı bunlara uzaklığından anlaşılır. */
     private val izler: Array<FloatArray>, private val izOrta: FloatArray, private val izOlcek: FloatArray, private val izSinir: Float,
@@ -27,13 +28,30 @@ class AgModeli internal constructor(
     internal val gormeden: Map<Long, Float>,
     val sonuc: Sonuc,
 ) {
+    /** Doğru bilinen ve sorulan. Yüzde tek başına aldatır: 5/6 ile 50/60 aynı şey değildir. */
+    class Sayi(val dogru: Int, val n: Int) {
+        val yuzde: Int get() = if (n == 0) -1 else (dogru * 100f / n).roundToInt()
+        /** Güven aralığının alt sınırı (Wilson, tek yönlü %95). Az örnekte düşüktür. */
+        val alt: Float get() { if (n == 0) return 0f; val z = 1.645f; val p = dogru.toFloat() / n; val q = z * z / n
+            return ((p + q / 2 - z * sqrt((p * (1 - p) + q / 4) / n)) / (1 + q)).coerceIn(0f, 1f) }
+    }
+
     /**
-     * Hepsi, modelin görmediği günlerden. calisma, dagilma: doğru tanınan yüzde. nadir: seyrek türlerin en düşük tanınma
-     * yüzdesi, seyrek tür yoksa -1. ezber: görmediğinde, gördüğüne göre ne kadar çok yanıldığı.
+     * Sınama sonucu. Ne ağın kendisi, ne durma anı, ne de ölçeği bu anları görmüştür.
+     * gunOdak, gunDagilma: başka günlerde verilen yanıtlar. oturumOdak, oturumDagilma: ileri eğitimin kendi içinde saklanan
+     * bölümleri; aynı oturuş, aynı ışık olduğu için kolaydır ve ayrı yazılır. nadir: en az tanınan seyrek tür.
+     * ezber: görmediğinde, gördüğüne göre ne kadar çok yanıldığı.
      */
-    class Sonuc(val z: Long, val haftalik: Boolean, val calisma: Int, val dagilma: Int, val nadir: Int, val kayip: Float, val ezber: Float, val olay: Int, val dagilmaOlay: Int) {
-        /** Karardaki en büyük payı. Az örnekte ve ayırt edemeyen ağda küçüktür. */
-        val guc: Float get() = (((calisma + dagilma) / 200f - 0.6f) / 0.28f).coerceIn(0f, 1f) * EN_COK_PAY * min(1f, dagilmaOlay / 15f + 0.25f)
+    class Sonuc(val z: Long, val haftalik: Boolean, val gunOdak: Sayi, val gunDagilma: Sayi, val gun: Int, val oturumOdak: Sayi, val oturumDagilma: Sayi, val nadir: Sayi, /** Bir açı tümüyle dışarıda bırakılınca. aci: kaç açıda sınandı. */ val aciOdak: Sayi, val aciDagilma: Sayi, val aci: Int, val kayip: Float, val ezber: Float) {
+        /** Farklı günlerden gelen sonuç söz hakkı vermeye yeter mi. */
+        val gunYeter: Boolean get() = gun >= EN_AZ_GUN && gunOdak.n >= 15 && gunDagilma.n >= 10
+        val odak: Sayi get() = if (gunYeter) gunOdak else Sayi(gunOdak.dogru + oturumOdak.dogru, gunOdak.n + oturumOdak.n)
+        val dagilma: Sayi get() = if (gunYeter) gunDagilma else Sayi(gunDagilma.dogru + oturumDagilma.dogru, gunDagilma.n + oturumDagilma.n)
+        /** Karardaki en büyük payı, güven aralığının alt sınırından. Farklı gün verisi yetene kadar düşük kalır. */
+        val guc: Float get() = pay(odak, dagilma) * if (gunYeter) EN_COK_PAY else ILK_PAY
+        /** Hiç yanıt verilmemiş kamera açısındaki payı. Açıyı dışarıda bırakan sınama yapılamadıysa düşüktür. */
+        val yeniAciGucu: Float get() = min(guc, if (aci >= 2 && aciOdak.n >= 15 && aciDagilma.n >= 10) pay(aciOdak, aciDagilma) * EN_COK_PAY else ILK_PAY)
+        private fun pay(o: Sayi, d: Sayi) = (((o.alt + d.alt) / 2 - 0.5f) / 0.3f).coerceIn(0f, 1f)
     }
 
     /** l: dağılma lehine log-olasılık oranı. pay: bu anda ne kadar güvenilir. tanidik: 0-1. uyum: üç ağ ne kadar aynı fikirde, 0-1. */
@@ -41,44 +59,49 @@ class AgModeli internal constructor(
 
     private val alan = Ag.Alan()
 
-    fun orta(isi: Int, yer: Int): FloatArray? = ortalar[isi to yer]
-
-    /** p: akıştan 120 satır. orta: bu işin bu açıdaki olağan hâli, modelde yoksa bellekten. */
-    @Synchronized fun karar(p: FloatArray, isi: Int, yer: Int, yedekOrta: FloatArray?): Karar {
-        val o = ortalar[isi to yer] ?: yedekOrta; val x = Ani.giris(Ani.sikistir(p), o ?: genel)
+    /**
+     * p: akıştan 120 satır. yedek: bu işin bu açıdaki olağan hâli, modelde yoksa. gecici: yalnız bu oturumdan, az veriyle çıktı.
+     */
+    @Synchronized fun karar(p: FloatArray, isi: Int, yer: Int, yedek: Baglam?, gecici: Boolean = false): Karar {
+        val o = baglamlar[isi to yer] ?: yedek; val b = o ?: genel; val x = Ani.giris(Ani.sikistir(p), b.orta, if (olcekli) b.carpan(genel) else null)
         val q = FloatArray(aglar.size); var iz: FloatArray? = null
         for (i in aglar.indices) { q[i] = aglar[i].puan(x, alan); if (i == 0) iz = alan.ozet.copyOf() }
         val m = q.average().toFloat(); var v = 0f; for (a in q) v += (a - m) * (a - m); v = egim * sqrt(v / q.size)
         var en = Float.MAX_VALUE; val z = izOlc(iz!!, izOrta, izOlcek); for (t in izler) { val d = Ani.uzaklik2(t, z); if (d < en) en = d }
-        val tanidik = (2f - sqrt(en) / izSinir).coerceIn(0f, 1f) * if (o == null) 0.5f else 1f; val uyum = 1f / (1f + v * v / 1.5f)
-        return Karar((egim * m + kayma).coerceIn(-4f, 4f), sonuc.guc * tanidik * uyum, tanidik, uyum)
+        val tanidik = (2f - sqrt(en) / izSinir).coerceIn(0f, 1f) * if (o == null || gecici && isi to yer !in baglamlar) 0.5f else 1f; val uyum = 1f / (1f + v * v / 1.5f)
+        return Karar((egim * m + kayma).coerceIn(-4f, 4f), (if (yer in acilar) sonuc.guc else sonuc.yeniAciGucu) * tanidik * uyum, tanidik, uyum)
     }
 
     fun yaz(): ByteArray {
         val b = ByteArrayOutputStream(); val c = DataOutputStream(b)
         fun dizi(a: FloatArray) { c.writeInt(a.size); for (x in a) c.writeFloat(x) }
         c.writeInt(SURUM); c.writeInt(aglar.size); aglar.forEach { dizi(it.w) }
-        c.writeInt(ortalar.size); for ((k, v) in ortalar) { c.writeInt(k.first); c.writeInt(k.second); dizi(v) }
-        dizi(genel); c.writeFloat(egim); c.writeFloat(kayma); c.writeInt(izler.size); izler.forEach(::dizi); dizi(izOrta); dizi(izOlcek); c.writeFloat(izSinir)
+        fun bag(x: Baglam) { dizi(x.orta); dizi(x.yayilma); c.writeInt(x.n) }
+        c.writeInt(baglamlar.size); for ((k, v) in baglamlar) { c.writeInt(k.first); c.writeInt(k.second); bag(v) }
+        bag(genel); c.writeBoolean(olcekli); c.writeInt(acilar.size); acilar.forEach(c::writeInt); c.writeFloat(egim); c.writeFloat(kayma); c.writeInt(izler.size); izler.forEach(::dizi); dizi(izOrta); dizi(izOlcek); c.writeFloat(izSinir)
         c.writeInt(gormeden.size); for ((k, v) in gormeden) { c.writeLong(k); c.writeFloat(v) }
-        sonuc.let { c.writeLong(it.z); c.writeBoolean(it.haftalik); c.writeInt(it.calisma); c.writeInt(it.dagilma); c.writeInt(it.nadir); c.writeFloat(it.kayip); c.writeFloat(it.ezber); c.writeInt(it.olay); c.writeInt(it.dagilmaOlay) }
+        sonuc.let { c.writeLong(it.z); c.writeBoolean(it.haftalik); c.writeInt(it.gun); for (q in listOf(it.gunOdak, it.gunDagilma, it.oturumOdak, it.oturumDagilma, it.nadir, it.aciOdak, it.aciDagilma)) { c.writeInt(q.dogru); c.writeInt(q.n) }; c.writeInt(it.aci); c.writeFloat(it.kayip); c.writeFloat(it.ezber) }
         return b.toByteArray()
     }
 
     companion object {
-        private const val SURUM = 1
+        /** 1: sınama bölümü eğitimi durdurmada ve ölçekte de kullanılıyordu, sonuçları iyimserdi. O modeller açılmaz, bellekten yeniden eğitilir. */
+        private const val SURUM = 2
         const val EN_COK_PAY = 0.75f
+        private const val ILK_PAY = 0.15f; private const val EN_AZ_GUN = 5
 
         internal fun izOlc(a: FloatArray, orta: FloatArray, olcek: FloatArray) = FloatArray(a.size) { ((a[it] - orta[it]) / olcek[it]).coerceIn(-6f, 6f) }
 
         fun oku(m: ByteArray): AgModeli? = try {
             val c = DataInputStream(ByteArrayInputStream(m)); fun dizi() = FloatArray(c.readInt()) { c.readFloat() }
             if (c.readInt() != SURUM) null else {
-                val a = List(c.readInt()) { Ag(dizi()) }; val o = HashMap<Pair<Int, Int>, FloatArray>(); repeat(c.readInt()) { val k = c.readInt() to c.readInt(); o[k] = dizi() }
-                val g = dizi(); val e = c.readFloat(); val k = c.readFloat(); val iz = Array(c.readInt()) { dizi() }; val io = dizi(); val ic = dizi(); val si = c.readFloat()
+                val a = List(c.readInt()) { Ag(dizi()) }; 
+                fun bag() = Baglam(dizi(), dizi(), c.readInt())
+                val o = HashMap<Pair<Int, Int>, Baglam>(); repeat(c.readInt()) { val k = c.readInt() to c.readInt(); o[k] = bag() }
+                val g = bag(); val ol = c.readBoolean(); val ac = List(c.readInt()) { c.readInt() }.toSet(); val e = c.readFloat(); val k = c.readFloat(); val iz = Array(c.readInt()) { dizi() }; val io = dizi(); val ic = dizi(); val si = c.readFloat()
                 val gm = HashMap<Long, Float>(); repeat(c.readInt()) { val i = c.readLong(); gm[i] = c.readFloat() }
-                val s = Sonuc(c.readLong(), c.readBoolean(), c.readInt(), c.readInt(), c.readInt(), c.readFloat(), c.readFloat(), c.readInt(), c.readInt())
-                if (a.isEmpty() || a.any { it.w.size != Ag.BOY }) null else AgModeli(a, o, g, e, k, iz, io, ic, si, gm, s)
+                val sz = c.readLong(); val sh = c.readBoolean(); val sg = c.readInt(); val sa = List(7) { Sayi(c.readInt(), c.readInt()) }; val s = Sonuc(sz, sh, sa[0], sa[1], sg, sa[2], sa[3], sa[4], sa[5], sa[6], c.readInt(), c.readFloat(), c.readFloat())
+                if (a.isEmpty() || a.any { it.w.size != Ag.BOY }) null else AgModeli(a, o, g, ol, ac, e, k, iz, io, ic, si, gm, s)
             }
         } catch (e: Exception) { null }
     }
@@ -90,21 +113,22 @@ class AgModeli internal constructor(
  * Günlük: eldeki ağdan başlar, küçük adımlarla ve eski ağırlıklarına bağlı kalarak yeni yanıtları ekler.
  * Haftalık: önce etiketsiz anlarla davranışın dilini öğrenir (kapatılan adımları tahmin eder), sonra bütün yanıtlarla sıfırdan.
  *
- * Ezbere karşı: günler üç bölüme ayrılır, her ağ bir bölümü hiç görmez ve o bölümde yanılması artınca eğitimi durur. Ağın kendi
- * tahmini hiçbir zaman etiket olmaz. Tek bir anın payı sınırlıdır.
+ * Ezbere karşı: günler üç bölüme ayrılır, her ağ bir bölümü hiç görmez. O bölüm yalnız sınamadır. Ne zaman durulacağını, kalan
+ * günlerin içinden ayrılan başka günler söyler. Ağın kendi tahmini hiçbir zaman etiket olmaz. Tek bir anın payı sınırlıdır.
  * Nadir belirtiye karşı: anlar türlerine kümelenir, seyrek tür kareköküyle orantılı daha sık gösterilir ve tür tür sınanır.
  * Kapı: aday, görmediği anlarda eldeki modelden kötüyse, bir türü unuttuysa ya da eski haftaları bozduysa kullanılmaz.
  */
 object AgEgitimi {
     /** İleri eğitimin bir kaydı. */
-    class Kayit(val isi: Int, val yer: Int, val akis: Akis)
+    class Kayit(val isi: Int, val yer: Int, val akis: Akis, /** Yapıldığı an. */ val z: Long = 0L)
 
     enum class Neden { KABUL, AZ_ORNEK, AYIRAMADI, KOTU, NADIR, UNUTTU, DURDU }
     class Cevap(val model: AgModeli?, val neden: Neden, /** Reddedilse de adayın sonucu. */ val aday: AgModeli.Sonuc?)
 
-    /** Aynı yanıttan ya da aynı eğitim bölümünden gelen parçalar. bolum: hangi ağın görmeyeceği. */
-    internal class Olay(val id: Long, val z: Long, val y: Float, val bolum: Int, val isi: Int, val yer: Int, val v: List<ShortArray>, var guven: Float, val ozet: FloatArray) {
-        var tur = 0; var pay = 0f; /** Benzeri ne kadar az: 0 olağan, 1 tek başına. */ var yalniz = 0f; lateinit var x: List<FloatArray>
+    /** Aynı yanıttan ya da aynı eğitim bölümünden gelen parçalar. bolum: hangi ağın görmeyeceği. grup: birlikte saklanan anlar; yanıtta gün, ileri eğitimde beş dakikalık bölüm. oturum: ileri eğitimden ya da onunla aynı günden. */
+    internal class Olay(val id: Long, val z: Long, val y: Float, val bolum: Int, val isi: Int, val yer: Int, val v: List<ShortArray>, var guven: Float, val ozet: FloatArray, val grup: Long, val oturum: Boolean) {
+        var tur = 0; var pay = 0f; /** Benzeri ne kadar az: 0 olağan, 1 tek başına. */ var yalniz = 0f; /** 0: yalnız ortanca, 1: ortanca ve ölçek. */ val girisler = arrayOfNulls<List<FloatArray>>(2)
+        fun x(s: Int) = girisler[s]!!
         val hafta get() = Ani.haftasi(z)
         val kesin get() = y != 0.5f
     }
@@ -113,28 +137,32 @@ object AgEgitimi {
     private const val GUN = 86_400_000L
     private const val EN_AZ_ODAK = 10; private const val EN_AZ_DAGILMA = 6
     private const val YIGIN = 32; private const val DEVIR = 1_216
+    /** İç doğrulama yapılamadığında ve günlük güncellemede sabit devir. */
+    private const val SABIT = 9; private const val SABIT_INCE = 4
     /** Bir olayın kendi sınıfı içindeki en büyük payı. */
     private const val EN_COK_TEK = 0.06f
     private const val YUMUSAK = 0.06f
 
     private fun kimlik(v: ShortArray): Long { var h = 1125899906842597L; for (i in v.indices step 7) h = h * 31 + v[i]; return h or Long.MIN_VALUE }
 
+    private fun bolumu(z: Long) = Math.floorMod(z / GUN, BOLUM.toLong()).toInt()
+
     internal fun olaylar(anilar: List<Ani>, kayitlar: List<Kayit>, simdi: Long): List<Olay> {
-        val l = ArrayList<Olay>()
+        val l = ArrayList<Olay>(); val ileriGun = kayitlar.map { it.z / GUN }.toSet()
         for (g in anilar.filter { it.etiket != Etiket.YOK }.groupBy { it.olay }.values) { val a = g[0]
             // Dağılma yanıtı son ana aittir. Bir dakika önce daha çalışıyor olabilir, eski parçalar alınmaz.
             val p = g.map { it.v }.let { if (a.etiket == Etiket.DAGILMA) it.take(2) else it }
             // Çok eski yanıt azalır ama hiç silinmez.
             val esk = max(0.4f, exp(-(simdi - a.z).coerceAtLeast(0).toFloat() / GUN / 120f * 0.6931f))
-            l.add(Olay(a.olay, a.z, Etiket.hedef(a.etiket), (Math.floorMod(a.z / GUN, BOLUM.toLong())).toInt(), a.isi, a.yer, p, esk * if (a.etiket == Etiket.KISMEN) 0.5f else 1f, a.ozet)) }
-        for (k in kayitlar) { val a = k.akis
-            fun ekle(bas: List<Int>, y: Float, bolum: Int, guven: Float) { if (bas.isEmpty()) return; val v = bas.map { Ani.sikistir(a.pencere(it)) }; l.add(Olay(kimlik(v[0]), simdi, y, bolum, k.isi, k.yer, v, guven, Ani(0, 0, 0, 0, 0, false, v[v.size / 2]).ozet)) }
+            l.add(Olay(a.olay, a.z, Etiket.hedef(a.etiket), bolumu(a.z), a.isi, a.yer, p, esk * if (a.etiket == Etiket.KISMEN) 0.5f else 1f, a.ozet, a.z / GUN, a.z / GUN in ileriGun)) }
+        for ((kn, k) in kayitlar.withIndex()) { val a = k.akis
+            fun ekle(bas: List<Int>, y: Float, bolum: Int, guven: Float, grup: Int) { if (bas.isEmpty()) return; val v = bas.map { Ani.sikistir(a.pencere(it)) }; l.add(Olay(kimlik(v[0]), simdi, y, bolum, k.isi, k.yer, v, guven, Ani(0, 0, 0, 0, 0, false, v[v.size / 2]).ozet, -1L - kn * 100_000L - grup, true)) }
             // Çalışma bölümü ikişer dakikalık olaylar. Beş dakikalık bloklar bütün hâlinde aynı bölüme gider.
             for ((b, s) in a.baslar(60).filter { b -> b % 1500 + Akis.PENCERE <= 1500 && a.araliklar.none { it.dagilma && it.b < b + Akis.PENCERE && it.s > b } }.groupBy { it / 500 }) {
-                val e = s.any { a.aralik(it)?.let { r -> r.etiketli && r.ad == Ad.DAGILMA } == true }; ekle(s, if (e) 1f else 0f, b / 3 % BOLUM, if (e) 1f else 0.6f) }
+                val e = s.any { a.aralik(it)?.let { r -> r.etiketli && r.ad == Ad.DAGILMA } == true }; ekle(s, if (e) 1f else 0f, b / 3 % BOLUM, if (e) 1f else 0.6f, b / 3) }
             // Dağılma bölümünün her dakikası bir olay. Kullanıcı söylemediyse güveni düşüktür: arada işe bakılmış olabilir.
             for ((n, r) in a.araliklar.filter { it.dagilma && !it.etiketli }.withIndex()) { val q = a.baslar(45, r.b, r.s); val e = a.araliklar.firstOrNull { it.etiketli && it.b < r.s && it.s > r.b }
-                ekle(q, if (e != null && e.ad == Ad.ADSIZ) 0.5f else 1f, n % BOLUM, if (e != null && e.dagilma) 1f else 0.6f) }
+                ekle(q, if (e != null && e.ad == Ad.ADSIZ) 0.5f else 1f, n % BOLUM, if (e != null && e.dagilma) 1f else 0.6f, 50_000 + n) }
         }
         return l
     }
@@ -168,8 +196,9 @@ object AgEgitimi {
     /** Aynı an, biraz başka oturuş, ışık ve görünürlükle. */
     private fun oynat(x: FloatArray, c: FloatArray, r: java.util.Random) {
         val n = Ag.T; fun g(s: Float) = r.nextGaussian().toFloat() * s
-        val u = g(0.08f); val v = g(0.08f)
-        for (k in 0 until Ag.K) { val o = k * n; val kay = when (k) { 0 -> u; 1 -> v; 2 -> u * 0.5f + g(0.05f); 3 -> v * 0.5f + g(0.05f); 8 -> g(0.05f); in 4 until Ani.SUREKLI -> g(0.15f); else -> 0f }; val olc = if (k < Ani.SUREKLI) 1f + g(0.08f) else 1f
+        // Tablet dönmeden kaydırılınca ya da yükseltilince yüzün yeri, yakınlığı ve gövde topluca kayar. Karar bunlara dayanmasın.
+        val u = g(0.08f); val v = g(0.08f); val yer = if (r.nextFloat() < 0.5f) 0.15f else 0.8f
+        for (k in 0 until Ag.K) { val o = k * n; val kay = when (k) { 0 -> u; 1 -> v; 2 -> u * 0.5f + g(0.05f); 3 -> v * 0.5f + g(0.05f); 8 -> g(0.05f); in 4..7 -> g(yer); in 4 until Ani.SUREKLI -> g(0.15f); else -> 0f }; val olc = if (k < Ani.SUREKLI) 1f + g(0.08f) else 1f
             for (i in 0 until n) c[o + i] = x[o + i] * olc + kay }
         // Vücut bazen kadraja girmez. Ağ yalnız ona yaslanmasın.
         if (r.nextFloat() < 0.15f) { for (k in Akis.BOYUN until Ani.SUREKLI) java.util.Arrays.fill(c, k * n, (k + 1) * n, 0f); java.util.Arrays.fill(c, (Ag.K - 1) * n, Ag.K * n, 0f) }
@@ -191,7 +220,7 @@ object AgEgitimi {
         return ag
     }
 
-    private fun olayPuani(ag: Ag, o: Olay, s: Ag.Alan): Float { var t = 0f; for (x in o.x) t += ag.puan(x, s); return t / o.x.size }
+    private fun olayPuani(ag: Ag, o: Olay, s: Ag.Alan, olc: Int): Float { var t = 0f; val l = o.x(olc); for (x in l) t += ag.puan(x, s); return t / l.size }
     private fun kayip(l: Float, y: Float): Float { val q = l.coerceIn(-12f, 12f); return max(q, 0f) - q * y + ln(1f + exp(-abs(q))) }
 
     /** Sınıfı ve türü eşitlenmiş ortalama yanılma. Seyrek türde kötüleşen ağ burada da kötü görünür. */
@@ -202,30 +231,43 @@ object AgEgitimi {
         return if (n == 0) Float.NaN else t / n
     }
 
-    private class Egitilen(val ag: Ag, /** Gördüğü olaylardaki yanılma. */ val icKayip: Float, val devir: Int)
+    private class Egitilen(val ag: Ag, val devir: Int, /** İç doğrulamadaki en küçük yanılma. */ val icKayip: Float)
 
-    /** Bir ağ: ogr ile öğrenir, sin ile yalnız ne zaman duracağını bilir. */
-    private fun agEgit(bas: Ag, ogr: List<Olay>, sin: List<Olay>, ince: Boolean, tohum: Int, dur: () -> Boolean): Egitilen? {
+    /**
+     * Bir ağ. ic: ne zaman duracağını söyleyen iç doğrulama; null ise sabit devir. Dış bölüm buraya hiç gelmez.
+     * Ağırlıkların yürüyen ortalaması kullanılır: tek bir yığının savurduğu ağ değil, oturmuş hâli.
+     */
+    private fun agEgit(bas: Ag, ogr: List<Olay>, ic: List<Olay>?, enCok: Int, ince: Boolean, tohum: Int, olc: Int, dur: () -> Boolean): Egitilen? {
         val ag = Ag(bas.w.copyOf()); if (!ince) Ag.basiKur(ag.w, tohum)
         val r = java.util.Random(tohum.toLong()); val kr = Random(tohum); val s = Ag.Alan(); val g = FloatArray(Ag.BOY); val c = FloatArray(Ag.K * Ag.T)
-        val devir = if (ince) 6 else 22; val hiz = if (ince) 4e-4f else 2e-3f
-        val gun = Guncelleyici(Ag.BOY, hiz, 3e-2f, if (ince) bas.w else null, 0.5f)
+        val gun = Guncelleyici(Ag.BOY, if (ince) 4e-4f else 2e-3f, 3e-2f, if (ince) bas.w else null, 0.5f)
         val kum = FloatArray(ogr.size); var t = 0f; for ((i, o) in ogr.withIndex()) { t += o.pay; kum[i] = t }
-        // Ağırlıkların yürüyen ortalaması kullanılır: tek bir yığının savurduğu ağ değil, oturmuş hâli.
-        val yur = ag.w.copyOf(); val yurAg = Ag(yur); var en = yur.copyOf(); var enK = dengeliKayip(sin) { olayPuani(yurAg, it, s) }; var bekle = 0; var son = 0; val top = devir * DEVIR / YIGIN; var a = 0
-        if (!ince) enK = Float.MAX_VALUE
-        for (d in 0 until devir) {
+        val yur = ag.w.copyOf(); val yurAg = Ag(yur); var enK = Float.MAX_VALUE; var bekle = 0; var son = 0; val top = (if (ince) enCok else 22) * DEVIR / YIGIN; var a = 0
+        for (d in 0 until enCok) {
             repeat(DEVIR / YIGIN) {
                 if (dur()) return null
                 repeat(YIGIN) { var i = java.util.Arrays.binarySearch(kum, r.nextFloat() * t); if (i < 0) i = -i - 1; val o = ogr[min(i, ogr.size - 1)]
-                    oynat(o.x[r.nextInt(o.x.size)], c, r); ag.ogren(c, o.y * (1 - 2 * YUMUSAK) + YUMUSAK, 1f / YIGIN, g, s, kr, 0.2f) }
-                val h = min(1f, (a + 1) / 60f) * (0.55f + 0.45f * kotlin.math.cos(Math.PI.toFloat() * a / top)); a++
+                    val q = o.x(olc); oynat(q[r.nextInt(q.size)], c, r); ag.ogren(c, o.y * (1 - 2 * YUMUSAK) + YUMUSAK, 1f / YIGIN, g, s, kr, 0.2f) }
+                val h = min(1f, (a + 1) / 60f) * (0.55f + 0.45f * kotlin.math.cos(Math.PI.toFloat() * min(1f, a.toFloat() / top))); a++
                 gun.adim(ag.w, g, h); for (i in yur.indices) yur[i] += (ag.w[i] - yur[i]) * 0.03f
             }
-            val k = dengeliKayip(sin) { olayPuani(yurAg, it, s) }
-            if (k < enK - 0.002f) { enK = k; yur.copyInto(en); bekle = 0; son = d + 1 } else if (++bekle >= if (ince) 2 else 5) break
+            if (ic == null) { son = d + 1; continue }
+            val k = dengeliKayip(ic) { olayPuani(yurAg, it, s, olc) }
+            if (k < enK - 0.002f) { enK = k; bekle = 0; son = d + 1 } else if (++bekle >= 5) break
         }
-        val iyi = Ag(en); return Egitilen(iyi, dengeliKayip(ogr) { olayPuani(iyi, it, s) }, son)
+        return Egitilen(yurAg, son, enK)
+    }
+
+    /**
+     * Kaç devir eğitileceği, ogr'nin içinden ayrılan günlerde bulunur; sonra ağ aynı başlangıçtan ogr'nin tamamıyla o kadar devir
+     * eğitilir, ayrılan günlerdeki seyrek an da boşa gitmez. Ayrılan günlerde yeterince dağılma yoksa null: sabit devir.
+     */
+    private fun devirBul(bas: Ag, ogr: List<Olay>, tohum: Int, olc: Int, dur: () -> Boolean): Egitilen? {
+        // Gruplar karışık ama her eğitimde aynı sıradadır.
+        val g = ogr.map { it.grup }.distinct().sortedBy { (it * 2654435761L) xor (it shr 7) }; val secilen = g.filterIndexed { i, _ -> i % 4 == 0 }.toSet()
+        val (ic, dis) = ogr.partition { it.grup in secilen }; val k = ic.filter { it.kesin }
+        val yeter = k.count { it.y == 1f } >= 4 && k.count { it.y == 0f } >= 5 && k.filter { it.y == 1f }.distinctBy { it.grup }.size >= 2 && dis.count { it.y == 1f } >= 4
+        return if (yeter) agEgit(bas, dis, k, 22, false, tohum, olc, dur) else null
     }
 
     /** Görülmemiş anlarla puanı olasılığa çevirir. Az veride eğim bire, kayma sıfıra yakın kalır: ağ kendinden fazla emin konuşmaz. */
@@ -250,30 +292,60 @@ object AgEgitimi {
         val ham = HashMap<Pair<Int, Int>, ArrayList<ShortArray>>()
         for (a in anilar) if (a.etiket != Etiket.DAGILMA) ham.getOrPut(a.isi to a.yer) { ArrayList() }.add(a.v)
         for (o in l) if (o.id < 0 && o.y == 0f) ham.getOrPut(o.isi to o.yer) { ArrayList() }.addAll(o.v)
-        val genel = Ani.ortanca(ham.values.flatten()); val ortalar = ham.filter { it.value.size >= 12 }.mapValues { Ani.ortanca(it.value) }
-        fun orta(i: Int, y: Int) = ortalar[i to y] ?: genel
-        for (o in l) o.x = o.v.map { Ani.giris(it, orta(o.isi, o.yer)) }
+        val baglamlar = ham.filter { it.value.size >= 12 }.mapValues { Ani.baglam(it.value) }
+        // Genel yayılma, açıların yayılmalarının ortancasıdır. Açılar arasındaki fark oynaklık sayılmaz.
+        val genel = Ani.baglam(ham.values.flatten()).let { g -> if (baglamlar.isEmpty()) g else Baglam(g.orta, FloatArray(Ani.SUREKLI) { k -> baglamlar.values.map { it.yayilma[k] }.sorted().let { it[it.size / 2] } }, g.n) }
+        fun bag(i: Int, y: Int) = baglamlar[i to y] ?: genel
+        for (o in l) { val b = bag(o.isi, o.yer); o.girisler[0] = o.v.map { Ani.giris(it, b.orta) }; o.girisler[1] = b.carpan(genel).let { c -> o.v.map { Ani.giris(it, b.orta, c) } } }
         turle(kesin); paylastir(l)
 
         val ince = !haftalik && onceki != null && onceki.aglar.size == BOLUM
-        val ortak = if (ince) null else onEgit(anilar.filter { it.etiket == Etiket.YOK }.map { it.giris(orta(it.isi, it.yer)) } + l.flatMap { it.x }, 5, dur)
-        if (dur()) return Cevap(null, Neden.DURDU, null)
-        ilerle(0.2f)
-        // Bölümler günlere bağlıdır ve hiç değişmez. Dünkü ağın görmediği gün, bugün de görmediği gündür.
-        val havuz = Executors.newFixedThreadPool(isParcacigi.coerceIn(1, BOLUM)) { Thread(it, "ag").apply { priority = Thread.MIN_PRIORITY; isDaemon = true } }; var bitti = 0
-        val e = try { havuz.invokeAll((0 until BOLUM).map { b -> Callable { agEgit(if (ince) onceki!!.aglar[b] else ortak!!, l.filter { it.bolum != b }, kesin.filter { it.bolum == b }, ince, 101 + b, dur).also { synchronized(havuz) { ilerle(0.2f + 0.75f * ++bitti / BOLUM) } } } }).map { it.get() } } finally { havuz.shutdownNow() }
-        if (e.any { it == null }) return Cevap(null, Neden.DURDU, null)
-        val aglar = e.map { it!!.ag }; val s = Ag.Alan()
-        val gm = kesin.associate { it.id to olayPuani(aglar[it.bolum], it, s) }
-        val (egim, kayma) = ayarla(kesin, gm); val son = gm.mapValues { (egim * it.value + kayma).coerceIn(-4f, 4f) }
-        fun dogru(q: List<Olay>) = if (q.isEmpty()) -1 else (q.count { (son[it.id]!! > 0) == (it.y > 0.5f) } * 100f / q.size).roundToInt()
+        // Bölümler günlere bağlıdır ve hiç değişmez. Dünkü ağın görmediği gün, bugün de görmediği gündür. Etiketsiz öğrenme de o günü görmez.
+        val havuz = Executors.newFixedThreadPool(isParcacigi.coerceIn(1, BOLUM)) { Thread(it, "ag").apply { priority = Thread.MIN_PRIORITY; isDaemon = true } }; var bitti = 0; var toplam = if (ince) BOLUM else BOLUM * 3
+        fun <R> kos(n: List<Int>, f: (Int) -> R): List<R> = havuz.invokeAll(n.map { b -> Callable { f(b).also { synchronized(havuz) { ilerle((++bitti).toFloat() / (toplam + 1)) } } } }).map { it.get() }
+        val bol = (0 until BOLUM).toList(); val s = Ag.Alan(); var olc = 0; var aciGm: Map<Long, Float> = emptyMap(); var aciN = 0
+        fun etiketsiz(sec: (Ani) -> Boolean) = anilar.filter { it.etiket == Etiket.YOK && sec(it) }.map { Ani.giris(it.v, bag(it.isi, it.yer).orta) }
+        val aglar = try {
+            if (ince) { olc = if (onceki!!.olcekli) 1 else 0
+                // Dünkü ağ bu günlerin hepsini zaten görmüştür, içlerinden dürüst bir durma ölçüsü çıkmaz. Sabit devir kullanılır.
+                kos(bol) { b -> agEgit(onceki.aglar[b], l.filter { it.bolum != b }, null, SABIT_INCE, true, 101 + b, olc, dur)?.ag }
+            } else {
+                val bas = kos(bol) { b -> onEgit(etiketsiz { bolumu(it.z) != b } + l.filter { it.bolum != b }.flatMap { it.x(0) }, 5, dur) }
+                val ic = Array(2) { arrayOfNulls<Egitilen>(BOLUM) }
+                fun icDogrula(o: Int) { kos(bol) { b -> ic[o][b] = devirBul(bas[b], l.filter { it.bolum != b }, 101 + b, o, dur) } }
+                icDogrula(0)
+                // Ölçek denemesi: birden çok açı varken, yalnız iç doğrulamada açık kazanç varsa kullanılır. Sınama bölümü bu seçimi görmez.
+                if (baglamlar.size >= 2 && ic[0].all { it != null }) { toplam += BOLUM; icDogrula(1); val f = bol.map { b -> ic[0][b]!!.icKayip - (ic[1][b]?.icKayip ?: Float.MAX_VALUE) }; if (f.average() > 0.02 && f.count { it > 0f } >= 2) olc = 1 }
+                if (dur()) return Cevap(null, Neden.DURDU, null)
+                val devir = bol.map { b -> ic[olc][b]?.devir?.coerceAtLeast(3) ?: SABIT }
+                val a = kos(bol) { b -> agEgit(bas[b], l.filter { it.bolum != b }, null, devir[b], false, 101 + b, olc, dur)?.ag }
+                // Bir açıyı tümüyle dışarıda bırakan sınama: o açının yanıtı da etiketsiz anı da eğitime girmez, yalnız olağan hâli bilinir.
+                val yerler = kesin.groupBy { it.yer }.filter { (y, q) -> q.count { it.y == 0f } >= 8 && q.count { it.y == 1f } >= 5 && kesin.count { it.yer != y && it.y == 0f } >= EN_AZ_ODAK && kesin.count { it.yer != y && it.y == 1f } >= EN_AZ_DAGILMA }.entries.sortedByDescending { it.value.size }.take(3).map { it.key }
+                if (yerler.size >= 2) { toplam += yerler.size
+                    val r = kos(yerler) { y -> val q = l.filter { it.yer != y }; val g = onEgit(etiketsiz { it.yer != y } + q.flatMap { it.x(0) }, 5, dur); agEgit(g, q, null, devir.sorted()[1], false, 301, olc, dur)?.ag }
+                    if (r.all { it != null }) { aciN = yerler.size; aciGm = yerler.indices.flatMap { i -> kesin.filter { it.yer == yerler[i] }.map { it.id to olayPuani(r[i]!!, it, s, olc) } }.toMap() } }
+                a
+            }.map { it ?: return Cevap(null, Neden.DURDU, null) }
+        } finally { havuz.shutdownNow() }
+        val gm = kesin.associate { it.id to olayPuani(aglar[it.bolum], it, s, olc) }
+        // Sınanan bölümün ölçeği öteki bölümlerden çıkar. Kullanılacak ölçek hepsinden.
+        val olcekler = List(BOLUM) { b -> ayarla(kesin.filter { it.bolum != b }, gm) }; val (egim, kayma) = ayarla(kesin, gm)
+        val son = kesin.associate { o -> val (a, k) = olcekler[o.bolum]; o.id to (a * gm[o.id]!! + k).coerceIn(-4f, 4f) }
+        fun dogru(q: List<Olay>) = AgModeli.Sayi(q.count { (son[it.id]!! > 0) == (it.y > 0.5f) }, q.size)
         val iyi = kesin.filter { it.y == 0f }; val kotu = kesin.filter { it.y == 1f }
-        val nadir = listOf(iyi, kotu).flatMap { g -> g.groupBy { it.tur }.values.filter { it.size in 3..max(3, g.size / 6) } }.minOfOrNull { dogru(it) } ?: -1
-        val dis = dengeliKayip(kesin) { gm[it.id]!! }; val ic = e.map { it!!.icKayip }.average().toFloat()
-        val sonuc = AgModeli.Sonuc(simdi, haftalik, dogru(iyi), dogru(kotu), nadir, dengeliKayip(kesin) { son[it.id]!! }, (dis - ic).coerceAtLeast(0f), kesin.size, kotu.size)
+        val nadir = listOf(iyi, kotu).flatMap { g -> g.groupBy { it.tur }.values.filter { it.size in 3..max(3, g.size / 6) } }.map { dogru(it) }.minByOrNull { it.dogru.toFloat() / it.n } ?: AgModeli.Sayi(0, 0)
+        val dis = dengeliKayip(kesin) { gm[it.id]!! }; val ic = (0 until BOLUM).map { b -> dengeliKayip(kesin.filter { it.bolum != b }) { olayPuani(aglar[b], it, s, olc) } }.average().toFloat()
+        val (oturum, gunler) = kesin.partition { it.oturum }; fun y(q: List<Olay>, v: Float) = q.filter { it.y == v }
+        // Dışarıda kalan açının ölçeği de öteki açılardan çıkar.
+        val aciOlcek = aciGm.keys.let { k -> kesin.filter { it.id in k }.map { it.yer }.distinct() }.associateWith { y -> ayarla(kesin.filter { it.yer != y }, gm) }
+        fun aciDogru(v: Float) = kesin.filter { it.id in aciGm && it.y == v }.let { q -> AgModeli.Sayi(q.count { val (a, k) = aciOlcek[it.yer]!!; (a * aciGm[it.id]!! + k > 0) == (v > 0.5f) }, q.size) }
+        val eskiAci = if (ince) onceki!!.sonuc else null; val bos = AgModeli.Sayi(0, 0)
+        val aciO = eskiAci?.aciOdak ?: if (aciN > 0) aciDogru(0f) else bos; val aciD = eskiAci?.aciDagilma ?: if (aciN > 0) aciDogru(1f) else bos
+        val sonuc = AgModeli.Sonuc(simdi, haftalik, dogru(y(gunler, 0f)), dogru(y(gunler, 1f)), gunler.map { it.grup }.distinct().size, dogru(y(oturum, 0f)), dogru(y(oturum, 1f)), nadir, aciO, aciD, eskiAci?.aci ?: aciN, dengeliKayip(kesin) { son[it.id]!! }, (dis - ic).coerceAtLeast(0f))
 
         // ---- Kapı ----
-        if (sonuc.calisma + sonuc.dagilma < 124 || sonuc.kayip > 0.67f || min(sonuc.calisma, sonuc.dagilma) < 40) return Cevap(null, Neden.AYIRAMADI, sonuc)
+        val oy = sonuc.odak.yuzde; val dy = sonuc.dagilma.yuzde
+        if (oy + dy < 124 || sonuc.kayip > 0.67f || min(oy, dy) < 40) return Cevap(null, Neden.AYIRAMADI, sonuc)
         if (onceki != null) {
             val eski = HashMap<Long, Float>(onceki.gormeden); for ((k, v) in canli) if (!v.isNaN()) eski.putIfAbsent(k, v)
             val o = kesin.filter { it.id in eski }
@@ -292,13 +364,13 @@ object AgEgitimi {
         // ---- Tanıdıklık ----
         val iz = ArrayList<Pair<Olay?, FloatArray>>()
         fun izi(x: FloatArray): FloatArray { aglar[0].puan(x, s); return s.ozet.copyOf() }
-        for (o in kesin.shuffled(Random(9)).take(420)) iz.add(o to izi(o.x[o.x.size / 2]))
+        for (o in kesin.shuffled(Random(9)).take(420)) iz.add(o to o.x(olc).let { izi(it[it.size / 2]) })
         val io = FloatArray(2 * Ag.H) { k -> iz.map { it.second[k] }.average().toFloat() }; val ic2 = FloatArray(2 * Ag.H) { k -> sqrt(iz.map { (it.second[k] - io[k]) * (it.second[k] - io[k]) }.average().toFloat()).coerceAtLeast(0.03f) }
         val z = iz.map { AgModeli.izOlc(it.second, io, ic2) }
         // Başka bir günün anı en yakın ize ne kadar uzak: yüzde 90'ı bunun altında.
         val u = iz.indices.mapNotNull { i -> iz.indices.filter { iz[it].first!!.bolum != iz[i].first!!.bolum }.minOfOrNull { Ani.uzaklik2(z[i], z[it]) }?.let { sqrt(it) } }.sorted()
         val sinir = u[(u.size * 0.9f).toInt().coerceAtMost(u.size - 1)].coerceAtLeast(0.5f)
         ilerle(1f)
-        return Cevap(AgModeli(aglar, ortalar, genel, egim, kayma, z.toTypedArray(), io, ic2, sinir, son, sonuc), Neden.KABUL, sonuc)
+        return Cevap(AgModeli(aglar, baglamlar, genel, olc == 1, kesin.groupBy { it.yer }.filter { (_, q) -> q.count { it.y == 0f } >= 5 && q.any { it.y == 1f } }.keys, egim, kayma, z.toTypedArray(), io, ic2, sinir, son, sonuc), Neden.KABUL, sonuc)
     }
 }

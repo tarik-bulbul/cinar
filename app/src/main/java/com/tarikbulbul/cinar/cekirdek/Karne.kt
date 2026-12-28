@@ -58,6 +58,21 @@ class Karne {
     fun haftalar(simdi: Long, adet: Int): List<Hafta> = notlar.filter { it.rastgele && Ani.haftasi(it.z) > Ani.haftasi(simdi) - adet }.groupBy { Ani.haftasi(it.z) }.toSortedMap().map { (h, l) -> ozet(h, l) }
     fun toplam(simdi: Long): Hafta = ozet(0, notlar.filter { it.rastgele && simdi - it.z < 28 * 86_400_000L })
 
+    /** Aynı sorularda derin ağ ile eski yöntem. Dağılma yanıtı seyrek olduğu için iki yanıtın başarısı ayrı ayrı alınıp ortalanır. */
+    class Karsi(val n: Int, val derin: Int, val eski: Int, val haftaSayisi: Int, private val derinOran: Float, private val eskiOran: Float, private val iki: Boolean) {
+        /** Söz söylemeye yeter mi: en az üç hafta, yirmi yanıt, iki yanıttan da var. */
+        val yeter: Boolean get() = iki && haftaSayisi >= 3 && n >= 20
+        val derinIyi: Boolean get() = derinOran > eskiOran
+    }
+    fun karsi(simdi: Long): Karsi {
+        val l = notlar.filter { it.rastgele && it.etiket != Etiket.KISMEN && !it.derin.isNaN() && simdi - it.z < 42 * 86_400_000L }
+        fun d(x: Float, n: Not) = (x > 0) == (n.etiket == Etiket.DAGILMA)
+        // Eski: ağ eklenmeden önceki karar, yani belirtiler ile varsa hareket modeli.
+        fun once(n: Not) = if (n.hareket.isNaN()) n.eski else (n.eski + n.hareket) / 2
+        val g = l.groupBy { it.etiket }.values; fun oran(f: (Not) -> Boolean) = g.map { q -> q.count(f).toFloat() / q.size }.average().toFloat()
+        return Karsi(l.size, l.count { d(it.derin, it) }, l.count { d(once(it), it) }, l.map { Ani.haftasi(it.z) }.distinct().size, oran { d(it.derin, it) }, oran { d(once(it), it) }, g.size == 2)
+    }
+
     fun yaz(): String = notlar.joinToString("\n") { "${it.z} ${if (it.rastgele) 1 else 0} ${it.etiket} ${it.eski} ${it.hareket} ${it.derin} ${it.son} ${it.dalgin}" }
     fun oku(m: String) { notlar.clear(); for (s in m.split('\n')) { val p = s.split(' '); if (p.size != 8) continue
         notlar.add(Not(p[0].toLongOrNull() ?: continue, p[1] == "1", p[2].toIntOrNull() ?: continue, p[3].toFloatOrNull() ?: continue, p[4].toFloatOrNull() ?: Float.NaN, p[5].toFloatOrNull() ?: Float.NaN, p[6].toFloatOrNull() ?: continue, p[7].toFloatOrNull() ?: continue)) } }

@@ -96,9 +96,12 @@ class DikkatMotoru(
     /** Derin ağ: bütün işlerde ve açılarda birlikte öğrenen, akışı uçtan uca okuyan model. */
     var ag: AgModeli? = null
         set(v) { field = v; agKarar = null; agL = Float.NaN }
-    /** Şimdiki işin bu açıdaki olağan hâli, modelde yoksa bellekten. */
-    var agOrta: FloatArray? = null
-    var agIsi = 0
+    private var agBaglam: Baglam? = null; private var agGecici = false; private var agYeri = 0 to 0
+    private var agIsi = 0
+    /** Şimdiki işin bu açıdaki olağan hâli. Yalnız verildiği iş ve açıda geçerlidir: açı değişince eskisi kendiliğinden düşer. */
+    fun agBaglamKoy(isi: Int, y: Int, b: Baglam?, gecici: Boolean) { agIsi = isi; agYeri = isi to y; agBaglam = b; agGecici = gecici }
+    /** İş, açı ya da oturum değişti. */
+    private fun agBaglamSil() { agBaglam = null; agKarar = null; agL = Float.NaN }
     var agKarar: AgModeli.Karar? = null
         private set
     private var agL = Float.NaN; private var agAni = 0L
@@ -263,6 +266,7 @@ class DikkatMotoru(
     private var sonUyum = -1_000_000L
     private val uyumOrnek = arrayOf(ArrayList<FloatArray>(), ArrayList<FloatArray>())
     private var uyumIste = false
+    private var kaymaSn = 0; private var sonKayma = -1_000_000L
     private val uzun = arrayOf(ArrayDeque<FloatArray>(), ArrayDeque<FloatArray>())
     private var kareNo = 0; private var hizalamaSn = 0
     private var ortamSn = 0; private var ortamBos = 0
@@ -285,7 +289,7 @@ class DikkatMotoru(
 
     /** adlar: işin bütün alanları. atla: bilinen alanlarla hemen ölçmeye başla. oturum: aynı oturumda daha önce çıkarılmış haritalar. */
     fun basla(yerlesimler: List<Yerlesim>, sonYer: Int, adlar: List<AlanAdi>, atla: Boolean, oturum: List<Alan> = emptyList()) {
-        yerler = yerlesimler.filter { !it.hafiza.bos }
+        yerler = yerlesimler.filter { !it.hafiza.bos }; agBaglamSil()
         this.adlar = adlar
         oturumBloklari.clear(); saklanir = true; fotoModu = false; ileri = null; ileriResim = 0; davranis = null; akisKes(); uyariSatirlari = null; yanitAkisi = null; dogrulaBasi = -1; ortakKareler = emptyList(); sonKareler.clear(); sonKapak.clear(); vucut = null; kareBirak(); ogretim = false; ogretimKotu = false; seciliDurus = null; oynatildi = false; yeniAci = false; beklenen = maxOf(0, adlar.size - 1); ilkMs = 0; bakimAni = 0; oturumNo = 0; blokSil()
         gecici = emptyList(); geciciYerlesim = false; egitim = null
@@ -309,7 +313,7 @@ class DikkatMotoru(
     private val gozPay: Float get() = PAY[ayar.duyarlilik]
 
     private fun yereGec(y: Yerlesim) {
-        yer = y.id; hafiza = y.hafiza; ortak = y.ortak; ortakKareler = y.ortakKareler; kareBirak(); kareEski = hafiza.etiketVar || ortakKareler.isNotEmpty()
+        agBaglamSil(); yer = y.id; hafiza = y.hafiza; ortak = y.ortak; ortakKareler = y.ortakKareler; kareBirak(); kareEski = hafiza.etiketVar || ortakKareler.isNotEmpty()
         kalici = hafiza.alanlar(adlar, gozPay, BAS_PAY, seciliDurus); alanlar = kalici
         kuyruk.clear()
         kume = kumeOlustur()
@@ -926,7 +930,7 @@ class DikkatMotoru(
         val sinir = if (yeniAci) 0.65f else 0.55f
         yeniAci = false
         if (enIyi != null && enIyi.second >= sinir) { if (enIyi.first.id != yer) { oturumBloklari.clear(); yereGec(enIyi.first) }; return }
-        yer = 0; hafiza = Hafiza(); kareBirak(); saklanir = ayar.egitim || ogretim; ortak = emptyList()
+        agBaglamSil(); yer = 0; hafiza = Hafiza(); kareBirak(); saklanir = ayar.egitim || ogretim; ortak = emptyList()
         oturumBloklari.clear()
         alanlar = emptyList(); kalici = emptyList(); gecici = emptyList()
         seciliDurus = null; kume = kumeOlustur(); kuyruk.clear()
@@ -1087,7 +1091,7 @@ class DikkatMotoru(
         if (ogretim && !ileriKoptu) ileri?.satir(satirAni, v, kopuk)
         if (davranis == null && ag == null || ++satirSayi % KARAR_ARASI != 0 || satirlar.size < Akis.PENCERE || ogretim || fotoModu) return
         val p = Bellek.duz(satirlar, satirlar.size - Akis.PENCERE)
-        ag?.let { a -> val k = a.karar(p, agIsi, yer, agOrta); agL = if (agL.isNaN()) k.l else agL + (k.l - agL) * 0.4f; agKarar = k; agAni = satirAni }
+        ag?.let { a -> val k = a.karar(p, agIsi, yer, agBaglam.takeIf { agYeri == agIsi to yer }, agGecici); agL = if (agL.isNaN()) k.l else agL + (k.l - agL) * 0.4f; agKarar = k; agAni = satirAni }
         val m = davranis ?: return
         val k = m.karar(p)
         // Tek pencere titreyebilir. Yargı, ardışık pencerelerin üstüne kurulur.
@@ -1127,7 +1131,7 @@ class DikkatMotoru(
         return FloatArray(5) { i -> l.map { it[i] }.filter { !it.isNaN() }.let { if (it.size < 5) Float.NaN else it.average().toFloat() } } }
 
     /** Etiketsiz bir an: yalnız davranışın nasıl sürdüğünü öğrenmek için. */
-    fun sonPencere(): FloatArray? = if (evre != Evre.OLCUYOR || ogretim || fotoModu || !saklanir || satirlar.size < Akis.PENCERE) null else Bellek.duz(satirlar, satirlar.size - Akis.PENCERE)
+    fun sonPencere(gecici: Boolean = false): FloatArray? = if (evre != Evre.OLCUYOR || ogretim || fotoModu || !saklanir && !gecici || satirlar.size < Akis.PENCERE) null else Bellek.duz(satirlar, satirlar.size - Akis.PENCERE)
 
     /** Kullanıcının yanıtladığı an: son bir dakikanın akışı. Alınınca boşalır. secili: modelin sorduğu an. */
     class Yanitlanan(val etiket: Int, val satirlar: List<FloatArray>)
@@ -1591,7 +1595,13 @@ class DikkatMotoru(
         if (m != null) {
             val r = durus[durusKaynak]
             if (r == null) durus[durusKaynak] = m
-            else if (d.konum == Konum.ICERIDE && dalgin < 0.3f) {
+            else {
+                // Tablet dönmeden kaydırıldı ya da yükseltildi: hareket algılayıcısı bunu görmez, bakış da haritanın içinde kalabilir.
+                // Yüzün karedeki yeri kalıcı biçimde değiştiyse hiza yeniden denetlenir. Ölçüm durmaz, daha iyi oturan hiza yoksa hiçbir şey değişmez.
+                kaymaSn = if (r[2] > 0f && m[2] > 0f && (max(abs(m[0] - r[0]), abs(m[1] - r[1])) / r[2] > 0.5f || abs(ln(m[2] / r[2])) > 0.12f)) kaymaSn + 1 else 0
+                if (kaymaSn == 8 && dogrulaBasi < 0 && gecici.isEmpty() && t - sonKayma > 120_000) { sonKayma = t; dogrulaBasla(t) }
+            }
+            if (r != null && d.konum == Konum.ICERIDE && dalgin < 0.3f) {
                 for (i in r.indices) r[i] += (m[i] - r[i]) / 90f
                 if (sonGovde.size >= 5) {
                     val g = sonGovde.sorted()[sonGovde.size / 2]

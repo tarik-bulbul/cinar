@@ -715,7 +715,15 @@ $('e-kotu').addEventListener('click', () => { const h = Cinar.dagilmaBasla(); if
 
 // ---- Derin öğrenme ----
 
-const agOzeti = (g) => (g.egitiyor ? `Eğitiliyor, %${g.oran}` : g.model ? `Görmediği günlerde: odak %${g.model.calisma}, dağılma %${g.model.dagilma}` : `Yanıt topluyor: ${g.odak} odak, ${g.dagilma} dağılma`);
+const kesir = ([a, n]) => (n ? `${a}/${n}, %${Math.round((a / n) * 100)}` : '–');
+const kisaKesir = ([a, n]) => (n ? `${a}/${n}` : '–');
+const agOzeti = (g) => {
+  const m = g.model;
+  if (g.egitiyor) return `Eğitiliyor, %${g.oran}`;
+  if (!m) return `Yanıt topluyor: ${g.odak} odak, ${g.dagilma} dağılma`;
+  if (m.yeter || !m.oturumOdak[1]) return `Farklı günlerde: odak ${kisaKesir(m.gunOdak)}, dağılma ${kisaKesir(m.gunDagilma)}`;
+  return `Aynı oturumda: odak ${kisaKesir(m.oturumOdak)}, dağılma ${kisaKesir(m.oturumDagilma)}`;
+};
 const AG_SONUC = { KABUL: 'Kullanıldı', AZ_ORNEK: 'Örnek az', AYIRAMADI: 'Ayıramadı', KOTU: 'Eskisi daha iyi', NADIR: 'Bir belirtiyi kaçırdı', UNUTTU: 'Eskiyi unuttu' };
 const kisaGun = (z) => new Date(z).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
 const yuzde = (n) => (n < 0 ? '–' : `%${n}`);
@@ -731,14 +739,21 @@ function agCiz() {
   yaz('n-durum', g.acik ? agOzeti(g) : 'Kendini eğitme kapalı');
   $('n-tablo').replaceChildren(...[
     ['Odak yanıtı', String(g.odak)], ['Dağılma yanıtı', String(g.dagilma)],
-    ...(g.model ? [['Seyrek belirtiler', yuzde(g.model.nadir)], ['Şu an karardaki payı', yuzde(g.pay)]] : []),
+    ...(g.model ? [
+      [`Farklı günlerde odak, ${g.model.gun} gün`, kesir(g.model.gunOdak)], ['Farklı günlerde dağılma', kesir(g.model.gunDagilma)],
+      ...(g.model.oturumOdak[1] ? [['Aynı oturumda odak', kesir(g.model.oturumOdak)], ['Aynı oturumda dağılma', kesir(g.model.oturumDagilma)]] : []),
+      ...(g.model.aciOdak[1] ? [['Yeni kamera açısında odak', kesir(g.model.aciOdak)], ['Yeni kamera açısında dağılma', kesir(g.model.aciDagilma)]] : []),
+      ['En az tanınan seyrek tür', kesir(g.model.nadir)], ['Şu an karardaki payı', yuzde(g.pay)],
+    ] : []),
     ['Sorularda aynı sonuç, 28 gün', t.yanit ? `${t.dogru}/${t.yanit}` : '–'],
+    ...(g.karsi.n ? [['Aynı sorularda derin ağ', `${g.karsi.derin}/${g.karsi.n}`], ['Aynı sorularda eski yöntem', `${g.karsi.eski}/${g.karsi.n}`]] : []),
+    ...(g.karsi.yeter && !g.karsi.iyi ? [['Karşılaştırma', 'Derin ağ daha iyi değil']] : []),
     ['Denge', t.yanit < 5 ? '–' : g.denge > 0 ? 'İyimserdi, daha dikkatli' : g.denge < 0 ? 'Katıydı, daha hoşgörülü' : 'Dengede'],
   ].map(satir));
   $('n-hafta-bolum').hidden = !g.haftalar.length;
   $('n-haftalar').replaceChildren(...g.haftalar.map((h) => satir([kisaGun(h.bas), String(h.yanit), h.yanit ? yuzde(Math.round((h.dogru / h.yanit) * 100)) : '–', String(h.iyimser), String(h.kati)])));
   $('n-egitim-bolum').hidden = !g.gunluk.length;
-  $('n-egitimler').replaceChildren(...g.gunluk.map(([z, hafta, sonuc, c, k]) => satir([kisaGun(z), hafta ? 'Haftalık' : 'Günlük', yuzde(c), yuzde(k), AG_SONUC[sonuc] || '–'])));
+  $('n-egitimler').replaceChildren(...g.gunluk.map(([z, hafta, sonuc, c, k]) => satir([kisaGun(z), hafta ? 'Haftalık' : 'Günlük', kisaKesir(c), kisaKesir(k), AG_SONUC[sonuc] || '–'])));
 }
 
 $('e-ag').addEventListener('click', () => { agCiz(); $('ag').showModal(); });

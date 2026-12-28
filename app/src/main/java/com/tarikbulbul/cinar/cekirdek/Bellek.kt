@@ -10,15 +10,22 @@ import kotlin.math.roundToInt
 object Etiket { const val YOK = -1; const val ODAK = 0; const val KISMEN = 1; const val DAGILMA = 2
     fun hedef(e: Int) = when (e) { ODAK -> 0f; DAGILMA -> 1f; else -> 0.5f } }
 
+/** Kişinin bir işte, bir kamera açısındaki olağan hâli: her ölçünün ortancası ve yayılması. n: kaç andan çıktığı. */
+class Baglam(val orta: FloatArray, val yayilma: FloatArray, val n: Int) {
+    /**
+     * Ölçülerin bu açıda genele göre ne kadar büyük oynadığı. Az veride genele yaklaşır. Alt ve üst sınırı vardır: durgun bir
+     * günün küçük oynaması büyütülmez, gerçek hareketlilik de düzlenmez.
+     */
+    fun carpan(genel: Baglam) = FloatArray(orta.size) { k -> val g = maxOf(genel.yayilma[k], EN_AZ); val y = (n * yayilma[k] + YAKLAS * g) / (n + YAKLAS); (y / g).coerceIn(0.6f, 1.7f) }
+    private companion object { const val EN_AZ = 0.12f; const val YAKLAS = 40f }
+}
+
 /**
  * Yaşanmış 24 saniye, sayı olarak: 60 adım, adımda yirmi ölçü. Görüntü içermez.
  * olay: aynı yanıttan gelen parçaların ortak numarası. secili: modelin emin olamadığı için sorduğu an.
  */
 class Ani(val z: Long, val isi: Int, val yer: Int, val etiket: Int, val olay: Long, val secili: Boolean, val v: ShortArray) {
     val hafta: Int get() = haftasi(z)
-
-    /** Ağın girişi: kanal kanal, kişinin bu açıdaki olağan hâline göre. */
-    fun giris(orta: FloatArray): FloatArray = giris(v, orta)
 
     /** Benzerlik ölçmek için kısa özet: her ölçünün ortancası ve oynaklığı, dışarıda, telefon ve yüzsüz geçen pay. */
     val ozet: FloatArray by lazy {
@@ -49,19 +56,23 @@ class Ani(val z: Long, val isi: Int, val yer: Int, val etiket: Int, val olay: Lo
             return c
         }
 
-        fun giris(v: ShortArray, orta: FloatArray): FloatArray {
+        /** Ağın girişi: kanal kanal, kişinin bu açıdaki olağan hâline göre. carpan: ölçek, yoksa null. */
+        fun giris(v: ShortArray, orta: FloatArray, carpan: FloatArray? = null): FloatArray {
             val x = FloatArray(Ag.K * Ag.T)
             for (k in 0 until Ag.OLCU) {
-                val o = k * Ag.T; val m = if (k < SUREKLI) orta[k] else 0f; var son = 0f
+                val o = k * Ag.T; val m = if (k < SUREKLI) orta[k] else 0f; val c = if (k < SUREKLI && carpan != null) carpan[k] else 1f; var son = 0f
                 // Görünmeyen ölçü son bilinen değerini korur, hiç bilinmiyorsa olağan sayılır. Görünmediğini ayrı kanal söyler.
-                for (i in 0 until Ag.T) { val q = v[i * Ag.OLCU + k]; if (q != BOS) son = (q / 1000f - m).coerceIn(-4f, 4f); x[o + i] = son }
+                for (i in 0 until Ag.T) { val q = v[i * Ag.OLCU + k]; if (q != BOS) son = ((q / 1000f - m) / c).coerceIn(-4f, 4f); x[o + i] = son }
             }
             for (i in 0 until Ag.T) { x[Ag.OLCU * Ag.T + i] = if (v[i * Ag.OLCU] == BOS) 0f else 1f; x[(Ag.OLCU + 1) * Ag.T + i] = if (v[i * Ag.OLCU + Akis.BOYUN] == BOS) 0f else 1f }
             return x
         }
 
-        /** Verilen parçaların ölçü ölçü ortancası. */
-        fun ortanca(l: List<ShortArray>): FloatArray = FloatArray(SUREKLI) { k -> val s = ArrayList<Short>(l.size * 6); for (v in l) for (i in 0 until Ag.T step 10) v[i * Ag.OLCU + k].let { if (it != BOS) s.add(it) }; if (s.isEmpty()) 0f else { s.sort(); s[s.size / 2] / 1000f } }
+        /** Verilen parçaların olağan hâli. */
+        fun baglam(l: List<ShortArray>): Baglam { val o = FloatArray(SUREKLI); val y = FloatArray(SUREKLI); val s = ShortArray(l.size * (Ag.T / 10))
+            for (k in 0 until SUREKLI) { var n = 0; for (v in l) for (i in 0 until Ag.T step 10) v[i * Ag.OLCU + k].let { if (it != BOS) s[n++] = it }
+                if (n > 0) { java.util.Arrays.sort(s, 0, n); o[k] = s[n / 2] / 1000f; y[k] = (s[(n * 0.75f).toInt().coerceAtMost(n - 1)] - s[n / 4]) / 1349f } }
+            return Baglam(o, y, l.size) }
 
         fun uzaklik2(a: FloatArray, b: FloatArray): Float { var t = 0f; for (i in a.indices) { val d = a[i] - b[i]; t += d * d }; return t }
     }
@@ -111,7 +122,7 @@ class Bellek {
     }
 
     /** Bu işin bu açısında kişinin olağan hâli. Az veri varsa null. */
-    fun orta(isi: Int, yer: Int): FloatArray? = anilar.filter { it.isi == isi && it.yer == yer && it.etiket != Etiket.DAGILMA }.takeIf { it.size >= 12 }?.let { l -> Ani.ortanca(l.map { it.v }) }
+    fun baglam(isi: Int, yer: Int): Baglam? = anilar.filter { it.isi == isi && it.yer == yer && it.etiket != Etiket.DAGILMA }.takeIf { it.size >= 12 }?.let { l -> Ani.baglam(l.map { it.v }) }
 
     fun kopya(): List<Ani> = ArrayList(anilar)
     fun sil(isi: Int?, yer: Int?) { val l = anilar.filter { (isi == null || it.isi == isi) && (yer == null || it.yer == yer) }; for (a in l) degisen.add(a.hafta); anilar.removeAll(l.toSet()) }
