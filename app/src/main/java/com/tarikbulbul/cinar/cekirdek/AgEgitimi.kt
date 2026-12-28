@@ -59,6 +59,9 @@ class AgModeli internal constructor(
 
     private val alan = Ag.Alan()
 
+    /** Silinen iş ve açılar çıkar. Silinen açının numarası yeni bir açıya verilebilir, eskisinin olağan hâli ona uygulanmamalı. */
+    fun yalniz(isler: Set<Int>, yerler: Set<Int>) = AgModeli(aglar, baglamlar.filterKeys { it.first in isler && it.second in yerler }, genel, olcekli, acilar.filter { it in yerler }.toSet(), egim, kayma, izler, izOrta, izOlcek, izSinir, gormeden, sonuc)
+
     /**
      * p: akıştan 120 satır. yedek: bu işin bu açıdaki olağan hâli, modelde yoksa. gecici: yalnız bu oturumdan, az veriyle çıktı.
      */
@@ -68,7 +71,10 @@ class AgModeli internal constructor(
         for (i in aglar.indices) { q[i] = aglar[i].puan(x, alan); if (i == 0) iz = alan.ozet.copyOf() }
         val m = q.average().toFloat(); var v = 0f; for (a in q) v += (a - m) * (a - m); v = egim * sqrt(v / q.size)
         var en = Float.MAX_VALUE; val z = izOlc(iz!!, izOrta, izOlcek); for (t in izler) { val d = Ani.uzaklik2(t, z); if (d < en) en = d }
-        val tanidik = (2f - sqrt(en) / izSinir).coerceIn(0f, 1f) * if (o == null || gecici && isi to yer !in baglamlar) 0.5f else 1f; val uyum = 1f / (1f + v * v / 1.5f)
+        // Yüz pencerenin yarısından azında görünüyorsa ağ davranışı değil boşluğu okur, payı küçülür. Kapalı göz görünmüyor sayılmaz.
+        val gorunen = (0 until Akis.PENCERE).count { !p[it * Akis.KANAL + Akis.KAPAK].isNaN() || !p[it * Akis.KANAL].isNaN() } * 2f / Akis.PENCERE
+        val tanidik = (2f - sqrt(en) / izSinir).coerceIn(0f, 1f) * (if (o == null || gecici && isi to yer !in baglamlar) 0.5f else 1f) * gorunen.coerceAtMost(1f); val uyum = 1f / (1f + v * v / 1.5f)
+        if (!m.isFinite()) return Karar(0f, 0f, 0f, 0f)
         return Karar((egim * m + kayma).coerceIn(-4f, 4f), (if (yer in acilar) sonuc.guc else sonuc.yeniAciGucu) * tanidik * uyum, tanidik, uyum)
     }
 
@@ -93,15 +99,16 @@ class AgModeli internal constructor(
         internal fun izOlc(a: FloatArray, orta: FloatArray, olcek: FloatArray) = FloatArray(a.size) { ((a[it] - orta[it]) / olcek[it]).coerceIn(-6f, 6f) }
 
         fun oku(m: ByteArray): AgModeli? = try {
-            val c = DataInputStream(ByteArrayInputStream(m)); fun dizi() = FloatArray(c.readInt()) { c.readFloat() }
+            val c = DataInputStream(ByteArrayInputStream(m)); fun say() = c.readInt().also { require(it in 0..m.size / 4) }
+            fun dizi() = FloatArray(say()) { c.readFloat().also { x -> require(x.isFinite()) } }
             if (c.readInt() != SURUM) null else {
-                val a = List(c.readInt()) { Ag(dizi()) }; 
+                val a = List(say()) { Ag(dizi()) }
                 fun bag() = Baglam(dizi(), dizi(), c.readInt())
-                val o = HashMap<Pair<Int, Int>, Baglam>(); repeat(c.readInt()) { val k = c.readInt() to c.readInt(); o[k] = bag() }
-                val g = bag(); val ol = c.readBoolean(); val ac = List(c.readInt()) { c.readInt() }.toSet(); val e = c.readFloat(); val k = c.readFloat(); val iz = Array(c.readInt()) { dizi() }; val io = dizi(); val ic = dizi(); val si = c.readFloat()
-                val gm = HashMap<Long, Float>(); repeat(c.readInt()) { val i = c.readLong(); gm[i] = c.readFloat() }
+                val o = HashMap<Pair<Int, Int>, Baglam>(); repeat(say()) { val k = c.readInt() to c.readInt(); o[k] = bag() }
+                val g = bag(); val ol = c.readBoolean(); val ac = List(say()) { c.readInt() }.toSet(); val e = c.readFloat(); val k = c.readFloat(); val iz = Array(say()) { dizi() }; val io = dizi(); val ic = dizi(); val si = c.readFloat()
+                val gm = HashMap<Long, Float>(); repeat(say()) { val i = c.readLong(); gm[i] = c.readFloat() }
                 val sz = c.readLong(); val sh = c.readBoolean(); val sg = c.readInt(); val sa = List(7) { Sayi(c.readInt(), c.readInt()) }; val s = Sonuc(sz, sh, sa[0], sa[1], sg, sa[2], sa[3], sa[4], sa[5], sa[6], c.readInt(), c.readFloat(), c.readFloat())
-                if (a.isEmpty() || a.any { it.w.size != Ag.BOY }) null else AgModeli(a, o, g, ol, ac, e, k, iz, io, ic, si, gm, s)
+                if (a.isEmpty() || a.any { it.w.size != Ag.BOY } || iz.isEmpty() || (iz.toList() + listOf(io, ic)).any { it.size != 2 * Ag.H } || (o.values + g).any { it.orta.size != Ani.SUREKLI || it.yayilma.size != Ani.SUREKLI } || !e.isFinite() || !k.isFinite() || !(si > 0f)) null else AgModeli(a, o, g, ol, ac, e, k, iz, io, ic, si, gm, s)
             }
         } catch (e: Exception) { null }
     }

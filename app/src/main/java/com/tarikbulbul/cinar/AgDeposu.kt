@@ -5,6 +5,7 @@ import android.util.Log
 import com.tarikbulbul.cinar.cekirdek.AgModeli
 import com.tarikbulbul.cinar.cekirdek.Bellek
 import com.tarikbulbul.cinar.cekirdek.Karne
+import com.tarikbulbul.cinar.cekirdek.Saglama
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -19,9 +20,9 @@ class AgDeposu(private val kok: File) {
     /** Yazarken kapanırsa eski dosya bozulmadan kalır. */
     private fun yaz(ad: String, m: ByteArray?) {
         val f = File(kok, ad)
-        try { if (m == null) { f.delete(); return }; val g = File(kok, "$ad.yeni"); g.writeBytes(m); if (!g.renameTo(f)) { f.delete(); g.renameTo(f) } } catch (e: Exception) { Log.e("Cinar", "derin öğrenme yazılamadı", e) }
+        try { if (m == null) { f.delete(); return }; val g = File(kok, "$ad.yeni"); g.writeBytes(Saglama.koy(m)); if (!g.renameTo(f)) { f.delete(); g.renameTo(f) } } catch (e: Exception) { Log.e("Cinar", "derin öğrenme yazılamadı", e) }
     }
-    private fun oku(ad: String): ByteArray? = try { File(kok, ad).takeIf { it.exists() }?.readBytes() } catch (e: Exception) { null }
+    private fun oku(ad: String): ByteArray? = try { File(kok, ad).takeIf { it.exists() }?.readBytes()?.let(Saglama::al) } catch (e: Exception) { null }
 
     @Synchronized fun bellek(): Bellek = Bellek().also { b -> kok.listFiles()?.filter { it.name.startsWith("b_") && !it.name.endsWith(".yeni") }?.sortedBy { it.name }?.forEach { f -> oku(f.name)?.let { if (!b.oku(it)) Log.e("Cinar", "bellek okunamadı: ${f.name}") } } }
     /** haftalar: hafta numarası ve içeriği. Boş kalan haftanın dosyası silinir. */

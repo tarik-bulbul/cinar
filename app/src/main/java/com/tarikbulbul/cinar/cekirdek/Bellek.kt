@@ -137,8 +137,9 @@ class Bellek {
     fun oku(m: ByteArray): Boolean = try {
         val b = ByteBuffer.wrap(m).order(ByteOrder.LITTLE_ENDIAN)
         if (b.getInt() != SURUM) false else {
-            val l = List(b.getInt()) { val z = b.getLong(); val o = b.getLong(); val i = b.getInt(); val y = b.getInt(); val e = b.get().toInt(); val s = b.get().toInt() == 1; Ani(z, i, y, e, o, s, ShortArray(Ag.T * Ag.OLCU) { b.getShort() }) }
-            anilar.addAll(l); true
+            val n = b.getInt(); require(n >= 0 && b.remaining() == n * KAYIT) // yarım ya da bozuk dosya
+            val l = List(n) { val z = b.getLong(); val o = b.getLong(); val i = b.getInt(); val y = b.getInt(); val e = b.get().toInt(); val s = b.get().toInt() == 1; Ani(z, i, y, e, o, s, ShortArray(Ag.T * Ag.OLCU) { b.getShort() }) }
+            anilar.addAll(l.filter { it.etiket in Etiket.YOK..Etiket.DAGILMA }); true
         }
     } catch (e: RuntimeException) { false }
 
@@ -152,4 +153,14 @@ class Bellek {
         /** Satır listesinden düz dizi: b'den başlayan bir pencere. */
         fun duz(l: List<FloatArray>, b: Int, n: Int = Akis.PENCERE) = FloatArray(n * Akis.KANAL).also { p -> for (i in 0 until min(n, l.size - b)) l[b + i].copyInto(p, i * Akis.KANAL) }
     }
+}
+
+/** Dosyanın sonuna konan sağlama. Bozulan dosya yanlış ağırlıkla çalışmak yerine hiç açılmaz. */
+object Saglama {
+    private const val IM = 0x43524331
+    private fun crc(m: ByteArray, n: Int) = java.util.zip.CRC32().also { it.update(m, 0, n) }.value.toInt()
+    fun koy(m: ByteArray): ByteArray = ByteBuffer.allocate(m.size + 8).order(ByteOrder.LITTLE_ENDIAN).put(m).putInt(crc(m, m.size)).putInt(IM).array()
+    /** Sağlaması olmayan eski dosya olduğu gibi döner. Tutmuyorsa null. */
+    fun al(m: ByteArray): ByteArray? { if (m.size < 8) return m; val b = ByteBuffer.wrap(m, m.size - 8, 8).order(ByteOrder.LITTLE_ENDIAN); val c = b.getInt()
+        return if (b.getInt() != IM) m else if (c == crc(m, m.size - 8)) m.copyOf(m.size - 8) else null }
 }
