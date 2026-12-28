@@ -320,3 +320,72 @@ Bakılan ama hata çıkmayan yerler:
 - Haftanın değişmesi: hafta pazartesi 03.00'te (Türkiye) değişir, dosyalar ve haftalık eğitim aynı sınırı kullanır. Sorun yok.
 - Gece yarısı: eğitim bölümlerinin günü Türkiye saatiyle 03.00'te değişiyor. Test bunu gösterdi: aynı gece 02.30 ve 03.30'da verilen iki yanıt ayrı bölümlere düşüyor, yani oturumun yarısı eğitime, yarısı sınamaya gidiyor. Zararı ölçüldü: her gece 01.30-04.30 arası çalışan 12 yapay kişide günü 05.00'te başlatmak modelin söylediği yüzdeyi 78,6'dan 78,8'e, gerçek dengeyi 87,0'dan 87,5'e oynattı. İkisi de gürültü kadar. Söylenen yüzde iki durumda da gerçeğin 8 puan altında, yani iyimser değil. Bölümleri değiştirmek kullanıcının modelini bir kez baştan eğitmeyi gerektirirdi, bu yüzden değiştirilmedi. Yapay kişide aynı oturumun iki yarısı gerçektekinden az benzer olabilir.
 - Kısa özette hiç görülmeyen ölçü sıfır sayılıyor. "Bilinmiyor" sayılması denendi (12 yapay kişi): denge 87,3 yerine 87,4. Kazanç yok, değiştirilmedi.
+
+## 9. Derin öğrenme ne kadar başarılı
+
+Kısa yanıt: **gerçek başarısı bilinmiyor.** Aşağıdaki sayılar yapay kişilerdendir. Kodun öğrenebildiğini ve kendini kandırmadığını gösterir, gerçek bir öğrencide kaç bileceğini göstermez.
+
+### Hareket modeliyle karşılaştırma
+
+8 yapay kişi, ileri eğitim ve 21 gün, günde 8 yanıt:
+
+| | Odak | Dağılma | Denge | Dalma | El yüzdeyken dalma |
+|---|---|---|---|---|---|
+| Hareket modeli tek başına | 93,8 | 93,7 | 93,7 | 93 | 80 |
+| Eski derin ağ tek başına | 95,1 | 80,2 | 87,6 | 35 | 39 |
+| Yeni derin ağ tek başına | 97,6 | 94,7 | 96,2 | 91 | 74 |
+| Hareket modeli + eski derin ağ | 96,2 | 94,8 | 95,5 | 91 | 78 |
+| Hareket modeli + yeni derin ağ | 97,0 | 96,4 | 96,7 | 96 | 80 |
+
+- Eski derin ağ tek başına hareket modelinden zayıftı. Kaygı yerindeydi.
+- Yeni ağ öne geçti. Ama uygulamada ikisi birlikte karar verir ve birlikte kazanç 95,5'ten 96,7'ye, yani 1,2 puandır.
+- El yüzdeyken dalmada derin ağ hâlâ hareket modelinden zayıf.
+
+### Ne kadar sürede oturur
+
+Günde 6 yanıt, 8 yapay kişide kapıdan geçen model sayısı:
+
+| Gün | Eski | Yeni | Yeni ağda odak / dağılma (yalnız geçenler) |
+|---|---|---|---|
+| 4 | 1 | 2 | 93 / 80 |
+| 7 | 0 | 5 | 97 / 88 |
+| 14 | 7 | 8 | 96 / 90 |
+| 28 | 8 | 8 | 97 / 94 |
+
+İlk iki hafta ağdan çok şey beklenmemeli. O sırada kararı hareket modeli verir.
+
+### Yanlış yanıta dayanıklılık
+
+21 gün, 8 yapay kişi:
+
+| Yanıtlar | Eski, geçen | Yeni, geçen | Yeni ağda odak / dağılma (yalnız geçenler) |
+|---|---|---|---|
+| Rastgele | 0 | 0 | - |
+| %5'i yanlış | 7 | 8 | 97 / 94 |
+| %15'i yanlış | 5 | 8 | 92 / 89 |
+| %25'i yanlış | 1 | 4 | 89 / 86 |
+
+Rastgele yanıtta 8 kişinin hiçbirinde model kabul edilmedi. Kapı, öğrenilecek bir şey yokken "öğrendim" demedi.
+
+### Sınama günleri eğitim günlerine benzemezse
+
+Denge, 21 gün, 8 yapay kişi (eski kodda modeli çıkan 7 kişi):
+
+| Sınama günleri | Eski | Yeni |
+|---|---|---|
+| Aynı koşul | 88,2 | 95,5 |
+| Oturuş ve yer farkı 2,5 kat | 81,1 | 89,7 |
+| Ölçü gürültüsü 2 kat | 87,7 | 89,2 |
+| İkisi birden | 80,6 | 85,1 |
+
+Koşul bozulunca yeni ağ 10 puan kaybediyor. Gerçek kamerada başarının yapay sayılardan düşük çıkması beklenmelidir.
+
+### Zayıf yanlar
+
+- Yapay veride dalma "yavaşlayan göz" diye tanımlı. Gerçek dalan kişi gözünü gezdirebilir, düşünen kişi gözünü sabit tutabilir. Kamera bunları her zaman ayıramaz.
+- Az dağılan kişide (%6) 24 kişinin 11'inde model çıkmıyor.
+- Etiket kişinin kendi yanıtıdır. Kişi dalgınlığını fark etmiyorsa ağ da öğrenemez.
+
+### Gerçek başarı nasıl görülür
+
+Uygulama bunu zaten ölçüyor: "Aynı sorularda derin ağ" ve "Aynı sorularda eski yöntem" satırları, iki yöntemin rastgele sorulardaki doğru sayısını yan yana verir. Tek güvenilir ölçü odur. En az üç hafta ve yirmi rastgele soru yanıtından sonra bakılmalı. "Derin ağ daha iyi değil" yazıyorsa ağ o kişide işe yaramıyor demektir.
