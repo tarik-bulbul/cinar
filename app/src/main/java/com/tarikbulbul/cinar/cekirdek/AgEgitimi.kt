@@ -184,8 +184,10 @@ object AgEgitimi {
     private const val YUMUSAK = 0.06f
     /** Eğitimde eklenen titremenin en çoğu, bakışta 3 derece. Daha çoğu az yanıtlı kişide başarıyı düşürür. */
     private const val TITREME = 0.3f
+    /** Eğitimde eklenen topluca kaymanın büyüklüğü. Bakışta ve başta 0,4 = 4 derece, vücutta 0,5. Tablet biraz kaydırılınca ya da başka oturulunca karar değişmesin. */
+    private const val KAYMA = 0.4f; private const val KAYMA_VUCUT = 0.5f
     /** Doğrusal yargının ortak puandaki payı. */
-    private const val DOGRU_PAY = 0.3f; private const val DOGRU_YUMUSAK = 0.03f
+    private const val DOGRU_PAY = 0.5f; private const val DOGRU_KOPYA = 3; private const val DOGRU_YUMUSAK = 0.03f
 
     private fun kimlik(v: ShortArray): Long { var h = 1125899906842597L; for (i in v.indices step 7) h = h * 31 + v[i]; return h or Long.MIN_VALUE }
 
@@ -251,8 +253,8 @@ object AgEgitimi {
     private fun oynat(x: FloatArray, c: FloatArray, r: java.util.Random) {
         val n = Ag.T; fun g(s: Float) = r.nextGaussian().toFloat() * s
         // Tablet dönmeden kaydırılınca ya da yükseltilince yüzün yeri, yakınlığı ve gövde topluca kayar. Karar bunlara dayanmasın.
-        val u = g(0.08f); val v = g(0.08f); val yer = if (r.nextFloat() < 0.5f) 0.15f else 0.8f
-        for (k in 0 until Ag.K) { val o = k * n; val kay = when (k) { 0 -> u; 1 -> v; 2 -> u * 0.5f + g(0.05f); 3 -> v * 0.5f + g(0.05f); 8 -> g(0.05f); in 4..7 -> g(yer); in 4 until Ani.SUREKLI -> g(0.15f); else -> 0f }; val olc = if (k < Ani.SUREKLI) 1f + g(0.08f) else 1f
+        val u = g(KAYMA); val v = g(KAYMA); val yer = if (r.nextFloat() < 0.5f) 0.15f else 0.8f
+        for (k in 0 until Ag.K) { val o = k * n; val kay = when (k) { 0 -> u; 1 -> v; 2 -> u * 0.5f + g(KAYMA * 0.6f); 3 -> v * 0.5f + g(KAYMA * 0.6f); 8 -> g(0.05f); in 4..7 -> g(yer); in 4 until Ani.SUREKLI -> g(KAYMA_VUCUT); else -> 0f }; val olc = if (k < Ani.SUREKLI) 1f + g(0.08f) else 1f
             for (i in 0 until n) c[o + i] = x[o + i] * olc + kay }
         if (r.nextFloat() < 0.5f) titret(c, r)
         // Vücut bazen kadraja girmez. Ağ yalnız ona yaslanmasın.
@@ -281,12 +283,22 @@ object AgEgitimi {
     internal fun puan(ag: Ag, d: Dogrusal?, x: FloatArray, s: Ag.Alan): Float { val p = ag.puan(x, s); return if (d == null) p else p + DOGRU_PAY * (d.puan(x) - p) }
     private fun olayPuani(ag: Ag, o: Olay, s: Ag.Alan, olc: Int, d: Dogrusal? = null): Float { var t = 0f; val l = o.x(olc); for (x in l) t += puan(ag, d, x, s); return t / l.size }
 
-    /** Doğrusal yargı, ağın gördüğü olaylardan ve aynı paylarla. Her an bir kendisi, bir titretilmişiyle girer. Sınıfların toplam payı eşittir. */
+    /** Doğrusal yargının kopyaları için: aynı an, topluca biraz kaymış. */
+    private fun kaydir(c: FloatArray, r: java.util.Random) {
+        fun g(s: Float) = r.nextGaussian().toFloat() * s
+        val u = g(KAYMA); val v = g(KAYMA)
+        for (k in 0 until Ani.SUREKLI) {
+            val kay = when (k) { 0 -> u; 1 -> v; 2 -> u * 0.5f + g(KAYMA * 0.6f); 3 -> v * 0.5f + g(KAYMA * 0.6f); in 4..7 -> g(0.6f); else -> g(0.4f) }
+            for (i in 0 until Ag.T) c[k * Ag.T + i] += kay
+        }
+    }
+
+    /** Doğrusal yargı, ağın gördüğü olaylardan ve aynı paylarla. Her an bir kendisi, üç kaydırılmış ve titretilmiş kopyasıyla girer. Sınıfların toplam payı eşittir. */
     private fun dogrusalKur(ogr: List<Olay>, olc: Int): Dogrusal {
         val q = ogr.filter { it.kesin }; val x = ArrayList<FloatArray>(); val y = ArrayList<Float>(); val a = ArrayList<Float>()
         val top = FloatArray(2); for (o in q) top[o.y.toInt()] += o.pay
         val r = java.util.Random(11)
-        for (o in q) for (v in o.x(olc)) for (t in listOf(v, v.copyOf().also { titret(it, r) })) { x.add(t); y.add(o.y * (1 - 2 * DOGRU_YUMUSAK) + DOGRU_YUMUSAK); a.add(0.25f * o.pay / top[o.y.toInt()] / o.x(olc).size) }
+        for (o in q) for (v in o.x(olc)) for (t in listOf(v) + List(DOGRU_KOPYA) { v.copyOf().also { kaydir(it, r); titret(it, r) } }) { x.add(t); y.add(o.y * (1 - 2 * DOGRU_YUMUSAK) + DOGRU_YUMUSAK); a.add(0.5f / (1 + DOGRU_KOPYA) * o.pay / top[o.y.toInt()] / o.x(olc).size) }
         return Dogrusal.kur(x, y.toFloatArray(), a.toFloatArray())
     }
     private fun kayip(l: Float, y: Float): Float { val q = l.coerceIn(-12f, 12f); return max(q, 0f) - q * y + ln(1f + exp(-abs(q))) }

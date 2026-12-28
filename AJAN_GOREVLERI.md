@@ -16,7 +16,7 @@ Son güncelleme: 28 Aralık 2026, 15.30 (İstanbul). Durum sütunu değişebilir
 | `Ag.kt` | TCN: 60 adım × 26 kanal (20 ölçü, 2 görünürlük, 4 hız), 24 gizli kanal, aralık 1-2-4-8, ortalama ve en büyük havuzlama, ~11 bin ağırlık. İleri ve geri hesap, AdamW |
 | `Bellek.kt` | 24 saniyelik anlar, haftalık dosyalar, benzerini eleyen sınır, açı başına `Baglam` (ortanca, yayılma), `Saglama` (CRC32), `yenilik` (etiketsiz tarama) |
 | `AgEgitimi.kt` | `AgModeli` (karar, pay, dosya) ve `AgEgitimi` (günlük, haftalık eğitim, sınama, kapı) |
-| `Dogrusal.kt` | Ağın yanındaki düzenli lojistik bağlanım, ortak puandaki payı %30 |
+| `Dogrusal.kt` | Ağın yanındaki düzenli lojistik bağlanım, ortak puandaki payı %50 (A8) |
 | `AgTakvim.kt` | Eğitim günlüğü, günlük ve haftalık eğitimin vakti |
 | `Karne.kt` | Yanıttan önceki yargılar: denge, derin ağın payı, eski yöntemle karşılaştırma |
 | `DikkatMotoru.kt` | Belirtiler, hizalama, `derinle` (derin ağın karara katılması) |
@@ -284,6 +284,38 @@ Ağın hiç görmediği günlerdeki sonucu (12 yapay kişi, 21 gün, günde 8 ya
 - Duruş sayacı ve kare modeli görünmeyen eli eskisi gibi ayrı bir değerle tanır, kayıtlı duruşlar bozulmaz.
 - Kalan risk: gerçek MediaPipe noktalarının eğik baştaki hatası bilinmiyor. "Kitaba bakma", "baş masada", "gözlük", "ikinci kişi" gibi durumlar gerçek kamerada denenmeli. Elle dalma hâlâ yarıdan az tanınıyor, bu A2'nin konusudur.
 
+### A8. Oturuş değişince başarı düşüyor
+
+**Yapıldı.** 9. bölümdeki değerlendirme, sınama günleri eğitim günlerine benzemeyince ağın 10 puan kaybettiğini gösterdi. Bu iş onun düzeltmesidir.
+
+- Eğitimde anlara eklenen topluca kayma büyüdü: bakış ve başta 0,8 dereceden 4 dereceye, vücutta 0,15'ten 0,5'e.
+- Doğrusal yargı da artık kaydırılmış kopyalarla öğreniyor (bir kopya yerine üç) ve ortak puandaki payı %30'dan %50'ye çıktı.
+- Dosya biçimi ve kapı değişmedi.
+
+Denge, 21 gün, 8 yapay kişi:
+
+| Sınama günleri | Eski | Yeni |
+|---|---|---|
+| Aynı koşul | 95,5 | 96,3 |
+| Oturuş ve yer farkı 2,5 kat | 89,8 | 94,1 |
+| Ölçü gürültüsü 2 kat | 89,4 | 90,9 |
+| İkisi birden | 85,4 | 88,8 |
+
+Bir saatlik ileri eğitimden sonra, hiç yanıt verilmeden, 8 yapay kişi:
+
+| | Benzer koşul, eski | Benzer koşul, yeni | Farklı oturuş, eski | Farklı oturuş, yeni |
+|---|---|---|---|---|
+| Derin ağ tek başına | 94,4 | 96,8 | 93,3 | 95,8 |
+| Hareket modeliyle birlikte | 94,6 | 95,3 | 92,7 | 93,6 |
+
+Denendi, eklenmedi:
+
+- Ağın ileri eğitimden sonraki payını 3,3 katına çıkarmak. Dağılma bölümünde dalma gösterildiyse denge 0,4 ile 1 puan artıyor, gösterilmediyse 0,3 ile 0,4 düşüyor. Kimin ne göstereceği bilinmediği için pay değişmedi.
+- O günün etiketsiz anlarına bakıp oturuşu düzeltmek. Farklı oturuşta 91,0'dan 94,3'e çıkardı, ama yukarıdaki değişiklik aynı kazancı verdi. Tek işle geçen günde yanlış düzeltme tehlikesi var.
+- Doğrusal yargıyı daha sıkı düzenlemek. Kazanç yok.
+
+Kalan risk: yazma anlarını odak sayma 90'dan 85'e indi. Sayılar yapaydır, tablette denenmedi. Az dağılan kişide bu ayarın kendisi değil, daha küçük kaymalı hâli ölçüldü (aynı koşulda 86,4'ten 88,4'e).
+
 ## 6. Sınama
 
 1. Çekirdeği JVM'de derle, yapay kullanıcıyla çalıştır. Yapay kullanıcıyı kendin yaz, depoya koyma. Davranışlar: okuma, kitap, yazma, düşünme, yandaki nota bakma; pencereye bakma, kucakta telefon, etrafa bakma, dalma, uyuklama, elin yüzde olması. Günlük oturuş farkı, gürültü ve %5 yanlış yanıt ekle.
@@ -378,7 +410,7 @@ Denge, 21 gün, 8 yapay kişi (eski kodda modeli çıkan 7 kişi):
 | Ölçü gürültüsü 2 kat | 87,7 | 89,2 |
 | İkisi birden | 80,6 | 85,1 |
 
-Koşul bozulunca yeni ağ 10 puan kaybediyor. Gerçek kamerada başarının yapay sayılardan düşük çıkması beklenmelidir.
+Koşul bozulunca yeni ağ 10 puan kaybediyor. Bu tablodan sonra A8 yapıldı, kayıp 7 ile 8 puana indi. Gerçek kamerada başarının yapay sayılardan düşük çıkması beklenmelidir.
 
 ### Zayıf yanlar
 

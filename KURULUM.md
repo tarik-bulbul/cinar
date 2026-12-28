@@ -102,7 +102,7 @@ Eğitim > **Derin öğrenme**. Kendiliğinden çalışır, başlatmak gerekmez.
 | Konu | Önlem |
 |---|---|
 | Ağ | Zamansal evrişim (TCN), 60 adım × 26 kanal, yaklaşık 11 bin ağırlık, üç ağ birlikte karar verir. Bakışın ve başın hızı ayrı kanaldır. Göz, yüz ve vücut noktaları hazır MediaPipe ağlarından gelir |
-| Doğrusal yargı | Her ağın yanında, aynı günlerden öğrenen küçük bir doğrusal model durur: her ölçünün ortalaması, oynaklığı, hızı, durgun geçen payı; bakışın durma süresi, satır izleme, düzenli tekrar. Az yanıtta ağdan önce oturur. Ortak puandaki payı %30 |
+| Doğrusal yargı | Her ağın yanında, aynı günlerden öğrenen küçük bir doğrusal model durur: her ölçünün ortalaması, oynaklığı, hızı, durgun geçen payı; bakışın durma süresi, satır izleme, düzenli tekrar. Az yanıtta ağdan önce oturur. Ortak puandaki payı %50 |
 | Etiketsiz öğrenme | Haftalık eğitimde önce kapatılan adımları tahmin etmeyi öğrenir |
 | Aşırı eğitim | Günler üçe bölünür, her ağ bir bölümü hiç görmez, o bölüm yalnız sınamadır. Durma anını kalan günlerden ayrılan başka günler söyler; orada en az 4 dağılma yoksa devir sayısı sabittir (16), varsa en az 12'dir. AdamW sönümü, bırakma, oynatma, ağırlık ortalaması |
 | Sınama | Farklı günler, aynı oturum (ileri eğitim) ve dışarıda bırakılan kamera açısı ayrı ayrı ölçülür. Ölçek de sınanan bölümü görmez |
