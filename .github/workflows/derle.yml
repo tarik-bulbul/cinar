@@ -1,10 +1,9 @@
-name: Android derle
+name: Ana derleme
 on:
   push:
-    branches: [android]
-  workflow_dispatch:
+    branches: [ana-derleme]
 permissions:
-  contents: read
+  contents: write
 jobs:
   derle:
     runs-on: ubuntu-latest
@@ -14,5 +13,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - run: ./gradlew assembleRelease
-      - uses: actions/upload-artifact@v4
-        with: { name: cinar-apk, path: app/build/outputs/apk/release/app-release.apk }
+      - run: |
+          mkdir s && cp app/build/outputs/apk/release/app-release.apk s/cinar.apk && echo "$GITHUB_SHA" > s/sha
+          cd s && git init -q -b ana-derleme-sonuc && git add -A && git -c user.name=d -c user.email=d@localhost commit -qm apk
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ana-derleme-sonuc
