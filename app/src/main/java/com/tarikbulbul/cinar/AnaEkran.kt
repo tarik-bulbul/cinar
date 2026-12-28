@@ -27,7 +27,7 @@ import kotlin.concurrent.thread
 
 /** Tek ekran. Arayüz uygulamanın içindeki sayfadır, internete çıkmaz. */
 class AnaEkran : Activity() {
-    private lateinit var web: WebView
+    lateinit var web: WebView
     private lateinit var kok: FrameLayout
     private var izinSonrasi: (() -> Unit)? = null
     private var yazilacak: (() -> String)? = null
@@ -110,6 +110,7 @@ class AnaEkran : Activity() {
 
     override fun onNewIntent(i: Intent) {
         super.onNewIntent(i)
+        Yuk.niyet(this, i.action)
         istek = i.action; istegiYap()
     }
 

@@ -46,8 +46,10 @@ class Karne {
         var od = 0f; var kati = 0f; var dg = 0f; var iyimser = 0f
         for (n in notlar) if (n.rastgele && n.etiket != Etiket.KISMEN) { val q = esk(n.z, simdi)
             if (n.etiket == Etiket.ODAK) { od += q; if (n.dalgin > 0.5f) kati += q } else { dg += q; if (n.dalgin <= 0.5f) iyimser += q } }
-        // Az yanıtla iki oran da aynı başlangıca yakın kalır, denge oynamaz.
-        val f = (iyimser + ON * 0.2f) / (dg + ON) - (kati + ON * 0.2f) / (od + ON)
+        // İki oran da ortak yanılma oranından başlar, en çok onda birden. Hiç dağılma yanıtı yoksa iyimserlik hakkında bilgi de yoktur: hep "odaktaydım"
+        // diyen ve sistemin hep doğru bildiği kişiye sistem katılaşmaz.
+        val ortak = ((iyimser + kati + 1f) / (dg + od + 5f)).coerceAtMost(0.1f)
+        val f = (iyimser + ON * ortak) / (dg + ON) - (kati + ON * ortak) / (od + ON)
         return if (abs(f) < 0.06f) 0f else (f * 1.2f).coerceIn(-0.6f, 0.6f)
     }
 
@@ -75,7 +77,8 @@ class Karne {
 
     fun yaz(): String = notlar.joinToString("\n") { "${it.z} ${if (it.rastgele) 1 else 0} ${it.etiket} ${it.eski} ${it.hareket} ${it.derin} ${it.son} ${it.dalgin}" }
     fun oku(m: String) { notlar.clear(); for (s in m.split('\n')) { val p = s.split(' '); if (p.size != 8) continue
-        notlar.add(Not(p[0].toLongOrNull() ?: continue, p[1] == "1", p[2].toIntOrNull() ?: continue, p[3].toFloatOrNull() ?: continue, p[4].toFloatOrNull() ?: Float.NaN, p[5].toFloatOrNull() ?: Float.NaN, p[6].toFloatOrNull() ?: continue, p[7].toFloatOrNull() ?: continue)) } }
+        val n = Not(p[0].toLongOrNull() ?: continue, p[1] == "1", p[2].toIntOrNull() ?: continue, p[3].toFloatOrNull() ?: continue, p[4].toFloatOrNull() ?: Float.NaN, p[5].toFloatOrNull() ?: Float.NaN, p[6].toFloatOrNull() ?: continue, p[7].toFloatOrNull() ?: continue)
+        if (n.z > 0 && n.etiket in Etiket.ODAK..Etiket.DAGILMA && n.eski.isFinite() && n.dalgin in 0f..1f && !n.derin.isInfinite() && !n.hareket.isInfinite()) notlar.add(n) } }
 
     private companion object { const val EN_COK = 1_200; const val YARI_OMUR = 28 * 86_400_000f; const val ON = 10f }
 }
