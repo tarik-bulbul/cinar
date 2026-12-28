@@ -47,6 +47,8 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     private lateinit var derinIs: HandlerThread
     private lateinit var derinIsci: Handler
     private lateinit var derinAcik: AcikUygulama
+    /** Ekranda ne açık: izinli ekrana bakmak dağılma sayılmaz. Derin çalışmanınkiyle aynı nesne değildir, ayrı iş parçacığındadır. */
+    private lateinit var ekranAcik: AcikUygulama
     private val ana = Handler(Looper.getMainLooper())
     private lateinit var kamera: Kamera
     private lateinit var algi: Algilayici
@@ -78,6 +80,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     private var ortamSayac = 0
     private var tersSayac = 0
     @Volatile private var oyalayan = false
+    @Volatile private var ekranIzinli = false
     @Volatile private var sicak = false
     private var kutu: Kutu? = null
     private var sonInsan = 0L                        // kişinin son görüldüğü an
@@ -107,6 +110,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         derinIs = HandlerThread("derin").also { it.start() }
         derinIsci = Guvenli(derinIs.looper)
         derinAcik = AcikUygulama(this)
+        ekranAcik = AcikUygulama(this)
         algi = Algilayici(this)
         ses = Ses(this)
         bildirim = Bildirim(this)
@@ -236,7 +240,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             try {
                 Merkez.tik()
                 if (Merkez.durum != Durum.DURAKLATILDI) kamera.denetle()
-                if (sayac % 5 == 0) { Merkez.kulaklik = ses.kulaklikAdi(); oyalayan = Merkez.seriOturuyor && uygulamalar.oyalayan(); Merkez.ekran = guc.isInteractive }
+                if (sayac % 5 == 0) { Merkez.kulaklik = ses.kulaklikAdi(); oyalayan = Merkez.seriOturuyor && uygulamalar.oyalayan(); Merkez.ekran = guc.isInteractive; ekranIzinli = izinliEkran() }
                 // Kilit 12 saatte kendiliğinden düşer. Saatte bir yenilenir ki uzun ölçüm ekran kapalıyken durmasın.
                 if (sayac % 3600 == 3599 && Merkez.durum != Durum.DURAKLATILDI) kilitle()
                 if (sayac % 20 == 0) { sicak = guc.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE; Merkez.sicak = sicak }
@@ -247,6 +251,16 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             }
             isci.postDelayed(this, 1000)
         }
+    }
+
+    /** Ekran açık ve üstünde yalnız Çınar ya da izinli uygulamalar var. */
+    private fun izinliEkran(): Boolean {
+        if (!guc.isInteractive) return false
+        // Derin çalışmada izinsiz uygulamalar zaten engellenir. derinUyg o sırada öteki iş parçacığınındır.
+        if (AnaEkran.gorunur && !AnaEkran.bolunmus || Merkez.derinde) return true
+        if (sayac % 600 == 0) derinUyg.yenile()
+        val acik = ekranAcik.acikPaketler()
+        return acik.isNotEmpty() && acik.all { it == packageName || derinUyg.izinli(it) }
     }
 
     /** Derin çalışmada hangi uygulamanın açık olduğuna sık bakılır. */
@@ -405,13 +419,13 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             val k = bolge!!
             val b2 = bakis.ile(k[0] / en, k[1] / en, taze)
             if (b2.gozVar) sonGoz = t
-            Merkez.yuz(b2, telefonSayac >= 2, ortamSayac >= 2, oyalayan)
+            Merkez.yuz(b2, telefonSayac >= 2, ortamSayac >= 2, oyalayan, ekranIzinli)
             if (Merkez.fotoCekimi) Merkez.fotoKare(b2, jpeg(yuzResmi, 85), if (b2.gozVar) algi.gozbebekleri else null)
             if (Merkez.ileriResimIster) Merkez.ileriResimKoy(kucuk(yuzResmi))
             // Davranış sorusunda eller ve gövde de görünsün diye geniş kesit.
             if (Merkez.ileriAnIster) Merkez.ileriAnKoy(kucuk(if (t - sonBas < 1_500) vucutResmi else yuzResmi))
         } else if (taze == null && t - sonGoz > 300) {
-            Merkez.yuz(null, telefonSayac >= 2, ortamSayac >= 2, oyalayan)
+            Merkez.yuz(null, telefonSayac >= 2, ortamSayac >= 2, oyalayan, ekranIzinli)
         }
         ortalamaMs += ((SystemClock.elapsedRealtimeNanos() - once) / 1e6f - ortalamaMs) * 0.05f
         gozOrani += ((if (bakis?.gozVar == true) 1f else 0f) - gozOrani) * 0.05f
@@ -430,11 +444,12 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         kesici.kes(g, donus, x / en, y / boy, s / en, s / boy, vucutResmi)
         val b = algi.bas(vucutResmi, x / en, y / en, s / en, kameraYukari)
         algi.vucutDurusu?.let { Merkez.vucut(it) }
+        algi.kimlikOlcusu?.let { Merkez.kimlik(it) }
         if (b != null) { bas = basSuzgeci.isle(b, t); sonBasGorulme = t }
         // Göz ölçülüyorsa baş yönü bir sonraki göz karesine eklenir.
         if (!gozVar && (b != null || t - sonBasGorulme > 900)) {
             val y = b?.let { Bakis.yalnizBas(bas!!) }
-            Merkez.yuz(y, telefonSayac >= 2, ortamSayac >= 2, oyalayan)
+            Merkez.yuz(y, telefonSayac >= 2, ortamSayac >= 2, oyalayan, ekranIzinli)
             if (y != null && Merkez.fotoCekimi) Merkez.fotoKare(y, jpeg(vucutResmi, 85), null)
             if (y != null && Merkez.ileriResimIster) Merkez.ileriResimKoy(kucuk(vucutResmi))
             if (Merkez.ileriAnIster) Merkez.ileriAnKoy(kucuk(vucutResmi))

@@ -114,6 +114,12 @@ class DikkatMotoru(
     private val satirlar = ArrayDeque<FloatArray>()
     private var satirAni = 0L
     private val suzgec = AkisSuzgeci { v, kopuk -> satir(v, kopuk) }
+    /** Hecelerin dakikalar süren sırasını okuyan dizi modeli (Seyir). Merkez kurar; hece çıktısı arşive ve oturum kaydına gider. */
+    var seyir: SeyirAkisi? = null
+    /** İzinli ekranın hizalanmış göz uzayındaki sınırı: sol, sağ, alt, üst. Göz ayarından gelir, açıya özeldir. */
+    var ekranBolgesi: FloatArray? = null
+    /** Bu karede kişi izinli bir ekrana (Çınar ya da izinli uygulama) bakıyor. */
+    private var ekranda = false; private var ekranSn = 0
     /** Son uyarının verildiği andaki davranış. Kullanıcı yanıtlayana kadar başka şeyler yapmış olabilir. */
     private var uyariSatirlari: List<FloatArray>? = null; private var uyariAni = 0L
     /** Kullanıcının yanıtından çıkan etiketli davranış. Alınınca boşalır. */
@@ -482,9 +488,10 @@ class DikkatMotoru(
     val egimi: FloatArray? get() = egim
 
     /** Kişi masada görünürken her yüz karesinde çağrılır. b null ise yüz bulunamadı. ortam: yanında biri var. */
-    fun kare(t: Long, ham: Bakis?, telefon: Boolean, ortam: Boolean = false, uygulama: Boolean = false) {
+    fun kare(t: Long, ham: Bakis?, telefon: Boolean, ortam: Boolean = false, uygulama: Boolean = false, ekranIzinli: Boolean = false) {
         if (evre == Evre.KAPALI) return
         val b = ham?.let { cevir(it) }
+        ekranda = ekranIzinli && !uygulama && b != null && b.gozVar && ekraniGoruyor(b)
         val dt = if (sonKare < 0) 0L else (t - sonKare).coerceIn(0L, 1000L)
         sonKare = t
         if (b != null) { sonBakis = b; sonBakisAni = t; kip = if (b.gozVar) Uzay.GOZ else Uzay.BAS } else if (t - sonBakisAni > 2000) kip = -1
@@ -530,6 +537,7 @@ class DikkatMotoru(
         if (sonSaniye < 0) sonSaniye = t
         while (t - sonSaniye >= 1000) {
             sonSaniye += 1000
+            ekranSn = if (ekranda) ekranSn + 1 else 0
             saniye(sonSaniye, b != null, telefon, ortam, uygulama)
             if (t - sonSaniye > 5000) sonSaniye = t      // ogretim boşluğu tek tek doldurma
         }
@@ -1123,7 +1131,17 @@ class DikkatMotoru(
 
     // ---- Hareket akışı ----
 
-    private fun akisKes() { suzgec.kes(); satirlar.clear(); yargilar.clear(); karar = null; kararL = Float.NaN; agKarar = null; agL = Float.NaN }
+    private fun akisKes() { suzgec.kes(); satirlar.clear(); yargilar.clear(); karar = null; kararL = Float.NaN; agKarar = null; agL = Float.NaN; seyir?.kes() }
+
+    /** Bakış izinli ekranın içinde mi. Ekran ölçülmediyse "Tablet" adlı alan kullanılır. */
+    private fun ekraniGoruyor(b: Bakis): Boolean {
+        val g = Uzay.GOZ; val x = b.x - kx[g]; val y = b.y - ky[g]
+        ekranBolgesi?.let { e -> return x in e[0] - EKRAN_PAY..e[1] + EKRAN_PAY && y in e[2] - EKRAN_PAY..e[3] + EKRAN_PAY }
+        return (alanlar + ortak).any { it.ad == "Tablet" && it.goz?.konum(x, y) == Konum.ICERIDE }
+    }
+
+    /** Göz ayarının ham kenarları, şimdiki hizaya göre. Merkez açıya özel saklar. */
+    fun ekranHizala(k: FloatArray): FloatArray { val g = Uzay.GOZ; return floatArrayOf(k[0] - kx[g], k[1] - kx[g], k[2] - ky[g], k[3] - ky[g]) }
 
     private fun akisKare(t: Long, b: Bakis?, telefon: Boolean, ortam: Boolean) {
         // Hizası belirsiz ya da başkasıyla konuşulan an akışa girmez.
@@ -1137,6 +1155,8 @@ class DikkatMotoru(
         if (kopuk) { satirlar.clear(); karar = null; kararL = Float.NaN; agKarar = null; agL = Float.NaN }
         satirlar.addLast(v); while (satirlar.size > SATIR_EN_COK) satirlar.removeFirst()
         if (ogretim && !ileriKoptu) ileri?.satir(satirAni, v, kopuk)
+        // Eğitim ve fotoğraf anları bilerek yapılan davranıştır: seyir ve arşiv onları ölçüm sanmasın.
+        if (ogretim || fotoModu) seyir?.kes() else seyir?.satir(satirAni, v, kopuk, ekranda)
         if (davranis == null && ag == null || ++satirSayi % KARAR_ARASI != 0 || satirlar.size < Akis.PENCERE || ogretim || fotoModu) return
         val p = Bellek.duz(satirlar, satirlar.size - Akis.PENCERE)
         ag?.let { a -> val k = a.karar(p, agIsi, yer, agBaglam.takeIf { agYeri == agIsi to yer }, agGecici); agL = if (agL.isNaN()) k.l else agL + (k.l - agL) * 0.4f; agKarar = k; agAni = satirAni }
@@ -1166,10 +1186,16 @@ class DikkatMotoru(
      * isabetiyle değişir. Elde telefon, kapanan göz ve oyalayan uygulama açık kanıttır: ağ onları görmezden gelemez.
      */
     private fun derinle(l: Float, t: Long): Float {
-        val w = agPayi(t); if (w == 0f) return l
-        val s = (1 - w) * l + w * (agL + KAYDIRMA[ayar.duyarlilik]); val f = sonBelirtiler
+        val w = agPayi(t); val v = seyirPayi(t); if (w == 0f && v == 0f) return l
+        val a = if (w == 0f) l else (1 - w) * l + w * (agL + KAYDIRMA[ayar.duyarlilik])
+        // Seyir: son 3 dakikanın sırası. Baş ve boyun işe dönükken de dağılmayı görebilir; payı en çok yarıdır.
+        val s = if (v == 0f) a else (1 - v) * a + v * (seyir!!.l + KAYDIRMA[ayar.duyarlilik]); val f = sonBelirtiler
         return if ((f[7] > 1f || f[10] > 1f || f[5] > 1.2f) && s < l) (s + 3 * l) / 4 else s
     }
+
+    /** Seyir modelinin bu andaki payı: sınamadaki gücü, belirsizliği ve bu dizinin tanıdıklığıyla. */
+    fun seyirPayi(t: Long = sonKare): Float { val s = seyir ?: return 0f; val k = s.karar ?: return 0f
+        return if (t - s.kararAni > 10_000 || s.l.isNaN()) 0f else k.pay.coerceIn(0f, 0.5f) }
 
     /** Derin ağın bu andaki payı. */
     fun agPayi(t: Long = sonKare): Float { val k = agKarar; return if (k == null || t - agAni > 5_000) 0f else (k.pay * agCarpani).coerceAtMost(0.85f) }
@@ -1663,6 +1689,14 @@ class DikkatMotoru(
             return
         }
 
+        // Çalışma yerinin dışında ama izinli ekrana (Çınar ya da izinli uygulama) bakıyor: dağılma sayılmaz.
+        if (ekranSn >= 2 && !telefon && !uygulama && d.konum != Konum.ICERIDE) {
+            d.saniyeAtla()
+            dalgin = 0.05f + (dalgin - 0.05f) * 0.97f
+            if (odakta) dkOdak++
+            return
+        }
+
         val m = durusOrta()
         if (m != null) {
             val r = durus[durusKaynak]
@@ -1701,7 +1735,7 @@ class DikkatMotoru(
         // Ağın tanımadığı ya da üç ağın ayrı düştüğü an en öğretici sorudur.
         agBelirsizSn = agKarar?.let { k -> if (t - agAni < 5_000 && (k.tanidik < 0.35f || k.uyum < 0.5f)) agBelirsizSn + 1 else 0 } ?: 0
         // Çalışır gibi yapıp dağılmada bakış işin üstündedir. Hareket modeli dağılma diyorsa bakışın yeri tek başına bağışlatmaz.
-        val hareketKotu = hareketPayi(t) > 0.3f && kararL > 0.5f || agPayi(t) > 0.3f && agL > 0.8f
+        val hareketKotu = hareketPayi(t) > 0.3f && kararL > 0.5f || agPayi(t) > 0.3f && agL > 0.8f || seyirPayi(t) > 0.3f && seyir!!.l > 0.8f
 
         // Gizli Markov süzgeci: önce olağan geçiş, sonra belirtinin ağırlığı.
         val beklenen = dalgin * (1 - DONUS) + (1 - dalgin) * DALMA
@@ -1803,5 +1837,6 @@ class DikkatMotoru(
         const val KARE_EN = 1.4f                        // karenin genişliği / uzaklık: 70 derece görüş açısı
         const val UZAK_UYUM = 0.9f                     // 16 dereceden uzak hiza için istenen örtüşme
         const val ORTAM_SINIR = 240                     // yanındakine bakma payı, saniye
+        const val EKRAN_PAY = 2f                        // izinli ekranın kenar payı, derece
     }
 }

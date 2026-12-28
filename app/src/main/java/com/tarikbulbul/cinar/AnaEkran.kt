@@ -236,7 +236,7 @@ class AnaEkran : Activity() {
             val m = try {
                 if (kod == YAZ) {
                     // Ekran bu arada yeniden kurulduysa içerik adından bulunur.
-                    val veriMetni = (icerik ?: { if (contentResolver.getType(yer) == "text/csv") Merkez.depo.csv() else Merkez.yedekMetni() })()
+                    val veriMetni = (icerik ?: { when (contentResolver.getType(yer)) { "text/csv" -> Merkez.depo.csv(); "text/html" -> Merkez.raporHtml(); else -> Merkez.yedekMetni() } })()
                     contentResolver.openOutputStream(yer, "wt")!!.use { it.write(veriMetni.toByteArray()) }
                     "Kaydedildi"
                 } else if (kod == OKU) {
@@ -257,6 +257,7 @@ class AnaEkran : Activity() {
         @JavascriptInterface fun alan(): String = Merkez.alanJson()
         @JavascriptInterface fun isler(): String = Merkez.islerJson()
         @JavascriptInterface fun hafta(): String = Merkez.haftaJson()
+        @JavascriptInterface fun rapor(): String = Merkez.raporJson()
         @JavascriptInterface fun uygulamalar(): String = uygulamalar.liste()
         @JavascriptInterface fun uygulamaSec(paket: String, evet: Boolean) = uygulamalar.sec(paket, evet)
         @JavascriptInterface fun izin(ad: String): Boolean = when (ad) {
@@ -403,6 +404,9 @@ class AnaEkran : Activity() {
                 "sil" -> if (Merkez.calisiyor) bilgi("Önce ölçümü durdur") else { Merkez.kayitlariSil(); OtoYedek.hepsiniSil(this@AnaEkran); bilgi("Kayıtlar silindi") }
                 "sesDene" -> if (!Ses(this@AnaEkran).cal(Merkez.ayar.sesTuru, Merkez.ayar.sesDuzeyi)) bilgi("Kulaklık bağlı değil")
                 "csv" -> dosyaOlustur("cinar-kayitlar.csv", "text/csv") { Merkez.depo.csv() }
+                "rapor" -> dosyaOlustur("cinar-rapor.html", "text/html") { Merkez.raporHtml() }
+                "oturumCsv" -> dosyaOlustur("cinar-oturumlar.csv", "text/csv") { Merkez.oturumCsv() }
+                "dakikaCsv" -> dosyaOlustur("cinar-dakikalar.csv", "text/csv") { Merkez.dakikaCsv() }
                 "yedek" -> dosyaOlustur("cinar-yedek.json", "application/json") { Merkez.yedekMetni() }
                 "yukle" -> if (Merkez.calisiyor) bilgi("Önce ölçümü durdur")
                 else dene(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), OKU)

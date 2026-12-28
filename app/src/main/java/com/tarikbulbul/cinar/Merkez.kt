@@ -67,6 +67,8 @@ object Merkez {
         private set
     private lateinit var akislar: AkisDeposu
     private lateinit var agDepo: AgDeposu
+    /** Seyir: hece dizileri, ortamlar, oturum kaydı ve raporlar. */
+    private lateinit var seyirci: Seyirci
     private var hazir = false
     @Volatile var dinleyici: Dinleyici? = null
 
@@ -126,6 +128,9 @@ object Merkez {
         isler = Isler(ayar, depo, akislar)
         takip = Takip(ayar.tolerans, ::takipOlayi)
         motor = DikkatMotoru(model, ayar.dikkatAyari(), ::dikkatOlayi)
+        seyirci = Seyirci(c, ayar, depo, agDepo, akislar, motor, yazan, agci, this) { sicak }
+        motor.seyir = seyirci.akis
+        seyirci.yukle()
         // Uygulama aniden kapandıysa süren aralık son kayıt anında biter.
         ayar.oku(ACIK)?.split(' ')?.let { p ->
             if (p.size == 3) {
@@ -271,6 +276,7 @@ object Merkez {
         val b = bellek ?: return
         val y = isler.secili.id to motor.yer
         motor.yanitlananAl()?.let { q -> val u = bekleyen ?: Bekleyen(t, false, null); bekleyen = null
+            seyirci.yanit(u.z, q.etiket, !u.rastgele)
             u.yargi?.let { v -> karne.ekle(Karne.Not(u.z, u.rastgele, q.etiket, v[0], v[1], v[2], v[3], v[4])); karneIsle(); val m = karne.yaz(); yazan.execute { agDepo.karneYaz(m) } }
             if (y.second != 0 && motor.ayar.egitim) { b.ekle(u.z, y.first, y.second, q.etiket, !u.rastgele, q.satirlar); bellekSakla(t) } }
         // Saat geri alındıysa gelecekte kalan zamanlar beklemeyi günlerce uzatmasın.
@@ -344,9 +350,9 @@ object Merkez {
     private fun agCikar(isi: Int?, yer: Int?) { bellek?.sil(isi, yer); bellekSakla(simdi()); agYeri = -1 to 0
         motor.ag?.yalniz(isler.liste.map { it.id }.toSet(), isler.yerler.map { it.id }.toSet())?.let { m -> motor.ag = m; val no = agNo; yazan.execute { if (no == agNo) agDepo.modelYaz(m) } } }
 
-    private fun agSil() { agNo++; bellek = Bellek(); karne = Karne(); motor.ag = null; agYeri = -1 to 0; bekleyen = null; ayar.sakla(AG_GUNLUK, null); ayar.sakla(AG_HEMEN, null); ayar.sakla(AG_YARIM, null); karneIsle(); yazan.execute { agDepo.sil() } }
-    /** Kullanıcı derin öğrenmeyi baştan başlatır. İleri eğitim kayıtları kalır ve yeniden kullanılır. */
-    @Synchronized fun agSifirla() { agSil(); if (isler.liste.any { i -> isler.yerler.any { akislar.varMi(i.id, it.id) } }) ayar.sakla(AG_HEMEN, "1") }
+    private fun agSil(arsivDe: Boolean = true) { agNo++; bellek = Bellek(); karne = Karne(); motor.ag = null; agYeri = -1 to 0; bekleyen = null; ayar.sakla(AG_GUNLUK, null); ayar.sakla(AG_HEMEN, null); ayar.sakla(AG_YARIM, null); karneIsle(); seyirci.sil(); yazan.execute { agDepo.sil(arsivDe) } }
+    /** Kullanıcı derin öğrenmeyi baştan başlatır. İleri eğitim kayıtları ve hece arşivi kalır, yeniden kullanılır. */
+    @Synchronized fun agSifirla() { agSil(false); if (isler.liste.any { i -> isler.yerler.any { akislar.varMi(i.id, it.id) } }) ayar.sakla(AG_HEMEN, "1") }
 
     @Synchronized
     fun agJson(): String {
@@ -375,6 +381,7 @@ object Merkez {
         odakOmru = Analiz.odakOmru(Analiz.oturusEgrisi(depo.dakikalar(simdi() - 60 * GUN)))
         degerlendirme = null; uyari = null; bekleyenYer = null; molaBitis = 0; puanlar.clear(); sonlar.clear()
         takip.basla(simdi())
+        seyirci.basla(simdi())
         dikkatiKur(sonOgrenilen)
         // Baştan öğreniliyorsa yeni bir oturumdur, öncekinin örnekleri bırakılır.
         if ((motor.evre == Evre.OGRENIYOR || motor.evre == Evre.TANIYOR) && motor.tur != Ogrenme.EKLE) { oturumOrnekleri.clear(); oturumHaritalari.clear(); modeliKur() }
@@ -512,11 +519,19 @@ object Merkez {
         motor.kapat(simdi())
         bellekSakla(simdi())
         odaklariYaz()
+        oturumBitir(simdi())
         uyari = null; molaBitis = 0; araBasi = 0; gozNoktalari = null; kutu = null; goruldu = false; sorun = null
         ayar.sakla(ACIK, null); ayar.sakla(ACIK_ODAK, null)
         saatFarki = 0L
         dinleyici?.durduruldu()
         depo.yedekle()
+    }
+
+    /** Oturum kaydı: başlat ile durdur arası, içindeki derin çalışmayla. */
+    private fun oturumBitir(t: Long) {
+        val b = seyirci.kaydedici.oturum; if (b == 0L) return
+        seyirci.isi = isler.secili.id; seyirci.yer = motor.konumNo
+        seyirci.bitir(t, takip.hepsi(t).filter { it.s > b }, depo.odaklar(b), depo.derinler(b).filter { it.b >= b - 60_000 }.sumOf { it.masada })
     }
 
     @Synchronized
@@ -1015,7 +1030,7 @@ object Merkez {
         motor.hafiza.ileriOzet = longArrayOf(simdi(), e.sureMs / 60_000, e.gruplar.size.toLong(), kabul.toLong(), -1, -1)
         ileriSonuc = IleriSonuc(isi, yer, motor.hafiza, l, once, eski, (e.sureMs / 60_000).toInt(), e.gruplar.size, kabul)
         ileriTemizle(); ileriYarimSil()
-        davranisYeri = isi to yer; davranisEski = true; agIste(false)
+        davranisYeri = isi to yer; davranisEski = true; agIste(false); seyirci.agirIste(simdi())
         haritalariSakla(); kareEgit(); davranisBak()
         dinleyici?.degisti()
     }
@@ -1115,6 +1130,9 @@ object Merkez {
             for (q in isler.yerler) isler.ileriOzet(i.id, q.id)?.let { o -> l.put(JSONObject().put("id", q.id).put("ad", q.ad).put("tarih", o[0]).put("sure", o[1]).put("calisma", o[4]).put("dagilma", o[5]).put("tam", akislar.varMi(i.id, q.id))) }
         }))
     }).put("yarim", yarimIleri()?.let { y -> val p = y[0].split(' '); Ileri.oku(y[1], emptyList(), null)?.let { e -> JSONObject().put("id", p[0].toIntOrNull() ?: 0).put("is", isler.ad(p[0].toIntOrNull() ?: 0)).put("sure", e.sureMs) } } ?: JSONObject.NULL).toString()
+
+    /** Kişi imzası: beden oranları. Oturumda başka biri olabileceğini söyler, hüküm vermez. */
+    @Synchronized fun kimlik(o: FloatArray) { if (takip.durum == Durum.MASADA) seyirci.kimlik(o) }
 
     /** Vücut noktalarından çıkan duruş, saniyede yaklaşık bir. */
     @Synchronized fun vucut(v: FloatArray) { if (takip.durum == Durum.MASADA) motor.vucutGor(v, simdi()) }
@@ -1239,6 +1257,7 @@ object Merkez {
         ) ?: return "Ölçüm tutarsız çıktı"
         val a = isler.secili.alanlar.firstOrNull { it.ad == TABLET } ?: isler.alanEkle(TABLET)
         if (!motor.ekranKoy(a, k)) return "Ölçüm tutarsız çıktı"
+        motor.ekranHizala(k).let { e -> motor.ekranBolgesi = e; ekranYeri = motor.konumNo; ayar.sakla(EKRAN + motor.konumNo, e.joinToString(" ")) }
         haritalariSakla()
         return ""
     }
@@ -1286,7 +1305,7 @@ object Merkez {
         JSONObject(metin).optJSONObject("uygulamalar")?.let { o -> for (k in UYGULAMALAR) if (o.has(k)) ayar.sakla(k, o.getString(k)) }
         ayar.oku(OLASILIK)?.let { motor.olasilik.oku(it) }
         davranisYeri = 0 to 0; motor.davranis = null
-        JSONObject(metin).optJSONObject("ag")?.let { a -> yazan.execute { agDepo.yukle(a); agDepo.araYaz(null) }; ayar.sakla(AG_GUNLUK, null); ayar.sakla(AG_HEMEN, null); ayar.sakla(AG_YARIM, null); agYukle() }
+        JSONObject(metin).optJSONObject("ag")?.let { a -> yazan.execute { agDepo.yukle(a); agDepo.araYaz(null) }; ayar.sakla(AG_GUNLUK, null); ayar.sakla(AG_HEMEN, null); ayar.sakla(AG_YARIM, null); agYukle(); seyirci.yukle() }
         egitimler = depo.egitimler(); oturumHaritalari.clear()
         takip.yukle(depo.dilimler()); modeliKur(); agac = -1
         return n
@@ -1312,7 +1331,7 @@ object Merkez {
     val dikkatAcik: Boolean @Synchronized get() = motor.evre != Evre.KAPALI && motor.evre != Evre.OLCEMIYOR && molaBitis == 0L
 
     @Synchronized
-    fun yuz(b: Bakis?, telefon: Boolean, ortam: Boolean, uygulama: Boolean) {
+    fun yuz(b: Bakis?, telefon: Boolean, ortam: Boolean, uygulama: Boolean, ekranIzinli: Boolean = false) {
         if (takip.durum != Durum.MASADA || molaBitis > 0 || !goruldu) return
         gozNoktalari?.let { l ->
             val n = l.lastOrNull()
@@ -1321,7 +1340,7 @@ object Merkez {
         }
         // İleri eğitimin optimizasyonu beklenirken hiçbir şey ölçülmez.
         if (ileriIstek?.let { it.konumBekliyor && !it.konumTamam } == true) return
-        motor.kare(simdi(), b, telefon, ortam, uygulama)
+        motor.kare(simdi(), b, telefon, ortam, uygulama, ekranIzinli)
         ileriResimIster = motor.ileriResim != 0
         ileriAnIster = motor.ileri?.let { (it.asama == Ileri.Asama.CALISMA || it.asama == Ileri.Asama.KOTU) && it.akis.n - (ileriAnlar.floorKey(it.akis.n) ?: -AN_ARASI) >= AN_ARASI } ?: false
     }
@@ -1339,12 +1358,18 @@ object Merkez {
             sor(t)
             sonlar.addLast(f); while (sonlar.size > 180) sonlar.removeFirst()
         }
+        seyirci.isi = isler.secili.id; seyirci.yer = motor.konumNo
+        if (motor.konumNo != ekranYeri) { ekranYeri = motor.konumNo; motor.ekranBolgesi = ayar.oku(EKRAN + ekranYeri)?.split(' ')?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 4 }?.toFloatArray() }
+        if (t / 1000 % 30 == 0L) seyirci.fotoKoy(motor.hafiza.bloklar)
         motor.dakikaAl(t)?.let { o ->
             depo.dakikaYaz(o, (an.seri / 60_000).toInt(), isler.secili.id)
+            seyirci.dakika(o, derin.surer, isik)
             puanlar.addLast(o.puan); while (puanlar.size > 60) puanlar.removeFirst()
         }
         odaklariYaz()
         fotoIlerle(t); kareEgit(); davranisBak(); agBak(t); ileriIlerle(t, an.durum)
+        seyirci.yaz(t)
+        seyirci.bak(t, motor.ayar.egitim && motor.ileri == null && ileriIstek == null && !motor.ogretim && !motor.fotoModu && !agEgitiyor && !davraniyor) { isler.liste.flatMap { i -> isler.yerler.filter { akislar.varMi(i.id, it.id) }.map { i.id to it.id } } }
         // Yüz bulunamadıysa 10 dakika sonra yeniden denenir.
         if (motor.evre == Evre.OLCEMIYOR && an.durum == Durum.MASADA && t - olcemediAni > 600_000) { olcemediAni = t; motor.yenidenDene() }
         anlar(t, an)
@@ -1500,10 +1525,10 @@ object Merkez {
             DikkatMotoru.Olay.Uyum -> { modeliKur(); soyle("Yeni oturuşa ayarlandı", 15) }
             // Bekleyen soru olarak yazılır, saniyelik işte ekran açıksa hemen çıkar.
             DikkatMotoru.Olay.YeniYer -> if (ayar.ekranUyari) bekleyenYer = Uyari(t, Tur.YER, Neden.YANDA, null, "Bakış yeri değişti", "Burada mı çalışıyorsun?", "")
-            is DikkatMotoru.Olay.Dagildi -> if (t - sonUyari >= ayar.uyariArasi && uyari == null) {
+            is DikkatMotoru.Olay.Dagildi -> { seyirci.kaydedici.dagildi(); if (t - sonUyari >= ayar.uyariArasi && uyari == null) {
                 val seri = takip.anlik(t).seri
                 uyariVer(t, Tur.DIKKAT, o.neden, o.belirtiler, "Dikkat dağıldı", Metin.neden(o.neden), if (derin.surer) Metin.derinOneri(o.neden) else Metin.oneri(o.neden, seri, ayar.mola))
-            }
+            } }
             is DikkatMotoru.Olay.Toparlandi -> soyle("Odağa dönüş: ${maxOf(1, o.sure / 60_000)} dk sonra", 15)
             DikkatMotoru.Olay.Yorgun -> if (t - sonYorgun > 20 * 60_000L && t - sonUyari > 5 * 60_000L && uyari == null) {
                 sonYorgun = t
@@ -1585,6 +1610,13 @@ object Merkez {
     private fun gunJson(g: com.tarikbulbul.cinar.cekirdek.GunOzeti) = JSONObject().put("gun", g.gun).put("masada", g.masada)
         .put("disarida", g.disarida).put("odak", g.odak).put("enUzun", g.enUzun).put("enUzunOdak", g.enUzunOdak).put("oturus", g.oturus)
 
+    /** Oturumlar, günler, ortamlar, işler, eğilim, örüntüler ve seyir modelinin durumu. */
+    @Synchronized fun raporJson(): String = seyirci.json(simdi(), isler::ad)
+    /** Dışa aktarılan rapor. Uzun sürebilir, ana iş parçacığında çağrılmaz. */
+    @Synchronized fun raporHtml(): String = seyirci.html(simdi(), isler::ad)
+    @Synchronized fun oturumCsv(): String = seyirci.oturumCsv(simdi(), isler::ad)
+    @Synchronized fun dakikaCsv(): String = seyirci.dakikaCsv(simdi(), isler::ad)
+
     @Synchronized
     fun gecmisJson(gunSayisi: Int): String {
         val t = simdi()
@@ -1658,6 +1690,9 @@ object Merkez {
     private const val SON_KULLANIM = "sonKullanim"
     private const val SON_YER = "sonYer"
     private const val TABLET = "Tablet"
+    /** Göz ayarındaki izinli ekranın sınırı, kamera açısı başına. */
+    private const val EKRAN = "ekran_"
+    private var ekranYeri = -1
     private const val FOTO_SURE = 1_100L             // bir çekimin süresi
     private const val FOTO_ARA = 3_000L              // iki çekimin arası
     private const val ILERI_YARIM = "ileriYarim"

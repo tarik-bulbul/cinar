@@ -16,6 +16,8 @@ import com.tarikbulbul.cinar.cekirdek.DerinKayit
 import com.tarikbulbul.cinar.cekirdek.Dilim
 import com.tarikbulbul.cinar.cekirdek.Egitim
 import com.tarikbulbul.cinar.cekirdek.OdakModeli
+import com.tarikbulbul.cinar.cekirdek.Oturum
+import com.tarikbulbul.cinar.cekirdek.OturumDakikasi
 import com.tarikbulbul.cinar.cekirdek.Senaryo
 import com.tarikbulbul.cinar.cekirdek.Yanit
 import org.json.JSONArray
@@ -65,6 +67,7 @@ class Depo(context: Context) : SQLiteOpenHelper(context, AD, null, 3, Kurtarici(
     override fun onOpen(db: SQLiteDatabase) {
         if (db.isReadOnly) return
         db.execSQL(HAFIZA_TABLOSU)
+        db.execSQL(OTURUM_TABLOSU); db.execSQL(OTURUM_DK_TABLOSU)
         // Yanıtın verildiği kamera açısı. Başka açının yanıtı bu açıda kullanılmaz.
         if (db.rawQuery("PRAGMA table_info(yanit)", null).use { c -> generateSequence { if (c.moveToNext()) c.getString(1) else null }.none { it == "yer" } }) db.execSQL("ALTER TABLE yanit ADD COLUMN yer INTEGER NOT NULL DEFAULT 0")
     }
@@ -163,6 +166,14 @@ class Depo(context: Context) : SQLiteOpenHelper(context, AD, null, 3, Kurtarici(
 
     fun egitimSil(s: Senaryo?) { if (s == null) writableDatabase.delete("egitim", null, null) else writableDatabase.delete("egitim", "senaryo = ?", arrayOf(s.name)) }
 
+    // ---- Oturumlar: başlat ile durdur arası, dakika dakika ölçülerle ----
+
+    fun oturumYaz(o: Oturum) = koy("oturum", ContentValues().apply { put("b", o.b); put("s", o.s); put("veri", o.yaz()) })
+    fun oturumlar(bas: Long = 0): List<Oturum> = oku("SELECT veri FROM oturum WHERE s > ? ORDER BY b", bas) { Oturum.oku(it.getString(0)) }.filterNotNull()
+    fun oturumDakikaYaz(d: OturumDakikasi) = koy("oturum_dk", ContentValues().apply { put("z", d.z); put("oturum", d.oturum); put("veri", d.yaz()) })
+    fun oturumDakikalari(bas: Long = 0): List<OturumDakikasi> = oku("SELECT veri FROM oturum_dk WHERE z >= ? ORDER BY z", bas) { OturumDakikasi.oku(it.getString(0)) }.filterNotNull()
+    fun oturumunDakikalari(oturum: Long): List<OturumDakikasi> = oku("SELECT veri FROM oturum_dk WHERE oturum = ? ORDER BY z", oturum) { OturumDakikasi.oku(it.getString(0)) }.filterNotNull()
+
     // ---- Derin çalışma ----
 
     fun derinYaz(k: DerinKayit) = koy("derin", ContentValues().apply {
@@ -197,7 +208,7 @@ class Depo(context: Context) : SQLiteOpenHelper(context, AD, null, 3, Kurtarici(
 
     fun hepsiniSil() {
         val db = writableDatabase
-        for (t in listOf("dilim", "odak", "dakika", "uyari", "yanit", "egitim", "derin", "hafiza")) db.delete(t, null, null)
+        for (t in listOf("dilim", "odak", "dakika", "uyari", "yanit", "egitim", "derin", "hafiza", "oturum", "oturum_dk")) db.delete(t, null, null)
         kopyayiSil()
     }
 
@@ -228,6 +239,8 @@ class Depo(context: Context) : SQLiteOpenHelper(context, AD, null, 3, Kurtarici(
         put("program", "cinar"); put("surum", 4); put("ayarlar", ayarlar); put("isler", isler); put("uygulamalar", uygulamalar); put("ag", ag)
         put("egitim", JSONArray().also { a -> egitimler().forEach { e -> a.put(JSONObject().put("z", e.z).put("s", e.senaryo.name).put("i", e.isi).put("y", e.yer).put("f", e.ornekler.joinToString(";") { it.joinToString(" ") })) } })
         put("derin", JSONArray().also { a -> derinler().forEach { k -> a.put(JSONArray(listOf(k.b, k.s, k.hedef, k.isi, k.masada, k.odak, k.engel, k.acilan))) } })
+        put("oturumlar", JSONArray().also { a -> oturumlar().forEach { a.put(it.yaz()) } })
+        put("oturumDakikalari", JSONArray().also { a -> oturumDakikalari().forEach { a.put(it.yaz()) } })
         put("dilimler", JSONArray().also { a -> dilimler().forEach { a.put(JSONObject().put("t", it.t.toString()).put("b", it.b).put("s", it.s)) } })
         put("odaklar", JSONArray().also { a -> odaklar().forEach { a.put(JSONArray().put(it.b).put(it.s)) } })
         put("dakikalar", JSONArray().also { a -> dakikalar().forEach { a.put(JSONArray().put(it.z).put(it.puan).put(it.odakSn).put(it.oturusDk).put(it.neden).put(it.isi)) } })
@@ -272,6 +285,8 @@ class Depo(context: Context) : SQLiteOpenHelper(context, AD, null, 3, Kurtarici(
             j.optJSONArray("derin")?.let { o ->
                 for (i in 0 until o.length()) o.getJSONArray(i).let { derinYaz(DerinKayit(it.getLong(0), it.getLong(1), it.getInt(2), it.getInt(3), it.getLong(4), it.getLong(5), it.getInt(6), it.getInt(7))) }
             }
+            j.optJSONArray("oturumlar")?.let { o -> for (i in 0 until o.length()) Oturum.oku(o.getString(i))?.let(::oturumYaz) }
+            j.optJSONArray("oturumDakikalari")?.let { o -> for (i in 0 until o.length()) OturumDakikasi.oku(o.getString(i))?.let(::oturumDakikaYaz) }
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
@@ -284,6 +299,8 @@ class Depo(context: Context) : SQLiteOpenHelper(context, AD, null, 3, Kurtarici(
         fun yedekDosyasi(c: Context) = File(c.noBackupFilesDir, "cinar-kopya.db")
         const val DERIN_TABLOSU = "CREATE TABLE derin (b INTEGER PRIMARY KEY, s INTEGER NOT NULL, hedef INTEGER, isi INTEGER, masada INTEGER, odak INTEGER, engel INTEGER, acilan INTEGER)"
         const val HAFIZA_TABLOSU = "CREATE TABLE IF NOT EXISTS hafiza (isi INTEGER NOT NULL, yer INTEGER NOT NULL, veri TEXT NOT NULL, PRIMARY KEY (isi, yer))"
+        const val OTURUM_TABLOSU = "CREATE TABLE IF NOT EXISTS oturum (b INTEGER PRIMARY KEY, s INTEGER NOT NULL, veri TEXT NOT NULL)"
+        const val OTURUM_DK_TABLOSU = "CREATE TABLE IF NOT EXISTS oturum_dk (z INTEGER PRIMARY KEY, oturum INTEGER NOT NULL, veri TEXT NOT NULL)"
         const val EGITIM_TABLOSU = "CREATE TABLE egitim (z INTEGER PRIMARY KEY, senaryo TEXT NOT NULL, isi INTEGER, yer INTEGER, f TEXT)"
     }
 }

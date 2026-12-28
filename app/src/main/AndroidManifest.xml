@@ -45,6 +45,10 @@
         android:supportsRtl="false"
         android:theme="@style/Cinar">
 
+        <!-- Yüz ve vücut ağları GPU'da (OpenCL) çalışabilsin. Yoksa kitaplık OpenGL'e ya da CPU'ya döner. -->
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL-pixel.so" android:required="false" />
+
         <activity
             android:name=".AnaEkran"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|density|uiMode"

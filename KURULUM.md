@@ -120,6 +120,39 @@ Dosyaların sonunda sağlama (CRC32) vardır. Bozuk dosya açılmaz, ağ kalan b
 
 **Aynı sonuç**, modelin o yanıtı daha öğrenmeden verdiği yargıdır, ezberle yükselmez. En az üç hafta ve yirmi yanıttan sonra derin ağ eski yöntemden iyi değilse pencere ve haftalık bildirim bunu yazar. **İyimser**: odakta denip dağılma çıkan. **Katı**: dağılmış denip odak çıkan.
 
+### Seyir: dakikalar süren davranış sırası
+
+Derin ağ 24 saniyeye bakar. Seyir 3 dakikaya bakar. Baş ve boyun işe dönükken de dağılma, hareketlerin sırasında görünür: kıpırdanma, ele dayanan baş, donan bakış, yeniden kıpırdanma.
+
+1. **Hece**: akışın her 4 saniyesi 27 ölçüye özetlenir. Bakış ve baş yönü, bakışın yayılımı ve hızı, boyun, öne ve yana eğilme, elin yüze uzaklığı, bilek hareketi, göz kapağı, kırpma, kapalı göz, çalışma yeri dışı, telefon, yakınlık, gövde açısı, fotoğraf etiketlerine benzerlik ve izinli ekrana bakış.
+2. **Olağan**: ölçüler kişinin o ortamdaki ortancasına ve yayılmasına göre alınır. Kamera açısı, ışık ve oturuş farkı böyle silinir.
+3. **Ağ**: küçük bir yinelemeli ağ (GRU, 20 birim) ve dizinin elle tanımlı özelliklerinden öğrenen doğrusal yargı. Üç üye birlikte karar verir. Üyelerin ayrılığı belirsizliktir.
+4. **Örüntüler**: heceler etiketsiz olarak 6-24 kalıba kümelenir. Kalıplar ve kalıptan kalıba geçişler yanıtlarla eşlenir. Az görülen kalıp hüküm vermez.
+5. **Başlangıç modeli** (`assets/seyir_on.txt`): yapay benzetimle eğitildi, gerçek kişide sınanmadı. Payı en çok %12'dir.
+6. **Kişisel model**: her yanıt (odaktaydım, kısmen, dalmıştım) bir etikettir. Dizi, sorudan önceki 3 dakikanın hece arşivinden kesilir. İleri eğitimin akışları da dizi olur. En az 10 odak ve 6 dağılma yanıtı ya da bir ileri eğitim kaydı gerekir.
+
+| Eğitim | Ne zaman | Nasıl |
+|---|---|---|
+| Kısa | Yanıttan 2 dakika sonra, en çok 20 dakikada bir | Eldeki modelin üstüne, düşük öğrenme hızı, 8 devir |
+| Tam | Günde bir, yeni yanıt varsa | Başlangıç modeline bağlı, örüntüler yeniden kurulur |
+| Ağır | İleri eğitimden sonra | Bütün çekirdekler, 6 üye, 6 kat çoğaltma, 60 devire kadar |
+
+Aşırı ve eksik öğrenmeye karşı: günler üçe bölünür, her üye bir bölümü hiç görmez. Durma anını ayrı günler söyler. 40 kesin yanıta kadar yinelemeli bölüm donuktur, yalnız karar başı öğrenir. Ağırlıklar başlangıç modeline bağlıdır (L2-SP). Sınıf ağırlığı, bırakma, sönüm, kalibrasyon (Platt) vardır. Her dizi kamera açısı, ışık, görünürlük ve zaman bükmesiyle çoğaltılır. Yeni model görmediği günlerde eskisinden kötüyse kullanılmaz. Karardaki payı en çok %50'dir ve güven aralığının alt sınırıyla, belirsizlikle, dizinin tanıdıklığıyla küçülür.
+
+**Hece arşivi**: `files/ag/h` içinde gün gün. Saatte yaklaşık 70 KB, 365 gün tutulur, yedeğe girmez. "Kendini eğitme" kapalıyken yazılmaz. Derin öğrenmeyi sıfırlamak arşivi silmez, kayıtları silmek siler.
+
+**Ortam**: kamera açısı ile algılanan duruşun ilişkisi (tablet eğimi, yüzün yeri ve büyüklüğü, gövde açısı, boyun, eğilme, baş ve bakış dikeyi, ele dayanma). İlişkisi benzeyen iki yer aynı ortamdır. Oturumun ilk 3 dakikasından atanır, 5 dakikada bir denetlenir.
+
+**Kişi imzası**: beden oranları. Üç oturumdan sonra çok farklı çıkarsa oturum "başka kişi olabilir" diye işaretlenir, yanıtları eğitime girmez. Eşik sınanmadı, geniş tutuldu.
+
+**İzinli ekran**: ekranda Çınar ya da izinli uygulamalar varken göz ayarındaki ekrana bakmak dağılma sayılmaz. Göz ayarı yapılmadıysa "Tablet" alanı kullanılır. Derin çalışmada izinsiz uygulamalar zaten engellenir.
+
+**Oturum ve rapor**: oturum başlat ile durdur arasıdır, içindeki derin çalışma ayrıca yazılır. Her dakikanın puanı ve 20 ölçüsü saklanır. Geçmiş penceresinde oturumlar, günlerin ve ortamların karşılaştırması (puan, %90 aralığı, ötekilere göre etki büyüklüğü), eğilim (Theil-Sen, Mann-Kendall), örüntüler ve seyir modelinin durumu görünür. **Raporu dışa aktar** tek dosyalık HTML verir. **Oturumlar CSV** ve **Dakikalar CSV** ham sayıları verir.
+
+**GPU**: yüz ve vücut ağları önce GPU ile kurulur. Kurulamaz ya da çalışmazsa kendiliğinden CPU'ya döner.
+
+**Başlangıç modelini yeniden üretmek**: `araclar/onegitim` klasöründe `gradle run` (JDK 17+). APK'ya girmez, yalnız `seyir_on.txt` dosyasını yazar.
+
 ### İleri eğitim
 
 Eğitim > **İleri eğitim**. Sıra: önce Defter (yazma ve defterle çalışma), sonra Genel (tablet), en son Ders (ikisi birlikte). Ders, o kamera açısında ilk ikisi yapılmadan başlamaz ve onların üstüne kurulur.

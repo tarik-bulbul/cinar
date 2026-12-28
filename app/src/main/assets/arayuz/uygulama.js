@@ -1079,6 +1079,41 @@ function gecmisCiz() {
   const nedenler = Object.entries(g.nedenler).sort((a, b) => b[1] - a[1]);
   $('g-neden-bolum').hidden = !nedenler.length;
   $('g-neden').replaceChildren(...nedenler.map(([ad, s]) => satir([ad, String(s)])));
+  raporCiz();
+}
+
+// Oturumlar, günler ve ortamlar arası karşılaştırma, eğilim, örüntüler, seyir modeli.
+function raporCiz() {
+  const r = oku('rapor');
+  const bugun = new Date().setHours(0, 0, 0, 0);
+  const sayi = (x, b = 0) => (x === null || x === undefined ? '–' : Number(x).toFixed(b).replace('.', ','));
+  const karsi = (g) => (g.cliff === null || g.oturum === 0 ? '–' : `${g.cliff > 0 ? 'daha iyi, ' : g.cliff < 0 ? 'daha kötü, ' : ''}${g.etki}`);
+  const aralik = (g) => (g.alt === null ? '–' : `${sayi(g.alt)}–${sayi(g.ust)}`);
+  $('g-oturum-bolum').hidden = !r.oturumlar.length;
+  $('g-oturum').replaceChildren(...r.oturumlar.slice(0, 15).map((o) => satir([`${gunAdi(new Date(o.b).setHours(0, 0, 0, 0), bugun, true)} ${saatYaz(o.b)}`, sureYaz(o.masada),
+    o.puan < 0 ? '–' : `${o.puan} (${o.p10}–${o.p90})`, String(o.dagilma), o.ortam + (o.kisi ? ', başka kişi olabilir' : '') + (o.degisim ? ', ortam değişti' : '')])));
+  $('g-gunp-bolum').hidden = r.gunler.length < 2;
+  $('g-gunp').replaceChildren(...r.gunler.map((g) => satir([g.ad, String(g.oturum), sayi(g.puan), aralik(g), karsi(g)])));
+  $('g-ortam-bolum').hidden = !r.ortamlar.length;
+  $('g-ortam').replaceChildren(...r.ortamlar.map((g) => satir([g.ad, sureYaz(g.masada), sayi(g.puan), sayi(g.dagilma, 1), r.ortamlar.length > 1 ? karsi(g) : '–'])));
+  yaz('g-ortam-fark', r.ortamFarki.join('. '));
+  const e = r.egilim;
+  $('g-egilim-bolum').hidden = e.gun < 2;
+  yaz('g-egilim', `${e.yon > 0 ? 'Odak puanı artıyor' : e.yon < 0 ? 'Odak puanı azalıyor' : 'Belirgin bir eğilim yok'}: ${e.gun} gün, günde ${sayi(e.egim, 2)} puan${e.ilk !== null ? `, ilk günler ${sayi(e.ilk)}, son günler ${sayi(e.son)}` : ''}.`);
+  $('g-oruntu-bolum').hidden = !r.oruntuler.length;
+  $('g-oruntu').replaceChildren(...r.oruntuler.map((o) => satir([o.ad, `%${o.oran}`, String(o.n)])));
+  const s = r.seyir;
+  const oran = ([d, n]) => (n ? `%${Math.round((d * 100) / n)} (${n})` : '–');
+  const NEDEN = ['kabul edildi', 'az örnek', 'eskisi daha iyi', 'yarıda kaldı'];
+  const TUR = ['', 'kısa', 'tam', 'ağır'];
+  $('g-seyir').replaceChildren(...[
+    ['Model', !s.var ? 'yok' : s.kisisel ? 'kişisel' : 'başlangıç modeli' + (s.egitiyor ? ', eğitiliyor' : '')],
+    ...(s.kisisel ? [['Görmediği günlerde odak', oran(s.odak)], ['Görmediği günlerde dağılma', oran(s.dagilma)]] : []),
+    ['Yanıtlar', `${s.yanit[0]} odak, ${s.yanit[1]} dağılma, ${s.yanit[2]} kısmen`],
+    ['Karardaki payı', s.pay < 0 ? '–' : `%${s.pay}`],
+    ['Hece arşivi', `${s.arsivGun} gün, ${s.arsivKb} KB`],
+    ...s.gunluk.slice(0, 3).map(([z, tur, neden]) => [`${gunAdi(new Date(z).setHours(0, 0, 0, 0), bugun, true)} ${saatYaz(z)}`, `${TUR[tur]} eğitim, ${NEDEN[neden] || ''}`]),
+  ].map(satir));
 }
 
 function haftayiCiz() {

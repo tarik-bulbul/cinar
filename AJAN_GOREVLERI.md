@@ -369,6 +369,23 @@ Sınama (yapay kişi, 4 tohum, depoda değil). Aynı noktaya bakışın eski har
 
 Kalan risk: gerçek tablette denenmedi. Bir işin birincil konumda eğitimi yoksa o iş yeni konumda kendi başına öğrenilir, ters yönde eşleme yapılmaz.
 
+### A11. Seyir: ardışık davranış örüntüleri, ortam, oturum kaydı, rapor
+
+**Yapıldı (4.3).** Kullanıcının isteği: baş ve boyun işe dönükken de dağınıklık görülsün; postür ve göz değişimleri saklansın, yanıtlarla eşlensin; ortamlar kamera açısı ile duruş ilişkisinden ayrılsın; raporlar dışa aktarılsın; izinli ekrana bakmak dağılma sayılmasın.
+
+- Çekirdek: `Hece.kt` (4 saniyelik özet, olağan, fotoğraf izi), `Seyir.kt` (GRU), `Oruntu.kt` (kalıp sözlüğü ve eşleme), `SeyirEgitimi.kt` (topluluk, kalibrasyon, kapı, çoğaltma), `Ortam.kt` (ortam imzası, kişi imzası, hece arşivi, etiketler), `Oturum.kt` (canlı akış, oturum ve dakika kaydı), `Rapor.kt` (istatistik, HTML ve CSV).
+- Uygulama: `Seyirci.kt` (zamanlama, dizi kurma, rapor JSON), `Depo` (oturum ve oturum_dk tabloları, yedekte), `AgDeposu` (seyir modeli, etiketler, ortamlar, arşiv), `Merkez`, `OlcumServisi` (izinli ekran, kişi imzası), `Algilayici` (GPU, kişi imzası), Geçmiş penceresi.
+- Motor: seyir yargısı derin ağdan sonra katılır, payı en çok %50. Çalışma yeri dışında izinli ekrana 2 saniyeden uzun bakılırsa o saniye yargılanmaz.
+- Başlangıç modeli `araclar/onegitim` ile yapay benzetimden üretildi. Görülmemiş yapay kişilerde odak %100, dağılma %99. Bu benzetimin kolaylığıdır, gerçek başarı değildir.
+
+Doğrulama: `assembleRelease` geçti. Depoya girmeyen kısa bir duman programı: başlangıç modeli okunuyor, akış karar üretiyor, oturum, dakika, arşiv ve ortam kayıtları yazılıp aynen okunuyor, rapor ve eğitim çalışıyor. Uzun kullanım sınaması yapılmadı.
+
+Kalan riskler:
+- Gerçek kamerada ve gerçek kişide sınanmadı. Başlangıç modelinin payı bu yüzden küçük tutuldu.
+- Kişi imzası ve ortam eşikleri sınanmadı.
+- GPU ile MediaPipe bu tablette denenmedi; sorun çıkarsa CPU'ya döner.
+- Eski sürümlerde yanıt verilmiş anların hece arşivi yoktur; kişisel seyir modeli 4.3'ten sonraki yanıtlarla kurulur.
+
 ## 6. Sınama
 
 1. Çekirdeği JVM'de derle, yapay kullanıcıyla çalıştır. Yapay kullanıcıyı kendin yaz, depoya koyma. Davranışlar: okuma, kitap, yazma, düşünme, yandaki nota bakma; pencereye bakma, kucakta telefon, etrafa bakma, dalma, uyuklama, elin yüzde olması. Günlük oturuş farkı, gürültü ve %5 yanlış yanıt ekle.

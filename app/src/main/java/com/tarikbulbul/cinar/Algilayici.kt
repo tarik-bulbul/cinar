@@ -3,6 +3,7 @@ package com.tarikbulbul.cinar
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.Image
+import android.util.Log
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.core.Delegate
@@ -15,6 +16,7 @@ import com.tarikbulbul.cinar.cekirdek.BakisHesabi
 import com.tarikbulbul.cinar.cekirdek.Bas
 import com.tarikbulbul.cinar.cekirdek.BasHesabi
 import com.tarikbulbul.cinar.cekirdek.Donusum
+import com.tarikbulbul.cinar.cekirdek.Kimlik
 import com.tarikbulbul.cinar.cekirdek.Kutu
 import com.tarikbulbul.cinar.cekirdek.VucutHesabi
 import java.nio.ByteBuffer
@@ -75,6 +77,10 @@ class Algilayici(private val context: Context) {
     var vucutDurusu: FloatArray? = null
         private set
 
+    /** Son bas() çağrısındaki kişi imzası (beden oranları). Omuzlar görünmüyorsa null. */
+    var kimlikOlcusu: FloatArray? = null
+        private set
+
     /** Son yüz karesinde gözbebeklerinin yeri, kesitin payı olarak: x y, x y. */
     val gozbebekleri: FloatArray get() = floatArrayOf(nx[468], ny[468], nx[473], ny[473])
 
@@ -98,36 +104,36 @@ class Algilayici(private val context: Context) {
 
     fun yuzBulucuKur() = synchronized(KILIT) {
         if (yuz != null) return@synchronized
-        yuz = FaceLandmarker.createFromOptions(
+        yuz = gpuIle("yuz") { g -> FaceLandmarker.createFromOptions(
             context,
             FaceLandmarker.FaceLandmarkerOptions.builder()
-                .setBaseOptions(taban("face_landmarker.task"))
+                .setBaseOptions(taban("face_landmarker.task", g))
                 .setRunningMode(RunningMode.VIDEO)
                 .setNumFaces(1)
                 .setOutputFaceBlendshapes(true)
                 .setOutputFacialTransformationMatrixes(true)
                 .build(),
-        )
+        ) }
     }
 
     fun vucutBulucuKur() = synchronized(KILIT) {
         if (vucut != null) return@synchronized
-        vucut = PoseLandmarker.createFromOptions(
+        vucut = gpuIle("vucut") { g -> PoseLandmarker.createFromOptions(
             context,
             PoseLandmarker.PoseLandmarkerOptions.builder()
-                .setBaseOptions(taban("pose_landmarker_lite.task"))
+                .setBaseOptions(taban("pose_landmarker_lite.task", g))
                 .setRunningMode(RunningMode.IMAGE)
                 .setNumPoses(1)
                 .setMinPoseDetectionConfidence(0.4f)
                 .setMinPosePresenceConfidence(0.4f)
                 .build(),
-        )
+        ) }
     }
 
     /** Baş yönü. x, y, kenar: kare kesitin yeri, bütün karenin genişliğinin payı olarak. */
     fun bas(b: Bitmap, x: Float, y: Float, kenar: Float, kameraYukari: Float): Bas? {
-        vucutDurusu = null
-        val s = vucut?.detect(BitmapImageBuilder(b).build()) ?: return null
+        vucutDurusu = null; kimlikOlcusu = null
+        val s = calistir("vucut", { vucut }, { vucut = null }) { it.detect(BitmapImageBuilder(b).build()) } ?: return null
         val n = s.landmarks().firstOrNull() ?: return null
         val w = s.worldLandmarks().firstOrNull() ?: return null
         if (n.size < 33 || w.size < 33) return null
@@ -137,15 +143,34 @@ class Algilayici(private val context: Context) {
             kare[i * 2] = x + n[i].x() * kenar; kare[i * 2 + 1] = y + n[i].y() * kenar
             gorunur[i] = n[i].visibility().orElse(0f)
         }
+        kimlikOlcusu = Kimlik.olc(dunya, gorunur)
         vucutDurusu = VucutHesabi.hesapla(dunya, gorunur, kameraYukari)?.let { it + (VucutHesabi.eklemler(dunya, gorunur) ?: FloatArray(VucutHesabi.EKLEM) { Float.NaN }) }
         return BasHesabi.hesapla(dunya, kare, gorunur)
     }
 
-    private fun taban(dosya: String) = BaseOptions.builder().setModelAssetBuffer(model(context, dosya)).setDelegate(Delegate.CPU).build()
+    private fun taban(dosya: String, gpu: Boolean = false) = BaseOptions.builder().setModelAssetBuffer(model(context, dosya)).setDelegate(if (gpu) Delegate.GPU else Delegate.CPU).build()
+
+    /** Yüz ve vücut ağları önce GPU ile kurulur; kurulamazsa CPU. Bir kez sorun çıkaran GPU bu çalışmada yeniden denenmez. */
+    private inline fun <T> gpuIle(ad: String, kur: (Boolean) -> T): T {
+        if (ad !in gpuOlmaz) try { return kur(true).also { gpuda.add(ad) } } catch (e: Throwable) { Log.w("Cinar", "GPU kurulamadı: " + ad, e); gpuOlmaz.add(ad) }
+        gpuda.remove(ad); return kur(false)
+    }
+
+    /** GPU'da çalışırken hata çıkarsa ağ kapatılır, bir sonraki kurulum CPU ile yapılır. CPU'daki hata eskisi gibi yukarı iletilir. */
+    private inline fun <M : AutoCloseable, R> calistir(ad: String, al: () -> M?, birak: () -> Unit, f: (M) -> R): R? {
+        val m = al() ?: return null
+        return try { f(m) } catch (e: RuntimeException) {
+            if (ad !in gpuda) throw e
+            Log.w("Cinar", "GPU çalışmadı, CPU'ya geçiliyor: " + ad, e); gpuOlmaz.add(ad); gpuda.remove(ad)
+            synchronized(KILIT) { runCatching { m.close() }; birak() }; null
+        }
+    }
 
     private companion object {
         /** Durdurup hemen başlatınca eski modeller kapanırken yenileri kurulmasın. */
         val KILIT = Any()
+        /** GPU'da kurulan ve GPU'da kurulamayan ağlar. */
+        val gpuda = java.util.Collections.synchronizedSet(HashSet<String>()); val gpuOlmaz = java.util.Collections.synchronizedSet(HashSet<String>())
         private val dosyalar = HashMap<String, ByteBuffer>()
 
         /**
@@ -175,7 +200,7 @@ class Algilayici(private val context: Context) {
     /** olcek: kesitin genişliğinin bütün kareye oranı. */
     fun yuz(b: Bitmap, t: Long, olcek: Float): Bakis? {
         yuzKutusu = null
-        val s = yuz?.detectForVideo(BitmapImageBuilder(b).build(), t) ?: return null
+        val s = calistir("yuz", { yuz }, { yuz = null }) { it.detectForVideo(BitmapImageBuilder(b).build(), t) } ?: return null
         val n = s.faceLandmarks().firstOrNull() ?: return null
         if (n.size < 478) return null
         var x0 = 1f; var y0 = 1f; var x1 = 0f; var y1 = 0f
