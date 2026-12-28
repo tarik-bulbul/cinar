@@ -1,0 +1,32 @@
+name: Kurulum denetimi
+on:
+  push:
+    branches: [surum]
+permissions:
+  contents: write
+jobs:
+  kur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git fetch -q --depth 1 origin hizli && git show FETCH_HEAD:cinar-2.0.apk > eski.apk
+          B=$(ls -d $ANDROID_HOME/build-tools/* | tail -1); mkdir s
+          $B/apksigner verify -v --print-certs cinar-4.0.apk > s/imza.txt 2>&1 || true
+          $B/zipalign -c -v -P 16 4 cinar-4.0.apk | tail -1 >> s/imza.txt || true
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_tablet
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-front emulated
+          script: bash kur.sh
+      - if: always()
+        run: |
+          cd s && git init -q -b surum-sonuc && git add -A && git -c user.name=d -c user.email=d@localhost commit -qm sonuc
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" surum-sonuc
