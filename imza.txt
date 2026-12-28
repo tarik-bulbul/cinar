@@ -1,0 +1,22 @@
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v3.2 scheme (APK Signature Scheme v3.2): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+V2 Signer: certificate DN: CN=Organik Atolye, O=Personal Learning, C=TR
+V2 Signer: certificate SHA-256 digest: 58552689ac12330a75916fd8ba86b9ecc65df11b37841fa8f854e8e9f0d1b051
+V2 Signer: certificate SHA-1 digest: 45c94d6985723146a749266f505935d5dc39d18d
+V2 Signer: certificate MD5 digest: 431db5ebf786113c3826a4e72aec7297
+V2 Signer: key algorithm: RSA
+V2 Signer: key size (bits): 2048
+V2 Signer: public key SHA-256 digest: b4bb1946f8681123853721f0994865830a9e7548cfb867efcb71104576fdeb3f
+V2 Signer: public key SHA-1 digest: 20bd3673d10488d8e2cfea85b54e05887e831936
+V2 Signer: public key MD5 digest: d64bc1511731395e4ef075b4aa7af540
+Verification successful
+package: name='org.organikatolye.offline' versionCode='8' versionName='1.7' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'
+minSdkVersion:'26'
+targetSdkVersion:'35'

@@ -1,0 +1,40 @@
+}
+{
+  exclusiveOptionalGroup: true,
+  independentExtraFeatures: true,
+  selectionAndRandom: true,
+  selectedFeaturesExact: true,
+  nameAndStructureVisible: true,
+  viewsNumbersAndZoom: true,
+  androidBack: true,
+  unchangedGameStateAndSaveCalls: true,
+  originalRulesPreserved: true,
+  noImplementationNarration: true,
+  jsErrors: []
+}
+{
+  checks: 360,
+  reportedMissingPositionExplained: true,
+  necessaryPositionsPreserved: true,
+  earlierRedundantOneAccepted: true,
+  optionalPositionsDerivedFromParentGraph: true,
+  positionIsomersRejected: true,
+  multipleGroupsProtected: true,
+  partialLocantListsExplained: true,
+  mononuclearAndCompleteSubstitution: true,
+  suffixAndBondCases: true,
+  atomOrderIndependent: true,
+  noGraphMutation: true,
+  errors: []
+}
+{
+  missingRequiredPositionExplained: true,
+  redundantOneAccepted: true,
+  scoringAndBothHintsPreserved: true,
+  separateGameUnchanged: true,
+  historyAndBackupPreserved: true,
+  reopenPersistsExplanation: true,
+  reviewRewardUnchanged: true,
+  noDoubleAward: true,
+  jsErrors: []
+}

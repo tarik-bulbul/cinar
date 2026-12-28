@@ -1,0 +1,22 @@
+{ structures: 7426, untranslated: 77 }
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/py2opsin/py2opsin.py:157: RuntimeWarning: OPSIN raised the following error(s) while parsing:
+ > Unable to assign all locants. This locant was not assigned: 1 
+ > Unable to assign all locants. This locant was not assigned: 1 
+ > APPEARS_AMBIGUOUS: Addition of ol suffix to: eth
+ > Unable to assign all locants. This locant was not assigned: 1 
+
+  warnings.warn(
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/py2opsin/py2opsin.py:157: RuntimeWarning: OPSIN raised the following error(s) while parsing:
+ > Unable to assign all locants. This locant was not assigned: 1 
+ > Unable to assign all locants. This locant was not assigned: 1 
+
+  warnings.warn(
+{'main_ok': 7426, 'alias_ok': 7598, 'alias_unparsed': 5, 'alias_MISMATCH': 1}
+MISMATCH
+('alcohol', False, 'etandiol', 'ethandiol', 'OCCO', 'C(C)(O)O')
+UNPARSED
+('alcohol', False, '1-metanol', '1-methanol', 'CO')
+('alcohol', False, 'bromo1-metanol', 'bromo1-methanol', 'OCBr')
+('alcohol', False, 'kloro1-metanol', 'chloro1-methanol', 'OCCl')
+('nitrogen', False, '1-metanamin', '1-methanamine', 'CN')
+('nitrogen', False, 'bromo1-metanamin', 'bromo1-methanamine', 'NCBr')

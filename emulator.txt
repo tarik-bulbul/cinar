@@ -1,0 +1,10 @@
+Performing Streamed Install
+Success
+Starting: Intent { cmp=org.organikatolye.offline/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: org.organikatolye.offline/.MainActivity
+TotalTime: 3974
+WaitTime: 4008
+Complete
+2439
