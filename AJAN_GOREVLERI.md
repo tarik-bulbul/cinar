@@ -133,6 +133,8 @@ Ağın alıcı alanı 35 adım, 14 saniye. Aralığı 16 olan beşinci katman ya
 ### A6. Bağımsız inceleme
 Y1-Y7'yi ve `Merkez.agBak`, `agEgit`, `yanitla` akışını eleştirel oku: eşzamanlılık, saat değişimi, gece yarısı, haftanın değişmesi, yedek yükleme sırasında eğitim. Bulduğunu bu belgenin sonuna, kanıtıyla ekle.
 
+**Sonuç (28 Aralık): yapıldı.** Altı hata bulundu ve düzeltildi. Bulgular ve kanıtları 8. bölümde.
+
 ### A7. Duruş ve yüz durumlarını tanıma (öncelikli)
 
 A1'den sonra, A2'den önce yap. A2 öğrenme yöntemidir, bu iş ölçülerin kendisidir. Ölçü yanlışsa öğrenme düzeltemez.
@@ -239,3 +241,26 @@ Ağın hiç görmediği günlerdeki sonucu (12 yapay kişi, 21 gün, günde 8 ya
 - İmzalama ve sürüm çıkarma senin işin değil. İmza anahtarını isteme.
 - Bu belgenin 5. bölümündeki her işin altına şunu yaz: yapıldı ya da yapılmadı, neden, eski ve yeni sayılar, kalan risk.
 - Kullanıcıya Türkçe, kısa ve basit cümlelerle rapor ver. Kazanç yoksa açıkça söyle.
+
+## 8. Bağımsız incelemenin bulguları (A6)
+
+`Merkez`, `Isler` ve `AgDeposu` değiştirilmeden, Android sınıflarının yerine küçük taklitleriyle JVM'de çalıştırıldı. Her bulgu için önce eski kodda düşen bir test yazıldı. Testler depoda değildir. Tablette denenmedi.
+
+| No | Bulgu | Eski kod | Yeni kod |
+|---|---|---|---|
+| İ1 | Saat ileri gidip geri alınınca son eğitim kaydı, bekleme anı ve etiketsiz an toplama gelecekte kalıyor. Saat o ana yetişene kadar öğrenme duruyor | üç test de düştü | geçti |
+| İ2 | Yedek yüklenince eski "hemen eğit" ve "geri al" istekleri kalıyor. Bekleyen "geri al" isteği yüklenen modeli attırabilir | düştü | geçti |
+| İ3 | Silinen kamera açısının numarası yeni açıya veriliyor. O sırada eğitim sürüyorsa eski açının olağan hâli yenisine uygulanıyor | düştü | geçti, numara bir daha verilmez |
+| İ4 | Sekiz açı dolunca listeden düşen açının anları bellekte kalıyor, numarası yeniden verilebiliyor | düştü | geçti |
+| İ5 | İleri eğitim kaydı silinince derin ağ onu bilmeyi sürdürüyor | düştü | geçti, onsuz baştan eğitilir |
+| İ6 | Açı sınaması yarıda kesilirse model o ölçü olmadan kabul ediliyor (A3 ile düzeltildi) | düştü | geçti |
+
+İ6'nın yanında, tablet ısınıp hemen soğursa yarıda kesilen bölümün bitmiş sanılabildiği kod okunarak görüldü. Durma isteği artık geri alınmıyor; bunun ayrı testi yok.
+
+Bakılan ama hata çıkmayan yerler:
+
+- Eğitim sürerken yedek yükleme: eğitim duruyor, eski eğitimin modeli yazılmıyor. Eski kod da geçti.
+- Silinen işin numarası zaten yeniden verilmiyordu.
+- Haftanın değişmesi: hafta pazartesi 03.00'te (Türkiye) değişir, dosyalar ve haftalık eğitim aynı sınırı kullanır. Sorun yok.
+- Gece yarısı: eğitim bölümlerinin günü Türkiye saatiyle 03.00'te değişiyor. Test bunu gösterdi: aynı gece 02.30 ve 03.30'da verilen iki yanıt ayrı bölümlere düşüyor, yani oturumun yarısı eğitime, yarısı sınamaya gidiyor. Zararı ölçüldü: her gece 01.30-04.30 arası çalışan 12 yapay kişide günü 05.00'te başlatmak modelin söylediği yüzdeyi 78,6'dan 78,8'e, gerçek dengeyi 87,0'dan 87,5'e oynattı. İkisi de gürültü kadar. Söylenen yüzde iki durumda da gerçeğin 8 puan altında, yani iyimser değil. Bölümleri değiştirmek kullanıcının modelini bir kez baştan eğitmeyi gerektirirdi, bu yüzden değiştirilmedi. Yapay kişide aynı oturumun iki yarısı gerçektekinden az benzer olabilir.
+- Kısa özette hiç görülmeyen ölçü sıfır sayılıyor. "Bilinmiyor" sayılması denendi (12 yapay kişi): denge 87,3 yerine 87,4. Kazanç yok, değiştirilmedi.

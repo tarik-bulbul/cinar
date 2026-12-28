@@ -70,10 +70,14 @@ class Isler(private val ayar: Ayarlar, private val depo: Depo, private val akisl
         if (yerler.size >= EN_COK_YER) yerSil((yerler.firstOrNull { y -> liste.none { ileriOzet(it.id, y.id) != null } } ?: yerler.first()).id)
         var ad = kok; var n = 2
         while (yerler.any { it.ad == ad }) ad = "$kok ${n++}"
-        return Yer((yerler.maxOfOrNull { it.id } ?: 0) + 1, ad, govde).also { yerler.add(it); yerYaz() }
+        // Silinen açının numarası yeniden verilmez: ona ait anlar ve olağan hâl yeni açıya geçmesin.
+        val no = maxOf(yerler.maxOfOrNull { it.id } ?: 0, ayar.oku(SON_YER_NO)?.toIntOrNull() ?: 0) + 1
+        ayar.sakla(SON_YER_NO, no.toString())
+        return Yer(no, ad, govde).also { yerler.add(it); yerYaz() }
     }
 
     fun yerSil(id: Int) {
+        if (id > (ayar.oku(SON_YER_NO)?.toIntOrNull() ?: 0)) ayar.sakla(SON_YER_NO, id.toString())
         for (i in liste) for (a in i.alanlar) ayar.sakla(anahtar(i.id, id, a.id), null)
         hafizaSil(null, id)
         yerler.removeAll { it.id == id }; yerYaz()
@@ -205,5 +209,5 @@ class Isler(private val ayar: Ayarlar, private val depo: Depo, private val akisl
     private fun anahtar(i: Int, y: Int, a: Int) = "harita_${i}_${y}_$a"
     private fun temiz(m: String) = m.trim().take(24).ifEmpty { "Adsız" }
 
-    private companion object { const val AD = "isler"; const val SECILI = "seciliIs"; const val YERLER = "yerler"; const val AYNI = "="; const val SON_NO = "sonIsNo"; const val HAFIZA_SURUM = "hafizaSurum"; const val TABAN_SURUM = "tabanSurum"; const val TABAN = "2"; const val EN_COK_YER = 8 }
+    private companion object { const val AD = "isler"; const val SECILI = "seciliIs"; const val YERLER = "yerler"; const val AYNI = "="; const val SON_NO = "sonIsNo"; const val SON_YER_NO = "sonYerNo"; const val HAFIZA_SURUM = "hafizaSurum"; const val TABAN_SURUM = "tabanSurum"; const val TABAN = "2"; const val EN_COK_YER = 8 }
 }

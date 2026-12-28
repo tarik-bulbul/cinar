@@ -271,6 +271,8 @@ object Merkez {
         motor.yanitlananAl()?.let { q -> val u = bekleyen ?: Bekleyen(t, false, null); bekleyen = null
             u.yargi?.let { v -> karne.ekle(Karne.Not(u.z, u.rastgele, q.etiket, v[0], v[1], v[2], v[3], v[4])); karneIsle(); val m = karne.yaz(); yazan.execute { agDepo.karneYaz(m) } }
             if (y.second != 0 && motor.ayar.egitim) { b.ekle(u.z, y.first, y.second, q.etiket, !u.rastgele, q.satirlar); bellekSakla(t) } }
+        // Saat geri alındıysa gelecekte kalan zamanlar beklemeyi günlerce uzatmasın.
+        if (sonAni > t + ANI_ARASI) sonAni = 0L; if (sonBellekKaydi > t) sonBellekKaydi = 0L; if (agErtele > t + ERTELE) agErtele = 0L
         if (y != agYeri) { agYeri = y; geciciAnlar.clear(); yeniSayisi = 0; motor.agBaglamKoy(y.first, y.second, if (y.second == 0) null else b.baglam(y.first, y.second), false) }
         if (motor.evre != Evre.OLCUYOR || hafizaIsi != y.first) return
         if (y.second == 0) {
@@ -295,7 +297,7 @@ object Merkez {
      * İleri eğitimden sonra beklenmez. Eğitim ölçümü durdurmaz, eldeki ağ yeni ağ kapıdan geçene kadar çalışır.
      */
     private fun agEgit(t: Long, b: Bellek) {
-        if (agEgitiyor || sicak || t < agErtele || !motor.ayar.egitim || motor.ileri != null || davraniyor || ogreniyor || motor.fotoModu || motor.ogretim) return
+        if (agEgitiyor || sicak || agErtele - t in 1..ERTELE || !motor.ayar.egitim || motor.ileri != null || davraniyor || ogreniyor || motor.fotoModu || motor.ogretim) return
         val g = agGunlugu(); val hemen = ayar.oku(AG_HEMEN) != null
         val haftalikVakti = motor.ag == null || AgTakvim.haftalikVakti(g, t)
         if (!hemen && !AgTakvim.gunlukVakti(g, b.anilar.filter { it.etiket != Etiket.YOK }.map { it.olay }.distinct(), t)) { agErtele = t + 60_000L; return }
@@ -398,7 +400,7 @@ object Merkez {
     private fun haritalariSakla() {
         // Eğitim kapalıyken yeni bir açıda öğrenilen yalnızca o oturum içindir. Durduktan sonra iş değiştiyse eldeki eğitim öteki işindir.
         if (motor.hafiza.bos || !motor.saklanir || hafizaIsi != isler.secili.id) return
-        if (motor.yer == 0) isler.yerBul(motor.yerGovde).let { motor.yerAta(it.id, it.ad) }
+        if (motor.yer == 0) { val once = isler.yerler.map { it.id }; isler.yerBul(motor.yerGovde).let { motor.yerAta(it.id, it.ad) }; (once - isler.yerler.map { it.id }.toSet()).forEach { agCikar(null, it) } }
         isler.sakla(motor.yer, motor.hafiza)
         ayar.sakla(SON_YER, motor.yer.toString())
     }
@@ -1035,7 +1037,9 @@ object Merkez {
     @Synchronized
     fun ileriSil(isi: Int, yer: Int) {
         if (motor.ileri != null || ileriIstek != null || davraniyor) return
-        akislar.sil(isi, yer)
+        val vardi = akislar.varMi(isi, yer); akislar.sil(isi, yer)
+        // Derin ağ silinen kaydı bilmeyi sürdürmesin, onsuz baştan eğitilsin.
+        if (vardi) agIste(false)
         if (davranisYeri == isi to yer) { motor.davranis = null; davranisEski = false }
         if (takip.durum != Durum.BOSTA && isler.secili.id == isi && motor.yer == yer) { motor.ileriSil(); haritalariSakla(); kareEgit() } else isler.ileriSil(isi, yer)
     }
