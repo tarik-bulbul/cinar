@@ -8,3 +8,24 @@ Success
 == ilk öğrenme
 BULUNAMADI Başlat
 == derin öğrenme
+12-28 05:37:16.321 E/AndroidRuntime( 5343): FATAL EXCEPTION: UiAutomation
+  12-28 05:42:16.791 I/Cinar   ( 5010): YUK ag bellek önce 0, sonra 684, olay 96
+  12-28 05:42:20.152 I/Cinar   ( 5010): YUK ag eğitirken Yanıt topluyor: 75 odak, 21 dağılma / özet Yanıt topluyor: 75 odak, 21 dağılma
+  12-28 06:10:36.961 I/Cinar   ( 5010): YUK ag eğitim 1700 sn, model false, günlük null
+  12-28 06:10:39.926 I/Cinar   ( 5010): YUK ag pencere Yanıt topluyor: 75 odak, 21 dağılma | Odak yanıtı=75|Dağılma yanıtı=21|Sorularda aynı sonuç, 28 gün=–|Denge=– | 
+  12-28 06:10:45.883 I/Cinar   ( 5010): YUK ag soru Kısmen Şu an odakta mıydın? Odaktaydım|Kısmen|Dalmıştım
+  12-28 06:10:53.892 I/Cinar   ( 5010): YUK ag   olay 96 -> 96, karne 0 -> 0 son null, denge 0.0 çarpan 1.0 kart true
+  12-28 06:11:25.472 I/Cinar   ( 5010): YUK ag soru Dalmıştım Şu an odakta mıydın? Odaktaydım|Kısmen|Dalmıştım
+  12-28 06:11:28.554 I/Cinar   ( 5010): YUK ag   olay 96 -> 96, karne 0 -> 0 son null, denge 0.0 çarpan 1.0 kart true
+  12-28 06:12:00.472 I/Cinar   ( 5010): YUK ag soru Odaktaydım Şu an odakta mıydın? Odaktaydım|Kısmen|Dalmıştım
+  12-28 06:12:03.386 I/Cinar   ( 5010): YUK ag   olay 96 -> 96, karne 0 -> 0 son null, denge 0.0 çarpan 1.0 kart true
+  12-28 06:12:34.094 I/Cinar   ( 5010): YUK ag yedek 1059 KB 698 ms
+  12-28 06:12:39.526 I/Cinar   ( 5010): YUK ag önce (684, 0, null) silinince (0, 0, null) geri (684, 0, null)
+  12-28 06:12:39.526 I/Cinar   ( 5010): YUK ag bitti
+  dosyalar: total 1648 drwx------ 2 u0_a216 u0_a216   4096 2026-12-28 06:12 . drwxrwx--x 4 u0_a216 u0_a216   4096 2026-12-28 05:37 .. -rw------- 1 u0_a216 u0_a216 691418 2026-12-28 06:12 b_2972 -rw------- 1 u0_a216 u0_a216 967982 2026-12-28 06:12 b_2973 
+  görüntü dosyası: 
+== çökme sonrası
+  12-28 06:13:08.855 I/Cinar   ( 6844): YUK ag özet {"egitiyor":false,"oran":0,"acik":true,"odak":75,"dagilma":21,"ani":684,"model":null,"pay":-1,"denge":0,"karsi":{"n":0,"derin":0,"eski":0,"yeter":false,"iyi":false},"toplam":{"bas":-259200000,"yanit":0,"dogru":0,"iyimser":0,"kati":0},"haftalar":[],"gunluk":[]}
+== yük
+  I/Cinar   ( 6844): YUK bitti: 27036 çağrı, hata 0, ana en uzun 2044 ms, durum BOSTA, derinde false, dilim 1 çakışan 0, derin 0 çakışan 0 tutarsız 0, ipler {olcum=33}, sessiz null
+  çökme: 0

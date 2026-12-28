@@ -27,14 +27,14 @@ Unable to strip the following libraries, packaging them as they are: libLiteRt.s
 > Task :app:extractReleaseNativeSymbolTables
 > Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
 > Task :app:javaPreCompileRelease
-> Task :app:checkReleaseAarMetadata
-> Task :app:mapReleaseSourceSetPaths
 > Task :app:parseReleaseLocalResources
-> Task :app:compileReleaseNavigationResources
+> Task :app:mapReleaseSourceSetPaths
+> Task :app:checkReleaseAarMetadata
 > Task :app:generateReleaseRFile
-> Task :app:mergeReleaseResources
+> Task :app:compileReleaseNavigationResources
 > Task :app:createReleaseCompatibleScreenManifests
 > Task :app:extractDeepLinksRelease
+> Task :app:mergeReleaseResources
 > Task :app:processReleaseMainManifest
 > Task :app:processReleaseManifest
 > Task :app:desugarReleaseFileDependencies
@@ -46,11 +46,11 @@ Unable to strip the following libraries, packaging them as they are: libLiteRt.s
 > Task :app:generateReleaseAssets UP-TO-DATE
 > Task :app:processReleaseResources
 > Task :app:mergeReleaseAssets
-> Task :app:extractReleaseVersionControlInfo
 > Task :app:compressReleaseAssets
+> Task :app:extractReleaseVersionControlInfo
 > Task :app:collectReleaseDependencies
-> Task :app:optimizeReleaseResources
 > Task :app:sdkReleaseDependencyData
+> Task :app:optimizeReleaseResources
 > Task :app:validateSigningRelease
 > Task :app:writeReleaseAppMetadata
 > Task :app:writeReleaseSigningConfigVersions
@@ -77,6 +77,6 @@ w: file:///home/runner/work/cinar/cinar/app/src/main/java/com/tarikbulbul/cinar/
 > Task :app:createReleaseApkListingFileRedirect
 > Task :app:assembleRelease
 
-BUILD SUCCESSFUL in 2m 39s
+BUILD SUCCESSFUL in 2m 29s
 45 actionable tasks: 45 executed
 Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.6.1/userguide/configuration_cache_enabling.html
