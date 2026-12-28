@@ -145,7 +145,7 @@ object AgEgitimi {
     private const val EN_AZ_ODAK = 10; private const val EN_AZ_DAGILMA = 6
     private const val YIGIN = 32; private const val DEVIR = 1_216
     /** İç doğrulama yapılamadığında ve günlük güncellemede sabit devir. */
-    private const val SABIT = 9; private const val SABIT_INCE = 4
+    private const val SABIT = 16; /** Küçük iç doğrulama kümesi gürültülüdür, tesadüfen erken durdurmasın. */ private const val EN_AZ_DEVIR = 12; private const val SABIT_INCE = 4
     /** Bir olayın kendi sınıfı içindeki en büyük payı. */
     private const val EN_COK_TEK = 0.06f
     private const val YUMUSAK = 0.06f
@@ -324,7 +324,7 @@ object AgEgitimi {
                 // Ölçek denemesi: birden çok açı varken, yalnız iç doğrulamada açık kazanç varsa kullanılır. Sınama bölümü bu seçimi görmez.
                 if (baglamlar.size >= 2 && ic[0].all { it != null }) { toplam += BOLUM; icDogrula(1); val f = bol.map { b -> ic[0][b]!!.icKayip - (ic[1][b]?.icKayip ?: Float.MAX_VALUE) }; if (f.average() > 0.02 && f.count { it > 0f } >= 2) olc = 1 }
                 if (dur()) return Cevap(null, Neden.DURDU, null)
-                val devir = bol.map { b -> ic[olc][b]?.devir?.coerceAtLeast(3) ?: SABIT }
+                val devir = bol.map { b -> ic[olc][b]?.devir?.coerceAtLeast(EN_AZ_DEVIR) ?: SABIT }
                 val a = kos(bol) { b -> agEgit(bas[b], l.filter { it.bolum != b }, null, devir[b], false, 101 + b, olc, dur)?.ag }
                 // Bir açıyı tümüyle dışarıda bırakan sınama: o açının yanıtı da etiketsiz anı da eğitime girmez, yalnız olağan hâli bilinir.
                 val yerler = kesin.groupBy { it.yer }.filter { (y, q) -> q.count { it.y == 0f } >= 8 && q.count { it.y == 1f } >= 5 && kesin.count { it.yer != y && it.y == 0f } >= EN_AZ_ODAK && kesin.count { it.yer != y && it.y == 1f } >= EN_AZ_DAGILMA }.entries.sortedByDescending { it.value.size }.take(3).map { it.key }
