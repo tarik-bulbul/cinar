@@ -1,0 +1,22 @@
+Performing Streamed Install
+Success
+    versionName=4.0
+Starting: Intent { cmp=com.tarikbulbul.cinar/.AnaEkran }
+Status: ok
+LaunchState: COLD
+Activity: com.tarikbulbul.cinar/.AnaEkran
+TotalTime: 5640
+WaitTime: 5662
+Complete
+== üstüne
+Performing Streamed Install
+Success
+    versionName=4.1
+Starting: Intent { cmp=com.tarikbulbul.cinar/.AnaEkran }
+Status: ok
+LaunchState: WARM
+Activity: com.tarikbulbul.cinar/.AnaEkran
+TotalTime: 1497
+WaitTime: 1503
+Complete
+süreç 3769
