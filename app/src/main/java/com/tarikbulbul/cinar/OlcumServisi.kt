@@ -102,7 +102,6 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     override fun onCreate() {
         super.onCreate()
         Merkez.kur(this)
-        Merkez.dinleyici = this
         is_ = HandlerThread("olcum").also { it.start() }
         isci = Guvenli(is_.looper)
         derinIs = HandlerThread("derin").also { it.start() }
@@ -119,6 +118,8 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         ortam = OrtamSesi(this)
         registerReceiver(kulaklikAlici, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
         kamera = Kamera(this, isci, ::kareGeldi) { Merkez.sorun = it }
+        // En son: ekran bu sırada başka iş parçacığından haber yollayabilir, hepsi hazır olmalı.
+        Merkez.dinleyici = this
     }
 
     /** Kulaklık çıkınca ortam sesi hoparlörden sürmez. Kulaklık dönünce ya da ses yeniden seçilince açılır. */

@@ -253,6 +253,8 @@ object Merkez {
     /** Ekrandaki sorunun ya da uyarının karnesi: zamanı, rastgele mi, yöntemlerin o anki yargısı. */
     private class Bekleyen(val z: Long, val rastgele: Boolean, val yargi: FloatArray?)
     private var bekleyen: Bekleyen? = null
+    /** Yanıtlanmış anların hiçbirine benzemeyen davranış kaç denetimdir sürüyor. Denetim on saniyede bir. */
+    private var yeniSayisi = 0
     private var secimGunu = 0L; private var secimSayisi = 0
 
     private fun agYukle() { val no = ++agNo; bellek = null
@@ -268,7 +270,7 @@ object Merkez {
         motor.yanitlananAl()?.let { q -> val u = bekleyen ?: Bekleyen(t, false, null); bekleyen = null
             u.yargi?.let { v -> karne.ekle(Karne.Not(u.z, u.rastgele, q.etiket, v[0], v[1], v[2], v[3], v[4])); karneIsle(); val m = karne.yaz(); yazan.execute { agDepo.karneYaz(m) } }
             if (y.second != 0 && motor.ayar.egitim) { b.ekle(u.z, y.first, y.second, q.etiket, !u.rastgele, q.satirlar); bellekSakla(t) } }
-        if (y != agYeri) { agYeri = y; geciciAnlar.clear(); motor.agBaglamKoy(y.first, y.second, if (y.second == 0) null else b.baglam(y.first, y.second), false) }
+        if (y != agYeri) { agYeri = y; geciciAnlar.clear(); yeniSayisi = 0; motor.agBaglamKoy(y.first, y.second, if (y.second == 0) null else b.baglam(y.first, y.second), false) }
         if (motor.evre != Evre.OLCUYOR || hafizaIsi != y.first) return
         if (y.second == 0) {
             // Yeni açı daha kaydedilmedi, "Kendini eğitme" kapalıyken hiç kaydedilmez. Olağan hâl bu oturumdan çıkar.
@@ -277,11 +279,12 @@ object Merkez {
         }
         if (t / 1000 % 1_800 == 0L) motor.agBaglamKoy(y.first, y.second, b.baglam(y.first, y.second), false)
         if (motor.ayar.egitim && t - sonAni > ANI_ARASI) motor.sonPencere()?.let { p -> sonAni = t + kotlin.random.Random.nextLong(60_000L); b.ekle(Ani(t, y.first, y.second, Etiket.YOK, 0, false, Ani.sikistir(p))) }
+        if (t / 1000 % 10 == 0L) yeniSayisi = if ((motor.sonPencere()?.let { b.yenilik(y.first, y.second, it) } ?: 0f) > YENI_ESIK) yeniSayisi + 1 else 0
         if (t - sonBellekKaydi > 900_000L && b.degisen.isNotEmpty()) bellekSakla(t)
         agEgit(t, b)
     }
 
-    private fun bellekSakla(t: Long) { val b = bellek ?: return; sonBellekKaydi = t; if (b.degisen.isEmpty()) return
+    fun bellekSakla(t: Long) { val b = bellek ?: return; sonBellekKaydi = t; if (b.degisen.isEmpty()) return
         val m = b.degisen.associateWith { b.yaz(it) }; b.degisen.clear(); val no = agNo; yazan.execute { if (no == agNo) agDepo.bellekYaz(m) } }
 
     /** Son eğitim denemeleri: zaman, haftalık mı, sonuç, odakta doğru ve sayı, dağılmada doğru ve sayı, farklı günlerden mi. */
@@ -1289,9 +1292,10 @@ object Merkez {
         if (motor.ogretim || motor.fotoModu || derin.surer || ayar.sor == 0 || uyari != null || t - sonUyari < 10 * 60_000L || !ayar.ekranUyari) return
         // Hareket modelinin yabancı kaldığı ya da karar veremediği davranış sorulur, yanıt eğitime katılır. Başka günlerin farkı böyle öğrenilir.
         if (ekran && motor.hareketBelirsizSn >= 45 && t - sonBelirsiz > 15 * 60_000L) { sonBelirsiz = t; sorSn = 0; soruVer(t, false); return }
-        // Derin ağın tanımadığı an da sorulur. Seyrek davranış böyle yakalanır. Günde en çok dört kez, soruların arası açık kalsın.
+        // Derin ağın tanımadığı ya da bugüne dek yanıtlananlara benzemeyen an da sorulur. İkincisi model yokken de çalışır:
+        // sistem etiketsiz tarar, neyin olağandışı olduğunu kendi bulur, ne anlama geldiğini kullanıcıdan öğrenir. Günde en çok dört kez, soruların arası açık kalsın.
         val gun = Analiz.gunBasi(t); if (gun != secimGunu) { secimGunu = gun; secimSayisi = 0 }
-        if (ekran && motor.agBelirsizSn >= 40 && secimSayisi < 4 && t - sonBelirsiz > 25 * 60_000L) { sonBelirsiz = t; secimSayisi++; soruVer(t, false); return }
+        if (ekran && (motor.agBelirsizSn >= 40 || yeniSayisi >= 3) && secimSayisi < 4 && t - sonBelirsiz > 25 * 60_000L) { sonBelirsiz = t; yeniSayisi = 0; secimSayisi++; soruVer(t, false); return }
         if (sorSiniri == 0) sorSiniri = ayar.sor * 60 * 3 / 4 + kotlin.random.Random.nextInt(ayar.sor * 60 / 2)
         sorSn++
         val kararsiz = motor.dalgin in 0.3f..0.7f && sorSn > sorSiniri / 2
@@ -1567,6 +1571,7 @@ object Merkez {
     private const val ACIK = "acik"
     private const val AG_GUNLUK = "agGunluk"; private const val AG_HEMEN = "agHemen"; private const val AG_YARIM = "agYarim"; private const val GERI = "geri"
     private const val ANI_ARASI = 240_000L
+    private const val YENI_ESIK = 1.5f
     private const val DERIN_ACIK = "derinAcik"
     private const val OLASILIK = "olasilik"
     private val UYGULAMALAR = listOf("derinIzin", "oyalayanlar", OLASILIK)
