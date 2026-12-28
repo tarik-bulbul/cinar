@@ -57,7 +57,15 @@ function open(clockOffset = 0) {
       }
     };
   }
-  for (const f of ['chemistry.js', 'curriculum.js', 'render.js', 'functional-chemistry.js', 'functional.js', 'app.js'])
+  for (const f of [
+    'chemistry.js',
+    'answers.js',
+    'curriculum.js',
+    'render.js',
+    'functional-chemistry.js',
+    'functional.js',
+    'app.js'
+  ])
     w.eval(fs.readFileSync(path.join(dir, f), 'utf8'));
   return dom;
 }

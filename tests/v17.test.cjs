@@ -181,4 +181,19 @@ for (const [k, good, bad] of [
     checks++;
   }
 }
+// Shortened names must not become ambiguous.
+{
+  const { m, c } = ch(4, 'ketone');
+  C.addCarbonyl(m, c[0]);
+  m.sidePhenyl = C.addPhenyl(m, c[0])[0];
+  no(q(m), '1-fenilbütanon');
+}
+{
+  const { m, c } = ch(3, 'acid');
+  C.acidAt(m, c[0]);
+  C.acidAt(m, c[2]);
+  C.attach(m, c[1], 'Br');
+  C.attach(m, c[1], 'C');
+  no(is(m, '2-bromo-2-metilpropandioik asit'), 'bromometilpropandioik asit');
+}
 console.log({ checks });

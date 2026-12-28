@@ -918,9 +918,15 @@
       // Locants that cannot point anywhere else may be left out.
       if (!principal && n === 3 && single && !best.subs.length)
         aliases.push('prop-1-' + (best.u.d.length ? 'en' : 'in'));
-      if (best.subs.length && (principal === 'acid' || principal === 'aldehyde') && n === 1 + best.locs.length)
+      // Different unnumbered prefixes would read as one compound prefix.
+      if (
+        best.subs.length &&
+        new Set(best.subs.map((s) => s.name)).size === 1 &&
+        (principal === 'acid' || principal === 'aldehyde') &&
+        n === 1 + best.locs.length
+      )
         aliases.push(prefixName(best.subs, 'all') + base);
-      if (principal === 'ketone' && n <= 4 && best.locs.length === 1 && saturated)
+      if (principal === 'ketone' && n <= 4 && best.locs.length === 1 && best.locs[0] === 2 && saturated)
         aliases.push(pref + alkane(n) + 'on');
       if (principal === 'amine' && n >= 2 && saturated)
         aliases.push(

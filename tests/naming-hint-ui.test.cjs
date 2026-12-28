@@ -147,6 +147,7 @@ for (const name of [
   'index.html',
   'curriculum.js',
   'chemistry.js',
+  'answers.js',
   'app.js',
   'functional-chemistry.js',
   'functional.js'
