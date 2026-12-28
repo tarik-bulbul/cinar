@@ -124,6 +124,27 @@ class Bellek {
     /** Bu işin bu açısında kişinin olağan hâli. Az veri varsa null. */
     fun baglam(isi: Int, yer: Int): Baglam? = anilar.filter { it.isi == isi && it.yer == yer && it.etiket != Etiket.DAGILMA }.takeIf { it.size >= 12 }?.let { l -> Ani.baglam(l.map { it.v }) }
 
+    private var tarama: Tarama? = null
+    private class Tarama(val sayi: Int, val isi: Int, val yer: Int, val izler: List<FloatArray>, val olcek: FloatArray, val olagan: Float)
+
+    /**
+     * Etiketsiz tarama: bu davranış, kullanıcının bugüne dek yanıtladığı anlara ne kadar uzak. 1 olağan, 2 iki kat uzak.
+     * Model eğitilmeden önce de çalışır ve hüküm vermez, yalnız neyin sorulmaya değer olduğunu söyler. Az yanıtta null.
+     */
+    fun yenilik(isi: Int, yer: Int, p: FloatArray): Float? {
+        val n = anilar.size
+        val t = tarama?.takeIf { it.isi == isi && it.yer == yer && n - it.sayi in 0..11 } ?: run {
+            val l = anilar.filter { it.isi == isi && it.yer == yer }; val e = l.filter { it.etiket != Etiket.YOK }.distinctBy { it.olay }.map { it.ozet }
+            if (e.size < 6 || l.size < 20) return null
+            val olcek = FloatArray(Ani.OZET) { k -> val s = l.map { it.ozet[k] }.sorted(); max(0.15f, (s[s.size * 9 / 10] - s[s.size / 10]) / 2.56f) }
+            val u = e.indices.map { i -> e.indices.filter { it != i }.minOf { fark(e[i], e[it], olcek) } }.sorted()
+            Tarama(n, isi, yer, e, olcek, u[u.size / 2].coerceAtLeast(0.01f)).also { tarama = it }
+        }
+        val o = Ani(0, isi, yer, Etiket.YOK, 0, false, Ani.sikistir(p)).ozet
+        return t.izler.minOf { fark(it, o, t.olcek) } / t.olagan
+    }
+    private fun fark(a: FloatArray, b: FloatArray, olcek: FloatArray): Float { var t = 0f; for (k in a.indices) { val d = ((a[k] - b[k]) / olcek[k]).coerceIn(-4f, 4f); t += d * d }; return kotlin.math.sqrt(t) }
+
     fun kopya(): List<Ani> = ArrayList(anilar)
     fun sil(isi: Int?, yer: Int?) { val l = anilar.filter { (isi == null || it.isi == isi) && (yer == null || it.yer == yer) }; for (a in l) degisen.add(a.hafta); anilar.removeAll(l.toSet()) }
 
