@@ -1,7 +1,7 @@
 # Çınar: derin öğrenme motoru, ajan görevleri
 
 Bu belge başka bir Claude ajanına talimattır. Baştan sona oku, sonra başla.
-Son güncelleme: 28 Aralık 2026, 15.30 (İstanbul). Durum sütunu değişebilir, işe başlamadan önce belgeyi yeniden çek.
+Son güncelleme: 28 Aralık 2026, 16.10 (İstanbul). Durum sütunu değişebilir, işe başlamadan önce belgeyi yeniden çek.
 
 ## 1. Proje
 
@@ -88,6 +88,10 @@ Ağın alıcı alanı 35 adım, 14 saniye. Aralığı 16 olan beşinci katman ya
 
 ### A6. Bağımsız inceleme
 Y1-Y7'yi ve `Merkez.agBak`, `agEgit`, `yanitla` akışını eleştirel oku: eşzamanlılık, saat değişimi, gece yarısı, haftanın değişmesi, yedek yükleme sırasında eğitim. Bulduğunu bu belgenin sonuna, kanıtıyla ekle.
+
+**Alışkanlık değişince.** Benzetimde oturuş ve okuma biçimi 2. haftada değişti, 4 hafta sürdü. Gerçek dağılma tanıma üç kişide %53, %93, %64. Kapı 1. kişide 5 kez "eskiyi unuttu", 3. kişide 10 kez "bir belirtiyi kaçırdı" dedi. Unutma kuralını "yeni haftalarda kazanç daha çoksa kabul et" diye gevşetmek denendi, hiçbir sayı değişmedi, eklenmedi. Aynısını yeniden deneme. Reddedilen adayların gerçekten daha iyi olup olmadığını önce ölç.
+
+**Yanlış yanıt.** Yanıtların beşte biri yanlışken (tek kişi, 3 hafta) gerçek tanıma odakta %78, dağılmada %56. Ağın payı kendiliğinden 0,13'e indi.
 
 ### A7. Duruş ve yüz durumlarını tanıma (öncelikli)
 
