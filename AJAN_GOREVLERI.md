@@ -64,6 +64,22 @@ Her iş ayrı commit. Önce eksikliği gösteren testi yaz, eski kodda düştü�
 - Öneri: karşılaştırmada, eldeki model kabul edildikten sonra gelen canlı yanıtlara daha yüksek ağırlık ver. Bunların yargısı `canli` haritasındadır.
 - Kabul: en az 6 tohumda ortalama gerçek başarı düşmez, gereksiz red azalır. Yoksa değiştirme, sonucu yaz.
 
+**Sonuç (28 Aralık): denendi, kazanç yok, kod değiştirilmedi.** Bütün sayılar yapay veridendir, gerçek başarı değildir.
+
+Yedi yapay kişi, 35 gün, günde 8 yanıt, 25 etiketsiz an. Her gün eğitim, haftada bir baştan. Aynı adayları dört kapı yargıladı. "Gerçek", hiç görülmemiş 60 gündeki dengeli yüzdedir. "Boşuna red", geri çevrilen ama eldekinden iyi olan adaydır.
+
+| Kapı | 2-5. hafta ortalaması | Son gün | Kabul | Red | Boşuna red |
+|---|---|---|---|---|---|
+| Şimdiki | 83,7 | 86,1 | 168 | 28 | 20 |
+| Canlı yanıt 3 kat ağır | 83,6 | 86,1 | 164 | 32 | 25 |
+| Canlı yanıt 8 kat ağır | 83,4 | 85,7 | 128 | 68 | 42 |
+| Karşılaştırma yok | 83,9 | 86,1 | 196 | 0 | 0 |
+
+- Beklenen eksiklik çok küçük çıktı. Şimdiki kapı adayların %14'ünü geri çeviriyor, boşuna redlerin toplam kaybı kişi başına 2,6 puan, 35 güne yayılmış.
+- Önerilen ağırlık kapıyı düzeltmedi, sıkılaştırdı. Olası neden: canlı yargı üç ağın birlikte kararıdır, adayın puanı ise tek ağdan çıkar. Aynı sayıda örnekte canlı yargı daha iyi görünür, aday haksız yere kötü kalır.
+- Karşılaştırmayı tümden kaldırmak 0,1 puan kazandırdı, bu gürültü kadardır. Bozuk adaya karşı tek koruma olduğu için kapı yerinde bırakıldı.
+- Kalan risk: benzetimde kişinin alışkanlığı haftalar içinde değişmiyor. Gerçek kişide değişirse kapı daha önemli olabilir.
+
 ### A2. Seyrek belirti ve az yanıt
 Yapay veride model çıkmayan iki durum: günde 2 rastgele soru, 6 hafta (13 dağılma yanıtı, 57 odak; bir kişide 6/13 tanındı) ve dağılmanın %6 olduğu 4 hafta. Kapı bu durumlarda haklı olarak ağa söz vermiyor. Kapıyı gevşetme, ağı iyileştir.
 
