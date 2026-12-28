@@ -94,11 +94,17 @@ Emülatörde 9 dakika sürdü. Tabletteki süre bilinmiyor.
 - Bölüm bölüm ara kayıt ekle: biten ağ geçici dosyaya yazılsın, uygulama kapanırsa kaldığı bölümden sürsün. Veri değiştiyse ara kayıt atılsın.
 - `Ag.evris` ve `Ag.geriEvris` sonucu değişmeden hızlanabiliyorsa hızlandır. Türev denetimiyle doğrula.
 
-**Sonuç (28 Aralık): yalnız hesap bölümü yapıldı.** Eğitim süresinin kaydı, tablodaki dakika ve bölüm bölüm ara kayıt YAPILMADI.
+**Sonuç (28 Aralık): üçü de yapıldı.** Sayılar bu bilgisayarın JVM'indendir. Gerçek tablette ve emülatörde ölçülmedi.
 
 - `Ag.evris` ve `Ag.geriEvris` aynı toplama sırasıyla tek geçişte yazıldı. Sonuç son bitine kadar aynı: 50 örneklik eğim özeti eski ve yeni kodda eşit, bir yapay kişide baştan sona haftalık eğitimin çıkardığı model dosyası da eşit.
 - Türev denetimi: sayısal türevle göreli fark %0,66, eski ve yeni kodda aynı.
 - Hız (bu bilgisayarın JVM'i, bir örnek ileri ve geri, üç ölçümün en iyisi): 0,94 → 0,88 ms, yaklaşık %7. Tablette ölçülmedi, orada fark başka olabilir.
+- Süre: her eğitimin hesap süresi `agGunluk` kaydına dokuzuncu alan olarak yazılıyor, "Son eğitimler" tablosunda dakika sütununda görünüyor. Sekiz alanlı eski kayıtlar okunuyor, sürelerinin yeri boş kalıyor. Tabletteki gerçek süre ilk haftalık eğitimden sonra bu tablodan okunabilir.
+- Ara kayıt: haftalık eğitim 9 ile 15 bölümden oluşur (ön eğitim, iç doğrulama, son ağ, açı sınaması). Biten her bölüm `ara` dosyasına yazılır, yedeğe girmez. Eskiden kapanan uygulama bütün hesabı kaybediyordu, şimdi en çok o an süren bölümleri kaybeder.
+- Aynı model denetimi: iki açılı yapay bellekte eğitim altı kez kesildi, her seferinde bellek dosyadan yeniden okundu, araya yeni an eklendi. Çıkan model kesintisiz eğitimin modeliyle bitine kadar aynı. Süre 19,9 saniye yerine toplam 23,3 saniye.
+- Kayıt şu durumlarda atılır: o veriden bir an ya da ileri eğitim kaydı silindi ya da değişti, üç gün geçti, dosya yarım kaldı, kullanıcı geri alma istedi. Her biri ayrı sınandı.
+- Sınarken bulunan ve düzeltilen hata: tablet ısındığı için açı sınaması yarıda kesilirse model, "yeni açı" ölçüsü olmadan kabul ediliyordu. Şimdi bölüm sonra tamamlanıyor.
+- Kalan risk: Android'in arka planda kapatma sıklığı ve tabletin ısınması denenmedi.
 
 ### A4. Tableti 20 cm yükseltme
 Hiza kendiliğinden düzelmiyor. 10 cm kaymada `dogrulaBasla` yaklaşık 100 saniyede düzeltiyor.

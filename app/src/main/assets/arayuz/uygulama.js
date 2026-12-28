@@ -716,6 +716,7 @@ $('e-kotu').addEventListener('click', () => { const h = Cinar.dagilmaBasla(); if
 // ---- Derin öğrenme ----
 
 const kesir = ([a, n]) => (n ? `${a}/${n}, %${Math.round((a / n) * 100)}` : '–');
+const kisaDakika = (ms) => (ms < 0 ? '–' : ms < 30_000 ? '<1' : String(Math.round(ms / 60_000)));
 const kisaKesir = ([a, n]) => (n ? `${a}/${n}` : '–');
 const agOzeti = (g) => {
   const m = g.model;
@@ -753,7 +754,7 @@ function agCiz() {
   $('n-hafta-bolum').hidden = !g.haftalar.length;
   $('n-haftalar').replaceChildren(...g.haftalar.map((h) => satir([kisaGun(h.bas), String(h.yanit), h.yanit ? yuzde(Math.round((h.dogru / h.yanit) * 100)) : '–', String(h.iyimser), String(h.kati)])));
   $('n-egitim-bolum').hidden = !g.gunluk.length;
-  $('n-egitimler').replaceChildren(...g.gunluk.map(([z, hafta, sonuc, c, k]) => satir([kisaGun(z), hafta ? 'Haftalık' : 'Günlük', kisaKesir(c), kisaKesir(k), AG_SONUC[sonuc] || '–'])));
+  $('n-egitimler').replaceChildren(...g.gunluk.map(([z, hafta, sonuc, c, k, ms]) => satir([kisaGun(z), hafta ? 'Haftalık' : 'Günlük', kisaKesir(c), kisaKesir(k), kisaDakika(ms), AG_SONUC[sonuc] || '–'])));
 }
 
 $('e-ag').addEventListener('click', () => { agCiz(); $('ag').showModal(); });

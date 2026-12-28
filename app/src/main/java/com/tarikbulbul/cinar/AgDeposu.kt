@@ -34,9 +34,12 @@ class AgDeposu(private val kok: File) {
     @Synchronized fun modelYaz(m: AgModeli?) = yaz(MODEL, m?.yaz())
     @Synchronized fun karne(): Karne = Karne().also { k -> oku(KARNE)?.let { k.oku(String(it)) } }
     @Synchronized fun karneYaz(m: String) = yaz(KARNE, m.toByteArray())
+    /** Yarıda kalan haftalık eğitim. Yedeğe girmez. */
+    @Synchronized fun ara(): ByteArray? = oku(ARA)
+    @Synchronized fun araYaz(m: ByteArray?) = yaz(ARA, m)
     @Synchronized fun sil() { kok.listFiles()?.forEach { it.delete() } }
 
-    @Synchronized fun yedek(): JSONObject = JSONObject().also { j -> kok.listFiles()?.filter { !it.name.endsWith(".yeni") }?.sortedBy { it.name }?.forEach { f -> oku(f.name)?.let { m ->
+    @Synchronized fun yedek(): JSONObject = JSONObject().also { j -> kok.listFiles()?.filter { !it.name.endsWith(".yeni") && it.name != ARA }?.sortedBy { it.name }?.forEach { f -> oku(f.name)?.let { m ->
         j.put(f.name, Base64.encodeToString(ByteArrayOutputStream().also { o -> GZIPOutputStream(o).use { it.write(m) } }.toByteArray(), Base64.NO_WRAP)) } } }
 
     /** Yedekte derin öğrenme yoksa eldeki kalır. */
@@ -46,5 +49,5 @@ class AgDeposu(private val kok: File) {
         for (ad in j.keys()) if (ad == MODEL || ad == KARNE || Regex("b_\\d+").matches(ad)) runCatching { GZIPInputStream(ByteArrayInputStream(Base64.decode(j.getString(ad), Base64.NO_WRAP))).use { it.readBytes() } }.getOrNull()?.let { yaz(ad, it) }
     }
 
-    private companion object { const val MODEL = "model"; const val KARNE = "karne" }
+    private companion object { const val MODEL = "model"; const val KARNE = "karne"; const val ARA = "ara" }
 }

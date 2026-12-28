@@ -19,6 +19,7 @@ import com.tarikbulbul.cinar.cekirdek.Ad
 import com.tarikbulbul.cinar.cekirdek.Akis
 import com.tarikbulbul.cinar.cekirdek.AgEgitimi
 import com.tarikbulbul.cinar.cekirdek.AgModeli
+import com.tarikbulbul.cinar.cekirdek.AgTakvim
 import com.tarikbulbul.cinar.cekirdek.Ani
 import com.tarikbulbul.cinar.cekirdek.Bellek
 import com.tarikbulbul.cinar.cekirdek.Davranis
@@ -243,7 +244,7 @@ object Merkez {
     /** Dosyalar okunana kadar null. */
     private var bellek: Bellek? = null
     private var karne = Karne()
-    private var agEgitiyor = false; private var agNo = 0
+    private var agEgitiyor = false; /** Eğitim ve yazma iş parçacıkları da okur: değiştiyse eldeki iş eskimiştir. */ @Volatile private var agNo = 0
     @Volatile private var agOrani = 0f
     /** Tablet ısındı: eğitim durur, sonra yeniden denenir. */
     @Volatile var sicak = false
@@ -287,8 +288,7 @@ object Merkez {
     private fun bellekSakla(t: Long) { val b = bellek ?: return; sonBellekKaydi = t; if (b.degisen.isEmpty()) return
         val m = b.degisen.associateWith { b.yaz(it) }; b.degisen.clear(); val no = agNo; yazan.execute { if (no == agNo) agDepo.bellekYaz(m) } }
 
-    /** Son eğitim denemeleri: zaman, haftalık mı, sonuç, odakta doğru ve sayı, dağılmada doğru ve sayı, farklı günlerden mi. */
-    private fun agGunlugu(): List<List<Long>> = ayar.oku(AG_GUNLUK)?.split('|')?.mapNotNull { s -> s.split(' ').map { it.toLongOrNull() ?: return@mapNotNull null }.takeIf { it.size == 8 } } ?: emptyList()
+    private fun agGunlugu(): List<AgTakvim.Not> = AgTakvim.oku(ayar.oku(AG_GUNLUK))
 
     /**
      * Günlük: o gün en az üç yeni yanıt varsa bir kez. Haftalık: yeni haftanın ilk uygun anında, bütün bellekle baştan.
@@ -296,11 +296,10 @@ object Merkez {
      */
     private fun agEgit(t: Long, b: Bellek) {
         if (agEgitiyor || sicak || t < agErtele || !motor.ayar.egitim || motor.ileri != null || davraniyor || ogreniyor || motor.fotoModu || motor.ogretim) return
-        val g = agGunlugu(); val son = g.lastOrNull(); val hemen = ayar.oku(AG_HEMEN) != null
-        val yeni = b.anilar.filter { it.etiket != Etiket.YOK && it.olay > (son?.get(0) ?: 0L) }.distinctBy { it.olay }.size
-        val haftalikVakti = motor.ag == null || g.lastOrNull { it[1] == 1L && it[2] != AgEgitimi.Neden.AZ_ORNEK.ordinal.toLong() }.let { it == null || Ani.haftasi(it[0]) != Ani.haftasi(t) }
-        if (!hemen) { if (yeni < 3 || son != null && Analiz.gunBasi(son[0]) == Analiz.gunBasi(t)) { agErtele = t + 60_000L; return } }
-        // Haftalık eğitim dakikalar sürer. Uygulama iki kez yarısında kapandıysa o gün için kısa olan yapılır, öğrenme hiç durmaz.
+        val g = agGunlugu(); val hemen = ayar.oku(AG_HEMEN) != null
+        val haftalikVakti = motor.ag == null || AgTakvim.haftalikVakti(g, t)
+        if (!hemen && !AgTakvim.gunlukVakti(g, b.anilar.filter { it.etiket != Etiket.YOK }.map { it.olay }.distinct(), t)) { agErtele = t + 60_000L; return }
+        // Haftalık eğitim dakikalar sürer, kapanınca biten bölümden sonrası sürdürülür. İki kez hiçbir bölümü bitmeden kapandıysa o gün için kısa olan yapılır.
         val bugun = Analiz.gunBasi(t); val yarim = ayar.oku(AG_YARIM)?.split(' ')?.takeIf { it.size == 2 && it[0] == "$bugun" }?.get(1)?.toIntOrNull() ?: 0
         val haftalik = motor.ag == null || ayar.oku(AG_HEMEN)?.startsWith(GERI) == true || (hemen || haftalikVakti) && yarim < 2
         if (haftalik) ayar.sakla(AG_YARIM, "$bugun ${yarim + 1}")
@@ -309,32 +308,39 @@ object Merkez {
         val yerler = isler.liste.flatMap { i -> isler.yerler.map { i.id to it.id } }; val tarih = yerler.associateWith { (i, y) -> isler.ileriOzet(i, y)?.get(0) ?: 0L }
         agci.execute {
             val c = try {
-                val anilar = synchronized(this) { if (no == agNo) { b.bakim() }; b.kopya() }
+                // Eğitimin gördüğü anlar dosyada da dursun: uygulama kapanırsa ara kayıt aynı veriyle sürdürülür.
+                val anilar = synchronized(this) { if (no == agNo) { b.bakim(); bellekSakla(t) }; b.kopya() }
+                val ara = if (!haftalik) null else AgEgitimi.Ara(if (im?.startsWith(GERI) == true) null else agDepo.ara()) { m -> ayar.sakla(AG_YARIM, null); yazan.execute { if (no == agNo) agDepo.araYaz(m) } }
                 val k = yerler.mapNotNull { (i, y) -> akislar.egitim(i, y)?.let { AgEgitimi.Kayit(i, y, it, tarih[i to y] ?: 0L) } }
-                AgEgitimi.egit(anilar, k, once, haftalik, t, canli, if (haftalik) 2 else 1, { agOrani = it }) { sicak || no != agNo }
+                AgEgitimi.egit(anilar, k, once, haftalik, t, canli, if (haftalik) 2 else 1, { agOrani = it }, ara) { sicak || no != agNo }
             } catch (e: Throwable) { Log.e("Cinar", "derin ağ", e); null }
             synchronized(this) {
                 agEgitiyor = false
                 if (no != agNo) return@synchronized
-                if (c == null || c.neden == AgEgitimi.Neden.DURDU) { agErtele = simdi() + 3_600_000L; return@synchronized }
+                if (c == null || c.neden == AgEgitimi.Neden.DURDU) { agErtele = simdi() + ERTELE; return@synchronized }
                 // İstek ancak eğitim bitince silinir: uygulama yarıda kapanırsa unutulmaz. Eğitim sürerken yeni istek geldiyse o kalır.
                 ayar.sakla(AG_YARIM, null); if (ayar.oku(AG_HEMEN) == im) ayar.sakla(AG_HEMEN, null)
+                if (haftalik) agAraSil()
                 // Geri alınan kaydın modeli, yerine yenisi çıkmasa da kullanılmaz.
                 if (im?.startsWith(GERI) == true && c.model == null) { agDepo.modelYaz(null); motor.ag = null }
                 c.model?.yalniz(isler.liste.map { it.id }.toSet(), isler.yerler.map { it.id }.toSet())?.let { m -> agDepo.modelYaz(m); motor.ag = m }
                 val s = c.aday
-                ayar.sakla(AG_GUNLUK, (g + listOf(listOf(t, if (haftalik) 1L else 0L, c.neden.ordinal.toLong(), s?.odak?.dogru?.toLong() ?: 0L, s?.odak?.n?.toLong() ?: 0L, s?.dagilma?.dogru?.toLong() ?: 0L, s?.dagilma?.n?.toLong() ?: 0L, if (s?.gunYeter == true) 1L else 0L))).takeLast(40).joinToString("|") { it.joinToString(" ") })
+                val bos = AgModeli.Sayi(0, 0); ayar.sakla(AG_GUNLUK, AgTakvim.yaz(g + AgTakvim.Not(t, haftalik, c.neden.ordinal, s?.odak ?: bos, s?.dagilma ?: bos, s?.gunYeter == true, c.sure)))
                 if (c.model != null) soyle("Derin öğrenme güncellendi", 40)
                 dinleyici?.degisti()
             }
         }
     }
 
+    /** Beklemeden baştan eğitim ister. Yapılmamış bir geri alma isteği varsa yeni istek onu yutmaz. */
+    private fun agIste(geri: Boolean) { ayar.sakla(AG_HEMEN, (if (geri || ayar.oku(AG_HEMEN)?.startsWith(GERI) == true) GERI else "") + simdi()); agErtele = 0L; agAraSil() }
+    private fun agAraSil() { val no = agNo; yazan.execute { if (no == agNo) agDepo.araYaz(null) } }
+
     /** İş ya da açı silindi: anları, yanıtları ve modeldeki olağan hâli de gider. */
     private fun agCikar(isi: Int?, yer: Int?) { bellek?.sil(isi, yer); bellekSakla(simdi()); agYeri = -1 to 0
         motor.ag?.yalniz(isler.liste.map { it.id }.toSet(), isler.yerler.map { it.id }.toSet())?.let { m -> motor.ag = m; val no = agNo; yazan.execute { if (no == agNo) agDepo.modelYaz(m) } } }
 
-    private fun agSil() { agNo++; bellek = Bellek(); karne = Karne(); motor.ag = null; agYeri = -1 to 0; bekleyen = null; ayar.sakla(AG_GUNLUK, null); ayar.sakla(AG_HEMEN, null); karneIsle(); yazan.execute { agDepo.sil() } }
+    private fun agSil() { agNo++; bellek = Bellek(); karne = Karne(); motor.ag = null; agYeri = -1 to 0; bekleyen = null; ayar.sakla(AG_GUNLUK, null); ayar.sakla(AG_HEMEN, null); ayar.sakla(AG_YARIM, null); karneIsle(); yazan.execute { agDepo.sil() } }
     /** Kullanıcı derin öğrenmeyi baştan başlatır. İleri eğitim kayıtları kalır ve yeniden kullanılır. */
     @Synchronized fun agSifirla() { agSil(); if (isler.liste.any { i -> isler.yerler.any { akislar.varMi(i.id, it.id) } }) ayar.sakla(AG_HEMEN, "1") }
 
@@ -348,7 +354,7 @@ object Merkez {
                 JSONObject().put("gunOdak", q(it.gunOdak)).put("gunDagilma", q(it.gunDagilma)).put("gun", it.gun).put("oturumOdak", q(it.oturumOdak)).put("oturumDagilma", q(it.oturumDagilma)).put("nadir", q(it.nadir)).put("aciOdak", q(it.aciOdak)).put("aciDagilma", q(it.aciDagilma)).put("yeter", it.gunYeter) } ?: JSONObject.NULL)
             .put("pay", if (takip.durum == Durum.MASADA && motor.agKarar != null) (motor.agPayi() * 100).toInt() else -1).put("denge", motor.denge.toDouble())
             .put("karsi", karne.karsi(t).let { JSONObject().put("n", it.n).put("derin", it.derin).put("eski", it.eski).put("yeter", it.yeter).put("iyi", it.derinIyi) }).put("toplam", h(k)).put("haftalar", JSONArray().also { a -> karne.haftalar(t, 8).reversed().forEach { a.put(h(it)) } })
-            .put("gunluk", JSONArray().also { a -> agGunlugu().takeLast(6).reversed().forEach { a.put(JSONArray().put(it[0]).put(it[1]).put(AgEgitimi.Neden.entries.getOrNull(it[2].toInt())?.name ?: "").put(JSONArray().put(it[3]).put(it[4])).put(JSONArray().put(it[5]).put(it[6]))) } }).toString()
+            .put("gunluk", JSONArray().also { a -> agGunlugu().takeLast(6).reversed().forEach { a.put(JSONArray().put(it.z).put(if (it.haftalik) 1 else 0).put(AgEgitimi.Neden.entries.getOrNull(it.neden)?.name ?: "").put(JSONArray().put(it.odak.dogru).put(it.odak.n)).put(JSONArray().put(it.dagilma.dogru).put(it.dagilma.n)).put(it.sure)) } }).toString()
     }
 
     val durum: Durum @Synchronized get() = takip.durum
@@ -992,7 +998,7 @@ object Merkez {
         motor.hafiza.ileriOzet = longArrayOf(simdi(), e.sureMs / 60_000, e.gruplar.size.toLong(), kabul.toLong(), -1, -1)
         ileriSonuc = IleriSonuc(isi, yer, motor.hafiza, l, once, eski, (e.sureMs / 60_000).toInt(), e.gruplar.size, kabul)
         ileriTemizle(); ileriYarimSil()
-        davranisYeri = isi to yer; davranisEski = true; ayar.sakla(AG_HEMEN, "${simdi()}"); agErtele = 0L
+        davranisYeri = isi to yer; davranisEski = true; agIste(false)
         haritalariSakla(); kareEgit(); davranisBak()
         dinleyici?.degisti()
     }
@@ -1018,7 +1024,7 @@ object Merkez {
         if (kullan) return
         akislar.egitimYaz(s.isi, s.yer, s.eskiAkis)
         // Derin ağ bu kaydı çoktan öğrenmiş olabilir. Kayıt olmadan baştan eğitilir, eski hâliyle karşılaştırılmaz.
-        ayar.sakla(AG_HEMEN, "$GERI${simdi()}"); agErtele = 0L
+        agIste(true)
         if (davranisYeri == s.isi to s.yer) { motor.davranis = null; davranisEski = s.eskiAkis != null }
         if (motor.hafiza === s.hafiza) { motor.ileriGeriAl(s.eklenen, s.once); haritalariSakla(); kareEgit() }
     }
@@ -1211,7 +1217,7 @@ object Merkez {
         JSONObject(metin).optJSONObject("uygulamalar")?.let { o -> for (k in UYGULAMALAR) if (o.has(k)) ayar.sakla(k, o.getString(k)) }
         ayar.oku(OLASILIK)?.let { motor.olasilik.oku(it) }
         davranisYeri = 0 to 0; motor.davranis = null
-        JSONObject(metin).optJSONObject("ag")?.let { a -> yazan.execute { agDepo.yukle(a) }; ayar.sakla(AG_GUNLUK, null); agYukle() }
+        JSONObject(metin).optJSONObject("ag")?.let { a -> yazan.execute { agDepo.yukle(a); agDepo.araYaz(null) }; ayar.sakla(AG_GUNLUK, null); ayar.sakla(AG_HEMEN, null); ayar.sakla(AG_YARIM, null); agYukle() }
         egitimler = depo.egitimler(); oturumHaritalari.clear()
         takip.yukle(depo.dilimler()); modeliKur(); agac = -1
         return n
@@ -1571,6 +1577,7 @@ object Merkez {
     private const val ACIK = "acik"
     private const val AG_GUNLUK = "agGunluk"; private const val AG_HEMEN = "agHemen"; private const val AG_YARIM = "agYarim"; private const val GERI = "geri"
     private const val ANI_ARASI = 240_000L
+    private const val ERTELE = 3_600_000L
     private const val YENI_ESIK = 1.5f
     private const val DERIN_ACIK = "derinAcik"
     private const val OLASILIK = "olasilik"
