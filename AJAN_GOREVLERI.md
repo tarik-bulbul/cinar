@@ -116,7 +116,7 @@ Hiza kendiliğinden düzelmiyor. 10 cm kaymada `dogrulaBasla` yaklaşık 100 san
 | 25 cm yukarı, tablet ve kitap | 26,9 / 28,6 | 5,2 / 28,6 (altı kişiden biri düzelmedi) |
 | 10 cm, bütün durumlar | en çok 1,6 | aynı |
 
-- Yüz karede dikey olarak 1,2 göz arasından çok kaydıysa oturuşa uyum ±28 dereceye kadar arar. Uzak hiza ancak göz ve baş ayrı ayrı aynı kaymayı gösterirse ve bu, yüzün kayma yönüyle miktarına uyarsa alınır. Düzelme çoğunlukla 60-110 saniye, bir kişide 420 saniye.
+- Yüz karede dikey olarak 1,2 göz arasından çok kaydıysa oturuşa uyum ±28 dereceye kadar arar. Uzak hiza ancak göz ve baş ayrı ayrı aynı kaymayı gösterirse ve bu, yüzün kayma yönüyle miktarına uyarsa alınır. Yukarı kaldırmada düzelme çoğunlukla 60-110 saniye, bir kişide 420 saniye. Kitap da varken 20 cm aşağı indirmede eskisi gibi 420-540 saniye.
 - Tablet yerindeyken duvara, tavana, kucağa, yan ekrana uzun bakma (23 ayrı durum): yanlış hizalama eski ile aynı. İlk iki deneme bunu artırdığı için atıldı.
 - Kalan risk: yalnız başın görüldüğü yandan oturuşta uzak arama yapılmaz. Kitap tabletle birlikte yükselmez, benzetimde bütün bakış birlikte kaydırıldı. Gerçek kamerada denenmedi.
 - Eskiden beri var olan, dokunulmayan eksiklik: "yan ekrana" ve "geniş duvara" uzun bakışta eski kod da 10-24 derece yanlış hizalanıyor.
