@@ -36,9 +36,9 @@ object AgYuk {
             for ((n, ad) in listOf("Kısmen", "Dalmıştım", "Odaktaydım").withIndex()) { val once = Merkez.bellek!!.olaySayisi; val kn = Merkez.karne.notlar.size; synchronized(Merkez) { Merkez.soruVer(Merkez.simdi(), true) }; Thread.sleep(1500)
                 say("soru $ad ${js("$('kart-baslik').textContent+' '+$('kart-dugmeler').innerText.replace(/\\n/g,'|')")}"); if (n == 0) Thread.sleep(5000); js("([...document.querySelectorAll('#kart-dugmeler button')].find(x=>x.textContent==='$ad').click(),1)"); Thread.sleep(2500)
                 say("  olay $once -> ${Merkez.bellek!!.olaySayisi}, karne $kn -> ${Merkez.karne.notlar.size} son ${Merkez.karne.notlar.lastOrNull()?.let { "${it.etiket} ${it.eski} ${it.derin} ${it.son} ${it.dalgin}" }}, denge ${Merkez.motor.denge} çarpan ${Merkez.motor.agCarpani} kart ${js("$('kart').hidden")}"); Thread.sleep(30_000) }
-            val s0 = Triple(Merkez.bellek!!.anilar.size, Merkez.karne.notlar.size, Merkez.motor.ag?.sonuc?.calisma); val y = System.currentTimeMillis(); val m = Merkez.yedekMetni(); say("yedek ${m.length / 1024} KB ${System.currentTimeMillis() - y} ms")
-            synchronized(Merkez) { Merkez.agSil() }; Thread.sleep(800); val s1 = Triple(Merkez.bellek!!.anilar.size, Merkez.karne.notlar.size, Merkez.motor.ag?.sonuc?.calisma); Merkez.yedekYukle(m); Thread.sleep(4000)
-            say("önce $s0 silinince $s1 geri ${Triple(Merkez.bellek!!.anilar.size, Merkez.karne.notlar.size, Merkez.motor.ag?.sonuc?.calisma)}"); say("bitti")
+            val s0 = Triple(Merkez.bellek!!.anilar.size, Merkez.karne.notlar.size, Merkez.motor.ag?.sonuc?.odak?.dogru); val y = System.currentTimeMillis(); val m = Merkez.yedekMetni(); say("yedek ${m.length / 1024} KB ${System.currentTimeMillis() - y} ms")
+            synchronized(Merkez) { Merkez.agSil() }; Thread.sleep(800); val s1 = Triple(Merkez.bellek!!.anilar.size, Merkez.karne.notlar.size, Merkez.motor.ag?.sonuc?.odak?.dogru); Merkez.yedekYukle(m); Thread.sleep(4000)
+            say("önce $s0 silinince $s1 geri ${Triple(Merkez.bellek!!.anilar.size, Merkez.karne.notlar.size, Merkez.motor.ag?.sonuc?.odak?.dogru)}"); say("bitti")
         } catch (e: Throwable) { say("HATA $e ${e.stackTrace.take(5)}") }
     }
 }

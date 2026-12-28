@@ -18,6 +18,7 @@ import com.tarikbulbul.cinar.cekirdek.Evre
 import com.tarikbulbul.cinar.cekirdek.Ad
 import com.tarikbulbul.cinar.cekirdek.Akis
 import com.tarikbulbul.cinar.cekirdek.AgEgitimi
+import com.tarikbulbul.cinar.cekirdek.AgModeli
 import com.tarikbulbul.cinar.cekirdek.Ani
 import com.tarikbulbul.cinar.cekirdek.Bellek
 import com.tarikbulbul.cinar.cekirdek.Davranis
@@ -246,6 +247,8 @@ object Merkez {
     @Volatile private var agOrani = 0f
     /** Tablet ısındı: eğitim durur, sonra yeniden denenir. */
     @Volatile var sicak = false
+    /** Kaydedilmemiş açıda, yalnız bu oturumun anları. Bellekte durur, saklanmaz. */
+    private val geciciAnlar = ArrayList<ShortArray>()
     private var agYeri = 0 to 0; private var sonAni = 0L; private var sonBellekKaydi = 0L; var agErtele = 0L
     /** Ekrandaki sorunun ya da uyarının karnesi: zamanı, rastgele mi, yöntemlerin o anki yargısı. */
     private class Bekleyen(val z: Long, val rastgele: Boolean, val yargi: FloatArray?)
@@ -253,8 +256,8 @@ object Merkez {
     private var secimGunu = 0L; private var secimSayisi = 0
 
     private fun agYukle() { val no = ++agNo; bellek = null
-        yazan.execute { val b = agDepo.bellek(); val m = agDepo.model(); val k = agDepo.karne()
-            synchronized(this) { if (no == agNo) { bellek = b; karne = k; motor.ag = m; karneIsle() } } } }
+        yazan.execute { val b = agDepo.bellek(); val m = agDepo.model(); val k = agDepo.karne(); val eski = m == null && agDepo.modelEski()
+            synchronized(this) { if (no == agNo) { if (eski) ayar.sakla(AG_HEMEN, "1"); bellek = b; karne = k; motor.ag = m; karneIsle() } } } }
 
     private fun karneIsle() { val t = simdi(); motor.agCarpani = karne.derinCarpani(t); motor.denge = karne.denge(t) }
 
@@ -265,8 +268,14 @@ object Merkez {
         motor.yanitlananAl()?.let { q -> val u = bekleyen ?: Bekleyen(t, false, null); bekleyen = null
             u.yargi?.let { v -> karne.ekle(Karne.Not(u.z, u.rastgele, q.etiket, v[0], v[1], v[2], v[3], v[4])); karneIsle(); val m = karne.yaz(); yazan.execute { agDepo.karneYaz(m) } }
             if (y.second != 0 && motor.ayar.egitim) { b.ekle(u.z, y.first, y.second, q.etiket, !u.rastgele, q.satirlar); bellekSakla(t) } }
-        if (motor.evre != Evre.OLCUYOR || y.second == 0 || hafizaIsi != y.first) return
-        if (y != agYeri || t / 1000 % 1_800 == 0L) { agYeri = y; motor.agIsi = y.first; motor.agOrta = b.orta(y.first, y.second) }
+        if (y != agYeri) { agYeri = y; geciciAnlar.clear(); motor.agBaglamKoy(y.first, y.second, if (y.second == 0) null else b.baglam(y.first, y.second), false) }
+        if (motor.evre != Evre.OLCUYOR || hafizaIsi != y.first) return
+        if (y.second == 0) {
+            // Yeni açı daha kaydedilmedi, "Kendini eğitme" kapalıyken hiç kaydedilmez. Olağan hâl bu oturumdan çıkar.
+            if (t - sonAni > 60_000L && geciciAnlar.size < 60 && motor.odakta) motor.sonPencere(true)?.let { p -> sonAni = t; geciciAnlar.add(Ani.sikistir(p)); if (geciciAnlar.size >= 8) motor.agBaglamKoy(y.first, 0, Ani.baglam(geciciAnlar), true) }
+            return
+        }
+        if (t / 1000 % 1_800 == 0L) motor.agBaglamKoy(y.first, y.second, b.baglam(y.first, y.second), false)
         if (motor.ayar.egitim && t - sonAni > ANI_ARASI) motor.sonPencere()?.let { p -> sonAni = t + kotlin.random.Random.nextLong(60_000L); b.ekle(Ani(t, y.first, y.second, Etiket.YOK, 0, false, Ani.sikistir(p))) }
         if (t - sonBellekKaydi > 900_000L && b.degisen.isNotEmpty()) bellekSakla(t)
         agEgit(t, b)
@@ -275,8 +284,8 @@ object Merkez {
     private fun bellekSakla(t: Long) { val b = bellek ?: return; sonBellekKaydi = t; if (b.degisen.isEmpty()) return
         val m = b.degisen.associateWith { b.yaz(it) }; b.degisen.clear(); val no = agNo; yazan.execute { if (no == agNo) agDepo.bellekYaz(m) } }
 
-    /** Son eğitim denemeleri: zaman, haftalık mı, sonuç, çalışma, dağılma, yanıt sayısı. */
-    private fun agGunlugu(): List<List<Long>> = ayar.oku(AG_GUNLUK)?.split('|')?.mapNotNull { s -> s.split(' ').map { it.toLongOrNull() ?: return@mapNotNull null }.takeIf { it.size == 6 } } ?: emptyList()
+    /** Son eğitim denemeleri: zaman, haftalık mı, sonuç, odakta doğru ve sayı, dağılmada doğru ve sayı, farklı günlerden mi. */
+    private fun agGunlugu(): List<List<Long>> = ayar.oku(AG_GUNLUK)?.split('|')?.mapNotNull { s -> s.split(' ').map { it.toLongOrNull() ?: return@mapNotNull null }.takeIf { it.size == 8 } } ?: emptyList()
 
     /**
      * Günlük: o gün en az üç yeni yanıt varsa bir kez. Haftalık: yeni haftanın ilk uygun anında, bütün bellekle baştan.
@@ -291,11 +300,11 @@ object Merkez {
         val haftalik = hemen || haftalikVakti
         agEgitiyor = true; agOrani = 0f; ayar.sakla(AG_HEMEN, null)
         val no = agNo; val once = motor.ag; val canli = karne.notlar.associate { it.z to it.derin }
-        val yerler = isler.liste.flatMap { i -> isler.yerler.map { i.id to it.id } }
+        val yerler = isler.liste.flatMap { i -> isler.yerler.map { i.id to it.id } }; val tarih = yerler.associateWith { (i, y) -> isler.ileriOzet(i, y)?.get(0) ?: 0L }
         agci.execute {
             val c = try {
                 val anilar = synchronized(this) { if (no == agNo) { b.bakim() }; b.kopya() }
-                val k = yerler.mapNotNull { (i, y) -> akislar.egitim(i, y)?.let { AgEgitimi.Kayit(i, y, it) } }
+                val k = yerler.mapNotNull { (i, y) -> akislar.egitim(i, y)?.let { AgEgitimi.Kayit(i, y, it, tarih[i to y] ?: 0L) } }
                 AgEgitimi.egit(anilar, k, once, haftalik, t, canli, 1, { agOrani = it }) { sicak || no != agNo }
             } catch (e: Throwable) { Log.e("Cinar", "derin ağ", e); null }
             synchronized(this) {
@@ -304,14 +313,14 @@ object Merkez {
                 if (c == null || c.neden == AgEgitimi.Neden.DURDU) { agErtele = simdi() + 3_600_000L; if (hemen) ayar.sakla(AG_HEMEN, "1"); return@synchronized }
                 c.model?.let { m -> agDepo.modelYaz(m); motor.ag = m }
                 val s = c.aday
-                ayar.sakla(AG_GUNLUK, (g + listOf(listOf(t, if (haftalik) 1L else 0L, c.neden.ordinal.toLong(), s?.calisma?.toLong() ?: -1L, s?.dagilma?.toLong() ?: -1L, b.olaySayisi.toLong()))).takeLast(40).joinToString("|") { it.joinToString(" ") })
+                ayar.sakla(AG_GUNLUK, (g + listOf(listOf(t, if (haftalik) 1L else 0L, c.neden.ordinal.toLong(), s?.odak?.dogru?.toLong() ?: 0L, s?.odak?.n?.toLong() ?: 0L, s?.dagilma?.dogru?.toLong() ?: 0L, s?.dagilma?.n?.toLong() ?: 0L, if (s?.gunYeter == true) 1L else 0L))).takeLast(40).joinToString("|") { it.joinToString(" ") })
                 if (c.model != null) soyle("Derin öğrenme güncellendi", 40)
                 dinleyici?.degisti()
             }
         }
     }
 
-    fun agSil() { agNo++; bellek = Bellek(); karne = Karne(); motor.ag = null; motor.agOrta = null; bekleyen = null; ayar.sakla(AG_GUNLUK, null); ayar.sakla(AG_HEMEN, null); karneIsle(); yazan.execute { agDepo.sil() } }
+    fun agSil() { agNo++; bellek = Bellek(); karne = Karne(); motor.ag = null; agYeri = -1 to 0; bekleyen = null; ayar.sakla(AG_GUNLUK, null); ayar.sakla(AG_HEMEN, null); karneIsle(); yazan.execute { agDepo.sil() } }
     /** Kullanıcı derin öğrenmeyi baştan başlatır. İleri eğitim kayıtları kalır ve yeniden kullanılır. */
     @Synchronized fun agSifirla() { agSil(); if (isler.liste.any { i -> isler.yerler.any { akislar.varMi(i.id, it.id) } }) ayar.sakla(AG_HEMEN, "1") }
 
@@ -321,10 +330,11 @@ object Merkez {
         fun h(x: Karne.Hafta) = JSONObject().put("bas", (x.hafta * 7L - 3) * GUN).put("yanit", x.yanit).put("dogru", x.dogru).put("iyimser", x.iyimser).put("kati", x.kati)
         return JSONObject().put("egitiyor", agEgitiyor).put("oran", (agOrani * 100).toInt()).put("acik", motor.ayar.egitim)
             .put("odak", b?.sayi(Etiket.ODAK) ?: 0).put("dagilma", b?.sayi(Etiket.DAGILMA) ?: 0).put("ani", b?.anilar?.size ?: 0)
-            .put("model", m?.let { JSONObject().put("z", it.z).put("calisma", it.calisma).put("dagilma", it.dagilma).put("nadir", it.nadir) } ?: JSONObject.NULL)
+            .put("model", m?.let { fun q(x: AgModeli.Sayi) = JSONArray().put(x.dogru).put(x.n)
+                JSONObject().put("gunOdak", q(it.gunOdak)).put("gunDagilma", q(it.gunDagilma)).put("gun", it.gun).put("oturumOdak", q(it.oturumOdak)).put("oturumDagilma", q(it.oturumDagilma)).put("nadir", q(it.nadir)).put("aciOdak", q(it.aciOdak)).put("aciDagilma", q(it.aciDagilma)).put("yeter", it.gunYeter) } ?: JSONObject.NULL)
             .put("pay", if (takip.durum == Durum.MASADA && motor.agKarar != null) (motor.agPayi() * 100).toInt() else -1).put("denge", motor.denge.toDouble())
-            .put("toplam", h(k)).put("haftalar", JSONArray().also { a -> karne.haftalar(t, 8).reversed().forEach { a.put(h(it)) } })
-            .put("gunluk", JSONArray().also { a -> agGunlugu().takeLast(6).reversed().forEach { a.put(JSONArray().put(it[0]).put(it[1]).put(AgEgitimi.Neden.entries.getOrNull(it[2].toInt())?.name ?: "").put(it[3]).put(it[4])) } }).toString()
+            .put("karsi", karne.karsi(t).let { JSONObject().put("n", it.n).put("derin", it.derin).put("eski", it.eski).put("yeter", it.yeter).put("iyi", it.derinIyi) }).put("toplam", h(k)).put("haftalar", JSONArray().also { a -> karne.haftalar(t, 8).reversed().forEach { a.put(h(it)) } })
+            .put("gunluk", JSONArray().also { a -> agGunlugu().takeLast(6).reversed().forEach { a.put(JSONArray().put(it[0]).put(it[1]).put(AgEgitimi.Neden.entries.getOrNull(it[2].toInt())?.name ?: "").put(JSONArray().put(it[3]).put(it[4])).put(JSONArray().put(it[5]).put(it[6]))) } }).toString()
     }
 
     val durum: Durum @Synchronized get() = takip.durum
@@ -356,7 +366,7 @@ object Merkez {
         val yakin = simdi() - (ayar.oku(SON_KULLANIM + isler.secili.id)?.toLongOrNull() ?: 0L) < 30 * 60_000L
         val o = oturumHaritalari[isler.secili.id]
         hafizaIsi = isler.secili.id
-        davranisYeri = 0 to 0
+        davranisYeri = 0 to 0; agYeri = -1 to 0
         motor.basla(isler.yerlesimler(), o?.first ?: ayar.oku(SON_YER)?.toIntOrNull() ?: 0, isler.ogretilecek(), atla || yakin, o?.second ?: emptyList())
         modeliKur()
         if (motor.evre == Evre.OGRENIYOR && motor.tur == Ogrenme.EKLE) soyle("Şimdi: ${motor.hedef.ad}", 30)
@@ -1376,7 +1386,7 @@ object Merkez {
                 soyle(if (o.zayif) "Yüz az göründü. Işığı ya da tableti ayarla." else if (o.tur == Ogrenme.TAZELE) "Öğrenme tamam" else "${o.ad} öğrenildi", 60)
             }
             is DikkatMotoru.Olay.Tanidi -> { modeliKur(); soyle("Konum tanındı: ${o.ad}", 20) }
-            DikkatMotoru.Olay.YeniAci -> { oturumOrnekleri.clear(); oturumHaritalari.remove(isler.secili.id); soyle(if (motor.ayar.egitim || motor.ogretim) "Yeni kamera açısı öğreniliyor" else "Yeni kamera açısı, yalnız bu oturum için öğreniliyor", 40) }
+            DikkatMotoru.Olay.YeniAci -> { agYeri = -1 to 0; oturumOrnekleri.clear(); oturumHaritalari.remove(isler.secili.id); soyle(if (motor.ayar.egitim || motor.ogretim) "Yeni kamera açısı öğreniliyor" else "Yeni kamera açısı, yalnız bu oturum için öğreniliyor", 40) }
             // Nadir duruş kendi başına dağılma değildir. Sorulur, yanıt o duruşa yazılır.
             DikkatMotoru.Olay.NadirDurus -> if (uyari == null && ayar.ekranUyari && ekran && !derin.surer && t - sonUyari > 5 * 60_000L) soruVer(t, false)
             is DikkatMotoru.Olay.Ornek -> { modeliKur(); haritalariSakla(); kareEgit() }
@@ -1507,7 +1517,8 @@ object Merkez {
 
     /** Bildirim için. Bu hafta kayıt yoksa null. */
     @Synchronized
-    fun haftaMetni(): String? { val t = simdi(); val b = hafta(t, 0); return if (b.masada < 60_000) null else Metin.hafta(b, hafta(t, 1), ayar.gunHedef > 0) + karne.haftalar(t, 1).firstOrNull { it.yanit >= 3 }?.let { "\nSorularda aynı sonuç: ${it.dogru}/${it.yanit}" }.orEmpty() }
+    fun haftaMetni(): String? { val t = simdi(); val b = hafta(t, 0); return if (b.masada < 60_000) null else Metin.hafta(b, hafta(t, 1), ayar.gunHedef > 0) + karne.haftalar(t, 1).firstOrNull { it.yanit >= 3 }?.let { "\nSorularda aynı sonuç: ${it.dogru}/${it.yanit}" }.orEmpty() +
+        karne.karsi(t).takeIf { it.yeter && !it.derinIyi }?.let { "\nDerin ağ eski yöntemden iyi değil: ${it.derin}/${it.n}, eski ${it.eski}/${it.n}" }.orEmpty() }
 
     @Synchronized
     fun haftaJson(): String {

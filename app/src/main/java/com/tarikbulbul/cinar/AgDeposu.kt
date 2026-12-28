@@ -28,6 +28,8 @@ class AgDeposu(private val kok: File) {
     @Synchronized fun bellekYaz(haftalar: Map<Int, ByteArray?>) { for ((h, m) in haftalar) yaz("b_$h", m) }
 
     @Synchronized fun model(): AgModeli? = oku(MODEL)?.let(AgModeli::oku)
+    /** Dosya var ama bu sürüm açamıyor: bellekten yeniden eğitilmeli. */
+    @Synchronized fun modelEski(): Boolean = File(kok, MODEL).exists() && model() == null
     @Synchronized fun modelYaz(m: AgModeli?) = yaz(MODEL, m?.yaz())
     @Synchronized fun karne(): Karne = Karne().also { k -> oku(KARNE)?.let { k.oku(String(it)) } }
     @Synchronized fun karneYaz(m: String) = yaz(KARNE, m.toByteArray())
