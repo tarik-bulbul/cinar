@@ -321,6 +321,7 @@ class AnaEkran : Activity() {
         @JavascriptInterface
         fun ileriBasla(isi: Int, surdur: Boolean): String = Merkez.ileriBasla(isi, surdur).also { m -> if (m.isEmpty() && !Merkez.calisiyor) runOnUiThread { baslat(false) } }
         @JavascriptInterface fun ileriListesi(): String = Merkez.ileriListesi()
+        @JavascriptInterface fun ag(): String = Merkez.agJson()
         @JavascriptInterface fun ileriResim(no: Int): String { gizliMi(); return Merkez.ileriResim(no) }
         @JavascriptInterface fun ileriEtiketle(no: Int, dagilma: Boolean): Int = Merkez.ileriEtiketle(no, dagilma)
         @JavascriptInterface fun ileriHazirla(): String = Merkez.ileriHazirla()
@@ -395,6 +396,7 @@ class AnaEkran : Activity() {
                 "ileriKapat" -> Merkez.ileriVazgec()
                 "ileriSonuc" -> Merkez.ileriSonuc(deger == 1)
                 "ileriYarimSil" -> Merkez.ileriYarimSil()
+                "agSil" -> Merkez.agSifirla()
                 "fotoGeriAl" -> Merkez.fotoSil(false)
                 "fotoSil" -> Merkez.fotoSil(true)
                 "yerSil" -> if (!Merkez.yerSil(deger)) bilgi("Bu açı şu an kullanılıyor")

@@ -141,6 +141,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             MOLA -> Merkez.mola(Merkez.ayar.mola)
             CALISIYORDUM -> Merkez.yanitla(0)
             DALMISTIM -> Merkez.yanitla(1)
+            KISMEN -> Merkez.yanitla(3)
             DERIN -> { derinSayac = 0; derinBaslat() }
             KAMERA -> isci.post { if (Merkez.durum != Durum.BOSTA && Merkez.durum != Durum.DURAKLATILDI) kamerayiAc() }
         }
@@ -237,7 +238,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
                 if (sayac % 5 == 0) { Merkez.kulaklik = ses.kulaklikAdi(); oyalayan = Merkez.seriOturuyor && uygulamalar.oyalayan(); Merkez.ekran = guc.isInteractive }
                 // Kilit 12 saatte kendiliğinden düşer. Saatte bir yenilenir ki uzun ölçüm ekran kapalıyken durmasın.
                 if (sayac % 3600 == 3599 && Merkez.durum != Durum.DURAKLATILDI) kilitle()
-                if (sayac % 20 == 0) sicak = guc.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE
+                if (sayac % 20 == 0) { sicak = guc.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE; Merkez.sicak = sicak }
                 if (sayac % (if (SystemClock.uptimeMillis() - sonInsan > 120_000) 60 else 15) == 0) bildirimYenile()
                 sayac++
             } catch (e: Exception) {
@@ -534,7 +535,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
 
     companion object {
         const val BASLAT = "baslat"; const val BASLAT_SON = "baslatSon"; const val DURAKLAT = "duraklat"; const val DEVAM = "devam"
-        const val DURDUR = "durdur"; const val MOLA = "mola"; const val CALISIYORDUM = "calisiyordum"; const val DALMISTIM = "dalmistim"; const val KAMERA = "kamera"; const val DERIN = "derin"
+        const val DURDUR = "durdur"; const val MOLA = "mola"; const val CALISIYORDUM = "calisiyordum"; const val DALMISTIM = "dalmistim"; const val KISMEN = "kismen"; const val KAMERA = "kamera"; const val DERIN = "derin"
         private const val ETIKET = "Cinar"
         private const val KISI_KENAR = 480
         private const val YUZ_KENAR = 416

@@ -1,0 +1,144 @@
+package com.tarikbulbul.cinar.cekirdek
+
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/** Yanıtın derin ağdaki değeri. Numaralar kayıtta saklanır. */
+object Etiket { const val YOK = -1; const val ODAK = 0; const val KISMEN = 1; const val DAGILMA = 2
+    fun hedef(e: Int) = when (e) { ODAK -> 0f; DAGILMA -> 1f; else -> 0.5f } }
+
+/**
+ * Yaşanmış 24 saniye, sayı olarak: 60 adım, adımda yirmi ölçü. Görüntü içermez.
+ * olay: aynı yanıttan gelen parçaların ortak numarası. secili: modelin emin olamadığı için sorduğu an.
+ */
+class Ani(val z: Long, val isi: Int, val yer: Int, val etiket: Int, val olay: Long, val secili: Boolean, val v: ShortArray) {
+    val hafta: Int get() = haftasi(z)
+
+    /** Ağın girişi: kanal kanal, kişinin bu açıdaki olağan hâline göre. */
+    fun giris(orta: FloatArray): FloatArray = giris(v, orta)
+
+    /** Benzerlik ölçmek için kısa özet: her ölçünün ortancası ve oynaklığı, dışarıda, telefon ve yüzsüz geçen pay. */
+    val ozet: FloatArray by lazy {
+        val f = FloatArray(OZET); val s = FloatArray(Ag.T)
+        for (k in 0 until SUREKLI) { var n = 0; for (i in 0 until Ag.T) { val x = v[i * Ag.OLCU + k]; if (x != BOS) s[n++] = x / 1000f }
+            if (n >= 5) { java.util.Arrays.sort(s, 0, n); f[k] = s[n / 2]; f[SUREKLI + k] = s[(n * 0.9f).toInt().coerceAtMost(n - 1)] - s[n / 10] } }
+        for (k in 0..2) { var t = 0f; for (i in 0 until Ag.T) { val x = v[i * Ag.OLCU + SUREKLI + k]; if (x != BOS) t += x / 1000f }; f[2 * SUREKLI + k] = t / Ag.T * 2f }
+        f
+    }
+
+    companion object {
+        const val SUREKLI = Akis.DISARI
+        const val OZET = SUREKLI * 2 + 3
+        const val BOS = Short.MIN_VALUE
+        private const val GUN = 86_400_000L
+
+        /** 1970'ten beri kaçıncı hafta, pazartesiden başlar. Yerel saat farkı haftayı en çok birkaç saat kaydırır. */
+        fun haftasi(z: Long) = ((z / GUN + 3) / 7).toInt()
+
+        /** Akışın 120 satırı 60 adıma iner. Göz kapağında ortalama değil en kapalı an kalır: kısa kapanma kaybolmasın. */
+        fun sikistir(p: FloatArray): ShortArray {
+            val c = ShortArray(Ag.T * Ag.OLCU)
+            for (i in 0 until Ag.T) for (k in 0 until Ag.OLCU) {
+                val a = p[2 * i * Ag.OLCU + k]; val b = p[(2 * i + 1) * Ag.OLCU + k]
+                val x = if (a.isNaN()) b else if (b.isNaN()) a else if (k == Akis.KAPAK) max(a, b) else (a + b) / 2
+                c[i * Ag.OLCU + k] = if (x.isNaN()) BOS else (x * 1000).roundToInt().coerceIn(-32_767, 32_767).toShort()
+            }
+            return c
+        }
+
+        fun giris(v: ShortArray, orta: FloatArray): FloatArray {
+            val x = FloatArray(Ag.K * Ag.T)
+            for (k in 0 until Ag.OLCU) {
+                val o = k * Ag.T; val m = if (k < SUREKLI) orta[k] else 0f; var son = 0f
+                // Görünmeyen ölçü son bilinen değerini korur, hiç bilinmiyorsa olağan sayılır. Görünmediğini ayrı kanal söyler.
+                for (i in 0 until Ag.T) { val q = v[i * Ag.OLCU + k]; if (q != BOS) son = (q / 1000f - m).coerceIn(-4f, 4f); x[o + i] = son }
+            }
+            for (i in 0 until Ag.T) { x[Ag.OLCU * Ag.T + i] = if (v[i * Ag.OLCU] == BOS) 0f else 1f; x[(Ag.OLCU + 1) * Ag.T + i] = if (v[i * Ag.OLCU + Akis.BOYUN] == BOS) 0f else 1f }
+            return x
+        }
+
+        /** Verilen parçaların ölçü ölçü ortancası. */
+        fun ortanca(l: List<ShortArray>): FloatArray = FloatArray(SUREKLI) { k -> val s = ArrayList<Short>(l.size * 6); for (v in l) for (i in 0 until Ag.T step 10) v[i * Ag.OLCU + k].let { if (it != BOS) s.add(it) }; if (s.isEmpty()) 0f else { s.sort(); s[s.size / 2] / 1000f } }
+
+        fun uzaklik2(a: FloatArray, b: FloatArray): Float { var t = 0f; for (i in a.indices) { val d = a[i] - b[i]; t += d * d }; return t }
+    }
+}
+
+/**
+ * Haftalar boyunca biriken bellek. Yeni gün eskinin yerine geçmez: eğitim her seferinde hepsinden karışık örnek alır,
+ * böylece ağ bu haftayı öğrenirken geçen ayı unutmaz.
+ *
+ * Yer dolunca en eski değil, en çok yinelenen çıkar. Bir benzeri daha olmayan an, ne kadar seyrek görülürse görülsün kalır.
+ */
+class Bellek {
+    val anilar = ArrayList<Ani>()
+    /** Son yazmadan beri değişen haftalar. */
+    val degisen = HashSet<Int>()
+
+    fun ekle(a: Ani) { anilar.add(a); degisen.add(a.hafta) }
+    /** Kullanıcının yanıtladığı an. p: son satırlar, akış düzeninde. Sondan başa, yarı yarıya örtüşen parçalara ayrılır. */
+    fun ekle(z: Long, isi: Int, yer: Int, etiket: Int, secili: Boolean, satirlar: List<FloatArray>): Int {
+        var s = satirlar.size; var n = 0
+        while (s >= Akis.PENCERE && n < EN_COK_PARCA) { ekle(Ani(z, isi, yer, etiket, z, secili, Ani.sikistir(duz(satirlar, s - Akis.PENCERE)))); s -= Akis.PENCERE / 2; n++ }
+        return n
+    }
+
+    val olaySayisi: Int get() = anilar.filter { it.etiket != Etiket.YOK }.distinctBy { it.olay }.size
+    fun sayi(etiket: Int): Int = anilar.filter { it.etiket == etiket }.distinctBy { it.olay }.size
+
+    /** Sınırı aşan bölümden, bir benzeri zaten duranlar çıkar. Her etiketin payı ayrıdır: çok olan odak, az olan dağılmayı itemez. */
+    fun bakim() {
+        for (e in intArrayOf(Etiket.YOK, Etiket.ODAK, Etiket.KISMEN, Etiket.DAGILMA)) {
+            val g = anilar.filter { it.etiket == e }.groupBy { if (e == Etiket.YOK) it.z else it.olay }.values.toMutableList(); val sinir = SINIR[e + 1]
+            if (g.size <= sinir) continue
+            val f = g.map { it[0].ozet }; val n = g.size; val var_ = BooleanArray(n) { true }
+            val en = FloatArray(n) { Float.MAX_VALUE }; val kim = IntArray(n) { -1 }
+            fun bul(i: Int) { en[i] = Float.MAX_VALUE; for (j in 0 until n) if (j != i && var_[j]) { val d = Ani.uzaklik2(f[i], f[j]); if (d < en[i]) { en[i] = d; kim[i] = j } } }
+            for (i in 0 until n) bul(i)
+            // Her adımda birbirine en yakın iki andan eskisi çıkar. Biraz fazla çıkarılır, her gün yeniden hesaplanmasın.
+            val cikan = HashSet<Ani>()
+            repeat(n - sinir * 9 / 10) {
+                var i = -1; for (k in 0 until n) if (var_[k] && (i < 0 || en[k] < en[i])) i = k
+                val j = kim[i]; val s = if (j >= 0 && g[j][0].z < g[i][0].z) j else i
+                var_[s] = false; cikan.addAll(g[s]); for (k in 0 until n) if (var_[k] && kim[k] == s) bul(k)
+            }
+            for (a in cikan) degisen.add(a.hafta)
+            anilar.removeAll(cikan)
+        }
+    }
+
+    /** Bu işin bu açısında kişinin olağan hâli. Az veri varsa null. */
+    fun orta(isi: Int, yer: Int): FloatArray? = anilar.filter { it.isi == isi && it.yer == yer && it.etiket != Etiket.DAGILMA }.takeIf { it.size >= 12 }?.let { l -> Ani.ortanca(l.map { it.v }) }
+
+    fun kopya(): List<Ani> = ArrayList(anilar)
+    fun sil(isi: Int?, yer: Int?) { val l = anilar.filter { (isi == null || it.isi == isi) && (yer == null || it.yer == yer) }; for (a in l) degisen.add(a.hafta); anilar.removeAll(l.toSet()) }
+
+    fun yaz(hafta: Int): ByteArray? {
+        val l = anilar.filter { it.hafta == hafta }; if (l.isEmpty()) return null
+        val b = ByteBuffer.allocate(8 + l.size * KAYIT).order(ByteOrder.LITTLE_ENDIAN).putInt(SURUM).putInt(l.size)
+        for (a in l) { b.putLong(a.z).putLong(a.olay).putInt(a.isi).putInt(a.yer).put(a.etiket.toByte()).put(if (a.secili) 1 else 0); for (x in a.v) b.putShort(x) }
+        return b.array()
+    }
+
+    fun oku(m: ByteArray): Boolean = try {
+        val b = ByteBuffer.wrap(m).order(ByteOrder.LITTLE_ENDIAN)
+        if (b.getInt() != SURUM) false else {
+            val l = List(b.getInt()) { val z = b.getLong(); val o = b.getLong(); val i = b.getInt(); val y = b.getInt(); val e = b.get().toInt(); val s = b.get().toInt() == 1; Ani(z, i, y, e, o, s, ShortArray(Ag.T * Ag.OLCU) { b.getShort() }) }
+            anilar.addAll(l); true
+        }
+    } catch (e: RuntimeException) { false }
+
+    companion object {
+        private const val SURUM = 1
+        private const val KAYIT = 26 + Ag.T * Ag.OLCU * 2
+        private const val EN_COK_PARCA = 4
+        /** Etiketsiz, odak, kısmen, dağılma: en çok kaç an. */
+        private val SINIR = intArrayOf(900, 360, 90, 300)
+
+        /** Satır listesinden düz dizi: b'den başlayan bir pencere. */
+        fun duz(l: List<FloatArray>, b: Int, n: Int = Akis.PENCERE) = FloatArray(n * Akis.KANAL).also { p -> for (i in 0 until min(n, l.size - b)) l[b + i].copyInto(p, i * Akis.KANAL) }
+    }
+}

@@ -224,8 +224,8 @@ class Depo(context: Context) : SQLiteOpenHelper(context, AD, null, 3, Kurtarici(
     }
 
     /** uygulamalar: derin çalışmada açık kalanlar ve oyalayanlar. */
-    fun yedekMetni(ayarlar: JSONObject, isler: JSONObject, uygulamalar: JSONObject): String = JSONObject().apply {
-        put("program", "cinar"); put("surum", 4); put("ayarlar", ayarlar); put("isler", isler); put("uygulamalar", uygulamalar)
+    fun yedekMetni(ayarlar: JSONObject, isler: JSONObject, uygulamalar: JSONObject, ag: JSONObject): String = JSONObject().apply {
+        put("program", "cinar"); put("surum", 4); put("ayarlar", ayarlar); put("isler", isler); put("uygulamalar", uygulamalar); put("ag", ag)
         put("egitim", JSONArray().also { a -> egitimler().forEach { e -> a.put(JSONObject().put("z", e.z).put("s", e.senaryo.name).put("i", e.isi).put("y", e.yer).put("f", e.ornekler.joinToString(";") { it.joinToString(" ") })) } })
         put("derin", JSONArray().also { a -> derinler().forEach { k -> a.put(JSONArray(listOf(k.b, k.s, k.hedef, k.isi, k.masada, k.odak, k.engel, k.acilan))) } })
         put("dilimler", JSONArray().also { a -> dilimler().forEach { a.put(JSONObject().put("t", it.t.toString()).put("b", it.b).put("s", it.s)) } })

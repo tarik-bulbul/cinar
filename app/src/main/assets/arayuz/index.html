@@ -178,6 +178,7 @@
     <h3>Çalışma modeli</h3>
     <div id="e-modeller"></div>
     <div class="satir"><span>İleri eğitim<small id="e-ileri-ozet"></small></span><button type="button" class="yan kucuk" id="e-ileri">Aç</button></div>
+    <div class="satir"><span>Derin öğrenme<small id="e-ag-ozet"></small></span><button type="button" class="yan kucuk" id="e-ag">Aç</button></div>
     <h3>Etiketli örnek</h3>
     <div class="satir"><span>Fotoğraf<small id="e-foto-ozet"></small></span><button type="button" class="yan kucuk" id="e-foto">Aç</button></div>
     <div class="satir"><span>Dağılma örneği<small id="e-kotu-ozet"></small></span><button type="button" class="yan kucuk" id="e-kotu">Başlat</button></div>
@@ -195,6 +196,21 @@
   </form>
   <div id="e-yer-bolum"><h3>Kamera açıları</h3><div id="e-yerler"></div></div>
   <button type="button" class="yan genis" id="e-sil">Kısa kayıtları sil</button>
+</dialog>
+
+<dialog id="ag">
+  <header><h2>Derin öğrenme</h2><button type="button" class="kapat" aria-label="Kapat">✕</button></header>
+  <p class="egitim-yer" id="n-durum"></p>
+  <table class="ozet"><tbody id="n-tablo"></tbody></table>
+  <div id="n-hafta-bolum"><h3>Haftalar</h3><table>
+    <thead><tr><th scope="col">Hafta</th><th scope="col">Yanıt</th><th scope="col">Aynı sonuç</th><th scope="col">İyimser</th><th scope="col">Katı</th></tr></thead>
+    <tbody id="n-haftalar"></tbody>
+  </table></div>
+  <div id="n-egitim-bolum"><h3>Son eğitimler</h3><table>
+    <thead><tr><th scope="col">Gün</th><th scope="col">Tür</th><th scope="col">Odak</th><th scope="col">Dağılma</th><th scope="col">Sonuç</th></tr></thead>
+    <tbody id="n-egitimler"></tbody>
+  </table></div>
+  <button type="button" class="yan genis" id="n-sil" data-kisa>Baştan başlat</button>
 </dialog>
 
 <dialog id="foto">
