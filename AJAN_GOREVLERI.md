@@ -1,7 +1,7 @@
 # Çınar: derin öğrenme motoru, ajan görevleri
 
 Bu belge başka bir Claude ajanına talimattır. Baştan sona oku, sonra başla.
-Son güncelleme: 28 Aralık 2026, 14.50 (İstanbul). Durum sütunu değişebilir, işe başlamadan önce belgeyi yeniden çek.
+Son güncelleme: 28 Aralık 2026, 15.30 (İstanbul). Durum sütunu değişebilir, işe başlamadan önce belgeyi yeniden çek.
 
 ## 1. Proje
 
@@ -45,14 +45,14 @@ Son güncelleme: 28 Aralık 2026, 14.50 (İstanbul). Durum sütunu değişebilir
 | Y6 | İleri eğitim geri alınınca derin ağ o kaydı bilmeyi sürdürüyordu | `geri` isteği: eski modelle karşılaştırmadan baştan eğitim |
 | Y7 | Yüz hiç görünmezken ağın payı 0,73'tü | Pay, yüzün göründüğü süreyle çarpılır |
 
-## 4. Bu belgeyi yazan oturumun üstünde olanlar: dokunma
+## 4. Bu belgeyi yazan oturumun bitirdikleri: yeniden yapma, yalnız incele
 
 | No | İş | Durum |
 |---|---|---|
-| S1 | Etiketsiz tarama (`Bellek.yenilik`): model yokken de alışılmadık anı sormak | Ölçülüyor |
-| S2 | Az örnekte devir sayısı: sabit 9 yerine 16, erken durdurmada en az 12 | Ölçülüyor |
-| S3 | `OlcumServisi.degisti`: `isci` hazır olmadan çağrılabiliyor (`UninitializedPropertyAccessException`) | Yapılıyor |
-| S4 | Emülatörde: eğitim sırasında kapanma, bozuk dosya, 4.0'dan güncelleme, açı silme | Yapılıyor |
+| S1 | Etiketsiz tarama (`Bellek.yenilik`): model yokken de alışılmadık anı sormak | Bitti. Yapay veride günde 2 soruyla 82,9 → 86,8. Günde 4 soruda fark yok (87,7 ve 87,7) |
+| S2 | Az örnekte devir sayısı: sabit 9 yerine 16, erken durdurmada en az 12 | Bitti. Sabit 16, eski yönteme göre günde 8 soruda 91,4 → 92,7, günde 3 soruda 85,5 → 86,6. En az 12 kuralı ayrıca ölçülmedi |
+| S3 | `OlcumServisi.degisti`: `isci` hazır olmadan çağrılabiliyor (`UninitializedPropertyAccessException`) | Bitti |
+| S4 | Emülatörde: eğitim sırasında kapanma, bozuk dosya, 4.0'dan güncelleme, açı silme | Bitti, çökme yok. Kapanma eğitim başlamadan hemen önce denendi, tam eğitimin ortasında denenmedi |
 
 ## 5. Ajanın işleri
 
@@ -64,7 +64,9 @@ Her iş ayrı commit. Önce eksikliği gösteren testi yaz, eski kodda düştü�
 - Öneri: karşılaştırmada, eldeki model kabul edildikten sonra gelen canlı yanıtlara daha yüksek ağırlık ver. Bunların yargısı `canli` haritasındadır.
 - Kabul: en az 6 tohumda ortalama gerçek başarı düşmez, gereksiz red azalır. Yoksa değiştirme, sonucu yaz.
 
-### A2. Seyrek belirti
+### A2. Seyrek belirti ve az yanıt
+Yapay veride model çıkmayan iki durum: günde 2 rastgele soru, 6 hafta (13 dağılma yanıtı, 57 odak; bir kişide 6/13 tanındı) ve dağılmanın %6 olduğu 4 hafta. Kapı bu durumlarda haklı olarak ağa söz vermiyor. Kapıyı gevşetme, ağı iyileştir.
+
 2-3 örneği olan tür (örneğin elin yüzde olması) çoğu tohumda tanınmıyor.
 - Önce öğrenme eğrisini çıkar: türden 2, 4, 8, 12 örnek varken tanınma yüzdesi.
 - Denenecekler, tek tek: seyrek örnekler arasında oynatmayı artırmak, tür kaybında grup ağırlığı (group DRO), izlere dayalı en yakın komşu yargısını küçük payla katmak.
