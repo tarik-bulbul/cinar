@@ -6,26 +6,26 @@ Performing Streamed Install
 Success
       versionName=4.0
 == ilk öğrenme
-BULUNAMADI Başlat
+dokundu Başlat [1680, 1384, 2064, 1496]
 == derin öğrenme
-12-28 05:37:16.321 E/AndroidRuntime( 5343): FATAL EXCEPTION: UiAutomation
-  12-28 05:42:16.791 I/Cinar   ( 5010): YUK ag bellek önce 0, sonra 684, olay 96
-  12-28 05:42:20.152 I/Cinar   ( 5010): YUK ag eğitirken Yanıt topluyor: 75 odak, 21 dağılma / özet Yanıt topluyor: 75 odak, 21 dağılma
-  12-28 06:10:36.961 I/Cinar   ( 5010): YUK ag eğitim 1700 sn, model false, günlük null
-  12-28 06:10:39.926 I/Cinar   ( 5010): YUK ag pencere Yanıt topluyor: 75 odak, 21 dağılma | Odak yanıtı=75|Dağılma yanıtı=21|Sorularda aynı sonuç, 28 gün=–|Denge=– | 
-  12-28 06:10:45.883 I/Cinar   ( 5010): YUK ag soru Kısmen Şu an odakta mıydın? Odaktaydım|Kısmen|Dalmıştım
-  12-28 06:10:53.892 I/Cinar   ( 5010): YUK ag   olay 96 -> 96, karne 0 -> 0 son null, denge 0.0 çarpan 1.0 kart true
-  12-28 06:11:25.472 I/Cinar   ( 5010): YUK ag soru Dalmıştım Şu an odakta mıydın? Odaktaydım|Kısmen|Dalmıştım
-  12-28 06:11:28.554 I/Cinar   ( 5010): YUK ag   olay 96 -> 96, karne 0 -> 0 son null, denge 0.0 çarpan 1.0 kart true
-  12-28 06:12:00.472 I/Cinar   ( 5010): YUK ag soru Odaktaydım Şu an odakta mıydın? Odaktaydım|Kısmen|Dalmıştım
-  12-28 06:12:03.386 I/Cinar   ( 5010): YUK ag   olay 96 -> 96, karne 0 -> 0 son null, denge 0.0 çarpan 1.0 kart true
-  12-28 06:12:34.094 I/Cinar   ( 5010): YUK ag yedek 1059 KB 698 ms
-  12-28 06:12:39.526 I/Cinar   ( 5010): YUK ag önce (684, 0, null) silinince (0, 0, null) geri (684, 0, null)
-  12-28 06:12:39.526 I/Cinar   ( 5010): YUK ag bitti
-  dosyalar: total 1648 drwx------ 2 u0_a216 u0_a216   4096 2026-12-28 06:12 . drwxrwx--x 4 u0_a216 u0_a216   4096 2026-12-28 05:37 .. -rw------- 1 u0_a216 u0_a216 691418 2026-12-28 06:12 b_2972 -rw------- 1 u0_a216 u0_a216 967982 2026-12-28 06:12 b_2973 
+  12-28 06:26:25.950 I/Cinar   ( 5022): YUK ag bellek önce 0, sonra 684, olay 96
+  12-28 06:26:29.250 I/Cinar   ( 5022): YUK ag eğitirken Yanıt topluyor: 75 odak, 21 dağılma / özet Yanıt topluyor: 75 odak, 21 dağılma
+  12-28 06:35:29.714 I/Cinar   ( 5022): YUK ag eğitim 543 sn, model true, günlük 1798439494943 1 0 74 75 19 21 1
+  12-28 06:35:32.757 I/Cinar   ( 5022): YUK ag pencere Farklı günlerde: odak 74/75, dağılma 19/21 | Odak yanıtı=75|Dağılma yanıtı=21|Farklı günlerde odak, 12 gün=74/75, %99|Farklı günlerde dağılma=19/21, %90|En az tanınan seyrek tür=–|Şu an karardaki payı=%0|Sorularda aynı sonuç, 28 gün=–|Denge=– | 28 Ara=Haftalık=74/75=19/21=Kullanıldı
+  12-28 06:35:37.327 I/Cinar   ( 5022): YUK ag bir karar 11376 mikrosaniye
+  12-28 06:35:39.976 I/Cinar   ( 5022): YUK ag soru Kısmen Şu an odakta mıydın? Odaktaydım|Kısmen|Dalmıştım
+  12-28 06:35:48.608 I/Cinar   ( 5022): YUK ag   olay 96 -> 97, karne 0 -> 1 son 1 -2.4671752 0.2250515 -2.4671752 0.002496283, denge 0.0 çarpan 1.0 kart true
+  12-28 06:36:20.684 I/Cinar   ( 5022): YUK ag soru Dalmıştım Şu an odakta mıydın? Odaktaydım|Kısmen|Dalmıştım
+  12-28 06:36:24.315 I/Cinar   ( 5022): YUK ag   olay 97 -> 98, karne 1 -> 2 son 2 -2.417416 -0.16918781 -2.417416 0.002534014, denge 0.08727267 çarpan 1.4918569 kart true
+  12-28 06:36:56.213 I/Cinar   ( 5022): YUK ag soru Odaktaydım Şu an odakta mıydın? Odaktaydım|Kısmen|Dalmıştım
+  12-28 06:36:59.875 I/Cinar   ( 5022): YUK ag   olay 98 -> 99, karne 2 -> 3 son 0 -2.4162908 -0.6270696 -2.366836 0.002574928, denge 0.10909001 çarpan 1.3447489 kart true
+  12-28 06:37:30.197 I/Cinar   ( 5022): YUK ag yedek 1259 KB 281 ms
+  12-28 06:37:35.226 I/Cinar   ( 5022): YUK ag önce (698, 3, 74) silinince (0, 0, null) geri (698, 3, 74)
+  12-28 06:37:35.227 I/Cinar   ( 5022): YUK ag bitti
+  dosyalar: total 1852 drwx------ 2 u0_a216 u0_a216   4096 2026-12-28 06:37 . drwxrwx--x 4 u0_a216 u0_a216   4096 2026-12-28 06:21 .. -rw------- 1 u0_a216 u0_a216 691418 2026-12-28 06:37 b_2972 -rw------- 1 u0_a216 u0_a216 967982 2026-12-28 06:37 b_2973 -rw------- 1 u0_a216 u0_a216  33972 2026-12-28 06:37 b_2974 -rw------- 1 u0_a216 u0_a216    197 2026-12-28 06:37 karne -rw------- 1 u0_a216 u0_a216 152474 2026-12-28 06:37 model 
   görüntü dosyası: 
 == çökme sonrası
-  12-28 06:13:08.855 I/Cinar   ( 6844): YUK ag özet {"egitiyor":false,"oran":0,"acik":true,"odak":75,"dagilma":21,"ani":684,"model":null,"pay":-1,"denge":0,"karsi":{"n":0,"derin":0,"eski":0,"yeter":false,"iyi":false},"toplam":{"bas":-259200000,"yanit":0,"dogru":0,"iyimser":0,"kati":0},"haftalar":[],"gunluk":[]}
+  12-28 06:38:06.837 I/Cinar   ( 6318): YUK ag özet {"egitiyor":false,"oran":0,"acik":true,"odak":76,"dagilma":22,"ani":698,"model":{"gunOdak":[74,75],"gunDagilma":[19,21],"gun":12,"oturumOdak":[0,0],"oturumDagilma":[0,0],"nadir":[0,0],"aciOdak":[0,0],"aciDagilma":[0,0],"yeter":true},"pay":-1,"denge":0.10908851772546768,"karsi":{"n":2,"derin":1,"eski":1,"yeter":false,"iyi":false},"toplam":{"bas":-259200000,"yanit":2,"dogru":1,"iyimser":1,"kati":0},"haftalar":[{"bas":1798416000000,"yanit":2,"dogru":1,"iyimser":1,"kati":0}],"gunluk":[]}
 == yük
-  I/Cinar   ( 6844): YUK bitti: 27036 çağrı, hata 0, ana en uzun 2044 ms, durum BOSTA, derinde false, dilim 1 çakışan 0, derin 0 çakışan 0 tutarsız 0, ipler {olcum=33}, sessiz null
+  I/Cinar   ( 6318): YUK bitti: 35019 çağrı, hata 0, ana en uzun 1551 ms, durum BOSTA, derinde false, dilim 1 çakışan 0, derin 0 çakışan 0 tutarsız 0, ipler {olcum=19}, sessiz null
   çökme: 0

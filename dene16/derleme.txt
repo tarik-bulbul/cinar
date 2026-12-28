@@ -18,13 +18,13 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:mergeReleaseNativeLibs
 > Task :app:checkReleaseDuplicateClasses
 > Task :app:generateReleaseResources
-> Task :app:packageReleaseResources
 
 > Task :app:stripReleaseDebugSymbols
 Unable to strip the following libraries, packaging them as they are: libLiteRt.so, libLiteRtClGlAccelerator.so, liblitert_jni.so, libmediapipe_tasks_jni.so. Run with --info option to learn more.
 
-> Task :app:processReleaseNavigationResources
+> Task :app:packageReleaseResources
 > Task :app:extractReleaseNativeSymbolTables
+> Task :app:processReleaseNavigationResources
 > Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
 > Task :app:javaPreCompileRelease
 > Task :app:parseReleaseLocalResources
@@ -34,8 +34,8 @@ Unable to strip the following libraries, packaging them as they are: libLiteRt.s
 > Task :app:compileReleaseNavigationResources
 > Task :app:createReleaseCompatibleScreenManifests
 > Task :app:extractDeepLinksRelease
-> Task :app:mergeReleaseResources
 > Task :app:processReleaseMainManifest
+> Task :app:mergeReleaseResources
 > Task :app:processReleaseManifest
 > Task :app:desugarReleaseFileDependencies
 > Task :app:mergeReleaseStartupProfile
@@ -44,14 +44,14 @@ Unable to strip the following libraries, packaging them as they are: libLiteRt.s
 > Task :app:mergeExtDexRelease
 > Task :app:mergeReleaseArtProfile
 > Task :app:generateReleaseAssets UP-TO-DATE
-> Task :app:processReleaseResources
 > Task :app:mergeReleaseAssets
+> Task :app:processReleaseResources
 > Task :app:compressReleaseAssets
 > Task :app:extractReleaseVersionControlInfo
 > Task :app:collectReleaseDependencies
 > Task :app:sdkReleaseDependencyData
-> Task :app:optimizeReleaseResources
 > Task :app:validateSigningRelease
+> Task :app:optimizeReleaseResources
 > Task :app:writeReleaseAppMetadata
 > Task :app:writeReleaseSigningConfigVersions
 
@@ -77,6 +77,6 @@ w: file:///home/runner/work/cinar/cinar/app/src/main/java/com/tarikbulbul/cinar/
 > Task :app:createReleaseApkListingFileRedirect
 > Task :app:assembleRelease
 
-BUILD SUCCESSFUL in 2m 29s
+BUILD SUCCESSFUL in 1m 53s
 45 actionable tasks: 45 executed
 Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.6.1/userguide/configuration_cache_enabling.html
