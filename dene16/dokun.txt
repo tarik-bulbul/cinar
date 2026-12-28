@@ -1,31 +1,31 @@
 == önceki:     versionName=4.0
 dokundu Başlat [1680, 1384, 2064, 1496]
-  12-28 10:23:08.745 I/Cinar   ( 4129): YUK ag bellek önce 0, sonra 684, olay 96
-  12-28 10:23:11.874 I/Cinar   ( 4129): YUK ag eğitirken Yanıt topluyor: 75 odak, 21 dağılma / özet Yanıt topluyor: 75 odak, 21 dağılma
-  total 16 drwx------ 2 u0_a216 u0_a216 4096 2026-12-28 10:18 . drwxrwx--x 4 u0_a216 u0_a216 4096 2026-12-28 10:18 .. 
+  12-28 11:46:09.555 I/Cinar   ( 4128): YUK ag bellek önce 0, sonra 684, olay 96
+  12-28 11:46:13.758 I/Cinar   ( 4128): YUK ag eğitirken Yanıt topluyor: 75 odak, 21 dağılma / özet Yanıt topluyor: 75 odak, 21 dağılma
+  total 16 drwx------ 2 u0_a216 u0_a216 4096 2026-12-28 11:41 . drwxrwx--x 4 u0_a216 u0_a216 4096 2026-12-28 11:41 .. 
 == güncelleme
 Performing Streamed Install
 Success
       versionName=4.1
-  12-28 10:24:20.433 I/Cinar   ( 5775): YUK ag hâl an 0 olay 0 model false istek 1 yarım null eğitiyor false evre KAPALI yer 0 günlük null
+  12-28 11:47:24.165 I/Cinar   ( 5834): YUK ag hâl an 0 olay 0 model false istek 1 yarım null eğitiyor false evre KAPALI yer 0 günlük null
 == eğitim sırasında kapanma
 dokundu Başlat [1680, 1384, 2064, 1496]
-  12-28 10:29:28.365 I/Cinar   ( 5775): YUK ag hâl an 0 olay 0 model false istek 7 yarım null eğitiyor false evre OGRENIYOR yer 0 günlük null
-  12-28 10:30:29.572 I/Cinar   ( 5775): YUK ag hâl an 0 olay 0 model false istek 7 yarım null eğitiyor false evre OGRENIYOR yer 0 günlük null
-  12-28 10:30:54.234 I/Cinar   ( 6411): YUK ag hâl an 0 olay 0 model false istek 7 yarım null eğitiyor false evre KAPALI yer 0 günlük null
+  12-28 11:58:31.716 I/Cinar   ( 5834): YUK ag hâl an 423 olay 72 model false istek 7 yarım null eğitiyor false evre OGRENIYOR yer 0 günlük null
+  12-28 11:59:32.273 I/Cinar   ( 5834): YUK ag hâl an 423 olay 72 model false istek 7 yarım null eğitiyor false evre OGRENIYOR yer 0 günlük null
+  12-28 11:59:49.765 I/Cinar   ( 6734): YUK ag hâl an 423 olay 72 model false istek 7 yarım null eğitiyor false evre KAPALI yer 0 günlük null
 == kaldığı istekle yeniden
+BULUNAMADI Başlat
 dokundu Başlat [1680, 1384, 2064, 1496]
-  12-28 11:01:05.182 I/Cinar   ( 6411): YUK ag eğitim bitti 1502 sn an 5 olay 0 model false istek null yarım null eğitiyor false evre OLCUYOR yer 1 günlük 1798454487663 1 1 0 0 0 0 0
+  12-28 12:16:26.444 I/Cinar   ( 6734): YUK ag eğitim bitti 354 sn an 425 olay 72 model true istek null yarım null eğitiyor false evre OLCUYOR yer 1 günlük 1798459824673 1 0 52 56 12 16 1
 == bozuk dosyalar
-  total 32 drwx------ 2 u0_a216 u0_a216 4096 2026-12-28 10:56 . drwxrwx--x 4 u0_a216 u0_a216 4096 2026-12-28 10:30 .. -rw------- 1 u0_a216 u0_a216 9720 2026-12-28 10:56 b_2974 
-  12-28 11:01:21.356 I/Cinar   ( 7681): YUK ag hâl an 4 olay 0 model false istek 1 yarım null eğitiyor false evre KAPALI yer 0 günlük 1798454487663 1 1 0 0 0 0 0
+  total 1184 drwx------ 2 u0_a216 u0_a216   4096 2026-12-28 12:16 . drwxrwx--x 4 u0_a216 u0_a216   4096 2026-12-28 11:59 .. -rw------- 1 u0_a216 u0_a216 228060 2026-12-28 11:58 b_2972 -rw------- 1 u0_a216 u0_a216 798170 2026-12-28 11:58 b_2973 -rw------- 1 u0_a216 u0_a216   2442 2026-12-28 12:10 b_2974 -rw------- 1 u0_a216 u0_a216 147330 2026-12-28 12:16 model 
+  12-28 12:16:45.179 I/Cinar   ( 7728): YUK ag hâl an 330 olay 56 model false istek 1 yarım null eğitiyor false evre KAPALI yer 0 günlük 1798459824673 1 0 52 56 12 16 1
 == açı silme
 BULUNAMADI Başlat
-BULUNAMADI Başlat
 dokundu Başlat [1680, 1384, 2064, 1496]
-BULUNAMADI Başlat
-  12-28 11:27:18.996 I/Cinar   ( 7681): YUK ag eğitim bitti 1502 sn an 10 olay 0 model false istek null yarım null eğitiyor false evre OLCUYOR yer 1 günlük 1798454487663 1 1 0 0 0 0 0|1798455716204 1 1 0 0 0 0 0
-  12-28 11:27:28.613 I/Cinar   ( 7681): YUK ag açı 1 silindi: an 0 olay 0 model false istek null yarım null eğitiyor false evre OLCUYOR yer 1 günlük 1798454487663 1 1 0 0 0 0 0|1798455716204 1 1 0 0 0 0 0 olağan hâl null
+dokundu Başlat [1680, 1384, 2064, 1496]
+  12-28 12:21:55.330 I/Cinar   ( 7728): YUK ag eğitim bitti 255 sn an 330 olay 56 model true istek null yarım null eğitiyor false evre OLCUYOR yer 1 günlük 1798459824673 1 0 52 56 12 16 1|1798460234453 1 0 41 44 9 12 1
+  12-28 12:22:02.338 I/Cinar   ( 7728): YUK ag açı 1 silindi: an 329 olay 56 model true istek null yarım null eğitiyor false evre OLCUYOR yer 1 günlük 1798459824673 1 0 52 56 12 16 1|1798460234453 1 0 41 44 9 12 1 olağan hâl 0
 == yük
-  I/Cinar   ( 7681): YUK bitti: 21032 çağrı, hata 1, ana en uzun 1668 ms, durum BOSTA, derinde false, dilim 1 çakışan 0, derin 0 çakışan 0 tutarsız 0, ipler {olcum=16}, sessiz null
+  I/Cinar   ( 7728): YUK bitti: 33330 çağrı, hata 0, ana en uzun 2518 ms, durum BOSTA, derinde false, dilim 1 çakışan 0, derin 0 çakışan 0 tutarsız 0, ipler {olcum=14}, sessiz null
   çökme: 0
