@@ -36,7 +36,7 @@ adb root >/dev/null 2>&1; sleep 4; adb wait-for-device; adb shell appops set $P 
 ilr() { adb logcat -d -v time -s Cinar | grep "YUK ag" | cut -c1-900 | sed 's/^/  /' >> $D; adb logcat -c; }
 say "önceki: $(adb shell dumpsys package $P | grep -m1 versionName)"; ac; cek 01; dokun "Başlat"; sleep 30; dokun "Durdur"; sleep 3
 say "güncelleme"; adb install -r yeni.apk >> $D 2>&1; sleep 5; echo "  $(adb shell dumpsys package $P | grep -m1 versionName)" >> $D; ac; cek 02
-say "ilk öğrenme"; adb logcat -c; dokun "Başlat"; sleep 60; cek 03
+say "ilk öğrenme"; adb logcat -c; for i in 1 2 3 4 5 6; do dokun "Başlat"; sleep 6; dump; grep -q "Durdur" u.xml && break; done; sleep 55; cek 03
 say "derin öğrenme"; niy AG
 for i in $(seq 1 260); do sleep 8; adb logcat -d -v brief -s Cinar > l.txt; n=$(grep -c "YUK ag" l.txt); [ "$n" != "$o" ] && { o=$n; cek "a$n"; }; grep -q "YUK ag bitti\|YUK ag HATA" l.txt && break; done
 ilr() { adb logcat -d -v time -s Cinar | grep "YUK ag" | cut -c1-1200 | sed 's/^/  /' >> $D; adb logcat -c; }

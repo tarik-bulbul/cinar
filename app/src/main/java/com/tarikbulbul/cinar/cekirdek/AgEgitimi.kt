@@ -355,8 +355,9 @@ object AgEgitimi {
                 // Yeni aday daha çok gün görmüştür. Ancak daha kötü olduğuna dair kanıt varsa geri çevrilir.
                 if (m > 0.02f + sapma) return Cevap(null, Neden.KOTU, sonuc)
                 fun bilen(q: Olay, p: Map<Long, Float>) = (p[q.id]!! > 0) == (q.y > 0.5f)
-                // Bir türde kaybedilen, kazanılandan rastlantıyla açıklanamayacak kadar çoksa tür unutulmuştur.
-                for (g in o.groupBy { it.tur }.values + listOf(o.filter { it.yalniz > 0.4f && it.y == 1f }, o.filter { it.yalniz > 0.4f && it.y == 0f })) if (g.size >= 3) { val giden = g.count { bilen(it, eski) && !bilen(it, son) }; val gelen = g.count { !bilen(it, eski) && bilen(it, son) }; if (giden - gelen > max(1f, 1.3f * sqrt((giden + gelen).toFloat()))) return Cevap(null, Neden.NADIR, sonuc) }
+                // Bir türde kaybedilen, kazanılandan rastlantıyla açıklanamayacak kadar çoksa tür unutulmuştur. Birçok tür birden
+                // sınandığı için sınır yüksektir, yoksa iyi adayların yarısı boşuna geri çevrilir.
+                for (g in o.groupBy { it.tur }.values + listOf(o.filter { it.yalniz > 0.4f && it.y == 1f }, o.filter { it.yalniz > 0.4f && it.y == 0f })) if (g.size >= 3) { val giden = g.count { bilen(it, eski) && !bilen(it, son) }; val gelen = g.count { !bilen(it, eski) && bilen(it, son) }; if (giden - gelen > 1.8f * sqrt((giden + gelen).toFloat()) || giden == g.size) return Cevap(null, Neden.NADIR, sonuc) }
                 val bu = Ani.haftasi(simdi); val gecmis = o.filter { it.hafta < bu - 1 }
                 if (gecmis.size >= 12 && gecmis.map { q -> kayip(son[q.id]!!, q.y) - kayip(eski[q.id]!!, q.y) }.average() > 0.08) return Cevap(null, Neden.UNUTTU, sonuc)
             }
