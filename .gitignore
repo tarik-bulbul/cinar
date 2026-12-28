@@ -1,0 +1,7 @@
+build/
+.gradle/
+local.properties
+tests/results/
+node_modules/
+signing/
+*.p12
