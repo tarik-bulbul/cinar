@@ -6,25 +6,5 @@ Performing Streamed Install
 Success
       versionName=4.0
 == ilk öğrenme
-dokundu Başlat [1680, 1384, 2064, 1496]
+BULUNAMADI Başlat
 == derin öğrenme
-  12-28 05:01:38.858 I/Cinar   ( 4873): YUK ag bellek önce 0, sonra 1197, olay 168
-  12-28 05:01:42.901 I/Cinar   ( 4873): YUK ag eğitirken Yanıt topluyor: 122 odak, 46 dağılma / özet Yanıt topluyor: 122 odak, 46 dağılma
-  12-28 05:16:39.224 I/Cinar   ( 4873): YUK ag eğitim 900 sn, model false, günlük null
-  12-28 05:16:42.576 I/Cinar   ( 4873): YUK ag pencere Eğitiliyor, %70 | Odak yanıtı=122|Dağılma yanıtı=46|Sorularda aynı sonuç, 28 gün=–|Denge=– | 
-  12-28 05:16:49.156 I/Cinar   ( 4873): YUK ag soru Kısmen Şu an odakta mıydın? Odaktaydım|Kısmen|Dalmıştım
-  12-28 05:16:57.484 I/Cinar   ( 4873): YUK ag   olay 168 -> 169, karne 0 -> 1 son 1 -2.5276062 NaN -2.5276062 0.0024516592, denge 0.0 çarpan 1.0 kart true
-  12-28 05:17:29.821 I/Cinar   ( 4873): YUK ag soru Dalmıştım Şu an odakta mıydın? Odaktaydım|Kısmen|Dalmıştım
-  12-28 05:17:33.619 I/Cinar   ( 4873): YUK ag   olay 169 -> 170, karne 1 -> 2 son 2 -2.494214 NaN -2.494214 0.0024757204, denge 0.08727267 çarpan 1.0 kart true
-  12-28 05:18:05.799 I/Cinar   ( 4873): YUK ag soru Odaktaydım Şu an odakta mıydın? Odaktaydım|Kısmen|Dalmıştım
-  12-28 05:18:09.339 I/Cinar   ( 4873): YUK ag   olay 170 -> 171, karne 2 -> 3 son 0 -2.4633846 NaN -2.4153848 0.0030161152, denge 0.10909004 çarpan 1.0 kart true
-  12-28 05:18:40.208 I/Cinar   ( 4873): YUK ag yedek 2164 KB 869 ms
-  12-28 05:18:45.867 I/Cinar   ( 4873): YUK ag önce (1211, 3, 100) silinince (0, 0, null) geri (1211, 3, 100)
-  12-28 05:18:45.867 I/Cinar   ( 4873): YUK ag bitti
-  dosyalar: total 3088 drwx------ 2 u0_a216 u0_a216   4096 2026-12-28 05:18 . drwxrwx--x 4 u0_a216 u0_a216   4096 2026-12-28 04:56 .. -rw------- 1 u0_a216 u0_a216 967982 2026-12-28 05:18 b_2971 -rw------- 1 u0_a216 u0_a216 967982 2026-12-28 05:18 b_2972 -rw------- 1 u0_a216 u0_a216 967982 2026-12-28 05:18 b_2973 -rw------- 1 u0_a216 u0_a216  33972 2026-12-28 05:18 b_2974 -rw------- 1 u0_a216 u0_a216    180 2026-12-28 05:18 karne -rw------- 1 u0_a216 u0_a216 167245 2026-12-28 05:18 model 
-  görüntü dosyası: 
-== çökme sonrası
-  12-28 05:19:03.960 I/Cinar   ( 6443): YUK ag özet {"egitiyor":false,"oran":0,"acik":true,"odak":123,"dagilma":47,"ani":1211,"model":{"z":1798434440362,"calisma":100,"dagilma":93,"nadir":83},"pay":-1,"denge":0.10908866673707962,"toplam":{"bas":-259200000,"yanit":2,"dogru":1,"iyimser":1,"kati":0},"haftalar":[{"bas":1798416000000,"yanit":2,"dogru":1,"iyimser":1,"kati":0}],"gunluk":[]}
-== yük
-  I/Cinar   ( 6443): YUK bitti: 20435 çağrı, hata 0, ana en uzun 2228 ms, durum BOSTA, derinde false, dilim 1 çakışan 0, derin 0 çakışan 0 tutarsız 0, ipler {olcum=15}, sessiz null
-  çökme: 0
