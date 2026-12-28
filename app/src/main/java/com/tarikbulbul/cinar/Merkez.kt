@@ -1509,7 +1509,7 @@ object Merkez {
                 sonYorgun = t
                 uyariVer(t, Tur.DIKKAT, Neden.YORGUN, motor.sonBelirtiler, "Göz yorgunluğu", Metin.neden(Neden.YORGUN), Metin.oneri(Neden.YORGUN, 0, 0))
             }
-            DikkatMotoru.Olay.Yakin -> if (isler.secili.alanlar.any { it.ad != Isler.DEFTER } && t - sonYakin > 20 * 60_000L) { sonYakin = t; soyle("Ekrana yaklaştın", 40) }
+            DikkatMotoru.Olay.Yakin -> if (!isler.yalnizDefter && t - sonYakin > 20 * 60_000L) { sonYakin = t; soyle("Ekrana yaklaştın", 40) }
         }
         dinleyici?.degisti()
     }

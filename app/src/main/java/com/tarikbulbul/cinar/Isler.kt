@@ -46,6 +46,9 @@ class Isler(private val ayar: Ayarlar, private val depo: Depo, private val akisl
         }
     }
 
+    /** Seçili iş yalnız defterle çalışma. Yazarken öne eğilmek olağandır. */
+    val yalnizDefter: Boolean get() = secili.alanlar.isNotEmpty() && secili.alanlar.all { it.ad == DEFTER }
+
     /** Önceki sürümde defterle çalışma "Kitap", tek başına işi "Okuma" adını taşıyordu. Numaralar değişmez, eğitim durur. */
     private fun kitapDefter() {
         var degisti = false
