@@ -69,7 +69,7 @@ object Merkez {
 
     private val model = OdakModeli()
     private lateinit var takip: Takip
-    lateinit var motor: DikkatMotoru
+    private lateinit var motor: DikkatMotoru
 
     private var mesaj = ""; private var mesajBitis = 0L
     private var uyari: Uyari? = null
@@ -151,7 +151,7 @@ object Merkez {
 
     /** Ölçüm sürerken saat elle ya da ağdan değişirse süre bozulmasın diye geçen süre ayrı sayılır. 0: ölçüm yok. */
     private var saatFarki = 0L
-    fun simdi() = if (saatFarki != 0L) saatFarki + SystemClock.elapsedRealtime() else System.currentTimeMillis()
+    private fun simdi() = if (saatFarki != 0L) saatFarki + SystemClock.elapsedRealtime() else System.currentTimeMillis()
 
     private fun modeliKur() {
         model.ogren(depo.yanitlar(), simdi(), isler.secili.id, motor.yer, egitimler, oturumOrnekleri, motor.odakOrnekleri(), motor.dagilmaOrnekleri())
@@ -241,15 +241,15 @@ object Merkez {
     /** Kısa yazmalar eğitimin bitmesini beklemez. */
     private val yazan = Executors.newSingleThreadExecutor { Thread(it, "yazan").apply { priority = Thread.MIN_PRIORITY; isDaemon = true } }
     /** Dosyalar okunana kadar null. */
-    var bellek: Bellek? = null
-    var karne = Karne()
-    var agEgitiyor = false; var agNo = 0
+    private var bellek: Bellek? = null
+    private var karne = Karne()
+    private var agEgitiyor = false; private var agNo = 0
     @Volatile private var agOrani = 0f
     /** Tablet ısındı: eğitim durur, sonra yeniden denenir. */
     @Volatile var sicak = false
     /** Kaydedilmemiş açıda, yalnız bu oturumun anları. Bellekte durur, saklanmaz. */
     private val geciciAnlar = ArrayList<ShortArray>()
-    private var agYeri = 0 to 0; private var sonAni = 0L; private var sonBellekKaydi = 0L; var agErtele = 0L
+    private var agYeri = 0 to 0; private var sonAni = 0L; private var sonBellekKaydi = 0L; private var agErtele = 0L
     /** Ekrandaki sorunun ya da uyarının karnesi: zamanı, rastgele mi, yöntemlerin o anki yargısı. */
     private class Bekleyen(val z: Long, val rastgele: Boolean, val yargi: FloatArray?)
     private var bekleyen: Bekleyen? = null
@@ -284,7 +284,7 @@ object Merkez {
         agEgit(t, b)
     }
 
-    fun bellekSakla(t: Long) { val b = bellek ?: return; sonBellekKaydi = t; if (b.degisen.isEmpty()) return
+    private fun bellekSakla(t: Long) { val b = bellek ?: return; sonBellekKaydi = t; if (b.degisen.isEmpty()) return
         val m = b.degisen.associateWith { b.yaz(it) }; b.degisen.clear(); val no = agNo; yazan.execute { if (no == agNo) agDepo.bellekYaz(m) } }
 
     /** Son eğitim denemeleri: zaman, haftalık mı, sonuç, odakta doğru ve sayı, dağılmada doğru ve sayı, farklı günlerden mi. */
@@ -331,10 +331,10 @@ object Merkez {
     }
 
     /** İş ya da açı silindi: anları, yanıtları ve modeldeki olağan hâli de gider. */
-    fun agCikar(isi: Int?, yer: Int?) { bellek?.sil(isi, yer); bellekSakla(simdi()); agYeri = -1 to 0
+    private fun agCikar(isi: Int?, yer: Int?) { bellek?.sil(isi, yer); bellekSakla(simdi()); agYeri = -1 to 0
         motor.ag?.yalniz(isler.liste.map { it.id }.toSet(), isler.yerler.map { it.id }.toSet())?.let { m -> motor.ag = m; val no = agNo; yazan.execute { if (no == agNo) agDepo.modelYaz(m) } } }
 
-    fun agSil() { agNo++; bellek = Bellek(); karne = Karne(); motor.ag = null; agYeri = -1 to 0; bekleyen = null; ayar.sakla(AG_GUNLUK, null); ayar.sakla(AG_HEMEN, null); karneIsle(); yazan.execute { agDepo.sil() } }
+    private fun agSil() { agNo++; bellek = Bellek(); karne = Karne(); motor.ag = null; agYeri = -1 to 0; bekleyen = null; ayar.sakla(AG_GUNLUK, null); ayar.sakla(AG_HEMEN, null); karneIsle(); yazan.execute { agDepo.sil() } }
     /** Kullanıcı derin öğrenmeyi baştan başlatır. İleri eğitim kayıtları kalır ve yeniden kullanılır. */
     @Synchronized fun agSifirla() { agSil(); if (isler.liste.any { i -> isler.yerler.any { akislar.varMi(i.id, it.id) } }) ayar.sakla(AG_HEMEN, "1") }
 
@@ -1305,7 +1305,7 @@ object Merkez {
     }
 
     /** rastgele: an, modelin durumuna bakılmadan seçildi. Karnenin haftalık sonucu ve dengesi yalnız bunlardan çıkar. */
-    fun soruVer(t: Long, rastgele: Boolean) {
+    private fun soruVer(t: Long, rastgele: Boolean) {
         bekleyen = Bekleyen(t, rastgele, motor.yargi())
         motor.soruSoruldu(t)
         val u = Uyari(t, Tur.SORU, Neden.SABIT, tipik(sonlar.takeLast(60)), "Şu an odakta mıydın?", "", "")

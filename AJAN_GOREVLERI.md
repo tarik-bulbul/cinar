@@ -1,7 +1,7 @@
 # Çınar: derin öğrenme motoru, ajan görevleri
 
 Bu belge başka bir Claude ajanına talimattır. Baştan sona oku, sonra başla.
-Son güncelleme: 28 Aralık 2026, 14.40 (İstanbul). Durum sütunu değişebilir, işe başlamadan önce belgeyi yeniden çek.
+Son güncelleme: 28 Aralık 2026, 15.30 (İstanbul). Durum sütunu değişebilir, işe başlamadan önce belgeyi yeniden çek.
 
 ## 1. Proje
 
@@ -45,14 +45,14 @@ Son güncelleme: 28 Aralık 2026, 14.40 (İstanbul). Durum sütunu değişebilir
 | Y6 | İleri eğitim geri alınınca derin ağ o kaydı bilmeyi sürdürüyordu | `geri` isteği: eski modelle karşılaştırmadan baştan eğitim |
 | Y7 | Yüz hiç görünmezken ağın payı 0,73'tü | Pay, yüzün göründüğü süreyle çarpılır |
 
-## 4. Bu belgeyi yazan oturumun üstünde olanlar: dokunma
+## 4. Bu belgeyi yazan oturumun bitirdikleri: yeniden yapma, yalnız incele
 
 | No | İş | Durum |
 |---|---|---|
-| S1 | Etiketsiz tarama (`Bellek.yenilik`): model yokken de alışılmadık anı sormak | Ölçülüyor |
-| S2 | Az örnekte devir sayısı: sabit 9 yerine 16, erken durdurmada en az 12 | Ölçülüyor |
-| S3 | `OlcumServisi.degisti`: `isci` hazır olmadan çağrılabiliyor (`UninitializedPropertyAccessException`) | Yapılıyor |
-| S4 | Emülatörde: eğitim sırasında kapanma, bozuk dosya, 4.0'dan güncelleme, açı silme | Yapılıyor |
+| S1 | Etiketsiz tarama (`Bellek.yenilik`): model yokken de alışılmadık anı sormak | Bitti. Yapay veride günde 2 soruyla 82,9 → 86,8. Günde 4 soruda fark yok (87,7 ve 87,7) |
+| S2 | Az örnekte devir sayısı: sabit 9 yerine 16, erken durdurmada en az 12 | Bitti. Sabit 16, eski yönteme göre günde 8 soruda 91,4 → 92,7, günde 3 soruda 85,5 → 86,6. En az 12 kuralı ayrıca ölçülmedi |
+| S3 | `OlcumServisi.degisti`: `isci` hazır olmadan çağrılabiliyor (`UninitializedPropertyAccessException`) | Bitti |
+| S4 | Emülatörde: eğitim sırasında kapanma, bozuk dosya, 4.0'dan güncelleme, açı silme | Bitti, çökme yok. Kapanma eğitim başlamadan hemen önce denendi, tam eğitimin ortasında denenmedi |
 
 ## 5. Ajanın işleri
 
@@ -64,7 +64,9 @@ Her iş ayrı commit. Önce eksikliği gösteren testi yaz, eski kodda düştü�
 - Öneri: karşılaştırmada, eldeki model kabul edildikten sonra gelen canlı yanıtlara daha yüksek ağırlık ver. Bunların yargısı `canli` haritasındadır.
 - Kabul: en az 6 tohumda ortalama gerçek başarı düşmez, gereksiz red azalır. Yoksa değiştirme, sonucu yaz.
 
-### A2. Seyrek belirti
+### A2. Seyrek belirti ve az yanıt
+Yapay veride model çıkmayan iki durum: günde 2 rastgele soru, 6 hafta (13 dağılma yanıtı, 57 odak; bir kişide 6/13 tanındı) ve dağılmanın %6 olduğu 4 hafta. Kapı bu durumlarda haklı olarak ağa söz vermiyor. Kapıyı gevşetme, ağı iyileştir.
+
 2-3 örneği olan tür (örneğin elin yüzde olması) çoğu tohumda tanınmıyor.
 - Önce öğrenme eğrisini çıkar: türden 2, 4, 8, 12 örnek varken tanınma yüzdesi.
 - Denenecekler, tek tek: seyrek örnekler arasında oynatmayı artırmak, tür kaybında grup ağırlığı (group DRO), izlere dayalı en yakın komşu yargısını küçük payla katmak.
@@ -86,6 +88,62 @@ Ağın alıcı alanı 35 adım, 14 saniye. Aralığı 16 olan beşinci katman ya
 
 ### A6. Bağımsız inceleme
 Y1-Y7'yi ve `Merkez.agBak`, `agEgit`, `yanitla` akışını eleştirel oku: eşzamanlılık, saat değişimi, gece yarısı, haftanın değişmesi, yedek yükleme sırasında eğitim. Bulduğunu bu belgenin sonuna, kanıtıyla ekle.
+
+### A7. Duruş ve yüz durumlarını tanıma (öncelikli)
+
+A1'den sonra, A2'den önce yap. A2 öğrenme yöntemidir, bu iş ölçülerin kendisidir. Ölçü yanlışsa öğrenme düzeltemez.
+
+**İlke.** Bir durumu tanımak, onu dağılma saymak değildir. Elini yanağına dayayıp okumak odaktır. Bu iş ağa doğru ölçüyü verir, hükmü yine kullanıcının yanıtları belirler. "El yüzde ise puanı düşür" gibi elle yazılmış kural ekleme.
+
+**Kodda bulunan eksikler.** Önce her birini kendin doğrula.
+
+| No | Bulgu | Yer | Sonucu |
+|---|---|---|---|
+| D1 | Bilek görünmüyorsa el "uzakta" (1,3) yazılıyor, "bilinmiyor" yazılmıyor | `VucutHesabi.hesapla`, `el` ve `UZAK` | Yüze dayanan elin bileği çoğu kez kadraj dışında ya da kapalıdır. Ağa tam tersi söyleniyor |
+| D2 | El uzaklığı bilekten ağza ölçülüyor. Parmak noktaları (17-22) kullanılmıyor | aynı yer | Alna, yanağa ya da çeneye dayanan el ile masadaki el karışabilir |
+| D3 | İki elin yalnız yakın olanı tutuluyor, hangi el olduğu ve durağan olup olmadığı açık değil | aynı yer | Yazan el ile yüze dayanan el ayrılmıyor |
+| D4 | Omuz eğimi (`vucut[0]`) ve başın yana kayması (`vucut[4]`) hesaplanıyor ama akışa yazılmıyor | `AkisSuzgeci.kur` | Yana yaslanma ve başı ele dayama eksik görülüyor |
+| D5 | Başın yana eğikliği yalnız vücut noktalarından geliyor (kanal 11). Yüz ağının dönüşüm matrisindeki eğiklik kullanılmıyor | `Algilayici.yuz`, `BakisHesabi`, `Bakis` | Omuz kadrajda değilse baş eğikliği hiç bilinmiyor |
+| D6 | Baş eğikken bakış açısının ne kadar kaydığı ölçülmemiş | `BakisHesabi.hesapla` | Bakış "dışarıda" görünüp haksız dağılma verebilir |
+| D7 | Yüzün bir bölümü kapanınca (el, saç, maske) yüz ağı noktaları uydurabilir ya da yüzü kaybeder. Ayrı bir güven ölçüsü yok | `Algilayici.yuz` | Uydurma bakış gerçek sanılır ya da kişi yok sayılır |
+| D8 | `YOK` kanalı "yüz yok" der, nedenini söylemez: kalktı, başını masaya koydu, eli kapattı | `AkisSuzgeci.kare` | Üç farklı durum aynı görünür |
+
+**Ele alınacak durumlar**
+
+| Durum | Beklenen ölçü |
+|---|---|
+| El yanakta, çenede, alında, ağızda | En yakın el noktasının yüze uzaklığı, hangi bölge, ne kadar süredir durağan |
+| Baş ele dayalı | Üsttekine ek olarak baş eğikliği ve yana kayma |
+| Baş yana eğik (10, 20, 30 derece) | Eğiklik açısı. Bakış açısı eğiklikten arındırılmış olmalı |
+| Baş öne eğik, kitaba ya da kucağa bakıyor | Boyun yüksekliği ve öne kayma. İkisi birbirinden ayrılmalı |
+| Baş masada | Yüz yok, omuz var, boyun alçak |
+| Yandan görünüş | Göz ölçülmez, baş yönü sürer |
+| Göz ovuşturma, esneme | Kısa süreli el ve yüz değişimi. Kapalı göz sayılıp uyku sanılmamalı |
+| Gözlük yansıması, saç, maske, loş ışık | Ölçü "bilinmiyor" olmalı, uydurma değer olmamalı |
+| Yüz yarı kadraj dışında, kamera alttan bakıyor | Aynı |
+| Su içme, bir şey yeme | El yüze gelir ve kısa sürede gider |
+| İkinci kişi | Ölçüler kullanıcıdan alınmalı, kişi değişmemeli |
+
+**Yapılacaklar, bu sırayla**
+
+1. D1: görünmeyen bilekte NaN yaz. Eski kayıtlarda tam 1,3'e denk gelen değer "bilinmiyor" sayılsın.
+2. D4 ve D5: omuz eğimi, yana kayma ve yüz matrisinden gelen eğiklik kanallarını ekle. Yeni kitaplık gerekmez, veriler zaten geliyor.
+3. D2 ve D3: el uzaklığını bilek ile 17-22 numaralı noktaların en yakınından ölç. Ağız, göz ve kulak noktalarına ayrı ayrı bak. Sağ ve sol eli ayır.
+4. D7: noktaların görünürlüğünden ve kare kare titremeden bir güven ölçüsü çıkar. Güven düşükse bakış NaN olsun.
+5. D6: eğikliği bakıştan arındır. Kazancı ölçmeden ekleme.
+6. Ayrı bir el modeli (MediaPipe Hand Landmarker) ancak 1-5 yetmezse düşünülür. Önce süresini ve APK boyutunu ölç, karar vermeden raporla.
+
+**Dosya uyumu. Atlama.** `Akis.oku`, kanal sayısı 20 değilse dosyayı reddediyor. Kanal eklersen kullanıcının ileri eğitim kayıtları okunamaz olur. 20 kanallı eski kaydı oku, yeni kanalları NaN ile doldur. `Bellek` dosyası için de aynısını yap. `AgModeli` sürümünü artır ki ağ bellekten yeniden eğitilsin. `Ag.OLCU`, `Ani.SUREKLI`, `Ani.OZET`, `oynat` ve `onEgit` içindeki kanal sınırlarını tek tek gözden geçir: 0-8 yüz, 9-16 vücut, 17-19 var-yok diye varsayıyorlar. En temizi yeni kanalları sürekli ölçülerin sonuna, `DISARI`'dan önce koymaktır; o zaman eski kayıtlar okunurken kaydırılmalı.
+
+**Benzetimdeki durum.** Yapay veridir, gerçek başarı değildir. Sekiz yapay kişide elin yüzde olmasını tanıma, günde 2 rastgele soruyla %49, etiketsiz tarama açıkken %17 (S1). Tarama genel ortalamayı %82,9'dan %86,8'e çıkarıyor ama bu durumda geriletiyor. Kişi başına bütün seyrek türlerden yalnız 3-4 yanıt düşüyor, yani sayı oynaktır.
+
+**Kabul ölçütleri**
+
+- `VucutHesabi` ve bakış hesabı için geometri testleri: bilinen açı ve uzaklık verilir, çıkan değer 3 derece ve 0,1 omuz genişliği içinde olur. Görünmeyen nokta her zaman NaN verir.
+- 30 dereceye kadar baş eğikliğinde bakış sapması 4 derecenin altında.
+- Benzetimde: el yüzdeyken okuma (odak) ile el yüzdeyken dalma (dağılma) ayrı davranışlar olarak eklenir. İkisi de ölçülür. Haksız dağılma oranı artmaz.
+- 4.0 ve 4.1 kayıt dosyaları yeni kodla açılır, veri kaybı olmaz.
+- Gerçek kamerada denenmemiş olan açıkça yazılır. Görüntü kaydı isteme.
 
 ## 6. Sınama
 

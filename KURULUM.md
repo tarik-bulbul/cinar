@@ -2,7 +2,7 @@
 
 ## Hazır APK
 
-`cinar-4.0.apk` dosyasına dokun. Önceki sürümlerin üstüne kurulur, kayıtlar kalır. Hep aynı anahtarla imzalanır, sonraki sürümler üstüne kurulur.
+`cinar-4.1.apk` dosyasına dokun. Önceki sürümlerin üstüne kurulur, kayıtlar kalır. Hep aynı anahtarla imzalanır, sonraki sürümler üstüne kurulur.
 
 GitHub Actions'taki `cinar-apk` her derlemede başka imza taşır, birbirinin üstüne kurulmaz. Yalnızca derlemenin denetimi içindir.
 
@@ -93,7 +93,7 @@ Eğitim > **Derin öğrenme**. Kendiliğinden çalışır, başlatmak gerekmez.
 **Günlük akış**
 
 1. Ölçüm sürerken 4-5 dakikada bir 24 saniyelik an belleğe yazılır. Yalnız sayı, görüntü yok.
-2. Ara ara "Şu an odakta mıydın?" sorulur: **Odaktaydım**, **Kısmen**, **Dalmıştım**. Aralık Ayarlar > Kısa soru'dan seçilir. Ağın tanımadığı an ayrıca sorulur, günde en çok dört kez. Derin çalışma bölünmez.
+2. Ara ara "Şu an odakta mıydın?" sorulur: **Odaktaydım**, **Kısmen**, **Dalmıştım**. Aralık Ayarlar > Kısa soru'dan seçilir. Ağın tanımadığı ya da yanıtladıklarına hiç benzemeyen an ayrıca sorulur, günde en çok dört kez. Bu tarama etiket istemez, model yokken de çalışır. Derin çalışma bölünmez.
 3. Günde bir kez, en az üç yeni yanıt varsa, ağ küçük adımlarla güncellenir.
 4. Haftada bir, bütün bellekle baştan eğitilir. İleri eğitimden sonra da hemen eğitilir.
 
@@ -103,7 +103,7 @@ Eğitim > **Derin öğrenme**. Kendiliğinden çalışır, başlatmak gerekmez.
 |---|---|
 | Ağ | Zamansal evrişim (TCN), 60 adım × 22 kanal, yaklaşık 11 bin ağırlık, üç ağ birlikte karar verir. Göz, yüz ve vücut noktaları hazır MediaPipe ağlarından gelir |
 | Etiketsiz öğrenme | Haftalık eğitimde önce kapatılan adımları tahmin etmeyi öğrenir |
-| Aşırı eğitim | Günler üçe bölünür, her ağ bir bölümü hiç görmez, o bölüm yalnız sınamadır. Durma anını kalan günlerden ayrılan başka günler söyler; orada en az 4 dağılma yoksa devir sayısı sabittir. AdamW sönümü, bırakma, oynatma, ağırlık ortalaması |
+| Aşırı eğitim | Günler üçe bölünür, her ağ bir bölümü hiç görmez, o bölüm yalnız sınamadır. Durma anını kalan günlerden ayrılan başka günler söyler; orada en az 4 dağılma yoksa devir sayısı sabittir (16), varsa en az 12'dir. AdamW sönümü, bırakma, oynatma, ağırlık ortalaması |
 | Sınama | Farklı günler, aynı oturum (ileri eğitim) ve dışarıda bırakılan kamera açısı ayrı ayrı ölçülür. Ölçek de sınanan bölümü görmez |
 | Kamera açısı | Ölçüler kişinin o açıdaki ortancasına göre alınır. Yayılmaya bölme, yalnız iç doğrulamada kazanç varsa kullanılır. Hiç yanıt verilmemiş açıda ağın payı ayrıca sınırlıdır |
 | Kendi kendini onaylama | Ağın tahmini hiçbir zaman etiket olmaz. Yalnız yanıtlar ve ileri eğitim etikettir |
@@ -114,6 +114,8 @@ Eğitim > **Derin öğrenme**. Kendiliğinden çalışır, başlatmak gerekmez.
 | Karardaki pay | En çok %85. Güven aralığının alt sınırı (Wilson, %95), farklı gün verisi (en az 5 gün, 15 odak, 10 dağılma; yoksa pay en çok %15), anın tanıdık olması, üç ağın uyuşması ve yanıtlardaki isabetle değişir |
 
 Tablet dönmeden kaydırılırsa hiza ölçüm sürerken denetlenir, yaklaşık 1,5-2,5 dakikada düzelir. 20 cm yükseltmede düzelmeyebilir, "Burada mı çalışıyorsun?" sorusu gelir.
+
+Dosyaların sonunda sağlama (CRC32) vardır. Bozuk dosya açılmaz, ağ kalan bellekten yeniden eğitilir.
 
 **Aynı sonuç**, modelin o yanıtı daha öğrenmeden verdiği yargıdır, ezberle yükselmez. En az üç hafta ve yirmi yanıttan sonra derin ağ eski yöntemden iyi değilse pencere ve haftalık bildirim bunu yazar. **İyimser**: odakta denip dağılma çıkan. **Katı**: dağılmış denip odak çıkan.
 
