@@ -320,7 +320,7 @@ Denendi, eklenmedi:
 
 Kalan risk: yazma anlarını odak sayma 90'dan 85'e indi. Sayılar yapaydır, tablette denenmedi. Az dağılan kişide bu ayarın kendisi değil, daha küçük kaymalı hâli ölçüldü (aynı koşulda 86,4'ten 88,4'e).
 
-### A9. Kalibrasyonlu ileri eğitim
+### A9. Kalibrasyonlu ileri eğitim (kaldırıldı, yerini A10 aldı)
 
 **Yapıldı.** Kullanıcının isteği: program onu ve koşullarını hızlı tanısın, tableti hafifçe oynatmasını istesin, bu sırada ölçüm dursun.
 
@@ -346,6 +346,28 @@ Kalibrasyonun öğrenmeye etkisi, bir saatlik eğitimden sonra, hiç yanıt yokk
 - Dağılma bölümünde de tableti oynatmak denendi: benzer koşulda 96,1. Kazanç yok, eklenmedi.
 
 Kalan risk: gerçek tablette denenmedi. Yapay deneyde yüzün yeri ve bakışın kayması benzetildi, kameranın kendisi değil.
+
+### A10. Konum optimizasyonu, defter, arayüz
+
+**Yapıldı.** Kullanıcının isteği: tableti oynatma istekleri kalksın, kalibrasyon ortamlar arası geçişte kullanıcıyı eski verilerle gerçekten eşleştirsin.
+
+- `Konum.kt`: ekrandaki 5 bilinen noktaya iki tur bakılır (`KonumOlcusu`). Birincil konumla aynı noktalar eşlenir, her ölçü için çarpan ve kayma çıkar (`Esleme`). Gürültülü ölçümde çarpan 1'e çekilir.
+- Kare, motora girerken birincil konumun ölçüsüne çevrilir. Haritalar, hareket modeli ve derin ağ değişmez. Optimize konum kendi numarasıyla görünür (`konumNo`), hafızası birincilindir (`yer`).
+- İleri eğitimden önce zorunludur, atlanmaz. Başka konumda isteğe bağlıdır. Tabletin az oynamasındaki eski hizalama aynen durur.
+- "Kitap" alanı ve "Okuma" işi "Defter" oldu: defterle çalışma demektir. Numaralar aynı, eğitim silinmez.
+- Ekran görüntüsü yasağı kalktı. Yarım çıkan soru görselleri düzeldi, soru kartı ileri eğitim penceresinin içine taşındı.
+- Pil: masada kimse yokken kamera en düşük kare hızına iner, kapalı pencere ve ekranın çizimi seyrekleşir. Eğitim hızları aynıdır.
+
+Sınama (yapay kişi, 4 tohum, depoda değil). Aynı noktaya bakışın eski haritadaki yeriyle arasındaki ortalama fark, derece:
+
+| Konum | Eşlemesiz | Eşlemeli |
+|---|---|---|
+| Uzak ve 24 derece yanda | 6,2 | 1,2 |
+| 16 derece öteki yanda | 3,7 | 1,8 |
+| Uzak, yalnız baş görünüyor | 2,7 | 0,8 |
+| Öteki yan, yalnız baş görünüyor | 1,9 | 0,8 |
+
+Kalan risk: gerçek tablette denenmedi. Bir işin birincil konumda eğitimi yoksa o iş yeni konumda kendi başına öğrenilir, ters yönde eşleme yapılmaz.
 
 ## 6. Sınama
 

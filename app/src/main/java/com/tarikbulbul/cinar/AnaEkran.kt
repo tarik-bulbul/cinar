@@ -170,11 +170,7 @@ class AnaEkran : Activity() {
         super.onDestroy()
     }
 
-    /** Fotoğraflar açıkken ekran görüntüsü alınamaz, son uygulamalar listesine de görüntü düşmez. */
-    private fun gizle(evet: Boolean) { if (evet) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
-    private var gizliHali = false
-    private fun gizliMi() { val g = Merkez.gizli; if (g != gizliHali) { gizliHali = g; runOnUiThread { gizle(g) } } }
-    private fun fotoKapat() { Merkez.fotoKapat(); gizliMi() }
+    private fun fotoKapat() = Merkez.fotoKapat()
 
     private fun ekraniTut() {
         if (Merkez.ayar.ekranAcik && Merkez.calisiyor) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -256,7 +252,7 @@ class AnaEkran : Activity() {
 
     /** Sayfanın çağırdığı işlevler. */
     inner class Kopru {
-        @JavascriptInterface fun durum(): String { gizliMi(); return Merkez.durumJson() }
+        @JavascriptInterface fun durum(): String = Merkez.durumJson()
         @JavascriptInterface fun gecmis(gun: Int): String = Merkez.gecmisJson(gun.coerceIn(1, 60))
         @JavascriptInterface fun alan(): String = Merkez.alanJson()
         @JavascriptInterface fun isler(): String = Merkez.islerJson()
@@ -314,7 +310,7 @@ class AnaEkran : Activity() {
         /** Bilerek dağılma: bu süre dağılma örneği olarak öğrenilir. */
         @JavascriptInterface fun dagilmaBasla(): String = Merkez.dagilmaBasla()
 
-        @JavascriptInterface fun fotoBasla(adet: Int, gecikme: Int): String = Merkez.fotoBasla(adet, gecikme).also { gizliMi() }
+        @JavascriptInterface fun fotoBasla(adet: Int, gecikme: Int): String = Merkez.fotoBasla(adet, gecikme)
         @JavascriptInterface fun foto(): String = Merkez.fotoJson()
 
         /** İleri eğitim. Ölçüm kapalıysa onu da başlatır. */
@@ -322,10 +318,10 @@ class AnaEkran : Activity() {
         fun ileriBasla(isi: Int, surdur: Boolean): String = Merkez.ileriBasla(isi, surdur).also { m -> if (m.isEmpty() && !Merkez.calisiyor) runOnUiThread { baslat(false) } }
         @JavascriptInterface fun ileriListesi(): String = Merkez.ileriListesi()
         @JavascriptInterface fun ag(): String = Merkez.agJson()
-        @JavascriptInterface fun ileriResim(no: Int): String { gizliMi(); return Merkez.ileriResim(no) }
+        @JavascriptInterface fun ileriResim(no: Int): String = Merkez.ileriResim(no)
         @JavascriptInterface fun ileriEtiketle(no: Int, dagilma: Boolean): Int = Merkez.ileriEtiketle(no, dagilma)
         @JavascriptInterface fun ileriHazirla(): String = Merkez.ileriHazirla()
-        @JavascriptInterface fun ileriAn(satir: Int, k: Int): String { gizliMi(); return Merkez.ileriAn(satir, k) }
+        @JavascriptInterface fun ileriAn(satir: Int, k: Int): String = Merkez.ileriAn(satir, k)
         @JavascriptInterface fun ileriSinir(satir: Int, dagilma: Boolean) = Merkez.ileriSinir(satir, dagilma)
         @JavascriptInterface fun ileriAdlandir(satir: Int, ad: Int) = Merkez.ileriAdlandir(satir, ad)
         @JavascriptInterface fun ileriKotuye(): String = Merkez.ileriKotuye()
@@ -335,7 +331,9 @@ class AnaEkran : Activity() {
         @JavascriptInterface fun fotoAt(id: Int) = Merkez.fotoAt(id)
         @JavascriptInterface fun fotoKapat() = runOnUiThread { this@AnaEkran.fotoKapat() }
         @JavascriptInterface fun gozBasla(): String { runOnUiThread { yeriOlc() }; return Merkez.gozBasla() }
-        @JavascriptInterface fun gozNokta(u: Double, v: Double) { val y = sayfaYeri; Merkez.gozNokta(y[0] + u.toFloat() * y[2], y[1] + v.toFloat() * y[3]) }
+        @JavascriptInterface fun konumBasla(): String = if (bolunmus) "Önce tam ekrana geç" else Merkez.konumBasla()
+        @JavascriptInterface fun konumBitir(): String = Merkez.konumBitir()
+        @JavascriptInterface fun gozNokta(u: Double, v: Double) { if (u < 0) { Merkez.gozNokta(-1f, -1f); return }; val y = sayfaYeri; Merkez.gozNokta(y[0] + u.toFloat() * y[2], y[1] + v.toFloat() * y[3]) }
         @JavascriptInterface fun gozBitir(): String = Merkez.gozBitir()
         @JavascriptInterface fun gozVazgec() = Merkez.gozVazgec()
 
@@ -393,7 +391,6 @@ class AnaEkran : Activity() {
                 "ileriYanit" -> Merkez.ileriYanitla(deger)
                 "ileriDagilmaBitir" -> Merkez.ileriDagilmaBitir()
                 "ileriBitir" -> Merkez.ileriBitir()
-                "ileriKonum" -> Merkez.ileriKonum(deger == 1)
                 "ileriKapat" -> Merkez.ileriVazgec()
                 "ileriSonuc" -> Merkez.ileriSonuc(deger == 1)
                 "ileriYarimSil" -> Merkez.ileriYarimSil()

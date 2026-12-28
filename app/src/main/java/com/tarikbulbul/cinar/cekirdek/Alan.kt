@@ -15,7 +15,7 @@ object Uzay {
     fun y(u: Int, b: Bakis) = if (u == GOZ) b.y else b.bas!!.yukariAsagi * BAS_Y
 }
 
-/** İşin bakış alanlarından biri: tablet, kitap, bilgisayar. Göz ve baş haritası ayrı durur. */
+/** İşin bakış alanlarından biri: tablet, defter, bilgisayar. Göz ve baş haritası ayrı durur. */
 class Alan(val id: Int, val ad: String, val goz: Bolge?, val bas: Bolge?, val taban: Taban) {
     fun bolge(u: Int) = if (u == Uzay.GOZ) goz else bas
     fun degistir(u: Int, b: Bolge?) = if (u == Uzay.GOZ) Alan(id, ad, b, bas, taban) else Alan(id, ad, goz, b, taban)
@@ -44,6 +44,10 @@ class Yerlesim(
     val hafiza: Hafiza = Hafiza.tohum(eski),
     ortak: () -> List<Alan> = { emptyList() },
     ortakKareler: () -> List<FloatArray> = { emptyList() },
+    /** Optimize edilmiş konum: kareler birincil konumun ölçüsüne çevrilir, [id] ve [hafiza] birincil konumundur. */
+    val esleme: Esleme? = null,
+    /** Kamera açıları listesindeki numara. */
+    val konum: Int = id,
 ) {
     /** Aynı açıda başka işlerde öğrenilen yerler. Oraya bakmak dağılma değildir. */
     val ortak: List<Alan> by lazy(ortak)

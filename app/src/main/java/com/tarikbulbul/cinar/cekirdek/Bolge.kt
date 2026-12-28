@@ -13,7 +13,7 @@ enum class Konum { ICERIDE, USTTE, YANDA, ALTTA }
  * Çalışırken bakılan alan. Öğrenme süresindeki bakışların yoğunluk haritasından çıkar.
  * Bakışların %93'ünü taşıyan en yoğun bölge alınır. Kalan %7, çevreye kısa bakışlar ve düşünürken
  * kaçan gözdür. Alan sınırları ve üst yükseklik sınırı bu yoğun bölgeden çıkar.
- * Birden çok bakış yeri olabilir: ekran, defter, kitap.
+ * Birden çok bakış yeri olabilir: ekran, defter, tahta.
  */
 class Bolge private constructor(
     val yogunluk: FloatArray,
@@ -22,7 +22,7 @@ class Bolge private constructor(
     val ortaX: Float, val ortaY: Float,
     adalar: List<Ada>? = null,
 ) {
-    /** Bakışın toplandığı yerlerden biri. Tablet ve kitap aynı haritada iki ayrı adadır. */
+    /** Bakışın toplandığı yerlerden biri. Tablet ve defter aynı haritada iki ayrı adadır. */
     class Ada(val ust: Float, val alt: Float, val sol: Float, val sag: Float, val ortaX: Float, val ortaY: Float) {
         fun icinde(x: Float, y: Float) = x in sol..sag && y in alt..ust
         fun uzaklik(x: Float, y: Float): Float {
@@ -212,7 +212,7 @@ class Bolge private constructor(
         }
 
         /**
-         * Aşağı bakmaya verilen pay. Yalnız tablet biliniyorsa masaya eğilip yazmak hoş görülür. Masadaki kitap da
+         * Aşağı bakmaya verilen pay. Yalnız tablet biliniyorsa masaya eğilip yazmak hoş görülür. Masadaki defter de
          * biliniyorsa onun altı artık çalışma yeri değildir.
          */
         private fun altPayi(alt: Float) = (12f + (alt + 22f) * 0.6f).coerceIn(2f, 12f)

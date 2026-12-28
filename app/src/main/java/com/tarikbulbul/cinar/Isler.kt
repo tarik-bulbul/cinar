@@ -2,7 +2,9 @@ package com.tarikbulbul.cinar
 
 import com.tarikbulbul.cinar.cekirdek.Alan
 import com.tarikbulbul.cinar.cekirdek.AlanAdi
+import com.tarikbulbul.cinar.cekirdek.Esleme
 import com.tarikbulbul.cinar.cekirdek.Hafiza
+import com.tarikbulbul.cinar.cekirdek.KonumOlcusu
 import com.tarikbulbul.cinar.cekirdek.Taban
 import com.tarikbulbul.cinar.cekirdek.Yerlesim
 import org.json.JSONArray
@@ -12,7 +14,7 @@ import org.json.JSONObject
 class Is(val id: Int, var ad: String, val alanlar: ArrayList<AlanAdi>)
 
 /** Tabletin durduğu yer: önde, solda, sağda. Bütün işlerde ortaktır. */
-class Yer(val id: Int, var ad: String, val govde: Float)
+class Yer(val id: Int, var ad: String, val govde: Float, /** Optimizasyonda alınan ölçü. */ var olcu: KonumOlcusu? = null)
 
 class Isler(private val ayar: Ayarlar, private val depo: Depo, private val akislar: AkisDeposu) {
     val liste = ArrayList<Is>()
@@ -26,13 +28,14 @@ class Isler(private val ayar: Ayarlar, private val depo: Depo, private val akisl
         ayar.oku(AD)?.let { runCatching { coz(JSONArray(it)) } }
         if (liste.isEmpty()) {
             liste.add(Is(1, "Genel", arrayListOf(AlanAdi(1, "Tablet"))))
-            liste.add(Is(2, "Okuma", arrayListOf(AlanAdi(1, "Kitap"))))
-            liste.add(Is(3, "Ders", arrayListOf(AlanAdi(1, "Tablet"), AlanAdi(2, "Kitap"))))
+            liste.add(Is(2, DEFTER, arrayListOf(AlanAdi(1, DEFTER))))
+            liste.add(Is(3, "Ders", arrayListOf(AlanAdi(1, "Tablet"), AlanAdi(2, DEFTER))))
         }
         ayar.oku(YERLER)?.let { runCatching { yerleriCoz(JSONArray(it)) } }
         if (ayar.oku(TABAN_SURUM) != TABAN) tabanlariYenile()
         hafizalar.putAll(depo.hafizalar())
         if (ayar.oku(HAFIZA_SURUM) == null) eskidenGec()
+        if (ayar.oku(DEFTER_SURUM) == null) { kitapDefter(); ayar.sakla(DEFTER_SURUM, "1") }
         secili = liste.firstOrNull { it.id == ayar.oku(SECILI)?.toIntOrNull() } ?: liste[0]
     }
 
@@ -43,8 +46,18 @@ class Isler(private val ayar: Ayarlar, private val depo: Depo, private val akisl
         }
     }
 
-    private fun yerleriCoz(a: JSONArray) { for (i in 0 until a.length()) a.getJSONObject(i).let { yerler.add(Yer(it.getInt("id"), it.getString("ad"), it.getDouble("govde").toFloat())) } }
-    private fun yerJson() = JSONArray().also { a -> for (y in yerler) a.put(JSONObject().put("id", y.id).put("ad", y.ad).put("govde", y.govde.toDouble())) }
+    /** Önceki sürümde defterle çalışma "Kitap", tek başına işi "Okuma" adını taşıyordu. Numaralar değişmez, eğitim durur. */
+    private fun kitapDefter() {
+        var degisti = false
+        for (i in liste) for (n in i.alanlar.indices) if (i.alanlar[n].ad == "Kitap") {
+            i.alanlar[n] = AlanAdi(i.alanlar[n].id, DEFTER); degisti = true
+            if (i.alanlar.size == 1 && i.ad == "Okuma" && liste.none { it.ad == DEFTER }) i.ad = DEFTER
+        }
+        if (degisti) yaz()
+    }
+
+    private fun yerleriCoz(a: JSONArray) { for (i in 0 until a.length()) a.getJSONObject(i).let { yerler.add(Yer(it.getInt("id"), it.getString("ad"), it.getDouble("govde").toFloat(), it.optString("olcu").ifEmpty { null }?.let(KonumOlcusu::oku))) } }
+    private fun yerJson() = JSONArray().also { a -> for (y in yerler) a.put(JSONObject().put("id", y.id).put("ad", y.ad).put("govde", y.govde.toDouble()).also { o -> y.olcu?.let { o.put("olcu", it.yaz()) } }) }
     private fun yerYaz() = ayar.sakla(YERLER, yerJson().toString())
 
     /** Önceki sürümün alan haritaları kalıcı eğitime ilk örnek olarak geçer. */
@@ -62,12 +75,31 @@ class Isler(private val ayar: Ayarlar, private val depo: Depo, private val akisl
 
     fun yerAdi(id: Int) = yerler.firstOrNull { it.id == id }?.ad ?: ""
 
+    // ---- Konum optimizasyonu ----
+
+    /** Eğitimin ait olduğu konum. Optimize edilen öteki konumlar buna çevrilir. 0: daha belirlenmedi. */
+    val birincil: Int get() = ayar.oku(BIRINCIL)?.toIntOrNull()?.takeIf { b -> yerler.any { it.id == b && it.olcu != null } } ?: 0
+    fun birincilYap(id: Int, o: KonumOlcusu) { yerler.firstOrNull { it.id == id }?.olcu = o; ayar.sakla(BIRINCIL, id.toString()); yerYaz() }
+    fun olcuYaz(id: Int, o: KonumOlcusu) { yerler.firstOrNull { it.id == id }?.olcu = o; yerYaz() }
+
+    /** Ölçüyü daha önce optimize edilmiş konumlarla karşılaştırır. 0: yeni konum. */
+    fun olculenYer(o: KonumOlcusu): Int = yerler.firstOrNull { y -> y.id != birincil && y.olcu?.let { Esleme.kur(it, o)?.ayni } == true }?.id ?: 0
+    /** Bu konumu birincil konuma çeviren eşleme. Seçili işin birincil konumda eğitimi yoksa null. */
+    private fun esleme(y: Yer): Esleme? {
+        val b = birincil; if (b == 0 || y.id == b || (secili.id to b) !in hafizalar) return null
+        return y.olcu?.let { o -> Esleme.kur(yerler.first { it.id == b }.olcu!!, o) }
+    }
+
     /** Yeni öğrenilen açıya kayıt açar. Başka bir işte aynı açı varsa onu kullanır. */
     fun yerBul(govde: Float): Yer {
         yerler.firstOrNull { y -> kotlin.math.abs(y.govde - govde) < 25f && (secili.id to y.id) !in hafizalar }?.let { return it }
+        return yerEkle(govde)
+    }
+
+    fun yerEkle(govde: Float): Yer {
         val kok = if (govde > 35f) "Sağda" else if (govde < -35f) "Solda" else "Önde"
         // En uzun süredir kullanılmayan açı yer açar.
-        if (yerler.size >= EN_COK_YER) yerSil((yerler.firstOrNull { y -> liste.none { ileriOzet(it.id, y.id) != null } } ?: yerler.first()).id)
+        if (yerler.size >= EN_COK_YER) yerSil((yerler.firstOrNull { y -> y.id != birincil && liste.none { ileriOzet(it.id, y.id) != null } } ?: yerler.first { it.id != birincil }).id)
         var ad = kok; var n = 2
         while (yerler.any { it.ad == ad }) ad = "$kok ${n++}"
         // Silinen açının numarası yeniden verilmez: ona ait anlar ve olağan hâl yeni açıya geçmesin.
@@ -137,9 +169,15 @@ class Isler(private val ayar: Ayarlar, private val depo: Depo, private val akisl
     }
 
     /** Seçili işin bütün kamera açılarındaki kalıcı eğitimi. Aynı açıda başka işlerde öğrenilen yerler de eklenir. */
-    fun yerlesimler(): List<Yerlesim> = yerler.mapNotNull { y ->
-        val h = hafiza(secili.id, y.id) ?: return@mapNotNull null
-        Yerlesim(y.id, y.ad, y.govde, hafiza = h, ortak = {
+    fun yerlesimler(): List<Yerlesim> {
+        val temel = yerler.mapNotNull { y -> if (esleme(y) == null) yerlesim(y) else null }
+        // Optimize edilmiş konum birincil konumun eğitimini kullanır, ikisi aynı hafızayı büyütür.
+        return temel + yerler.mapNotNull { y -> esleme(y)?.let { e -> temel.firstOrNull { it.id == birincil }?.let { b -> Yerlesim(b.id, y.ad, b.govde, hafiza = b.hafiza, ortak = { b.ortak }, ortakKareler = { b.ortakKareler }, esleme = e, konum = y.id) } } }
+    }
+
+    private fun yerlesim(y: Yer): Yerlesim? {
+        val h = hafiza(secili.id, y.id) ?: return null
+        return Yerlesim(y.id, y.ad, y.govde, hafiza = h, ortak = {
             liste.filter { it !== secili }.flatMap { i -> hafiza(i.id, y.id)?.alanlar(i.alanlar, 4f, 3f) ?: emptyList() }.mapIndexed { n, a -> Alan(-100 - n, "", a.goz, a.bas, Taban()) }
         }, ortakKareler = { liste.filter { it !== secili }.flatMap { i -> hafiza(i.id, y.id)?.ileriKareler ?: emptyList() } })
     }
@@ -184,12 +222,12 @@ class Isler(private val ayar: Ayarlar, private val depo: Depo, private val akisl
         ayar.sakla(TABAN_SURUM, TABAN)
     }
 
-    fun yedek(): JSONObject = JSONObject().put("taban", TABAN).put("isler", json(true)).put("yerler", yerJson())
+    fun yedek(): JSONObject = JSONObject().put("taban", TABAN).put("isler", json(true)).put("yerler", yerJson()).put("birincil", birincil).put("defter", 1)
         .put("hafiza", JSONArray().also { a -> for ((k, m) in hafizalar) a.put(JSONObject().put("is", k.first).put("yer", k.second).put("veri", m)) }).put("akis", akislar.yedek())
 
     fun yukle(o: JSONObject) {
         haritalariSil()
-        liste.clear(); coz(o.getJSONArray("isler")); yerleriCoz(o.getJSONArray("yerler")); yerYaz()
+        liste.clear(); coz(o.getJSONArray("isler")); yerleriCoz(o.getJSONArray("yerler")); yerYaz(); ayar.sakla(BIRINCIL, o.optInt("birincil").toString())
         val a = o.getJSONArray("isler")
         for (i in 0 until a.length()) a.getJSONObject(i).let { q ->
             val l = q.getJSONArray("alanlar")
@@ -198,7 +236,7 @@ class Isler(private val ayar: Ayarlar, private val depo: Depo, private val akisl
             }
         }
         if (liste.isEmpty()) liste.add(Is(1, "Genel", arrayListOf(AlanAdi(1, "Tablet"))))
-        secili = liste[0]; yaz()
+        secili = liste[0]; yaz(); if (!o.has("defter")) kitapDefter()
         if (o.optString("taban") != TABAN) tabanlariYenile()
         val h = o.optJSONArray("hafiza")
         if (h == null) eskidenGec() else for (i in 0 until h.length()) h.getJSONObject(i).let { q -> q.getString("veri").let { m -> if (Hafiza.oku(m) != null) hafizaYaz(q.getInt("is"), q.getInt("yer"), m) } }
@@ -209,5 +247,5 @@ class Isler(private val ayar: Ayarlar, private val depo: Depo, private val akisl
     private fun anahtar(i: Int, y: Int, a: Int) = "harita_${i}_${y}_$a"
     private fun temiz(m: String) = m.trim().take(24).ifEmpty { "Adsız" }
 
-    private companion object { const val AD = "isler"; const val SECILI = "seciliIs"; const val YERLER = "yerler"; const val AYNI = "="; const val SON_NO = "sonIsNo"; const val SON_YER_NO = "sonYerNo"; const val HAFIZA_SURUM = "hafizaSurum"; const val TABAN_SURUM = "tabanSurum"; const val TABAN = "2"; const val EN_COK_YER = 8 }
+    private companion object { const val DEFTER = "Defter"; const val DEFTER_SURUM = "defterSurum"; const val BIRINCIL = "birincilYer"; const val AD = "isler"; const val SECILI = "seciliIs"; const val YERLER = "yerler"; const val AYNI = "="; const val SON_NO = "sonIsNo"; const val SON_YER_NO = "sonYerNo"; const val HAFIZA_SURUM = "hafizaSurum"; const val TABAN_SURUM = "tabanSurum"; const val TABAN = "2"; const val EN_COK_YER = 8 }
 }

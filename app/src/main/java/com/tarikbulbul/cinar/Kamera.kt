@@ -81,6 +81,16 @@ class Kamera(
         kapatCihaz()
     }
 
+    private var istekKurucu: CaptureRequest.Builder? = null; private var olagan: Range<Int>? = null; private var bosHiz: Range<Int>? = null; private var yavasKurulu = false
+
+    /** Masada kimse yokken kamera en düşük hızında çalışır. Kamera kapanmaz, yalnız istek değişir. */
+    fun yavas(y: Boolean) {
+        val s = oturum ?: return; val i = istekKurucu ?: return; val h = (if (y) bosHiz else olagan) ?: return
+        if (y == yavasKurulu || bosHiz == olagan) return
+        yavasKurulu = y
+        try { i.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, h); s.setRepeatingRequest(i.build(), null, isci) } catch (e: Exception) { yenidenAc() }
+    }
+
     /** Kare gelmiyorsa kamerayı yeniden açar. Saniyede bir çağrılır. */
     fun denetle() {
         if (!istenen) return
@@ -145,6 +155,7 @@ class Kamera(
             }, isci)
             val hizlar = o.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES).orEmpty()
             // Düşük kare hızı pili korur, loş ışıkta kareyi aydınlatır.
+            bosHiz = hizlar.minWithOrNull(compareBy({ it.upper }, { it.lower }))
             val hiz: Range<Int>? = hizlar.filter { it.upper >= 15 }.minWithOrNull(compareBy({ it.upper }, { it.lower }))
             c.createCaptureSession(
                 SessionConfiguration(
@@ -158,6 +169,7 @@ class Kamera(
                                     addTarget(r.surface)
                                     if (hiz != null) set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, hiz)
                                 }
+                                istekKurucu = i; olagan = hiz; yavasKurulu = false
                                 s.setRepeatingRequest(i.build(), null, isci)
                                 acilisAni = SystemClock.elapsedRealtime()
                             } catch (e: Exception) { yenidenAc() }
@@ -181,7 +193,7 @@ class Kamera(
         runCatching { oturum?.close() }
         runCatching { cihaz?.close() }
         runCatching { okuyucu?.close() }
-        oturum = null; cihaz = null; okuyucu = null; sonKare = 0; aciliyor = false
+        oturum = null; istekKurucu = null; cihaz = null; okuyucu = null; sonKare = 0; aciliyor = false
     }
 
     private val yon = YonSuzgeci()

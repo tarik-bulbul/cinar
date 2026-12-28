@@ -271,7 +271,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             } catch (e: Exception) {
                 Log.e(ETIKET, "derin", e)
             }
-            derinIsci.postDelayed(this, 400)
+            derinIsci.postDelayed(this, if (guc.isInteractive) 400 else 1_000)
         }
     }
 
@@ -289,6 +289,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         try {
             // Kimse yoksa kişi araması seyrekleşir. İlk görüldüğü karede eski hızına döner.
             val yok = t - sonInsan
+            kamera.yavas(yok >= 120_000)
             if (t - sonKisi >= Tempo.kisiArasi(yok)) {
                 sonKisi = t
                 kisiyeBak(g, donus, t)

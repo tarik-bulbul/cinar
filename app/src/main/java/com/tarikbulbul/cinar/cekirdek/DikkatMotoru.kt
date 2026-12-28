@@ -188,6 +188,12 @@ class DikkatMotoru(
     /** Tanıma başarısız oldu, öğrenme yeni bir açıda sürüyor. Eski açıya benzetmek için daha güçlü kanıt istenir. */
     private var yeniAci = false
     private var yerler: List<Yerlesim> = emptyList()
+    /** Bulunulan konumun ölçülerini birincil konumunkilere çevirir. Birincil ya da optimize edilmemiş konumda null. */
+    private var esleme: Esleme? = null
+    /** Bulunulan konumun listedeki numarası. [yer] ise eğitimin ait olduğu açıdır. */
+    val konumNo: Int get() = if (yer == 0 || konumYeri == 0) yer else konumYeri
+    private var konumYeri = 0
+    val optimize: Boolean get() = esleme != null
     /** Şimdiki kamera açısı. 0: yeni, henüz kaydedilmedi. */
     var yer = 0
         private set
@@ -297,7 +303,8 @@ class DikkatMotoru(
         gecici = emptyList(); geciciYerlesim = false; egitim = null
         kx.fill(0f); ky.fill(0f); etkin.fill(true); govde = Float.NaN; sonGovde.clear()
         kuyruk.clear(); belirtiler = null
-        val y = yerler.firstOrNull { it.id == sonYer } ?: yerler.firstOrNull()
+        esleme = null; konumYeri = 0
+        val y = yerler.firstOrNull { it.konum == sonYer } ?: yerler.firstOrNull()
         if (y == null) {
             yer = 0; alanlar = emptyList(); kalici = emptyList(); hafiza = Hafiza(); ortak = emptyList(); kume = null
             hedef = karisik
@@ -305,16 +312,18 @@ class DikkatMotoru(
             return
         }
         yereGec(y)
-        val ayni = oturum.filter { o -> y.id == sonYer && adlar.any { it.id == o.id } }
+        val ayni = oturum.filter { o -> y.konum == sonYer && adlar.any { it.id == o.id } }
         if (atla && ayni.isNotEmpty()) { alanlar = ayni + alanlar.filter { a -> ayni.none { it.id == a.id } }; kume = kumeOlustur() }
         if (atla) { uyumIste = true; siradaki() } else { ogrenmeyeBasla(Ogrenme.TAZELE); evre = Evre.TANIYOR; sonrakiTani = TANI_ILK }
     }
 
-    /** Karışık çalışma: işin bütün alanları birlikte. Tablet ile kitap arasında gidip gelmek serbesttir. */
+    /** Karışık çalışma: işin bütün alanları birlikte. Tablet ile defter arasında gidip gelmek serbesttir. */
     private val karisik: AlanAdi get() = if (adlar.isEmpty()) hedef else AlanAdi(adlar[0].id, adlar.joinToString(", ") { it.ad })
     private val gozPay: Float get() = PAY[ayar.duyarlilik]
 
     private fun yereGec(y: Yerlesim) {
+        konumYeri = y.konum
+        if (esleme !== y.esleme) { esleme = y.esleme; durus.fill(null); sonDurus.clear(); sonGovde.clear(); sonNoktalar.clear(); sonKareler.clear(); sonKapak.clear(); uzun.forEach { it.clear() }; dogrulama.forEach { it.clear() } }
         agBaglamSil(); yer = y.id; hafiza = y.hafiza; ortak = y.ortak; ortakKareler = y.ortakKareler; kareBirak(); kareEski = hafiza.etiketVar || ortakKareler.isNotEmpty()
         kalici = hafiza.alanlar(adlar, gozPay, BAS_PAY, seciliDurus); alanlar = kalici
         kuyruk.clear()
@@ -366,7 +375,7 @@ class DikkatMotoru(
     }
 
     /** Merkez yeni açıya numara verdi. */
-    fun yerAta(id: Int, ad: String) { yer = id; yerler = yerler.filter { it.id != id } + ortak.let { o -> Yerlesim(id, ad, yerGovde, hafiza = hafiza, ortak = { o }) } }
+    fun yerAta(id: Int, ad: String) { yer = id; konumYeri = id; yerler = yerler.filter { it.id != id } + ortak.let { o -> Yerlesim(id, ad, yerGovde, hafiza = hafiza, ortak = { o }) } }
 
     /** Yeni bakış alanı. Şu an öğrenme sürüyorsa sıraya girer. */
     fun alanEkle(a: AlanAdi) {
@@ -449,14 +458,36 @@ class DikkatMotoru(
         gecmis.clear(); uyumBasi = -1; pencere.clear(); kotuler.clear(); kip = -1
     }
 
+    /** Bulunulan konumda ölçülen kare, birincil konumun ölçüsüyle. */
+    fun cevir(b: Bakis): Bakis = esleme?.uygula(b) ?: b
+
+    /** Şimdiki konumun ölçüsündeki kayıt, y konumunun ölçüsüyle. */
+    private fun cevir(k: Kayit, y: Esleme?): Kayit = if (y === esleme || k.b == null) k else (esleme?.geri(k.b) ?: k.b).let { h -> Kayit(k.t, y?.uygula(h) ?: h, k.telefon, k.vucut) }
+    private fun cevir(u: Int, eksen: Int, v: FloatArray, y: Esleme?): FloatArray = if (y === esleme) v else FloatArray(v.size) { i -> (esleme?.geri(u, eksen, v[i]) ?: v[i]).let { h -> y?.uygula(u, eksen, h) ?: h } }
+
+    /** Konum optimize edildi. Birincil konumun eğitimiyle, bu konumun eşlemesiyle ölçmeye geçilir. */
+    fun konumaGec(yerlesimler: List<Yerlesim>, konum: Int): Boolean {
+        yerler = yerlesimler.filter { !it.hafiza.bos }
+        val y = yerler.firstOrNull { it.konum == konum } ?: return false
+        if (evre == Evre.KAPALI || ileri != null || ogretim) return false
+        oturumBloklari.clear(); gecici = emptyList(); geciciYerlesim = false; kuyruk.clear(); saklanir = true; oynatildi = false; yeniAci = false; dikeyKaydi = false
+        kx.fill(0f); ky.fill(0f); etkin.fill(true); govde = Float.NaN
+        yereGec(y); akisKes(); uyumBasi = -1; dogrulaBasi = -1
+        olcmeyeGec(); uyumIste = true
+        return true
+    }
+
+    /** Oturuşun kayması çıkarılmış ölçü. Hizalanmadan alınmaz. */
+    fun konumHizala(o: KonumOlcusu): KonumOlcusu? = if (evre != Evre.OLCUYOR || uyumBasi >= 0 || uyumIste || esleme != null) null else o.hizala(kx, ky)
+    val egimi: FloatArray? get() = egim
+
     /** Kişi masada görünürken her yüz karesinde çağrılır. b null ise yüz bulunamadı. ortam: yanında biri var. */
-    fun kare(t: Long, b: Bakis?, telefon: Boolean, ortam: Boolean = false, uygulama: Boolean = false) {
+    fun kare(t: Long, ham: Bakis?, telefon: Boolean, ortam: Boolean = false, uygulama: Boolean = false) {
         if (evre == Evre.KAPALI) return
+        val b = ham?.let { cevir(it) }
         val dt = if (sonKare < 0) 0L else (t - sonKare).coerceIn(0L, 1000L)
         sonKare = t
         if (b != null) { sonBakis = b; sonBakisAni = t; kip = if (b.gozVar) Uzay.GOZ else Uzay.BAS } else if (t - sonBakisAni > 2000) kip = -1
-        // Kalibrasyonda tablet taşınıyor: ölçüm, yargı ve kayıt durur. Eller çekilince önce hizalanır, sonra sürer.
-        ileri?.let { if (it.tasiniyor) { if (!it.konumSur(t)) { sonSaniye = t; return }; uyumIste = true; uyumBasi = -1; oynatildi = false; sonDurus.clear(); sonGovde.clear() } }
         if (odakBasi < 0 && odakta) odakBasi = t
 
         if (oturumNo == 0L) oturumNo = t
@@ -563,7 +594,7 @@ class DikkatMotoru(
     private var beklenen = 0
 
     /**
-     * İşin adında kitap da var ama bugüne dek yalnız tablete bakıldı. Aşağıda ya da yanda tek bir yere toplanan uzun
+     * İşin adında defter de var ama bugüne dek yalnız tablete bakıldı. Aşağıda ya da yanda tek bir yere toplanan uzun
      * bakış, beklenen öteki alandır. Uyarı vermek yerine öğrenilir. Yukarı ya da dağınık bakış buna girmez.
      */
     private fun beklenenAlan(): Boolean {
@@ -746,7 +777,7 @@ class DikkatMotoru(
         val g = iyi.mapNotNull { it.b!!.bas?.govde }.sorted()
         if (g.isNotEmpty()) govde = g[g.size / 2]
         val esik = kapakTabani(iyi)
-        val veri = gecmis.filter { it.t >= bas }
+        var veri = gecmis.filter { it.t >= bas }
         var ornek = olculen(veri, esik, 100, 80)
         if (ornek.all { it.isEmpty() }) return olcemiyor()
         val pay = floatArrayOf(gozPay, BAS_PAY)
@@ -762,7 +793,10 @@ class DikkatMotoru(
                 for (u in 0..1) etkin[u] = ornek[u].isNotEmpty()
                 if (hedef.id != karisik.id || adlar.size > 1 && hedef.ad != karisik.ad) alan = hedef.id
             }
-            Ogrenme.TAZELE -> { acisiniBul(ornek); for (u in 0..1) {
+            Ogrenme.TAZELE -> { acisiniBul(ornek) { s ->
+                // Kayıtlar, bulunan konumun ölçüsüne geçer.
+                if (s !== esleme) { val g2 = gecmis.map { cevir(it, s) }; gecmis.clear(); gecmis.addAll(g2); veri = gecmis.filter { it.t >= bas }; ornek = olculen(veri, esik, 100, 80); if (!govde.isNaN()) govde = (esleme?.govdeGeri(govde) ?: govde).let { s?.govde(it) ?: it } }
+            }; for (u in 0..1) {
                 val l = ornek[u]; val h = hiza(u)
                 kx[u] = 0f; ky[u] = 0f; etkin[u] = l.isNotEmpty()
                 if (l.isEmpty() || h.isEmpty()) continue
@@ -875,7 +909,7 @@ class DikkatMotoru(
         if (!saklanir || !(ayar.egitim || ogretim)) return
         val m = durusOrta() ?: return
         hafiza.durusEkle(m[0], m[1], m[2], if (sonGovde.size >= 5) sonGovde.sorted()[sonGovde.size / 2] else Float.NaN, kx, ky)
-        egim?.let { if (hafiza.egim == null) hafiza.egim = it }
+        if (esleme == null) egim?.let { if (hafiza.egim == null) hafiza.egim = it }
     }
 
     // ---- Tanıma ----
@@ -895,13 +929,19 @@ class DikkatMotoru(
         // Kişi ilk saniyelerde başka yere bakıyor olabilir. O bakış da haritaya uzak bir kaymayla oturur. Kayma bilinen
         // oturuştan ne kadar uzaksa o kadar güçlü kanıt istenir, süre uzadıkça bu şart gevşer.
         val kayma = if (e == null) 0f else {
-            val h = e.first.hafiza.alanlar(adlar, gozPay, BAS_PAY, durusu(gecmis.takeLast(400))).mapNotNull { it.bolge(u) }
-            val q = Hizalama.bul(h, x, y, 0f, 0f, 14, 8)
-            val m = durusu3(gecmis.takeLast(400)); val d = m?.let { e.first.hafiza.durusBul(it[0], it[1], it[2], govde) }
+            val s = e.first.esleme; val g4 = gecmis.takeLast(400).map { cevir(it, s) }
+            val h = e.first.hafiza.alanlar(adlar, gozPay, BAS_PAY, durusu(g4)).mapNotNull { it.bolge(u) }
+            val q = Hizalama.bul(h, cevir(u, 0, x, s), cevir(u, 1, y, s), 0f, 0f, 14, 8)
+            val m = durusu3(g4); val d = m?.let { e.first.hafiza.durusBul(it[0], it[1], it[2], govde) }
             hypot(q.x - (d?.kay?.get(u * 2) ?: 0f), q.y - (d?.kay?.get(u * 2 + 1) ?: 0f))
         }
         val uzak = max(0f, kayma - 8f) * 0.015f * (1f - ((gecenMs - TANI_ILK).toFloat() / (TANI_SON - TANI_ILK)).coerceIn(0f, 0.6f))
         if (e != null && e.second >= esik + uzak) {
+            val s = e.first.esleme
+            if (s !== esleme) {
+                val g2 = gecmis.map { cevir(it, s) }; for (v in 0..1) o[v] = o[v].map { cevir(it, s) }
+                gecmis.clear(); gecmis.addAll(g2); govde = gecmis.mapNotNull { it.b?.bas?.govde }.sorted().let { if (it.isEmpty()) Float.NaN else it[it.size / 2] }
+            }
             seciliDurus = durusu(gecmis.takeLast(400))
             yereGec(e.first)
             for (v in 0..1) {
@@ -927,26 +967,30 @@ class DikkatMotoru(
     }
 
     /** Öğrenme verisi hangi kamera açısına uyuyor. Hiçbirine uymuyorsa yeni açı açılır, eskisi bozulmaz. */
-    private fun acisiniBul(ornek: Array<List<Kayit>>) {
+    private fun acisiniBul(ornek: Array<List<Kayit>>, tasi: (Esleme?) -> Unit) {
         val u = if (ornek[0].isNotEmpty()) 0 else 1
         val x = xs(u, ornek[u], 0f); val y = ys(u, ornek[u], 0f)
         val enIyi = yerler.map { it to yerPuani(it, u, x, y) }.maxByOrNull { it.second }
         val sinir = if (yeniAci) 0.65f else 0.55f
         yeniAci = false
-        if (enIyi != null && enIyi.second >= sinir) { if (enIyi.first.id != yer) { oturumBloklari.clear(); yereGec(enIyi.first) }; return }
+        if (enIyi != null && enIyi.second >= sinir) { if (enIyi.first.konum != konumNo) { oturumBloklari.clear(); tasi(enIyi.first.esleme); yereGec(enIyi.first) }; return }
+        tasi(null); esleme = null; konumYeri = 0
         agBaglamSil(); yer = 0; hafiza = Hafiza(); kareBirak(); saklanir = ayar.egitim || ogretim; ortak = emptyList()
         oturumBloklari.clear()
         alanlar = emptyList(); kalici = emptyList(); gecici = emptyList()
         seciliDurus = null; kume = kumeOlustur(); kuyruk.clear()
     }
 
-    private fun yerPuani(y: Yerlesim, u: Int, xs: FloatArray, ys: FloatArray): Float {
-        val h = y.hafiza.alanlar(adlar, gozPay, BAS_PAY, durusu(gecmis.takeLast(400))).mapNotNull { it.bolge(u) }
+    private fun yerPuani(y: Yerlesim, u: Int, hx: FloatArray, hy: FloatArray): Float {
+        val h = y.hafiza.alanlar(adlar, gozPay, BAS_PAY, durusu(gecmis.takeLast(400).map { cevir(it, y.esleme) })).mapNotNull { it.bolge(u) }
         if (h.isEmpty()) return 0f
-        val r = Hizalama.bul(h, xs, ys, 0f, 0f, 14, 8)
-        val a = y.hafiza.egim; val b = egim
+        val r = Hizalama.bul(h, cevir(u, 0, hx, y.esleme), cevir(u, 1, hy, y.esleme), 0f, 0f, 14, 8)
+        val a = if (y.esleme != null) y.esleme.egim else y.hafiza.egim; val b = egim
+        val govde = this.govde.let { g -> if (g.isNaN() || y.esleme === esleme) g else (esleme?.govdeGeri(g) ?: g).let { y.esleme?.govde(it) ?: it } }
+        // Optimize edilmiş konumlar aynı haritayı paylaşır. Doğru konumda harita az kaymayla oturur, ayıran budur.
+        val kayma = if (yerler.none { it.esleme != null }) 0f else (max(0f, hypot(r.x, r.y) - 5f) * 0.01f).coerceAtMost(0.2f)
         val egik = if (a == null || b == null) 0f else aciArasi(a, b)
-        return r.uyum - (if (!govde.isNaN() && abs(aciFarki(govde, y.govde)) > 40f) 0.15f else 0f) - (if (egik > 35f) 0.25f else if (egik > 15f) 0.08f else 0f)
+        return r.uyum - kayma - (if (!govde.isNaN() && abs(aciFarki(govde, y.govde)) > 40f) 0.15f else 0f) - (if (egik > 35f) 0.25f else if (egik > 15f) 0.08f else 0f)
     }
 
     private fun aciArasi(a: FloatArray, b: FloatArray): Float {
@@ -958,7 +1002,7 @@ class DikkatMotoru(
     /** Hareket algılayıcısı tabletin yerinden oynatılıp bırakıldığını gördü. g: yeni eğim. oynadi false: yalnız ilk ölçüm. */
     fun tabletYeri(g: FloatArray, oynadi: Boolean) {
         egim = g
-        if (!oynadi || ileri?.tasiniyor == true) return
+        if (!oynadi) return
         when (evre) {
             Evre.OLCUYOR -> { oynatildi = true; uyumIste = true; uyumBasi = -1; blokSil() }
             Evre.OGRENIYOR, Evre.TANIYOR -> if (gecenMs > 30_000) ogrenmeyiYinele()
@@ -1042,9 +1086,6 @@ class DikkatMotoru(
         akisKes(); ileri = i; ileriResim = 0; ileriHafiza = hafiza; ileriBasi = sonKare
         return true
     }
-
-    /** Kalibrasyonun sıradaki yeri istenir. Yarım kalan örnek iki yeri karıştırmasın diye atılır. */
-    fun ileriKonum() { val i = ileri ?: return; if (evre != Evre.OLCUYOR || uyumBasi >= 0 || uyumIste) return; i.konumIste(); if (i.tasiniyor) { blokSil(); ileriResim = 0; akisKes() } }
 
     /** Çalışma bölümü biter. Kullanıcı hazırlanırken ölçüm yargılamaz, hiçbir şey öğrenmez. */
     fun ileriHazirla() { val i = ileri ?: return; ogretimBitir(); i.hazirla(); fotoModu = true; ileriResim = 0; akisKes() }
@@ -1394,10 +1435,11 @@ class DikkatMotoru(
             val l = dogrulama[u]; val x = FloatArray(l.size) { l[it][0] }; val y = FloatArray(l.size) { l[it][1] }
             val su = Hizalama.bul(hiza(u), x, y, kx[u], ky[u], 1, 1); val en = Hizalama.bul(hiza(u), x, y, 0f, 0f, 14, 8)
             // İlk saniyelerdeki bir bakış, yanlış kamera açısını da tanıtmış olabilir.
-            val oteki = if (en.uyum >= 0.75f || ogretim) null else yerler.filter { it.id != yer }.map { it to yerPuani(it, u, x, y) }.maxByOrNull { it.second }
+            val oteki = if (en.uyum >= 0.75f || ogretim) null else yerler.filter { it.konum != konumNo }.map { it to yerPuani(it, u, x, y) }.maxByOrNull { it.second }
             if (oteki != null && oteki.second >= 0.6f && oteki.second > en.uyum + 0.15f) {
+                val hx = cevir(u, 0, x, oteki.first.esleme); val hy = cevir(u, 1, y, oteki.first.esleme)
                 oturumBloklari.clear(); blokSil(); yereGec(oteki.first); gecici = emptyList()
-                val h = Hizalama.bul(hiza(u), x, y, 0f, 0f, 14, 8)
+                val h = Hizalama.bul(hiza(u), hx, hy, 0f, 0f, 14, 8)
                 kx.fill(0f); ky.fill(0f); etkin.fill(true); kumeKur(); kaydir(u, h.x, h.y)
                 if (u == Uzay.GOZ) kaydir(1, h.x * Uzay.BAS_X, h.y * Uzay.BAS_Y) else kaydir(0, h.x / Uzay.BAS_X, h.y / Uzay.BAS_Y)
                 etkin[1 - u] = kume!!.varMi(1 - u)
@@ -1494,8 +1536,6 @@ class DikkatMotoru(
         if (t - uyumBasi < UYUM_ILK) {
             // Bu oturuş daha önce görüldüyse kayması bellidir. Kısa bir doğrulama yeter.
             uyumDenetim = minOf(t + 8_000, uyumBasi + UYUM_ILK)
-            // Kalibrasyonda tabletin oynadığı bilinir. Yüz karede aynı yerde diye eski kaymaya güvenilmez, tam hizalanır.
-            if (ileri?.kalibre == true) return
             val m = durusOrta() ?: return
             val d = hafiza.durusBul(m[0], m[1], m[2], if (sonGovde.size >= 5) sonGovde.sorted()[sonGovde.size / 2] else Float.NaN) ?: return
             val v = if (uyumOrnek[0].size >= 40 && hiza(0).isNotEmpty()) 0 else if (uyumOrnek[1].size >= 25 && hiza(1).isNotEmpty()) 1 else return
@@ -1528,16 +1568,16 @@ class DikkatMotoru(
             return
         }
         if (t - uyumBasi < UYUM_ILK * 2) return
-        // Kalibrasyonda tablet az oynar, bu yeni bir açı değildir. Oturmayan yer atlanır, eğitim sürer.
-        if (ileri?.konumUymadi() == true) { oynatildi = false; uyumBasi = -1; blokSil(); akisKes(); return }
         // Belki tablet, daha önce öğrenilmiş başka bir açıya alındı.
         val w = if (yeter[Uzay.GOZ]) Uzay.GOZ else if (yeter[Uzay.BAS]) Uzay.BAS else -1
         if (w >= 0 && yerler.size > 1) {
             if (sonGovde.size >= 5) govde = sonGovde.sorted()[sonGovde.size / 2]
-            val e = yerler.filter { it.id != yer }.map { it to yerPuani(it, w, xs(w), ys(w)) }.maxByOrNull { it.second }
+            val wx = xs(w); val wy = ys(w)
+            val e = yerler.filter { it.konum != konumNo }.map { it to yerPuani(it, w, wx, wy) }.maxByOrNull { it.second }
             if (e != null && e.second >= UYUM_ESIGI) {
+                val hx = cevir(w, 0, wx, e.first.esleme); val hy = cevir(w, 1, wy, e.first.esleme)
                 yereGec(e.first); kuyruk.clear(); gecici = emptyList()
-                val h = Hizalama.bul(hiza(w), xs(w), ys(w), 0f, 0f, 14, 8)
+                val h = Hizalama.bul(hiza(w), hx, hy, 0f, 0f, 14, 8)
                 kx.fill(0f); ky.fill(0f); etkin.fill(true); oynatildi = false; oturumBloklari.clear()
                 kumeKur(); kaydir(w, h.x, h.y); etkin[1 - w] = kume!!.varMi(1 - w)
                 uyumBitir(t)
@@ -1562,7 +1602,7 @@ class DikkatMotoru(
                 for (q in 0..1) if (yeter[q]) b[q] = Bolge.kur(FloatArray(uyumOrnek[q].size) { uyumOrnek[q][it][0] - kx[q] }, FloatArray(uyumOrnek[q].size) { uyumOrnek[q][it][1] - ky[q] }, if (q == Uzay.GOZ) PAY[ayar.duyarlilik] else BAS_PAY)
                 if (b[v] != null) {
                     gecici = gecici + Alan(-1 - gecici.size, "", b[0], b[1], k.taban)
-                    geciciYerlesim = uyumZorunlu || uyumGovde
+                    geciciYerlesim = esleme == null && (uyumZorunlu || uyumGovde)
                     etkin[v] = true
                     kumeKur()
                     uyumBitir(t)
