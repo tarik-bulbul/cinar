@@ -5,3 +5,4 @@ tests/results/
 node_modules/
 signing/
 *.p12
+PAKET_SHA256SUMS.txt

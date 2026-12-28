@@ -1,6 +1,6 @@
 # Sürüm ve kapsam bilgisi
 
-Bu kaynak dağıtımı **Organik Atölye 1.6**, Android sürüm kodu **7**, paket kimliği **org.organikatolye.offline** içindir. Paket 19 Ekim 2026 tarihinde son kaydedilmiş kaynaklardan hazırlanmıştır. Yeni bir uygulama sürümü oluşturulmamıştır.
+Güncel sürüm **Organik Atölye 1.7**, Android sürüm kodu **8** (değişiklikler: `GUNCELLEME_1.7.md`). Aşağıdaki bilgiler 1.6 paketini anlatır: Android sürüm kodu **7**, paket kimliği **org.organikatolye.offline** içindir. Paket 19 Ekim 2026 tarihinde son kaydedilmiş kaynaklardan hazırlanmıştır. Yeni bir uygulama sürümü oluşturulmamıştır.
 
 ## Korunan içerik
 

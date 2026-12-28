@@ -24,7 +24,7 @@ export ANDROID_PLATFORM_JAR=/sdk/konumu/platforms/android-35/android.jar
 bash build-apk.sh
 ```
 
-Sonuç `build/Organik_Atolye_1.6.apk` olur. Ara çıktılar `build/manual/` altına yazılır. Bunlar kaynak paketinde bulunmaz.
+Sonuç `build/Organik_Atolye_1.7.apk` olur. Ara çıktılar `build/manual/` altına yazılır. Bunlar kaynak paketinde bulunmaz.
 
 Betik sırasıyla Java sınıflarını derler, Android kaynaklarını paketler, D8 ile DEX üretir, DEX'i APK'ya ekler, hizalar, imzalar ve imzayı doğrular. HTML/CSS/JS için küçültme veya dönüştürme uygulanmaz. SDK ve JDK kuruluysa bu betik Gradle bağımlılıklarını indirmez.
 
@@ -33,7 +33,7 @@ Betik sırasıyla Java sınıflarını derler, Android kaynaklarını paketler, 
 | Alan | Değer |
 | --- | --- |
 | Paket kimliği | `org.organikatolye.offline` |
-| Sürüm adı / kodu | `1.6` / `7` |
+| Sürüm adı / kodu | `1.7` / `8` |
 | En düşük Android | API 26 — Android 8.0 |
 | Hedef / derleme SDK | 35 / 35 |
 | Java kaynak/hedef seviyesi | 8 |
@@ -43,7 +43,7 @@ Betik sırasıyla Java sınıflarını derler, Android kaynaklarını paketler, 
 
 İmza dosyası özgün kaynaklardan değiştirilmeden alınmıştır. Mevcut kurulumu güncelleyebilmek için paket kimliği ve bu anahtar korunmalıdır. Betik, imza dosyası yoksa yeni anahtar üretir; o yeni anahtar önceki kurulumun imzasıyla aynı olmaz.
 
-1.6 için kayıtlı sertifika SHA-256 özeti:
+1.6 ve 1.7 için kayıtlı sertifika SHA-256 özeti:
 
 ```text
 58552689ac12330a75916fd8ba86b9ecc65df11b37841fa8f854e8e9f0d1b051
@@ -52,7 +52,7 @@ Betik sırasıyla Java sınıflarını derler, Android kaynaklarını paketler, 
 Derleme sonrasında ek imza incelemesi:
 
 ```bash
-java -jar "$ANDROID_BUILD_TOOLS/lib/apksigner.jar" verify --verbose --print-certs build/Organik_Atolye_1.6.apk
+java -jar "$ANDROID_BUILD_TOOLS/lib/apksigner.jar" verify --verbose --print-certs build/Organik_Atolye_1.7.apk
 ```
 
 Bu son komut için `ANDROID_BUILD_TOOLS` değişkenini ayrıca tanımla. Yeniden üretilen APK'nın dosya özeti, araç sürümleri ve zaman damgaları nedeniyle kayıtlı APK ile farklı olabilir; kaynak varlıkları, paket kimliği ve imza sertifikası karşılaştırılmalıdır. Bayt düzeyinde aynı APK üretimi garanti edilmez.

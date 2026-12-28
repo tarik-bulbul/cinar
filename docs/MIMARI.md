@@ -5,7 +5,7 @@
 | Katman | Dosyalar | Görev |
 | --- | --- | --- |
 | Android kabuğu | `MainActivity.java`, manifest, kaynaklar | Yerel WebView, ekran alanı/klavye uyumu, kayıt ve dosya seçimi |
-| Kimya ve çizim | `chemistry.js`, `functional-chemistry.js`, `examples-chemistry.js`, `render.js` | Molekül grafiği, üretim, adlandırma, grup tespiti ve SVG çizimi |
+| Kimya ve çizim | `chemistry.js`, `answers.js`, `functional-chemistry.js`, `examples-chemistry.js`, `render.js` | Molekül grafiği, üretim, adlandırma, grup tespiti ve SVG çizimi |
 | Arayüz ve oturum | `index.html`, `style.css`, `app.js`, `functional.js`, `examples.js`, `curriculum.js` | Ekranlar, kullanıcı cevabı, puan, tekrarlar ve öğretici içerik |
 
 Web varlıklarının tümü `app/src/main/assets/` içindedir. Paketleme sırasında eklenen `docs/` belgeleri bu dizinin dışındadır; uygulama ekranlarına veya APK içeriğine dahil edilmez.
@@ -16,7 +16,7 @@ Android `MainActivity`, `https://appassets.androidplatform.net/assets/index.html
 
 `index.html` betikleri şu sırayla yükler:
 
-1. `chemistry.js` → `Chem`
+1. `chemistry.js`, ardından `answers.js` → `Chem`
 2. `curriculum.js` → `CURRICULUM`
 3. `render.js` → `Draw`
 4. `functional-chemistry.js` → `FunctionalChem`
@@ -53,6 +53,7 @@ Arayüzün testlerde kullanılan erişim noktaları:
 | Değişiklik türü | Öncelikli dosya | İlgili denetim |
 | --- | --- | --- |
 | Ana zincir, lokant, ön ek veya kabul edilen eşdeğer ad | `chemistry.js` | Adlandırma, retained-prefix ve locants testleri |
+| Yazım toleransı, ret nedeni açıklaması | `answers.js` | v17 ve locants testleri |
 | Grup tespiti ve tek gruplu aday koşulu | `functional-chemistry.js` | Functional ve naming-hint testleri; SMARTS denetimleri |
 | Seçime göre öğretici örnek üretimi | `examples-chemistry.js` | Examples ve bağımsız örnek denetimi |
 | Çizim yerleşimi | `render.js` | Drawing ve tarayıcı testleri |

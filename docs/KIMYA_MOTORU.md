@@ -37,6 +37,10 @@ Geçerli alternatif ön ek kullanıldığında yalnız son metinde sözcük değ
 
 `Chem.norm(...)` harf büyüklüğü, Türkçe karakterler, boşluklar, tire çeşitleri ve bazı eşdeğer yazımlar için karşılaştırma biçimi üretir. `Chem.answer(q, input)`, bu biçimi sorunun adı ve kabul edilen alternatifleriyle karşılaştırır. **Rakamlar topluca silinmez.** Yanlış bağ veya grup konumunun doğru kabul edilmemesi için konum numaraları korunur.
 
+1.7'de cevap okuma `answers.js` dosyasındadır. Parantez, virgül ve tire karşılaştırılmaz. Bir harf hatası, yazılan metin başka bir gerçek ada denk gelemiyorsa hoş görülür; rakamlar her zaman tam eşleşmelidir.
+
+`Chem.name(...)` önce önceki (1.6) adlandırıcıyı çalıştırır. Onun reddettiği yapı yine reddedilir; böylece üretim kapsamı değişmez. Sonra düzeltilmiş ad hesaplanır.
+
 1.6'da gereksiz lokant alternatifleri ana iskeletin grafiği ve adlandırma birimi dikkate alınarak hesaplanır. Bir konumun çıkarılması gerçekten belirsizliği artırıyorsa çıkarılmış biçim kabul listesine eklenmez. `answerIssue(...)` eksik gerekli konum bloklarını veya tamamlanmamış sayı listelerini saptadığında kullanıcıya açıklama döndürür; yanlış cevabı doğruya çevirmez.
 
 | Örnek | Mevcut kontrolün amacı |

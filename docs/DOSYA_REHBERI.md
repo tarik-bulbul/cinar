@@ -1,5 +1,7 @@
 # Dosya rehberi
 
+> Boyutlar 1.6 paketine aittir; 1.7'de dosyalar yeniden biçimlendirildi.
+
 Aşağıdaki yollar `Organik_Atolye` köküne göredir. Özgün 57 dosyanın tamamı korunmuştur. Boyutlar sıkıştırılmamış bayt cinsindedir.
 
 ## Özgün kaynaklar ve proje dosyaları
@@ -17,6 +19,7 @@ Aşağıdaki yollar `Organik_Atolye` köküne göredir. Özgün 57 dosyanın tam
 | `README.md` | 7,011 | Kullanım, puan, kapsam, kısa derleme ve doğrulama açıklamaları. |
 | `app/build.gradle` | 336 | Android modülü: paket, sürüm, SDK ve Java seviyesi. |
 | `app/src/main/AndroidManifest.xml` | 833 | Android uygulama/etkinlik bildirimi, sürüm ve izin durumu. |
+| `app/src/main/assets/answers.js` | – | 1.7: cevap okuma, yazım toleransı ve ret nedeni. |
 | `app/src/main/assets/app.js` | 20,742 | Adlandırma oyunu, puan, yanlışlar, sekmeler, ayarlar ve kayıt akışı. |
 | `app/src/main/assets/chemistry.js` | 57,107 | Ortak atom/bağ modeli, üretim, IUPAC adlandırma, eşdeğer adlar ve cevap kontrolü. |
 | `app/src/main/assets/curriculum.js` | 6,365 | IUPAC özet kuralları, karbon kökleri ve konu sınırları. |

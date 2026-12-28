@@ -1,8 +1,6 @@
-# Organik Atölye 1.6 — ayrıntılı kaynak paketi
+# Organik Atölye 1.7 — kaynak paketi
 
-Bu paket, son kaydedilmiş 1.6 sürümünün **tüm 57 özgün kaynak ve proje dosyasını**, testlerini, imza anahtarını ve sürüm doğrulama raporunu içerir. Özgün dosyalar bayt düzeyinde korunmuştur. Bu paketleme sırasında uygulamanın kodu, davranışı, sürüm numarası veya soru üretimi değiştirilmemiştir.
-
-Android uygulaması Java ile yazılmış bir WebView kabuğunda çalışan yerel HTML/CSS/JavaScript dosyalarından oluşur. Kimya motoru APK içindedir. Uygulamanın çalışması için sunucu, internet bağlantısı veya soru paketi indirilmesi gerekmez.
+1.6 paketi üzerine hazırlanmıştır. Değişiklikler `GUNCELLEME_1.7.md` dosyasındadır. İmza anahtarı kişisel paketin içindedir; herkese açık bir yere koyma.
 
 ## Nereden başlamalı?
 

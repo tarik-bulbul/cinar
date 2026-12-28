@@ -1,6 +1,6 @@
 # Test ve doğrulama rehberi
 
-`DOGRULAMA.json`, mevcut 1.6 sürümünün daha önce tamamlanmış kontrollerinin raporudur. Kaynak arşivi hazırlanırken aynı uzun testler yeniden çalıştırılmamış; özgün kaynakların ve APK varlıklarının eşleşmesi ile arşiv bütünlüğü doğrulanmıştır. Paket denetimi `docs/PAKET_DOGRULAMA.json` içindedir.
+1.7 kontrolleri `tests/v17.test.cjs`, `tests/opsin_export.cjs` ve `tests/opsin_check.py` dosyalarındadır. `DOGRULAMA.json`, 1.6 sürümünün daha önce tamamlanmış kontrollerinin raporudur. Kaynak arşivi hazırlanırken aynı uzun testler yeniden çalıştırılmamış; özgün kaynakların ve APK varlıklarının eşleşmesi ile arşiv bütünlüğü doğrulanmıştır. Paket denetimi `docs/PAKET_DOGRULAMA.json` içindedir.
 
 ## Geliştirme ortamı
 
