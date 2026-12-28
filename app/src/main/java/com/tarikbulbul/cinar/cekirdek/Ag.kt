@@ -126,19 +126,50 @@ class Ag(val w: FloatArray) {
 
         private fun etkin(h: FloatArray, a: FloatArray) { for (i in h.indices) { val v = h[i]; a[i] = if (v > 0f) v else v * SIZ } }
 
+        /**
+         * Aralığın bütün terimleri tek geçişte toplanır, ara sonuç her terim için belleğe yazılıp okunmaz. Toplama sırası
+         * terim terim yapılanla aynıdır, sonuç son bitine kadar değişmez.
+         */
         private fun evris(x: FloatArray, gir: Int, w: FloatArray, o: Int, boy: Int, d: Int, c: FloatArray) {
-            var p = o; val yarim = boy / 2
-            for (h in 0 until H) { val u = h * T; val b = w[o + gir * H * boy + h]; for (i in 0 until T) c[u + i] = b
-                for (g in 0 until gir) { val v = g * T; for (j in 0 until boy) { val a = w[p++]; val k = (j - yarim) * d; val s = min(T, T - k); val y = v + k; var i = max(0, -k); while (i < s) { c[u + i] += a * x[y + i]; i++ } } } }
+            var p = o; val pay = boy / 2 * d; val son = T - pay
+            for (h in 0 until H) { val u = h * T; val b = w[o + gir * H * boy + h]; for (i in u until u + T) c[i] = b
+                var g = 0
+                if (boy == B_KAT) while (g + 1 < gir) { val v = g * T; val y = v + T
+                    val a0 = w[p]; val a1 = w[p + 1]; val a2 = w[p + 2]; val b0 = w[p + 3]; val b1 = w[p + 4]; val b2 = w[p + 5]
+                    evrisKenar(x, v, w, p, boy, d, c, u, pay, son); evrisKenar(x, y, w, p + boy, boy, d, c, u, pay, son)
+                    for (i in pay until son) c[u + i] = c[u + i] + a0 * x[v + i - d] + a1 * x[v + i] + a2 * x[v + i + d] + b0 * x[y + i - d] + b1 * x[y + i] + b2 * x[y + i + d]
+                    p += 2 * boy; g += 2 }
+                while (g < gir) { val v = g * T; evrisKenar(x, v, w, p, boy, d, c, u, pay, son)
+                    if (boy == B_GIR) { val a0 = w[p]; val a1 = w[p + 1]; val a2 = w[p + 2]; val a3 = w[p + 3]; val a4 = w[p + 4]; for (i in pay until son) c[u + i] = c[u + i] + a0 * x[v + i - 2 * d] + a1 * x[v + i - d] + a2 * x[v + i] + a3 * x[v + i + d] + a4 * x[v + i + 2 * d] }
+                    else { val a0 = w[p]; val a1 = w[p + 1]; val a2 = w[p + 2]; for (i in pay until son) c[u + i] = c[u + i] + a0 * x[v + i - d] + a1 * x[v + i] + a2 * x[v + i + d] }
+                    p += boy; g++ } }
         }
 
-        /** dx null değilse girişin eğimi üstüne eklenir. */
+        /** Dizinin iki ucu: terimlerin bir bölümü dışarıda kalır. */
+        private fun evrisKenar(x: FloatArray, v: Int, w: FloatArray, p: Int, boy: Int, d: Int, c: FloatArray, u: Int, pay: Int, son: Int) {
+            for (j in 0 until boy) { val a = w[p + j]; val k = (j - boy / 2) * d
+                for (i in max(0, -k) until pay) c[u + i] += a * x[v + i + k]
+                for (i in son until min(T, T - k)) c[u + i] += a * x[v + i + k] }
+        }
+
+        /** dx null değilse girişin eğimi üstüne eklenir. Toplama sırası burada da terim terim yapılanla aynıdır. */
         private fun geriEvris(x: FloatArray, gir: Int, w: FloatArray, o: Int, boy: Int, d: Int, dc: FloatArray, gr: FloatArray, dx: FloatArray?) {
-            var p = o; val yarim = boy / 2
-            for (h in 0 until H) { val u = h * T; var b = 0f; for (i in 0 until T) b += dc[u + i]; gr[o + gir * H * boy + h] += b
-                for (g in 0 until gir) { val v = g * T; for (j in 0 until boy) { val a = w[p]; val k = (j - yarim) * d; val s = min(T, T - k); val y = v + k; var i = max(0, -k); var t = 0f
-                    if (dx == null) while (i < s) { t += dc[u + i] * x[y + i]; i++ } else while (i < s) { val q = dc[u + i]; t += q * x[y + i]; dx[y + i] += a * q; i++ }
-                    gr[p++] += t } } }
+            var p = o; val pay = boy / 2 * d; val son = T - pay
+            for (h in 0 until H) { val u = h * T; var b = 0f; for (i in u until u + T) b += dc[i]; gr[o + gir * H * boy + h] += b
+                for (g in 0 until gir) { val v = g * T
+                    if (boy == B_KAT) { val a0 = w[p]; val a1 = w[p + 1]; val a2 = w[p + 2]
+                        var t0 = 0f; var t1 = 0f; var t2 = 0f
+                        for (i in 0 until pay) { val q = dc[u + i]; t1 += q * x[v + i]; t2 += q * x[v + i + d] }
+                        for (i in pay until son) { val q = dc[u + i]; t0 += q * x[v + i - d]; t1 += q * x[v + i]; t2 += q * x[v + i + d] }
+                        for (i in son until T) { val q = dc[u + i]; t0 += q * x[v + i - d]; t1 += q * x[v + i] }
+                        gr[p] += t0; gr[p + 1] += t1; gr[p + 2] += t2
+                        if (dx != null) {
+                            for (i in 0 until pay) dx[v + i] = dx[v + i] + a0 * dc[u + i + d] + a1 * dc[u + i]
+                            for (i in pay until son) dx[v + i] = dx[v + i] + a0 * dc[u + i + d] + a1 * dc[u + i] + a2 * dc[u + i - d]
+                            for (i in son until T) dx[v + i] = dx[v + i] + a1 * dc[u + i] + a2 * dc[u + i - d] }
+                    } else for (j in 0 until boy) { val k = (j - boy / 2) * d; val y = v + k; var t = 0f; for (i in max(0, -k) until min(T, T - k)) t += dc[u + i] * x[y + i]; gr[p + j] += t
+                        if (dx != null) { val a = w[p + j]; for (i in max(0, -k) until min(T, T - k)) dx[y + i] += a * dc[u + i] } }
+                    p += boy } }
         }
     }
 }

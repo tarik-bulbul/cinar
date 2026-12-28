@@ -94,6 +94,12 @@ Emülatörde 9 dakika sürdü. Tabletteki süre bilinmiyor.
 - Bölüm bölüm ara kayıt ekle: biten ağ geçici dosyaya yazılsın, uygulama kapanırsa kaldığı bölümden sürsün. Veri değiştiyse ara kayıt atılsın.
 - `Ag.evris` ve `Ag.geriEvris` sonucu değişmeden hızlanabiliyorsa hızlandır. Türev denetimiyle doğrula.
 
+**Sonuç (28 Aralık): yalnız hesap bölümü yapıldı.** Eğitim süresinin kaydı, tablodaki dakika ve bölüm bölüm ara kayıt YAPILMADI.
+
+- `Ag.evris` ve `Ag.geriEvris` aynı toplama sırasıyla tek geçişte yazıldı. Sonuç son bitine kadar aynı: 50 örneklik eğim özeti eski ve yeni kodda eşit, bir yapay kişide baştan sona haftalık eğitimin çıkardığı model dosyası da eşit.
+- Türev denetimi: sayısal türevle göreli fark %0,66, eski ve yeni kodda aynı.
+- Hız (bu bilgisayarın JVM'i, bir örnek ileri ve geri, üç ölçümün en iyisi): 0,94 → 0,88 ms, yaklaşık %7. Tablette ölçülmedi, orada fark başka olabilir.
+
 ### A4. Tableti 20 cm yükseltme
 Hiza kendiliğinden düzelmiyor. 10 cm kaymada `dogrulaBasla` yaklaşık 100 saniyede düzeltiyor.
 - `DikkatMotoru` ve `Hizalama`: arama aralığı ±16 derece dolayında kalıyor. Yalnız yüzün karedeki yeri kalıcı değiştiyse aralığı büyüt.
