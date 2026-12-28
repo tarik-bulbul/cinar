@@ -93,6 +93,19 @@ class DikkatMotoru(
     /** Hareket modelinin son yargısı. */
     var karar: Davranis.Karar? = null
         private set
+    /** Derin ağ: bütün işlerde ve açılarda birlikte öğrenen, akışı uçtan uca okuyan model. */
+    var ag: AgModeli? = null
+        set(v) { field = v; agKarar = null; agL = Float.NaN }
+    /** Şimdiki işin bu açıdaki olağan hâli, modelde yoksa bellekten. */
+    var agOrta: FloatArray? = null
+    var agIsi = 0
+    var agKarar: AgModeli.Karar? = null
+        private set
+    private var agL = Float.NaN; private var agAni = 0L
+    /** Karneden gelen iki sayı: ağın payını çarpan ve iyimserlik ile katılık arasındaki denge. */
+    var agCarpani = 1f; var denge = 0f
+    /** Yöntemlerin son bir dakikadaki yargısı: eski, hareket, derin, son, dalgın. */
+    private val yargilar = ArrayDeque<FloatArray>()
     private var kararAni = 0L; private var kararL = Float.NaN; private var kararAd = Ad.ADSIZ; private var kararAdBasi = 0L; private var satirSayi = 0
     /** Akışın son üç dakikası. */
     private val satirlar = ArrayDeque<FloatArray>()
@@ -1058,7 +1071,7 @@ class DikkatMotoru(
 
     // ---- Hareket akışı ----
 
-    private fun akisKes() { suzgec.kes(); satirlar.clear(); karar = null; kararL = Float.NaN }
+    private fun akisKes() { suzgec.kes(); satirlar.clear(); yargilar.clear(); karar = null; kararL = Float.NaN; agKarar = null; agL = Float.NaN }
 
     private fun akisKare(t: Long, b: Bakis?, telefon: Boolean, ortam: Boolean) {
         // Hizası belirsiz ya da başkasıyla konuşulan an akışa girmez.
@@ -1069,13 +1082,13 @@ class DikkatMotoru(
     }
 
     private fun satir(v: FloatArray, kopuk: Boolean) {
-        if (kopuk) { satirlar.clear(); karar = null; kararL = Float.NaN }
+        if (kopuk) { satirlar.clear(); karar = null; kararL = Float.NaN; agKarar = null; agL = Float.NaN }
         satirlar.addLast(v); while (satirlar.size > SATIR_EN_COK) satirlar.removeFirst()
         if (ogretim && !ileriKoptu) ileri?.satir(satirAni, v, kopuk)
+        if (davranis == null && ag == null || ++satirSayi % KARAR_ARASI != 0 || satirlar.size < Akis.PENCERE || ogretim || fotoModu) return
+        val p = Bellek.duz(satirlar, satirlar.size - Akis.PENCERE)
+        ag?.let { a -> val k = a.karar(p, agIsi, yer, agOrta); agL = if (agL.isNaN()) k.l else agL + (k.l - agL) * 0.4f; agKarar = k; agAni = satirAni }
         val m = davranis ?: return
-        if (++satirSayi % KARAR_ARASI != 0 || satirlar.size < Akis.PENCERE || ogretim || fotoModu) return
-        val p = FloatArray(Akis.PENCERE * Akis.KANAL); val b = satirlar.size - Akis.PENCERE
-        for (i in 0 until Akis.PENCERE) satirlar[b + i].copyInto(p, i * Akis.KANAL)
         val k = m.karar(p)
         // Tek pencere titreyebilir. Yargı, ardışık pencerelerin üstüne kurulur.
         kararL = if (kararL.isNaN()) k.l else kararL + (k.l - kararL) * 0.4f
@@ -1088,13 +1101,38 @@ class DikkatMotoru(
      * modelin sınamadaki başarısı ve şimdiki davranışın eğitimde görülmüş olmasıyla büyür. Tanınmayan duruşta söz eskinindir.
      */
     private fun birlestir(eski: Float, t: Long): Float {
-        val k = karar; if (k == null || t - kararAni > 5_000) return eski
+        val k = karar; if (k == null || t - kararAni > 5_000) return derinle(eski, t)
         var l = kararL + KAYDIRMA[ayar.duyarlilik]
         // Uzun düşünme odaktır. Eğitimde yaşanan en uzun süre belirgin biçimde aşılınca olağan sayılmaktan çıkar.
         if (k.ad == Ad.DUSUNME) { val asim = (t - kararAdBasi) / 1000 - davranis!!.izin(k.ad); if (asim > 0) l += (asim / 60f).coerceAtMost(3f) }
         val w = hareketPayi(t)
-        return (1 - w) * eski + w * l
+        return derinle((1 - w) * eski + w * l, t)
     }
+
+    /**
+     * Derin ağın yargısını katar. Pay; sınamadaki başarısı, bu anı tanıması, üç ağın uyuşması ve kullanıcının yanıtlarındaki
+     * isabetiyle değişir. Elde telefon, kapanan göz ve oyalayan uygulama açık kanıttır: ağ onları görmezden gelemez.
+     */
+    private fun derinle(l: Float, t: Long): Float {
+        val w = agPayi(t); if (w == 0f) return l
+        val s = (1 - w) * l + w * (agL + KAYDIRMA[ayar.duyarlilik]); val f = sonBelirtiler
+        return if ((f[7] > 1f || f[10] > 1f || f[5] > 1.2f) && s < l) (s + 3 * l) / 4 else s
+    }
+
+    /** Derin ağın bu andaki payı. */
+    fun agPayi(t: Long = sonKare): Float { val k = agKarar; return if (k == null || t - agAni > 5_000) 0f else (k.pay * agCarpani).coerceAtMost(0.85f) }
+
+    /** Son bir dakikada her yöntemin ne dediği. Soru ekrana gelmeden hemen önce alınır, karneye yazılır. */
+    fun yargi(): FloatArray? { val l = yargilar.toList(); if (l.size < 10) return null
+        return FloatArray(5) { i -> l.map { it[i] }.filter { !it.isNaN() }.let { if (it.size < 5) Float.NaN else it.average().toFloat() } } }
+
+    /** Etiketsiz bir an: yalnız davranışın nasıl sürdüğünü öğrenmek için. */
+    fun sonPencere(): FloatArray? = if (evre != Evre.OLCUYOR || ogretim || fotoModu || !saklanir || satirlar.size < Akis.PENCERE) null else Bellek.duz(satirlar, satirlar.size - Akis.PENCERE)
+
+    /** Kullanıcının yanıtladığı an: son bir dakikanın akışı. Alınınca boşalır. secili: modelin sorduğu an. */
+    class Yanitlanan(val etiket: Int, val satirlar: List<FloatArray>)
+    private var yanitlanan: Yanitlanan? = null
+    fun yanitlananAl(): Yanitlanan? = yanitlanan.also { yanitlanan = null }
 
     /**
      * Fotoğrafla verilmiş etiket en ağır veridir: son saniyeler böyle bir kareye benziyor ve hareket modeli tersini söylüyorsa
@@ -1116,17 +1154,23 @@ class DikkatMotoru(
         private set
 
     /** Soru ekrana geldi: yanıt, bu ana kadarki davranışa verilecek. */
-    fun soruSoruldu(t: Long) { uyariSatirlari = satirlar.toList(); uyariAni = t; hareketBelirsizSn = 0 }
+    fun soruSoruldu(t: Long) { uyariSatirlari = satirlar.toList(); uyariAni = t; hareketBelirsizSn = 0; agBelirsizSn = 0 }
+    var agBelirsizSn = 0
+        private set
+    /** "Kısmen": iki yana da örnek olmaz, yalnız derin ağa ortada bir an olarak girer. */
+    fun kismen() = davranisYaniti(false, true)
     /** Soruya "odaktaydım" dendi. */
     fun odaktaydi() = davranisYaniti(false)
 
     /** Kullanıcının yanıtı, uyarıya yol açan son bir dakikanın davranışını etiketler. */
-    private fun davranisYaniti(dagilma: Boolean) {
+    private fun davranisYaniti(dagilma: Boolean, kismen: Boolean = false) {
         if (evre != Evre.OLCUYOR || !saklanir) return
         // Düğmeye uzanırken geçen son saniyeler davranışa ait değildir.
         val l = uyariSatirlari?.takeIf { sonKare - uyariAni < 600_000 } ?: satirlar.toList().dropLast(20)
         uyariSatirlari = null
         if (l.size < Akis.PENCERE + 10) return
+        yanitlanan = Yanitlanan(if (kismen) Etiket.KISMEN else if (dagilma) Etiket.DAGILMA else Etiket.ODAK, l.takeLast(YANIT_SATIR))
+        if (kismen) return
         val a = yanitAkisi ?: Akis().also { yanitAkisi = it }; val b = a.n
         l.takeLast(YANIT_SATIR).forEachIndexed { i, v -> a.ekle(v, i == 0) }
         a.araliklar.add(Akis.Aralik(b, a.n, dagilma, if (dagilma) Ad.DAGILMA else Ad.ADSIZ, true))
@@ -1568,10 +1612,13 @@ class DikkatMotoru(
         val tb = kume!!.taban
         val f = Belirtiler.olcekle(d.ham(), tb, ayar.telefon)
         sonBelirtiler = f
-        val l = birlestir(model.puan(f) + KAYDIRMA[ayar.duyarlilik] + olasilik.katki(), t)
+        val eski = model.puan(f) + olasilik.katki()
+        val l = birlestir(eski + KAYDIRMA[ayar.duyarlilik], t) + denge
         hareketBelirsizSn = karar?.let { k -> if (t - kararAni < 5_000 && (k.pay < davranis!!.sonuc.guc * 0.4f || abs(kararL) < 0.6f)) hareketBelirsizSn + 1 else 0 } ?: 0
+        // Ağın tanımadığı ya da üç ağın ayrı düştüğü an en öğretici sorudur.
+        agBelirsizSn = agKarar?.let { k -> if (t - agAni < 5_000 && (k.tanidik < 0.35f || k.uyum < 0.5f)) agBelirsizSn + 1 else 0 } ?: 0
         // Çalışır gibi yapıp dağılmada bakış işin üstündedir. Hareket modeli dağılma diyorsa bakışın yeri tek başına bağışlatmaz.
-        val hareketKotu = hareketPayi(t) > 0.3f && kararL > 0.5f
+        val hareketKotu = hareketPayi(t) > 0.3f && kararL > 0.5f || agPayi(t) > 0.3f && agL > 0.8f
 
         // Gizli Markov süzgeci: önce olağan geçiş, sonra belirtinin ağırlığı.
         val beklenen = dalgin * (1 - DONUS) + (1 - dalgin) * DALMA
@@ -1579,6 +1626,7 @@ class DikkatMotoru(
         icerideSn = if (yuzVar && d.konum == Konum.ICERIDE) icerideSn + 1 else 0
         val dondu = !hareketKotu && icerideSn >= 8 && f[5] < 0.8f && f[7] < 0.3f && f[10] < 0.3f
         dalgin = OdakModeli.sigmoid(OdakModeli.logit(beklenen) + l * YUMUSATMA - if (dondu) 0.25f else 0f)
+        yargilar.addLast(floatArrayOf(eski, if (karar != null && t - kararAni < 5_000) kararL else Float.NaN, if (agKarar != null && t - agAni < 5_000) agL else Float.NaN, l, dalgin)); while (yargilar.size > 60) yargilar.removeFirst()
         anlikPuan = (100 * (1 - 0.55f * dalgin - 0.45f * OdakModeli.sigmoid(l))).roundToInt().coerceIn(0, 100)
         dkTop += anlikPuan; dkN++
         pencere.addLast(anlikPuan); while (pencere.size > PENCERE) pencere.removeFirst()

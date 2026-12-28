@@ -27,7 +27,7 @@ import kotlin.concurrent.thread
 
 /** Tek ekran. Arayüz uygulamanın içindeki sayfadır, internete çıkmaz. */
 class AnaEkran : Activity() {
-    private lateinit var web: WebView
+    lateinit var web: WebView
     private lateinit var kok: FrameLayout
     private var izinSonrasi: (() -> Unit)? = null
     private var yazilacak: (() -> String)? = null
@@ -110,6 +110,7 @@ class AnaEkran : Activity() {
 
     override fun onNewIntent(i: Intent) {
         super.onNewIntent(i)
+        Yuk.niyet(this, i.action)
         istek = i.action; istegiYap()
     }
 
@@ -321,6 +322,7 @@ class AnaEkran : Activity() {
         @JavascriptInterface
         fun ileriBasla(isi: Int, surdur: Boolean): String = Merkez.ileriBasla(isi, surdur).also { m -> if (m.isEmpty() && !Merkez.calisiyor) runOnUiThread { baslat(false) } }
         @JavascriptInterface fun ileriListesi(): String = Merkez.ileriListesi()
+        @JavascriptInterface fun ag(): String = Merkez.agJson()
         @JavascriptInterface fun ileriResim(no: Int): String { gizliMi(); return Merkez.ileriResim(no) }
         @JavascriptInterface fun ileriEtiketle(no: Int, dagilma: Boolean): Int = Merkez.ileriEtiketle(no, dagilma)
         @JavascriptInterface fun ileriHazirla(): String = Merkez.ileriHazirla()
@@ -395,6 +397,7 @@ class AnaEkran : Activity() {
                 "ileriKapat" -> Merkez.ileriVazgec()
                 "ileriSonuc" -> Merkez.ileriSonuc(deger == 1)
                 "ileriYarimSil" -> Merkez.ileriYarimSil()
+                "agSil" -> Merkez.agSifirla()
                 "fotoGeriAl" -> Merkez.fotoSil(false)
                 "fotoSil" -> Merkez.fotoSil(true)
                 "yerSil" -> if (!Merkez.yerSil(deger)) bilgi("Bu açı şu an kullanılıyor")

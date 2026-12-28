@@ -134,7 +134,7 @@ function kartCiz() {
       dugmeler: {
         dikkat: [...(d.derin ? [] : [['Mola ver', () => komut('mola')]]), ['Dalmıştım', () => komut('yanit', 1)], ['Çalışıyordum', () => komut('yanit', 0)]],
         mola: [['Mola ver', () => komut('mola')], ['Sonra', () => komut('yanit', 2)]],
-        soru: [['Odaktaydım', () => komut('yanit', 0)], ['Dalmıştım', () => komut('yanit', 1)]],
+        soru: [['Odaktaydım', () => komut('yanit', 0)], ['Kısmen', () => komut('yanit', 3)], ['Dalmıştım', () => komut('yanit', 1)]],
         yer: [['Evet', () => komut('yanit', 0)], ['Hayır', () => komut('yanit', 1)]],
       }[u.tur],
     };
@@ -655,6 +655,7 @@ function egitimCiz() {
   yaz('e-ogretim-bitir', suren && d.dikkat.ogretim.kotu ? 'Örneği bitir' : 'Eğitimi bitir');
   const son = oku('ileriListesi').isler.flatMap((i) => i.yerler.map((y) => ({ ...y, is: i.ad }))).sort((a, b) => b.tarih - a.tarih)[0];
   yaz('e-ileri-ozet', son ? `${son.is}, ${son.ad}: ${new Date(son.tarih).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}` : 'Yapılmadı');
+  yaz('e-ag-ozet', agOzeti(oku('ag')));
   const f = oku('foto');
   yaz('e-foto-ozet', f.odak + f.dagilma ? `${f.odak} odak, ${f.dagilma} dağılma etiketi` : 'Etiket yok');
   yaz('e-kotu-ozet', g.dagilmaOrnek ? `${g.dagilmaOrnek} örnek` : 'Örnek yok');
@@ -711,6 +712,37 @@ function egitimIlerle() {
 onayli($('e-sil'), () => { Cinar.metin('egitimSil', ''); egitimCiz(); });
 
 $('e-kotu').addEventListener('click', () => { const h = Cinar.dagilmaBasla(); if (h) bilgi(h); else { yenile(); setTimeout(egitimCiz, 200); } });
+
+// ---- Derin öğrenme ----
+
+const agOzeti = (g) => (g.egitiyor ? `Eğitiliyor, %${g.oran}` : g.model ? `Görmediği günlerde: odak %${g.model.calisma}, dağılma %${g.model.dagilma}` : `Yanıt topluyor: ${g.odak} odak, ${g.dagilma} dağılma`);
+const AG_SONUC = { KABUL: 'Kullanıldı', AZ_ORNEK: 'Örnek az', AYIRAMADI: 'Ayıramadı', KOTU: 'Eskisi daha iyi', NADIR: 'Bir belirtiyi kaçırdı', UNUTTU: 'Eskiyi unuttu' };
+const kisaGun = (z) => new Date(z).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
+const yuzde = (n) => (n < 0 ? '–' : `%${n}`);
+
+let agAni = 0;
+/** Eğitim sürerken pencere kendiliğinden yenilenir. */
+function agIlerle() { if ($('ag').open && Date.now() - agAni > 2000) agCiz(); }
+
+function agCiz() {
+  agAni = Date.now();
+  const g = oku('ag');
+  const t = g.toplam;
+  yaz('n-durum', g.acik ? agOzeti(g) : 'Kendini eğitme kapalı');
+  $('n-tablo').replaceChildren(...[
+    ['Odak yanıtı', String(g.odak)], ['Dağılma yanıtı', String(g.dagilma)],
+    ...(g.model ? [['Seyrek belirtiler', yuzde(g.model.nadir)], ['Şu an karardaki payı', yuzde(g.pay)]] : []),
+    ['Sorularda aynı sonuç, 28 gün', t.yanit ? `${t.dogru}/${t.yanit}` : '–'],
+    ['Denge', t.yanit < 5 ? '–' : g.denge > 0 ? 'İyimserdi, daha dikkatli' : g.denge < 0 ? 'Katıydı, daha hoşgörülü' : 'Dengede'],
+  ].map(satir));
+  $('n-hafta-bolum').hidden = !g.haftalar.length;
+  $('n-haftalar').replaceChildren(...g.haftalar.map((h) => satir([kisaGun(h.bas), String(h.yanit), h.yanit ? yuzde(Math.round((h.dogru / h.yanit) * 100)) : '–', String(h.iyimser), String(h.kati)])));
+  $('n-egitim-bolum').hidden = !g.gunluk.length;
+  $('n-egitimler').replaceChildren(...g.gunluk.map(([z, hafta, sonuc, c, k]) => satir([kisaGun(z), hafta ? 'Haftalık' : 'Günlük', yuzde(c), yuzde(k), AG_SONUC[sonuc] || '–'])));
+}
+
+$('e-ag').addEventListener('click', () => { agCiz(); $('ag').showModal(); });
+onayli($('n-sil'), () => { komut('agSil'); setTimeout(agCiz, 200); });
 
 // ---- Fotoğraflı eğitim ----
 // Görüntüler yalnız bellektedir. Etiketlenince, silinince ya da pencere kapanınca yok olur.
@@ -1167,6 +1199,7 @@ function yenile() {
   onizlemeCiz();
   dikkatCiz();
   egitimIlerle();
+  agIlerle();
   fotoCiz();
   ileriIzle();
   ileriCiz();

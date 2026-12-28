@@ -1,0 +1,66 @@
+package com.tarikbulbul.cinar.cekirdek
+
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.ln
+import kotlin.math.max
+
+/**
+ * Karne: her sorudan hemen önce sistemin ne düşündüğü yazılır, sonra kullanıcının yanıtı eklenir. Model bu yanıtı ancak daha
+ * sonra öğrenir. Bu yüzden buradaki sonuç ezberle yükselmez, gerçek başarıdır (önce sına, sonra öğren).
+ *
+ * Üç işe yarar: derin ağın karardaki payı, fazla iyimserlik ile fazla katılık arasındaki denge, haftalık gelişim.
+ */
+class Karne {
+    /** l'ler dağılma lehine log-olasılık oranı, son bir dakikanın ortalaması. Bilinmeyen NaN. dalgin: sistemin son kararı, 0-1. */
+    class Not(val z: Long, val rastgele: Boolean, val etiket: Int, val eski: Float, val hareket: Float, val derin: Float, val son: Float, val dalgin: Float)
+
+    /** iyimser: "odakta" denip dağılma çıkanlar. kati: "dağılmış" denip odak çıkanlar. */
+    class Hafta(val hafta: Int, val yanit: Int, val dogru: Int, val iyimser: Int, val kati: Int)
+
+    val notlar = ArrayList<Not>()
+
+    fun ekle(n: Not) { notlar.add(n); while (notlar.size > EN_COK) notlar.removeAt(0) }
+
+    private fun esk(z: Long, simdi: Long) = exp(-(simdi - z).coerceAtLeast(0) / (YARI_OMUR / 0.6931f))
+    private fun kayip(l: Float, dagilma: Boolean): Float { val p = OdakModeli.sigmoid(if (dagilma) l else -l); return -ln(p.coerceAtLeast(0.02f)) }
+
+    /**
+     * Derin ağın payını çarpan sayı, 0,3-1,5. Kullanıcının yanıtlarında eldeki yöntemden daha çok yanıldıysa küçülür, daha az
+     * yanıldıysa büyür. Dağılma yanıtları seyrektir, bu yüzden daha ağır sayılır.
+     */
+    fun derinCarpani(simdi: Long): Float {
+        val l = notlar.filter { it.etiket != Etiket.KISMEN && !it.derin.isNaN() && !it.eski.isNaN() }; if (l.isEmpty()) return 1f
+        val nd = l.count { it.etiket == Etiket.DAGILMA }; val agir = ((l.size - nd).toFloat() / max(1, nd)).coerceIn(1f, 4f)
+        var w = 0f; var f = 0f
+        for (n in l) { val d = n.etiket == Etiket.DAGILMA; val q = esk(n.z, simdi) * (if (n.rastgele) 1f else 0.5f) * if (d) agir else 1f
+            val once = if (n.hareket.isNaN()) n.eski else (n.eski + n.hareket) / 2; w += q; f += q * (kayip(once, d) - kayip(n.derin, d)) }
+        return (1f + f / (w + 6f) * 2f).coerceIn(0.3f, 1.5f)
+    }
+
+    /**
+     * Denge: karara eklenen küçük kayma. Artı: daha dikkatli ol, eksi: daha hoşgörülü ol. Yalnız rastgele anlardaki sorulardan
+     * çıkar. Uyarı anları ve modelin seçtiği anlar bütün günü temsil etmez, onlar dengeyi bir yana çekerdi.
+     */
+    fun denge(simdi: Long): Float {
+        var od = 0f; var kati = 0f; var dg = 0f; var iyimser = 0f
+        for (n in notlar) if (n.rastgele && n.etiket != Etiket.KISMEN) { val q = esk(n.z, simdi)
+            if (n.etiket == Etiket.ODAK) { od += q; if (n.dalgin > 0.5f) kati += q } else { dg += q; if (n.dalgin <= 0.5f) iyimser += q } }
+        // Az yanıtla iki oran da aynı başlangıca yakın kalır, denge oynamaz.
+        val f = (iyimser + ON * 0.2f) / (dg + ON) - (kati + ON * 0.2f) / (od + ON)
+        return if (abs(f) < 0.06f) 0f else (f * 1.2f).coerceIn(-0.6f, 0.6f)
+    }
+
+    private fun ozet(h: Int, l: List<Not>): Hafta { val q = l.filter { it.etiket != Etiket.KISMEN }
+        return Hafta(h, q.size, q.count { (it.dalgin > 0.5f) == (it.etiket == Etiket.DAGILMA) }, q.count { it.dalgin <= 0.5f && it.etiket == Etiket.DAGILMA }, q.count { it.dalgin > 0.5f && it.etiket == Etiket.ODAK }) }
+
+    /** Yalnız rastgele sorular: bütün günü temsil eden bunlardır. */
+    fun haftalar(simdi: Long, adet: Int): List<Hafta> = notlar.filter { it.rastgele && Ani.haftasi(it.z) > Ani.haftasi(simdi) - adet }.groupBy { Ani.haftasi(it.z) }.toSortedMap().map { (h, l) -> ozet(h, l) }
+    fun toplam(simdi: Long): Hafta = ozet(0, notlar.filter { it.rastgele && simdi - it.z < 28 * 86_400_000L })
+
+    fun yaz(): String = notlar.joinToString("\n") { "${it.z} ${if (it.rastgele) 1 else 0} ${it.etiket} ${it.eski} ${it.hareket} ${it.derin} ${it.son} ${it.dalgin}" }
+    fun oku(m: String) { notlar.clear(); for (s in m.split('\n')) { val p = s.split(' '); if (p.size != 8) continue
+        notlar.add(Not(p[0].toLongOrNull() ?: continue, p[1] == "1", p[2].toIntOrNull() ?: continue, p[3].toFloatOrNull() ?: continue, p[4].toFloatOrNull() ?: Float.NaN, p[5].toFloatOrNull() ?: Float.NaN, p[6].toFloatOrNull() ?: continue, p[7].toFloatOrNull() ?: continue)) } }
+
+    private companion object { const val EN_COK = 1_200; const val YARI_OMUR = 28 * 86_400_000f; const val ON = 10f }
+}
