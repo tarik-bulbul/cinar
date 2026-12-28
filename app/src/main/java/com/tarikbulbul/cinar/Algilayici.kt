@@ -128,7 +128,6 @@ class Algilayici(private val context: Context) {
     fun bas(b: Bitmap, x: Float, y: Float, kenar: Float, kameraYukari: Float): Bas? {
         vucutDurusu = null
         val s = vucut?.detect(BitmapImageBuilder(b).build()) ?: return null
-        if (!Yuk.yok) return Bas(1f + n(4f), -4f + n(4f), 0.05f, 0.5f + n(0.005f), 0.4f + n(0.005f), n(8f))
         val n = s.landmarks().firstOrNull() ?: return null
         val w = s.worldLandmarks().firstOrNull() ?: return null
         if (n.size < 33 || w.size < 33) return null
@@ -170,23 +169,11 @@ class Algilayici(private val context: Context) {
             val q = Kutu(r.left / b.width, r.top / b.height, r.width() / b.width, r.height() / b.height, k.score())
             if (k.categoryName() == "person") kisi.add(q) else tel.add(q)
         }
-        kisi.clear(); if (!Yuk.yok) kisi.add(Kutu(0.3f, 0.2f, 0.4f, 0.8f, 0.8f))
         return Nesneler(kisi, tel)
     }
 
     /** olcek: kesitin genişliğinin bütün kareye oranı. */
-    private val g = java.util.Random()
-    private fun n(k: Float) = g.nextGaussian().toFloat() * k
     fun yuz(b: Bitmap, t: Long, olcek: Float): Bakis? {
-        yuz?.detectForVideo(BitmapImageBuilder(b).build(), t)
-        if (Yuk.yok) { yuzKutusu = null; return null }
-        yuzKutusu = floatArrayOf(0.3f, 0.3f, 0.7f, 0.7f)
-        val u = System.currentTimeMillis() / 1000; val oku = (u / 40) % 3
-        val h = if (oku == 0L) ((System.currentTimeMillis() % 3000) / 3000f - 0.5f) * 14f else if (oku == 1L) ((u / 4) % 5 - 2) * 3f else n(5f)
-        val kx = if (Yuk.dal) floatArrayOf(4f, 36f, -36f)[Yuk.yon] else h; val k = if (Yuk.dal) floatArrayOf(34f, 6f, 4f)[Yuk.yon] else 0f
-        return Bakis(n(1.5f) + kx, -11f + n(1.5f) + k, kx * 0.6f + n(1f), -6f + k * 0.5f + n(1f), 0.1f, 0.05f, 0.5f + n(0.003f), 0.4f + n(0.003f))
-    }
-    fun eskiYuz(b: Bitmap, t: Long, olcek: Float): Bakis? {
         yuzKutusu = null
         val s = yuz?.detectForVideo(BitmapImageBuilder(b).build(), t) ?: return null
         val n = s.faceLandmarks().firstOrNull() ?: return null
