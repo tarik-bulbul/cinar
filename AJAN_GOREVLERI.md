@@ -105,6 +105,22 @@ Hiza kendiliğinden düzelmiyor. 10 cm kaymada `dogrulaBasla` yaklaşık 100 san
 - `DikkatMotoru` ve `Hizalama`: arama aralığı ±16 derece dolayında kalıyor. Yalnız yüzün karedeki yeri kalıcı değiştiyse aralığı büyüt.
 - Kabul: 20 cm yükseltmede sapma 5 derecenin altına iner; tablet yerindeyken yanlış hizalama artmaz.
 
+**Sonuç (28 Aralık): yapıldı, yalnız yapay veride sınandı.** Motorun tamamı JVM'de çalıştırıldı: 25 dakika çalışma, sonra tablet yükseltilir. Altı tohum. Karenin görüş açısı 70 derece, uzaklık 50 cm varsayıldı.
+
+| Durum | Eski sapma (ortalama, en çok) | Yeni sapma |
+|---|---|---|
+| 20 cm yukarı, tablet | 21,8 / 21,8 derece | 0,2 / 0,2 |
+| 20 cm aşağı, tablet | 21,8 / 21,8 | 0,7 / 0,8 |
+| 20 cm yukarı, tablet ve kitap | 15,8 / 21,8 | 1,0 / 3,8 |
+| 20 cm aşağı, tablet ve kitap | 3,8 / 3,8 | 3,8 / 3,8 |
+| 25 cm yukarı, tablet ve kitap | 26,9 / 28,6 | 5,2 / 28,6 (altı kişiden biri düzelmedi) |
+| 10 cm, bütün durumlar | en çok 1,6 | aynı |
+
+- Yüz karede dikey olarak 1,2 göz arasından çok kaydıysa oturuşa uyum ±28 dereceye kadar arar. Uzak hiza ancak göz ve baş ayrı ayrı aynı kaymayı gösterirse ve bu, yüzün kayma yönüyle miktarına uyarsa alınır. Düzelme çoğunlukla 60-110 saniye, bir kişide 420 saniye.
+- Tablet yerindeyken duvara, tavana, kucağa, yan ekrana uzun bakma (23 ayrı durum): yanlış hizalama eski ile aynı. İlk iki deneme bunu artırdığı için atıldı.
+- Kalan risk: yalnız başın görüldüğü yandan oturuşta uzak arama yapılmaz. Kitap tabletle birlikte yükselmez, benzetimde bütün bakış birlikte kaydırıldı. Gerçek kamerada denenmedi.
+- Eskiden beri var olan, dokunulmayan eksiklik: "yan ekrana" ve "geniş duvara" uzun bakışta eski kod da 10-24 derece yanlış hizalanıyor.
+
 ### A5. Uzun örüntü
 Ağın alıcı alanı 35 adım, 14 saniye. Aralığı 16 olan beşinci katman yapay veride gerçek başarıyı artırmadı, eklenmedi. Yeniden ekleme. Yalnız gerçek bellek dosyasında ölçülmüş kazanç varsa düşün.
 

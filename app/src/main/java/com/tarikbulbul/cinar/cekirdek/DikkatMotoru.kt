@@ -267,6 +267,8 @@ class DikkatMotoru(
     private val uyumOrnek = arrayOf(ArrayList<FloatArray>(), ArrayList<FloatArray>())
     private var uyumIste = false
     private var kaymaSn = 0; private var sonKayma = -1_000_000L
+    /** Yüzün karedeki yeri dikeyde kalıcı ve belirgin değişti: tablet yükseltilmiş ya da alçaltılmış olabilir, hiza daha geniş aranır. */
+    private var dikeyKaydi = false; /** O değişimin kameradaki açısı, derece. Artı: yüz karede aşağı indi. */ private var dikeyAci = 0f
     private val uzun = arrayOf(ArrayDeque<FloatArray>(), ArrayDeque<FloatArray>())
     private var kareNo = 0; private var hizalamaSn = 0
     private var ortamSn = 0; private var ortamBos = 0
@@ -291,7 +293,7 @@ class DikkatMotoru(
     fun basla(yerlesimler: List<Yerlesim>, sonYer: Int, adlar: List<AlanAdi>, atla: Boolean, oturum: List<Alan> = emptyList()) {
         yerler = yerlesimler.filter { !it.hafiza.bos }; agBaglamSil()
         this.adlar = adlar
-        oturumBloklari.clear(); saklanir = true; fotoModu = false; ileri = null; ileriResim = 0; davranis = null; akisKes(); uyariSatirlari = null; yanitAkisi = null; dogrulaBasi = -1; ortakKareler = emptyList(); sonKareler.clear(); sonKapak.clear(); vucut = null; kareBirak(); ogretim = false; ogretimKotu = false; seciliDurus = null; oynatildi = false; yeniAci = false; beklenen = maxOf(0, adlar.size - 1); ilkMs = 0; bakimAni = 0; oturumNo = 0; blokSil()
+        oturumBloklari.clear(); saklanir = true; fotoModu = false; ileri = null; ileriResim = 0; davranis = null; akisKes(); uyariSatirlari = null; yanitAkisi = null; dogrulaBasi = -1; dikeyKaydi = false; ortakKareler = emptyList(); sonKareler.clear(); sonKapak.clear(); vucut = null; kareBirak(); ogretim = false; ogretimKotu = false; seciliDurus = null; oynatildi = false; yeniAci = false; beklenen = maxOf(0, adlar.size - 1); ilkMs = 0; bakimAni = 0; oturumNo = 0; blokSil()
         gecici = emptyList(); geciciYerlesim = false; egitim = null
         kx.fill(0f); ky.fill(0f); etkin.fill(true); govde = Float.NaN; sonGovde.clear()
         kuyruk.clear(); belirtiler = null
@@ -510,7 +512,7 @@ class DikkatMotoru(
         pencere.clear(); kotuler.clear(); puan = -1; anlikPuan = -1
         uyumBasi = -1; durus.fill(null); govde = Float.NaN; sonGovde.clear(); ortamSn = 0
         // Dönünce oturuş farklı olabilir. Önce hizalanır, sonra ölçer.
-        dogrulaBasi = -1
+        dogrulaBasi = -1; dikeyKaydi = false
         akisKes()
         // Dağılma gösterilirken kişi kareden çıkabilir. Dağınık bakışla hizalama yapılmaz.
         if (evre == Evre.OLCUYOR && ileri?.asama != Ileri.Asama.KOTU) uyumIste = true
@@ -1418,7 +1420,21 @@ class DikkatMotoru(
                 }
             }
         }
-        if (dogrulaAsama < 0) { dogrulaBasi = -1; dogrulama.forEach { it.clear() } }
+        if (dogrulaAsama < 0) { dogrulaBasi = -1; dikeyKaydi = false; dogrulama.forEach { it.clear() } }
+    }
+
+    /**
+     * Tablet yükseltilince ya da alçaltılınca bakışın dikeyde kaydığı derece, yoksa null. Dikey arama olağanda 16 derecedir.
+     * Yüzün karedeki yeri dikeyde değiştiyse 28 dereceye kadar da bakılır. Uzak hiza ancak göz ve baş ayrı ayrı aynı kaymayı
+     * gösteriyorsa ve bu, yüzün kayma yönüyle miktarına uyuyorsa alınır: tablet yükselince yüz karede iner, bakış da o kadar
+     * yukarı kayar. Duvara ya da kucağa dalan kişinin bakışı böyle çalışma sayılmaz.
+     */
+    private fun uzakHiza(x: Array<FloatArray>, y: Array<FloatArray>): Array<Hizalama.Sonuc>? {
+        if (!dikeyKaydi || (0..1).any { hiza(it).isEmpty() || x[it].size < 100 }) return null
+        // Yükselen tablet yana kaymaz, yatayda yalnız şimdiki hizanın çevresine bakılır.
+        val r = Array(2) { Hizalama.bul(hiza(it), x[it], y[it], kx[it], 0f, 4, 14) }
+        val g = r[Uzay.GOZ].y - ky[Uzay.GOZ]; val b = (r[Uzay.BAS].y - ky[Uzay.BAS]) / Uzay.BAS_Y
+        return r.takeIf { q -> q.all { it.uyum >= UZAK_UYUM } && abs(g - b) <= 5f && g / dikeyAci in 0.5f..1.4f }
     }
 
     // ---- Oturuşa uyum ----
@@ -1443,9 +1459,15 @@ class DikkatMotoru(
 
 
     private fun uyumBasla(t: Long, zorunlu: Boolean) {
+        durus[durusKaynak]?.let { r -> durusOrta()?.let { m -> dikeyBak(r, m) } }
         uyumGovde = !zorunlu && govdeDegisti(); uyumOnce = dalgin
         uyumBasi = t; uyumDenetim = t + if (hafiza.duruslar.isEmpty()) UYUM_ILK else 12_000L; uyumZorunlu = zorunlu; uyumTelefon = 0; uyumIste = false
         uyumOrnek.forEach { it.clear() }
+    }
+
+    private fun dikeyBak(r: FloatArray, m: FloatArray) {
+        if (r[2] <= 0f || abs(m[1] - r[1]) / r[2] <= DIKEY_KAYMA) return
+        dikeyKaydi = true; dikeyAci = kotlin.math.atan((m[1] - r[1]) * KARE_EN) * 57.29578f
     }
 
     private fun uyumBitir(t: Long) {
@@ -1482,6 +1504,7 @@ class DikkatMotoru(
         // Veri azken yüksek örtüşme istenir, süre uzadıkça eşik iner.
         val esik = UYUM_ESIGI + 0.13f * ((UYUM_ILK * 2 - (t - uyumBasi)).toFloat() / UYUM_ILK).coerceIn(0f, 1f)
         val r = Array(2) { u -> if (yeter[u] && hiza(u).isNotEmpty()) Hizalama.bul(hiza(u), xs(u), ys(u), kx[u], ky[u]) else null }
+        if (r[Uzay.GOZ]?.let { it.uyum < esik } == true) uzakHiza(Array(2) { xs(it) }, Array(2) { ys(it) })?.let { q -> for (v in 0..1) r[v] = q[v] }
         // Göz ölçülebiliyorsa söz onundur. Göz uymuyorken başın uyması rastlantı olabilir.
         val u = (if (r[Uzay.GOZ] != null) 0..0 else 0..1).firstOrNull { r[it] != null && r[it]!!.uyum >= esik }
         if (u != null) {
@@ -1599,6 +1622,7 @@ class DikkatMotoru(
                 // Tablet dönmeden kaydırıldı ya da yükseltildi: hareket algılayıcısı bunu görmez, bakış da haritanın içinde kalabilir.
                 // Yüzün karedeki yeri kalıcı biçimde değiştiyse hiza yeniden denetlenir. Ölçüm durmaz, daha iyi oturan hiza yoksa hiçbir şey değişmez.
                 kaymaSn = if (r[2] > 0f && m[2] > 0f && (max(abs(m[0] - r[0]), abs(m[1] - r[1])) / r[2] > 0.5f || abs(ln(m[2] / r[2])) > 0.12f)) kaymaSn + 1 else 0
+                if (kaymaSn >= 8) dikeyBak(r, m)
                 if (kaymaSn == 8 && dogrulaBasi < 0 && gecici.isEmpty() && t - sonKayma > 120_000) { sonKayma = t; dogrulaBasla(t) }
             }
             if (r != null && d.konum == Konum.ICERIDE && dalgin < 0.3f) {
@@ -1726,6 +1750,9 @@ class DikkatMotoru(
         const val EN_AZ_OGRENME = 120_000L
         const val UYUM_ILK = 45_000L; const val UYUM_SON = 150_000L; const val UYUM_ARASI = 180_000L
         const val UYUM_ESIGI = 0.55f
+        const val DIKEY_KAYMA = 1.2f                    // yüzün dikeyde yer değiştirmesi, iki göz arası biriminde
+        const val KARE_EN = 1.4f                        // karenin genişliği / uzaklık: 70 derece görüş açısı
+        const val UZAK_UYUM = 0.9f                     // 16 dereceden uzak hiza için istenen örtüşme
         const val ORTAM_SINIR = 240                     // yanındakine bakma payı, saniye
     }
 }

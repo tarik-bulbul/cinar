@@ -113,7 +113,7 @@ Eğitim > **Derin öğrenme**. Kendiliğinden çalışır, başlatmak gerekmez.
 | İyimserlik ve katılık | Her sorudan önce yargı yazılır, sonra yanıtla karşılaştırılır. Yalnız rastgele sorular dengeyi belirler, kayma sınırlıdır |
 | Karardaki pay | En çok %85. Güven aralığının alt sınırı (Wilson, %95), farklı gün verisi (en az 5 gün, 15 odak, 10 dağılma; yoksa pay en çok %15), anın tanıdık olması, üç ağın uyuşması ve yanıtlardaki isabetle değişir |
 
-Tablet dönmeden kaydırılırsa hiza ölçüm sürerken denetlenir, yaklaşık 1,5-2,5 dakikada düzelir. 20 cm yükseltmede düzelmeyebilir, "Burada mı çalışıyorsun?" sorusu gelir.
+Tablet dönmeden kaydırılırsa hiza ölçüm sürerken denetlenir, yaklaşık 1,5-2,5 dakikada düzelir. 20 cm yükseltmede göz ve baş birlikte görülüyorsa oturuşa uyumla düzelir (yapay veride sınandı), düzelmezse "Burada mı çalışıyorsun?" sorusu gelir.
 
 Dosyaların sonunda sağlama (CRC32) vardır. Bozuk dosya açılmaz, ağ kalan bellekten yeniden eğitilir.
 
