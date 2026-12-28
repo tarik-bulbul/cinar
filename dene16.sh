@@ -38,7 +38,7 @@ say "önceki: $(adb shell dumpsys package $P | grep -m1 versionName)"; ac; cek 0
 say "güncelleme"; adb install -r yeni.apk >> $D 2>&1; sleep 5; echo "  $(adb shell dumpsys package $P | grep -m1 versionName)" >> $D; ac; cek 02
 say "ilk öğrenme"; adb logcat -c; dokun "Başlat"; sleep 60; cek 03
 say "derin öğrenme"; niy AG
-for i in $(seq 1 170); do sleep 8; adb logcat -d -v brief -s Cinar > l.txt; n=$(grep -c "YUK ag" l.txt); [ "$n" != "$o" ] && { o=$n; cek "a$n"; }; grep -q "YUK ag bitti\|YUK ag HATA" l.txt && break; done
+for i in $(seq 1 260); do sleep 8; adb logcat -d -v brief -s Cinar > l.txt; n=$(grep -c "YUK ag" l.txt); [ "$n" != "$o" ] && { o=$n; cek "a$n"; }; grep -q "YUK ag bitti\|YUK ag HATA" l.txt && break; done
 ilr() { adb logcat -d -v time -s Cinar | grep "YUK ag" | cut -c1-1200 | sed 's/^/  /' >> $D; adb logcat -c; }
 adb logcat -d -v time | grep " E/Cinar\|E Cinar\|FATAL" | cut -c1-500 | tail -20 >> $D; ilr
 echo "  dosyalar: $(adb shell ls -la /data/data/$P/files/ag | tr '\n' ' ')" >> $D

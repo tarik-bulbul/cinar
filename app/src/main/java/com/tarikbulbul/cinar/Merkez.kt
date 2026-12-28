@@ -297,7 +297,10 @@ object Merkez {
         val yeni = b.anilar.filter { it.etiket != Etiket.YOK && it.olay > (son?.get(0) ?: 0L) }.distinctBy { it.olay }.size
         val haftalikVakti = motor.ag == null || g.lastOrNull { it[1] == 1L && it[2] != AgEgitimi.Neden.AZ_ORNEK.ordinal.toLong() }.let { it == null || Ani.haftasi(it[0]) != Ani.haftasi(t) }
         if (!hemen) { if (yeni < 3 || son != null && Analiz.gunBasi(son[0]) == Analiz.gunBasi(t)) { agErtele = t + 60_000L; return } }
-        val haftalik = hemen || haftalikVakti
+        // Haftalık eğitim dakikalar sürer. Uygulama iki kez yarısında kapandıysa o gün için kısa olan yapılır, öğrenme hiç durmaz.
+        val bugun = Analiz.gunBasi(t); val yarim = ayar.oku(AG_YARIM)?.split(' ')?.takeIf { it.size == 2 && it[0] == "$bugun" }?.get(1)?.toIntOrNull() ?: 0
+        val haftalik = motor.ag == null || (hemen || haftalikVakti) && yarim < 2
+        if (haftalik) ayar.sakla(AG_YARIM, "$bugun ${yarim + 1}")
         agEgitiyor = true; agOrani = 0f; ayar.sakla(AG_HEMEN, null)
         val no = agNo; val once = motor.ag; val canli = karne.notlar.associate { it.z to it.derin }
         val yerler = isler.liste.flatMap { i -> isler.yerler.map { i.id to it.id } }; val tarih = yerler.associateWith { (i, y) -> isler.ileriOzet(i, y)?.get(0) ?: 0L }
@@ -305,10 +308,10 @@ object Merkez {
             val c = try {
                 val anilar = synchronized(this) { if (no == agNo) { b.bakim() }; b.kopya() }
                 val k = yerler.mapNotNull { (i, y) -> akislar.egitim(i, y)?.let { AgEgitimi.Kayit(i, y, it, tarih[i to y] ?: 0L) } }
-                AgEgitimi.egit(anilar, k, once, haftalik, t, canli, 1, { agOrani = it }) { sicak || no != agNo }
+                AgEgitimi.egit(anilar, k, once, haftalik, t, canli, if (haftalik) 2 else 1, { agOrani = it }) { sicak || no != agNo }
             } catch (e: Throwable) { Log.e("Cinar", "derin ağ", e); null }
             synchronized(this) {
-                agEgitiyor = false
+                agEgitiyor = false; ayar.sakla(AG_YARIM, null)
                 if (no != agNo) return@synchronized
                 if (c == null || c.neden == AgEgitimi.Neden.DURDU) { agErtele = simdi() + 3_600_000L; if (hemen) ayar.sakla(AG_HEMEN, "1"); return@synchronized }
                 c.model?.let { m -> agDepo.modelYaz(m); motor.ag = m }
@@ -1552,7 +1555,7 @@ object Merkez {
     private fun tipik(l: Collection<FloatArray>): FloatArray = if (l.isEmpty()) FloatArray(OdakModeli.ADET) else l.sortedBy { model.puan(it) }[l.size / 2]
 
     private const val ACIK = "acik"
-    private const val AG_GUNLUK = "agGunluk"; private const val AG_HEMEN = "agHemen"
+    private const val AG_GUNLUK = "agGunluk"; private const val AG_HEMEN = "agHemen"; private const val AG_YARIM = "agYarim"
     private const val ANI_ARASI = 240_000L
     private const val DERIN_ACIK = "derinAcik"
     private const val OLASILIK = "olasilik"

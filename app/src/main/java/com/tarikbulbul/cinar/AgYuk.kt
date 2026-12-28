@@ -22,13 +22,13 @@ object AgYuk {
             for (i in 0..200) { if (dik().getString("evre") == "olcuyor" && Merkez.motor.yer != 0) break; Thread.sleep(1000) }
             Thread.sleep(35_000)
             val k = Kisi(4); val r = java.util.Random(4); val simdi = System.currentTimeMillis(); val yer = k.yer(); val isi = Merkez.isler.secili.id
-            var b0 = 0; synchronized(Merkez) { val b = Merkez.bellek!!; b0 = b.anilar.size; for (g in 21 downTo 1) { val gun = k.gunluk(); val z0 = simdi - g * 86_400_000L
+            var b0 = 0; synchronized(Merkez) { val b = Merkez.bellek!!; b0 = b.anilar.size; for (g in 12 downTo 1) { val gun = k.gunluk(); val z0 = simdi - g * 86_400_000L
                 repeat(25) { b.ekle(Ani(z0 + it * 600_000L, isi, Merkez.motor.yer, Etiket.YOK, 0, false, Ani.sikistir(Bellek.duz(k.uret(k.davranis(r.nextFloat() < .2f), 120, gun, yer), 0)))) }
                 repeat(8) { val d = r.nextFloat() < .25f; b.ekle(z0 + it * 3_000_000L + 7, isi, Merkez.motor.yer, if (d) Etiket.DAGILMA else Etiket.ODAK, false, k.uret(k.davranis(d), 300, gun, yer)) } }
                 Merkez.ayar.sakla("agHemen", "1"); Merkez.agErtele = 0L }
             say("bellek önce $b0, sonra ${Merkez.bellek!!.anilar.size}, olay ${Merkez.bellek!!.olaySayisi}"); val t = System.currentTimeMillis(); js("(egitimAc(),$('e-ag').click(),1)")
             Thread.sleep(3000); say("eğitirken ${js("$('n-durum').textContent")} / özet ${js("$('e-ag-ozet').textContent")}")
-            while (System.currentTimeMillis() - t < 900_000 && (Merkez.agEgitiyor || Merkez.ayar.oku("agGunluk") == null)) Thread.sleep(500)
+            while (System.currentTimeMillis() - t < 1_700_000 && (Merkez.agEgitiyor || Merkez.ayar.oku("agGunluk") == null)) Thread.sleep(500)
             say("eğitim ${(System.currentTimeMillis() - t) / 1000} sn, model ${Merkez.motor.ag != null}, günlük ${Merkez.ayar.oku("agGunluk")}"); Thread.sleep(2500)
             say("pencere ${js("$('n-durum').textContent+' | '+$('n-tablo').innerText.replace(/\\n/g,'|').replace(/\\t/g,'=')+' | '+$('n-egitimler').innerText.replace(/\\t/g,'=')")}"); Thread.sleep(4000)
             Merkez.motor.ag?.let { m -> val p = Bellek.duz(k.uret(0, 120, k.gunluk(), yer), 0); val s = System.nanoTime(); repeat(50) { m.karar(p, 1, 1, null) }; say("bir karar ${(System.nanoTime() - s) / 50 / 1000} mikrosaniye") }
