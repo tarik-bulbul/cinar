@@ -600,6 +600,50 @@ Kalan riskler:
 - Katkı hesabı öğrenilen birleşimin kendi kayıtlarında yapılır (biraz iyimser). Susturma kararı yalnız %90 aralığın tamamı eksideyse verilir.
 - Kurul etkinleşince (deneyim payı %50) karnenin derin ağ çarpanı 1'e döner, kararda küçük bir sıçrama olabilir.
 
+#### Serbest eğitimle bütünleşme (4.5)
+
+**Serbest eğitimden Kurul'a.**
+- Motor, saniyelik yargı satırını (14 alan) ortam numarasıyla `Serbest`'e de verir. Bellekte durur, üç saatte yaklaşık 1 MB. Yönerge turundaki ve soru ekrandayken geçen saniyeler yazılmaz.
+- Sorulan an yanıtlanınca Kurul'a, o anın bir dakikasındaki yargı ortalaması yazılır (`Serbest.yargi`). An çok sonra yanıtlansa da sonradan eğitilen modelin yargısı karışmaz. O dakikada 10 saniyeden az yargı varsa yazılmaz.
+- Bu yanıtlar seçilmiş an sayılır (0,6) ve oturum numarası taşır. Bir oturum, kaç an sorulursa sorulsun en çok 5 yanıt ağırlığındadır: deneyim payı, yığma ve kalibrasyon eşikleri bu etkin sayıyı kullanır.
+- Kapının sınaması, haftalık seri, örüntüler, katkı ve susturma bu yanıtlara bakmaz. Karneye serbest eğitimden bir şey yazılmaz.
+- "Kısmen" ve programın kendi tahmini girmez.
+
+**Yönerge bölümleri Kurul'a girmez.** Denendi: doğrulanmış 12 bölüm, ağırlık 0,3, oturum başına aynı sınır, 48 tohum. İlk ölçümde günde 2 yanıtta kazanç göründü (30. gün +0,5 ± 0,1). Ama hiç bilgi taşımayan bölümde de (her yöntemin tanıdığı gösteri) aynı kazanç vardı (+0,4 ± 0,1). Kazanç bölümlerden değil, yanıt sayısının şişmesinden geliyordu. Sayıya katılmayınca:
+
+| Anlık yanıtların üstüne yönerge | 7. gün | 14. gün | 30. gün | 60. gün |
+|---|---|---|---|---|
+| Günde 5 yanıt, doğal davranışla aynı | +0,0 ± 0,0 | -0,1 ± 0,1 | +0,1 ± 0,1 | +0,2 ± 0,1 |
+| Günde 5 yanıt, her yöntemin tanıdığı gösteri | +0,0 ± 0,0 | -0,1 ± 0,1 | +0,1 ± 0,1 | +0,1 ± 0,1 |
+| Günde 2 yanıt, doğal davranışla aynı | +0,1 ± 0,0 | -0,0 ± 0,0 | +0,2 ± 0,1 | +0,1 ± 0,1 |
+| Günde 2 yanıt, her yöntemin tanıdığı gösteri | -0,0 ± 0,0 | -0,0 ± 0,0 | +0,1 ± 0,1 | +0,4 ± 0,1 |
+
+Deneme kodu kaldırıldı.
+
+**Kurul'dan serbest eğitime.** Kurul'un susturduğu yöntem karşılaştırmada oy kullanmaz, az isabetlinin oyu çarpanıyla küçülür, çok isabetlininki büyümez. Kurul karara katılmıyorken oylar eskisiyle birebir aynıdır.
+
+**Bulunan hata.** Yönerge turu bitince belirtilerin üç dakikalık geçmişi ve modellerin yumuşatılmış yargısı temizlenmiyordu. Tur dağılma bölümüyle bittiği için gösteri olağan karara sızıyordu (yapay kişide dalgın 0,00'dan 0,14'e). Artık temizlenir.
+
+**Dosya.** `kurul` sürüm 2: ilk satır `kurul 2`. Olağan yanıtın satırı 4.4'tekiyle aynıdır, serbest eğitimin yanıtında sona oturum eklenir. 4.4'ün dosyası okunur. İş silinince ve ortamlar birleşince oturumlu kayıtların bağlamı da değişir. Toplanan etiketler silinince (`serbestSil`) Kurul değişmez: yönergeler orada yoktur, anlık yanıtlar öteki depolarda da kalır.
+
+Ölçüm (`gradle run --args="serbest 48 5"`), haftada bir oturum ve 20 yanıt. Altı yapay kişi türünün ortalaması, oturum yanıtları girmezse olana göre fark. Yapay veridir:
+
+| | 7. gün | 14. gün | 30. gün | 60. gün |
+|---|---|---|---|---|
+| Günde 5 olağan yanıt | +0,1 ± 0,0 | +0,1 ± 0,1 | +0,2 ± 0,1 | +0,1 ± 0,1 |
+| Günde 5, oturum sınırı olmasa | +0,4 ± 0,1 | +0,2 ± 0,2 | +0,1 ± 0,1 | -0,1 ± 0,1 |
+| Günde 2 olağan yanıt | +0,3 ± 0,0 | +0,3 ± 0,1 | +0,5 ± 0,2 | +0,2 ± 0,2 |
+| Günde 2, oturum sınırı olmasa | +0,6 ± 0,1 | +0,5 ± 0,2 | +1,0 ± 0,2 | +0,3 ± 0,2 |
+
+Ne demek: olağan sorusu az olan kullanıcıda küçük bir kazanç var, çok olanda neredeyse yok. Sınırsız sayım az soruda daha çok kazandırıyor, çok sorulu kişide sonda kazandırmıyor. Tek oturum deneyimi şişirmesin diye sınır kaldı.
+
+**Sınama:** `kurulsinama` 61, `serbestsinama` 88, `seyirsinama` 34 geçti, düşen yok. `assembleRelease` geçti. Kurulsuz motor 4.4'tekiyle yine aynı (36 koşu, en çok 2e-6 fark).
+
+Kalan riskler:
+- Gerçek oturumla denenmedi. Yapay oturumda yöntemlerin logiti doğrudan üretilir.
+- Serbest eğitimin soruları yöntemlerin ayrıldığı anlardır, isabetleri orada düşük görünür. Ağırlık bu yüzden küçüktür, kapı bu yanıtlara bakmaz.
+- Oturum sürerken uygulama kapanırsa yanıtlanmamış anlar ve yargıları gider. Verilmiş yanıtlar kalır.
+
 ## 6. Sınama
 
 1. Çekirdeği JVM'de derle, yapay kullanıcıyla çalıştır. Yapay kullanıcıyı kendin yaz, depoya koyma. Davranışlar: okuma, kitap, yazma, düşünme, yandaki nota bakma; pencereye bakma, kucakta telefon, etrafa bakma, dalma, uyuklama, elin yüzde olması. Günlük oturuş farkı, gürültü ve %5 yanlış yanıt ekle.

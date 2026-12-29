@@ -26,7 +26,7 @@ private val AG = AgModeli.Karar(0f, 0.4f, 0.8f, 0.9f)
  * On dakika öğrenme, sonra ikişer dakikalık çalışma ve dağılma bölümleri. Dağılmanın yarısı çalışma yerine bakarak dalmadır. Bakışlar tohumdan
  * çıkar: iki koşu aynı tohumla aynı kareleri görür. dortUye: derin ağın kararı uydurulur, seyrin payı açılır; böylece dört üye de söz alır.
  */
-fun motorKos(tohum: Int, bolum: Int, davranis: Davranis?, seyir: SeyirModeli?, duyarlilik: Int = 1, denge: Float = 0f, dortUye: Boolean = false, telefon: Boolean = false, hazirla: (DikkatMotoru) -> Unit = {}): Kosu {
+fun motorKos(tohum: Int, bolum: Int, davranis: Davranis?, seyir: SeyirModeli?, duyarlilik: Int = 1, denge: Float = 0f, dortUye: Boolean = false, telefon: Boolean = false, her: (DikkatMotoru, Serbest, Int) -> Unit = { _, _, _ -> }, hazirla: (DikkatMotoru) -> Unit = {}): Kosu {
     val r = Random(tohum * 101L + 5); val j = r.asJavaRandom(); fun g() = j.nextGaussian().toFloat()
     val m = DikkatMotoru(OdakModeli(), DikkatAyari(duyarlilik = duyarlilik)) {}; val sn = ArrayList<FloatArray>(); val yargi = ArrayList<FloatArray>(); var bagli = 0; var seyirli = 0
     m.basla(emptyList(), 0, listOf(AlanAdi(1, "Tablet")), false); m.denge = denge; hazirla(m)
@@ -44,7 +44,7 @@ fun motorKos(tohum: Int, bolum: Int, davranis: Davranis?, seyir: SeyirModeli?, d
     repeat(5 * 60) { kare(0, false) }
     s = Serbest(t); m.serbest = s
     for (b in 0 until bolum) for (i in 0 until 600) { kare(if (b % 2 == 0) 0 else if (b % 4 == 1) 1 else 2, telefon && b % 4 == 3 && i > 300)
-        if (i % 5 == 4) { sn.add(floatArrayOf(m.dalgin, (yargilar.lastOrNull() as FloatArray?)?.get(3) ?: Float.NaN)); if (m.karar != null) bagli++; if (m.seyirPayi() > 0f) seyirli++ }
+        if (i % 5 == 4) { sn.add(floatArrayOf(m.dalgin, (yargilar.lastOrNull() as FloatArray?)?.get(3) ?: Float.NaN)); if (m.karar != null) bagli++; if (m.seyirPayi() > 0f) seyirli++; her(m, s, sn.size - 1) }
         if (i % 300 == 299) m.yargi()?.let(yargi::add) }
     return Kosu(sn, s, yargi, bagli, seyirli)
 }

@@ -163,6 +163,8 @@ Deneyimin payı yanıt sayısıyla büyür: 20 yanıtta yarı yarıya. Öğrenil
 
 Geçmiş penceresinde **Yöntemlerin isabeti** tablosu ve bulunan örüntüler görünür. Aynı bölüm dışa aktarılan rapora da girer. Kayıtlar `files/ag/kurul` dosyasındadır, yedeğe girer, tabletten çıkmaz.
 
+Serbest eğitimde sorulan anların yanıtları da buraya girer, o anın kendi yargısıyla. Bir serbest eğitim en çok 5 yanıt sayılır. Yönerge bölümleri girmez. Kurul'un susturduğu yöntem serbest eğitimin karşılaştırmasında da oy kullanmaz.
+
 ### İleri eğitim
 
 Eğitim > **İleri eğitim**. Sıra: önce Defter (yazma ve defterle çalışma), sonra Genel (tablet), en son Ders (ikisi birlikte). Ders, o kamera açısında ilk ikisi yapılmadan başlamaz ve onların üstüne kurulur.

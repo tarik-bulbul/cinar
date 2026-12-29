@@ -155,8 +155,8 @@ class DikkatMotoru(
     var yonerge = 0
         set(v) { if (field == v) return
             if (field == 0) { odagiBitir(sonKare); blokSil() }
-            // Tur bitti: yönergeli satırlar son pencerede kalmasın.
-            if (v == 0) { satirlar.clear(); yargilar.clear(); sonKapak.clear(); sonDurus.clear(); yukselisAni = -1; esikUstu = 0; kotuler.clear(); hareketBelirsizSn = 0; agBelirsizSn = 0 }
+            // Tur bitti: gösteri son pencerede, belirtilerin geçmişinde ve modellerin yumuşatılmış yargısında kalmasın, olağan karara sızar.
+            if (v == 0) { belirtiler?.temizle(); karar = null; kararL = Float.NaN; agKarar = null; agL = Float.NaN; satirlar.clear(); yargilar.clear(); sonKapak.clear(); sonDurus.clear(); yukselisAni = -1; esikUstu = 0; kotuler.clear(); hareketBelirsizSn = 0; agBelirsizSn = 0 }
             field = v }
 
     /** Fotoğraflı eğitim açık: yargılanmaz, hiçbir şey kendiliğinden öğrenilmez. */
@@ -1186,14 +1186,19 @@ class DikkatMotoru(
         karar = k; kararAni = satirAni
     }
 
-    /** Serbest eğitime satır ve o andaki yargılar. Duyulmamış ya da bu davranışa yabancı yöntem oy kullanmaz. */
+    /**
+     * Serbest eğitime satır ve o andaki yargılar. Duyulmamış ya da bu davranışa yabancı yöntem oy kullanmaz. Kurul'un susturduğu da
+     * kullanmaz, az dinlediğinin oyu küçülür. Kurul karara katılmıyorsa bütün çarpanlar 1'dir.
+     */
     private fun serbestSatir(v: FloatArray, kopuk: Boolean) {
         val s = serbest ?: return; if (ogretim || fotoModu) { s.kes(); return }
         // y[3]: kaydırma, denge ve Kurul dahil son karar. y[0]: belirtiler.
         val y = yargilar.lastOrNull()?.takeIf { satirAni - yargiAni < 3_000 }
         val f = serbestZ?.let { z -> hafiza.bloklar.mapNotNull { b -> if (b.foto) b.kareler?.firstOrNull()?.let { it to b.dagilma } else null }.takeIf { it.isNotEmpty() }?.let { Serbest.fotoKaniti(it, z) } } ?: Float.NaN
-        s.satir(satirAni, v, kopuk, y?.get(3) ?: Float.NaN, y?.get(0) ?: Float.NaN, if (hareketPayi(satirAni) > SERBEST_PAY) kararL else Float.NaN,
-            if (agPayi(satirAni) > SERBEST_PAY) agL else Float.NaN, if (seyirPayi(satirAni) > SERBEST_PAY) seyir!!.l else Float.NaN, f)
+        val ku = kurul; val susan = ku?.durum?.takeIf { it.pay > 0f }?.p?.sustur
+        fun oy(i: Int, pay: Float, l: Float): Float { val c = ku?.carpanlar?.get(i) ?: 1f; return if (susan?.get(i) == true || pay * c <= SERBEST_PAY) Float.NaN else l * minOf(1f, c) }
+        s.satir(satirAni, v, kopuk, y?.get(3) ?: Float.NaN, oy(Kurul.ESKI, 1f, y?.get(0) ?: Float.NaN), oy(Kurul.HAREKET, hareketPayi(satirAni), kararL),
+            oy(Kurul.DERIN, agPayi(satirAni), agL), oy(Kurul.SEYIR, seyirPayi(satirAni), seyir?.l ?: Float.NaN), f)
     }
 
     /**
@@ -1223,8 +1228,10 @@ class DikkatMotoru(
     /** Bu saniyenin yargısı, [yargi] sırasıyla. l: son karar. Aynı saniyede önce [birlestir] çağrılmış, dalgin güncellenmiş olmalıdır. */
     private fun yargiYaz(t: Long, eski: Float, l: Float) {
         val sy = seyir?.takeIf { it.karar != null && t - it.kararAni <= 10_000 && !it.l.isNaN() }
-        yargilar.addLast(floatArrayOf(eski, if (karar != null && t - kararAni < 5_000) kararL else Float.NaN, if (agKarar != null && t - agAni < 5_000) agL else Float.NaN, l, dalgin,
-            sy?.l ?: Float.NaN, uyeL[1], uyeW[0], uyeW[1], uyeW[2], uyeW[3], gozSimdi, taniSimdi, KAYDIRMA[ayar.duyarlilik] + denge)); yargiAni = t; while (yargilar.size > 60) yargilar.removeFirst()
+        val y = floatArrayOf(eski, if (karar != null && t - kararAni < 5_000) kararL else Float.NaN, if (agKarar != null && t - agAni < 5_000) agL else Float.NaN, l, dalgin,
+            sy?.l ?: Float.NaN, uyeL[1], uyeW[0], uyeW[1], uyeW[2], uyeW[3], gozSimdi, taniSimdi, KAYDIRMA[ayar.duyarlilik] + denge)
+        yargilar.addLast(y); yargiAni = t; while (yargilar.size > 60) yargilar.removeFirst()
+        if (yonerge == 0) serbest?.yargi(t, y, kurul?.ortam ?: -1)
     }
     fun seyirPayi(t: Long = sonKare): Float { val s = seyir ?: return 0f; val k = s.karar ?: return 0f
         return if (t - s.kararAni > 10_000 || s.l.isNaN()) 0f else k.pay.coerceIn(0f, 0.5f) }
@@ -1237,8 +1244,7 @@ class DikkatMotoru(
      * hareket, derin, son, dalgın, seyir, düşünme ayarlı hareket, önerinin dört payı, göz görünüyor mu, tanıdıklık, kaydırma.
      * Bir dakikadır yargı yoksa (izinli ekrana bakılıyordu, yanında biri vardı) null: eski yargı bu anın yanıtıyla eşleşmesin.
      */
-    fun yargi(): FloatArray? { val l = yargilar.toList(); if (l.size < 10 || sonKare - yargiAni > 60_000) return null
-        return FloatArray(Kurul.YARGI) { i -> l.map { it[i] }.filter { !it.isNaN() }.let { if (it.size < 5) Float.NaN else it.average().toFloat() } } }
+    fun yargi(): FloatArray? { return if (sonKare - yargiAni > 60_000) null else Kurul.ortala(yargilar.toList()) }
 
     /** Etiketsiz bir an: yalnız davranışın nasıl sürdüğünü öğrenmek için. */
     fun sonPencere(gecici: Boolean = false): FloatArray? = if (evre != Evre.OLCUYOR || ogretim || fotoModu || yonerge != 0 || !saklanir && !gecici || satirlar.size < Akis.PENCERE) null else Bellek.duz(satirlar, satirlar.size - Akis.PENCERE)

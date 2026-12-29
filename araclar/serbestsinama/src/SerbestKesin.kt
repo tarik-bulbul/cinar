@@ -370,6 +370,7 @@ fun kesin(): Boolean {
     sure()
     uc()
     yonergeSinama()
+    yargiSinama()
     println("\n$gecen geçti, $dusen düştü")
     return dusen == 0
 }

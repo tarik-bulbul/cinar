@@ -23,7 +23,7 @@ private val NAN = Float.NaN
 private val BOS = IntArray(Kurul.BOYUT) { -1 }
 private fun not(z: Long, dagilma: Boolean, l: FloatArray, rastgele: Boolean = true, b: IntArray = BOS, w: FloatArray = floatArrayOf(0.25f, 0.25f, 0.25f, 0.25f), k: Float = 0f) = Kurul.Not(z, rastgele, if (dagilma) Etiket.DAGILMA else Etiket.ODAK, l, w, Kurul.oneri(l, w) + k, k, b)
 private fun kurulu(k: Kurgu, tohum: Int, gun: Int): Kurul { val y = YapayYanit(k, tohum); return Kurul().also { ku -> for (g in 0 until gun) y.gun(g, 5).forEach(ku::ekle); ku.durum = Kurul.ogren(ku.notlar, T0 + gun * GUN) } }
-private fun ayni(a: Kurul.Not, b: Kurul.Not) = a.z == b.z && a.rastgele == b.rastgele && a.etiket == b.etiket && a.l.contentEquals(b.l) && a.w0.contentEquals(b.w0) && a.son.compareTo(b.son) == 0 && a.k == b.k && a.b.contentEquals(b.b)
+private fun ayni(a: Kurul.Not, b: Kurul.Not) = a.z == b.z && a.rastgele == b.rastgele && a.etiket == b.etiket && a.l.contentEquals(b.l) && a.w0.contentEquals(b.w0) && a.son.compareTo(b.son) == 0 && a.k == b.k && a.b.contentEquals(b.b) && a.oturum == b.oturum
 private fun kurgu(ad: String) = KURGULAR.first { it.ad == ad }
 
 // ---------- 1. Öneri, eski zincirin kendisi ----------
@@ -164,7 +164,61 @@ private fun baglam() {
     sina("bağlam: rapor bölümü yazılıyor, adlar kaçışlı") { Rapor.kurulHtml(kur[1].durum, { "Ortam <$it>" }, { "İş & $it" }).let { it.contains("Yöntemlerin isabeti") && !it.contains("<1>") && !it.contains("NaN") } && Rapor.kurulHtml(null, { "" }, { "" }) == "" }
 }
 
+// ---------- 8. Serbest eğitimle bütünleşme ----------
+private fun serbest() {
+    val on = SeyirModeli.oku(Saglama.al(Base64.getMimeDecoder().decode(File("../../app/src/main/assets/seyir_on.txt").readText()))!!); val d = motorModeli(1)
+    @Suppress("UNCHECKED_CAST")
+    fun son(m: com.tarikbulbul.cinar.cekirdek.DikkatMotoru) = (alan(m, "yargilar") as ArrayDeque<FloatArray>).lastOrNull()
+    // Zaman eşleşmesi: her saniyenin yargısı ayrıca tutulur, sonra anın bir dakikasıyla elle ortalanır. Ortada hareket modeli kalkar.
+    val l = ArrayList<Pair<Long, FloatArray>>(); val once = HashMap<Int, FloatArray>(); val anlar = listOf(400, 900, 1500, 1900); var ayniKaldi = 0
+    val k = motorKos(3, 8, d, on, denge = 0.2f, dortUye = true, her = { m, s, sn -> son(m)?.let { l.add((alan(m, "yargiAni") as Long) to it) }
+        if (sn == 480) { for (b in anlar) once[b] = s.yargi(b)!!.v; m.davranis = null }
+        if (sn == 900) ayniKaldi = anlar.count { b -> s.yargi(b)!!.v.contentEquals(once[b]!!) } })
+    val s = k.serbest
+    sina("serbest: anın yargısı, kendi zamanındaki bir dakikanın ortalaması") { anlar.all { b -> val (x, y) = s.yanitAraligi(b); val e = l.filter { it.first in s.z(x)..s.z(y - 1) }.map { it.second }; e.size in 50..61 && y - x == 300 && Kurul.ortala(e)!!.contentEquals(s.yargi(b)!!.v) } }
+    sina("serbest: sonradan değişen model eski anın yargısını değiştirmiyor") { ayniKaldi == anlar.size && !once[1900]!![1].isNaN() && s.yargi(4000)!!.v[1].isNaN() }
+
+    // Yönerge turu: altıncı-sekizinci dakikalar arası, kişi dağılmayı gösteriyor.
+    val dal = ArrayList<Float>(); val sonra = ArrayList<Float>(); var hemen: FloatArray? = null; var tn = 0; var ts = 0; val kuru = Kurul()
+    val y = motorKos(3, 6, d, on, dortUye = true, her = { m, q, sn -> if (sn == 360) { m.yonerge = 2; tn = q.n }; if (sn in 360..479) dal.add(m.dalgin); if (sn == 479) { m.yonerge = 0; ts = q.n; hemen = m.yargi() }; if (sn in 480..539) sonra.add(m.dalgin) }) { it.kurul = kuru }
+    val yalin = motorKos(3, 6, d, on, dortUye = true)
+    println("  dalgın: turdan önce %.2f, tur boyunca %.2f-%.2f, sonraki dakika en çok %.2f. Aynı davranış yönergesiz: turda en çok %.2f, sonraki dakika en çok %.2f".format(dal.first(), dal.min(), dal.max(), sonra.max(), yalin.sn.subList(360, 480).maxOf { it[0] }, yalin.sn.subList(480, 540).maxOf { it[0] }))
+    sina("serbest: yönerge sürerken canlı karar duruyor") { dal.all { it == dal[0] } && yalin.sn.subList(360, 480).maxOf { it[0] } > dal[0] + 0.2f }
+    sina("serbest: yönergeden sonra gösteri canlı karara sızmıyor") { sonra.max() <= dal[0] + 0.05f && hemen == null }
+    sina("serbest: yönerge saniyelerinin yargısı saklanmıyor, kurul bir şey öğrenmiyor") { y.serbest.yargi(tn + 200) == null && y.serbest.yargi(tn - 200) != null && y.serbest.yargi(ts + 400) != null && kuru.notlar.isEmpty() && kuru.durum == null }
+
+    // Ters yön: kurulun az dinlediği üye Serbest'te de az dinlenir.
+    fun tek(x: Kosu, i: Int) = (alan(x.serbest, "tek") as Array<*>)[i] as FloatArray
+    fun dolu(x: Kosu, i: Int) = tek(x, i).take(x.serbest.n).count { !it.isNaN() }
+    fun kos(ku: Kurul?) = motorKos(3, 8, d, on, dortUye = true) { it.kurul = ku }
+    val yok = kos(null); val bos = kos(Kurul()); val du = kurulu(kurgu("Derin ağ ters"), 1, 40).durum!!; val g = du.p
+    fun durum(sus: BooleanArray, kapi: Boolean) = Kurul().also { it.durum = Kurul.Durum(Kurul.Parametre(g.sinif, g.baglam, g.a, g.b, g.g, g.c, sus, g.n), du.uyeler, du.iliskiler, du.oruntuler, du.haftalar, du.sinama, kapi, du.deneyim) }
+    fun ayni(a: Kosu, b: Kosu) = a.serbest.n == b.serbest.n && (0 until 6).all { i -> tek(a, i).contentEquals(tek(b, i)) } && (alan(a.serbest, "ortak") as FloatArray).contentEquals(alan(b.serbest, "ortak") as FloatArray)
+    val sus = BooleanArray(Kurul.UYE) { it == Kurul.SEYIR }
+    sina("serbest: kurul boşken ve kapısı kapalıyken oylar kurulsuzla birebir aynı") { ayni(yok, bos) && ayni(yok, kos(durum(sus, false))) }
+    val etkin = kos(durum(sus, true)); val c = Kurul().also { it.durum = du; it.birlestir(FloatArray(4), floatArrayOf(0.25f, 0.25f, 0.25f, 0.25f), BOS) }.carpanlar
+    println("  çarpanlar: " + c.joinToString(" ") { "%.2f".format(it) })
+    sina("serbest: susturulan üye oy kullanmıyor") { dolu(yok, Kurul.SEYIR) > 1000 && dolu(etkin, Kurul.SEYIR) == 0 }
+    sina("serbest: düşük isabetli üyenin oyu küçülüyor, iyi üyeninki büyümüyor") { val a = tek(yok, Kurul.DERIN); val b = tek(etkin, Kurul.DERIN); val h = tek(yok, Kurul.HAREKET); val j = tek(etkin, Kurul.HAREKET)
+        (0 until yok.serbest.n).all { i -> (b[i].isNaN() || abs(b[i]) < 0.6f * abs(a[i]) + 1e-6f) && (h[i].isNaN() || j[i].isNaN() || abs(j[i]) <= abs(h[i])) } }
+
+    // Oturum sınırı.
+    val kg = kurgu("Derin ağ ters"); val z = T0 + 20 * GUN; val tek = Kurul.ogren(YapayYanit(kg, 7).oturum(z, 200), z + GUN)
+    sina("serbest: 200 yanıtlı tek oturum en çok 5 yanıt sayılıyor (pay 0,2, yığma ve susturma yok)") { abs(tek.pay - 0.2f) < 1e-4f && tek.p.g.all { it == 1f } && tek.p.a.all { it == 1f } && tek.p.sustur.none { it } && tek.sinama == null }
+    val ol = YapayYanit(kg, 8).let { q -> (0 until 30).flatMap { q.gun(it, 5) } }; val so = YapayYanit(kg, 9).oturum(z, 40); val a = Kurul.ogren(ol, T0 + 30 * GUN); val b = Kurul.ogren(ol + so, T0 + 30 * GUN)
+    sina("serbest: kapının sınaması, haftalar ve örüntüler yalnız olağan sorulardan") { a.sinama!!.n == b.sinama!!.n && a.sinama!!.oneri == b.sinama!!.oneri && a.haftalar.map { it.sayi.toList() } == b.haftalar.map { it.sayi.toList() } && a.oruntuler.map { listOf(it.uye, it.boyut, it.deger, it.dogru, it.n) } == b.oruntuler.map { listOf(it.uye, it.boyut, it.deger, it.dogru, it.n) } }
+    sina("serbest: oturumun yanıtları deneyime 5 yanıt ekliyor") { abs(b.deneyim - (ol.size + 5f) / (ol.size + 25f)) < 1e-4f }
+    sina("serbest: 5'ten az yanıtlı oturum olduğu gibi sayılıyor") { abs(Kurul.ogren(ol + so.take(3), T0 + 30 * GUN).deneyim - (ol.size + 3f) / (ol.size + 23f)) < 1e-4f }
+
+    // Dosya: 4.4'ün satırları, elle yazılmış.
+    val eski = "1798444800000 1 2 0.5 NaN -1.25 0.1 0.3 0.0 0.45 0.25 -0.4 -0.25 1 2 1 3 -1\n1798450200000 0 0 -0.5 0.75 NaN NaN 0.4 0.6 0.0 0.0 0.25 0.0 -1 -1 2 1 0"
+    val e = Kurul().also { it.oku(eski) }
+    sina("serbest: 4.4'ün dosyası okunuyor, yazılınca satırlar aynı, başta sürüm") { e.notlar.size == 2 && e.notlar.all { it.oturum == 0L } && e.notlar[0].dagilma && e.notlar[0].b.contentEquals(intArrayOf(1, 2, 1, 3, -1)) && e.yaz() == "kurul 2\n$eski" }
+    sina("serbest: oturum yazılıp okunuyor, iş ve ortam değişince kalıyor") { val x = Kurul(); (ol.take(5) + so).forEach(x::ekle); val q = Kurul().also { it.oku(x.yaz()) }; q.degistir(Kurul.IS, 1, -1); q.degistir(Kurul.ORTAM, 2, 1)
+        q.notlar.size == 45 && q.notlar.indices.all { q.notlar[it].oturum == x.notlar[it].oturum && q.notlar[it].l.contentEquals(x.notlar[it].l) } && q.notlar.count { it.oturum == z } == 40 }
+}
+
 fun kesin(): Boolean {
-    for ((ad, f) in listOf("Öneri" to ::zincir, "Motor" to ::motor, "Paylar" to ::paylar, "Uçlar" to ::uclar, "Kapı" to ::kapi, "Dosya" to ::dosya, "Bağlam" to ::baglam)) { println(ad); f() }
+    for ((ad, f) in listOf("Öneri" to ::zincir, "Motor" to ::motor, "Paylar" to ::paylar, "Uçlar" to ::uclar, "Kapı" to ::kapi, "Dosya" to ::dosya, "Bağlam" to ::baglam, "Serbest eğitim" to ::serbest)) { println(ad); f() }
     println("\n$gecen geçti, $dusen düştü"); return dusen == 0
 }

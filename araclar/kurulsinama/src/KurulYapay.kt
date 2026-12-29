@@ -29,6 +29,16 @@ class YapayYanit(val k: Kurgu, tohum: Int) {
     private val r = Random(tohum * 7919L + 13); private val j = r.asJavaRandom()
     private val gunKayma = FloatArray(4)
     private fun g() = j.nextGaussian().toFloat()
+    private val oturumKayma = FloatArray(4)
+    /**
+     * Bir serbest eğitimin yanıtları: aynı saat, aynı oturuş, ortak bir kayma. Sorulan anlar yöntemlerin en kararsız kaldıklarıdır.
+     * Oturum numarasız verilirse olağan seçilmiş soru gibi sayılır.
+     */
+    fun oturum(z: Long, an: Int, oturum: Long = z): List<Kurul.Not> {
+        yeniGun(); for (i in 0 until 4) oturumKayma[i] = 0.5f * g()
+        val l = List(an) { i -> List(6) { not(z) }.minBy { kotlin.math.abs(it.son) }.let { n -> Kurul.Not(z + i * 120_000L, false, n.etiket, n.l, n.w0, n.son, n.k, n.b, oturum) } }
+        oturumKayma.fill(0f); return l
+    }
     fun yeniGun() { for (i in 0 until 4) gunKayma[i] = 0.25f * g() }
 
     /** Bir soru. gercek verilirse o durumda, verilmezse kişinin dağılma oranına göre. secili: önerinin kararsız kaldığı an. */
@@ -36,7 +46,7 @@ class YapayYanit(val k: Kurgu, tohum: Int) {
         var en: Kurul.Not? = null
         for (deneme in 0 until if (secili) 4 else 1) {
             val d = durum ?: (r.nextFloat() < k.dagilmaOrani); val goz = r.nextFloat() < 0.75f; val y = if (d) 1f else -1f; val o = g() * k.ortak
-            val l = FloatArray(4) { i -> val s = if (i == Kurul.DERIN && !goz && k.gozGuc != null) k.gozGuc else k.guc[i]; s * y + k.kayma[i] + gunKayma[i] + o + 0.9f * g() }
+            val l = FloatArray(4) { i -> val s = if (i == Kurul.DERIN && !goz && k.gozGuc != null) k.gozGuc else k.guc[i]; s * y + k.kayma[i] + gunKayma[i] + oturumKayma[i] + o + 0.9f * g() }
             val h = k.pay[0] * (0.7f + 0.3f * r.nextFloat()); val a = k.pay[1] * (0.7f + 0.3f * r.nextFloat()); val s = k.pay[2] * (0.7f + 0.3f * r.nextFloat())
             val w = FloatArray(4); Kurul.paylar(h, a, s, w)
             val soz = if (k.rastgeleYanit) r.nextBoolean() else d != (r.nextFloat() < 0.05f)
