@@ -8,6 +8,8 @@ import com.tarikbulbul.cinar.cekirdek.Karne
 import com.tarikbulbul.cinar.cekirdek.Kurul
 import com.tarikbulbul.cinar.cekirdek.Arsiv
 import com.tarikbulbul.cinar.cekirdek.EtiketModeli
+import com.tarikbulbul.cinar.cekirdek.OgrenciKaydi
+import com.tarikbulbul.cinar.cekirdek.OgrenciModeli
 import com.tarikbulbul.cinar.cekirdek.OyArsivi
 import com.tarikbulbul.cinar.cekirdek.UcHavuzu
 import com.tarikbulbul.cinar.cekirdek.HeceKaydi
@@ -25,7 +27,9 @@ import org.json.JSONObject
 class AgDeposu(private val kok: File) {
     /** Hece arşivi: gün gün dosyalar. Yedeğe girmez, yedek yüklenirken silinmez. */
     private val arsivKok = File(kok, "h")
-    init { kok.mkdirs(); arsivKok.mkdirs() }
+    /** Öğrencinin saniyelik kayıtları: k_ serbest eğitim, y_ yanıtlanan an; adın gerisi bitiş saati, iş ve açı. Yedeğe girmez. */
+    private val ogrenciKok = File(kok, "o")
+    init { kok.mkdirs(); arsivKok.mkdirs(); ogrenciKok.mkdirs() }
 
     /** Yazarken kapanırsa eski dosya bozulmadan kalır. */
     private fun yaz(ad: String, m: ByteArray?, k: File = kok) {
@@ -55,6 +59,24 @@ class AgDeposu(private val kok: File) {
     @Synchronized fun uclar(): UcHavuzu = oku(UCLAR)?.let(UcHavuzu::oku) ?: UcHavuzu()
     @Synchronized fun uclarYaz(h: UcHavuzu) = yaz(UCLAR, h.yaz())
 
+    // ---- Öğrenci ----
+    @Synchronized fun ogrenci(): OgrenciModeli? = oku(OGRENCI)?.let(OgrenciModeli::oku)
+    @Synchronized fun ogrenciYaz(m: OgrenciModeli) = yaz(OGRENCI, m.yaz())
+    @Synchronized fun ogrenciAra(): ByteArray? = oku(OGRENCI_ARA)
+    @Synchronized fun ogrenciAraYaz(m: ByteArray?) = yaz(OGRENCI_ARA, m)
+    @Synchronized fun ogrenciOlaylari(): List<String> = oku(OLAYLAR, ogrenciKok)?.let { String(it).split('\n') } ?: emptyList()
+    @Synchronized fun ogrenciOlayYaz(l: List<String>) = yaz(OLAYLAR, l.joinToString("\n").toByteArray(), ogrenciKok)
+    private fun kayitlar(tur: Char): List<List<String>> = ogrenciKok.listFiles()?.map { it.name.split('_') }?.filter { it.size == 4 && it[0] == "$tur" && !it[3].endsWith(".yeni") }?.sortedByDescending { it[1].toLongOrNull() ?: 0L }.orEmpty()
+    @Synchronized fun ogrenciKayitYaz(oturum: Boolean, k: OgrenciKaydi) { val tur = if (oturum) 'k' else 'y'
+        yaz("${tur}_${k.zaman(k.n - 1)}_${k.isi}_${k.yer}", k.yaz(), ogrenciKok)
+        kayitlar(tur).drop(if (oturum) OTURUM_SINIR else YANIT_SINIR).forEach { File(ogrenciKok, it.joinToString("_")).delete() } }
+    /** Yeniden eskiye, toplamı enCok satırı aşmayan serbest eğitim kayıtları. */
+    fun ogrenciOturumlari(enCok: Int): List<OgrenciKaydi> { val l = ArrayList<OgrenciKaydi>(); var t = 0
+        for (p in synchronized(this) { kayitlar('k') }) { val k = synchronized(this) { oku(p.joinToString("_"), ogrenciKok) }?.let(OgrenciKaydi::oku) ?: continue; if (k.n == 0) continue; t += k.n; if (l.isNotEmpty() && t > enCok) break; l.add(k) }
+        return l }
+    fun ogrenciYanitlari(): List<OgrenciKaydi> = synchronized(this) { kayitlar('y') }.mapNotNull { p -> synchronized(this) { oku(p.joinToString("_"), ogrenciKok) }?.let(OgrenciKaydi::oku)?.takeIf { it.n > 0 } }
+    @Synchronized fun ogrenciKayitSil(isi: Int?, yer: Int?, yanit: Boolean) { for (tur in if (yanit) "ky" else "k") for (p in kayitlar(tur)) if ((isi == null || p[2] == "$isi") && (yer == null || p[3] == "$yer")) File(ogrenciKok, p.joinToString("_")).delete() }
+
     /** Yarıda kalan haftalık eğitim. Yedeğe girmez. */
     @Synchronized fun ara(): ByteArray? = oku(ARA)
     @Synchronized fun araYaz(m: ByteArray?) = yaz(ARA, m)
@@ -78,17 +100,18 @@ class AgDeposu(private val kok: File) {
     @Synchronized fun arsivGunleri(): List<Long> = arsivKok.listFiles()?.mapNotNull { it.name.toLongOrNull() }?.sorted().orEmpty()
     @Synchronized fun arsivBoyu(): Long = arsivKok.listFiles()?.sumOf { it.length() } ?: 0L
 
-    @Synchronized fun sil(arsivDe: Boolean = true) { kok.listFiles()?.forEach { if (it.isFile) it.delete() }; if (arsivDe) arsivKok.listFiles()?.forEach { it.delete() } }
+    @Synchronized fun sil(arsivDe: Boolean = true) { kok.listFiles()?.forEach { if (it.isFile) it.delete() }; if (arsivDe) for (k in listOf(arsivKok, ogrenciKok)) k.listFiles()?.forEach { it.delete() } }
 
-    @Synchronized fun yedek(): JSONObject = JSONObject().also { j -> kok.listFiles()?.filter { it.isFile && !it.name.endsWith(".yeni") && it.name != ARA }?.sortedBy { it.name }?.forEach { f -> oku(f.name)?.let { m ->
+    @Synchronized fun yedek(): JSONObject = JSONObject().also { j -> kok.listFiles()?.filter { it.isFile && !it.name.endsWith(".yeni") && it.name != ARA && it.name != OGRENCI_ARA }?.sortedBy { it.name }?.forEach { f -> oku(f.name)?.let { m ->
         j.put(f.name, Base64.encodeToString(ByteArrayOutputStream().also { o -> GZIPOutputStream(o).use { it.write(m) } }.toByteArray(), Base64.NO_WRAP)) } } }
 
     /** Yedekte derin öğrenme yoksa eldeki kalır. */
     @Synchronized fun yukle(j: JSONObject?) {
         if (j == null || j.length() == 0) return
         sil(false)
-        for (ad in j.keys()) if (ad == MODEL || ad == KARNE || ad == KURUL || ad == SEYIR || ad == ETIKET || ad == ORTAM || ad == ETIKETCI || ad == OYLAR || ad == UCLAR || Regex("b_\\d+").matches(ad)) runCatching { GZIPInputStream(ByteArrayInputStream(Base64.decode(j.getString(ad), Base64.NO_WRAP))).use { it.readBytes() } }.getOrNull()?.let { yaz(ad, it) }
+        for (ad in j.keys()) if (ad == MODEL || ad == KARNE || ad == KURUL || ad == SEYIR || ad == ETIKET || ad == ORTAM || ad == ETIKETCI || ad == OYLAR || ad == UCLAR || ad == OGRENCI || Regex("b_\\d+").matches(ad)) runCatching { GZIPInputStream(ByteArrayInputStream(Base64.decode(j.getString(ad), Base64.NO_WRAP))).use { it.readBytes() } }.getOrNull()?.let { yaz(ad, it) }
     }
 
-    private companion object { const val MODEL = "model"; const val KARNE = "karne"; const val ARA = "ara"; const val SEYIR = "seyir"; const val ETIKET = "etiket"; const val ORTAM = "ortam"; const val KURUL = "kurul"; const val ETIKETCI = "etiketci"; const val OYLAR = "oylar"; const val UCLAR = "uclar"; const val ARSIV_GUN = 365 }
+    private companion object { const val MODEL = "model"; const val KARNE = "karne"; const val ARA = "ara"; const val SEYIR = "seyir"; const val ETIKET = "etiket"; const val ORTAM = "ortam"; const val KURUL = "kurul"; const val ETIKETCI = "etiketci"; const val OYLAR = "oylar"; const val UCLAR = "uclar"; const val OGRENCI = "ogrenci"; const val OGRENCI_ARA = "ogrenciara"; const val OLAYLAR = "olaylar"
+        const val OTURUM_SINIR = 16; const val YANIT_SINIR = 600; const val ARSIV_GUN = 365 }
 }

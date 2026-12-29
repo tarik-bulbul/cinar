@@ -772,6 +772,7 @@ const agOzeti = (g) => {
   return `Aynı oturumda: odak ${kisaKesir(m.oturumOdak)}, dağılma ${kisaKesir(m.oturumDagilma)}`;
 };
 const AG_SONUC = { KABUL: 'Kullanıldı', AZ_ORNEK: 'Örnek az', AYIRAMADI: 'Ayıramadı', KOTU: 'Eskisi daha iyi', NADIR: 'Bir belirtiyi kaçırdı', UNUTTU: 'Eskiyi unuttu' };
+const OGRENCI_SOZU = { AZ_ORNEK: 'Yok, örnek az', AYIRAMADI: 'Yok, ayıramadı', KOTU: 'Yok, eskisi daha iyi', BOZUK: 'Yok' };
 const kisaGun = (z) => new Date(z).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
 const yuzde = (n) => (n < 0 ? '–' : `%${n}`);
 
@@ -792,6 +793,7 @@ function agCiz() {
       ...(g.model.aciOdak[1] ? [['Yeni kamera açısında odak', kesir(g.model.aciOdak)], ['Yeni kamera açısında dağılma', kesir(g.model.aciDagilma)]] : []),
       ['En az tanınan seyrek tür', kesir(g.model.nadir)], ['Şu an karardaki payı', yuzde(g.pay)],
     ] : []),
+    ...(g.ogrenci ? [['Öğrenci, odak', kesir(g.ogrenci.odak)], ['Öğrenci, dağılma', kesir(g.ogrenci.dagilma)], ['Öğrencinin sözü', OGRENCI_SOZU[g.ogrenci.neden] || (g.ogrenci.ag ? 'Var, ağ' : 'Var')]] : []),
     ['Sorularda aynı sonuç, 28 gün', t.yanit ? `${t.dogru}/${t.yanit}` : '–'],
     ...(g.karsi.n ? [['Aynı sorularda derin ağ', `${g.karsi.derin}/${g.karsi.n}`], ['Aynı sorularda eski yöntem', `${g.karsi.eski}/${g.karsi.n}`]] : []),
     ...(g.karsi.yeter && !g.karsi.iyi ? [['Karşılaştırma', 'Derin ağ daha iyi değil']] : []),

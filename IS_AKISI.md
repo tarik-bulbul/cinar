@@ -39,11 +39,11 @@ Her ajan yalnız kendi dosyalarını değiştirir. Ortak sözleşme: `cekirdek/D
 |---|---|---|---|---|
 | P0 | Kodu toparla, derle, sına, gönder | ana oturum | hepsi | bitti: `92aa958`, sınamalar 114 + 77 + 34 geçti |
 | P1 | Web araştırması | - | - | iptal: bulgular yetersiz bulundu, hiçbir karar ona dayanmaz |
-| P2 | **Algı:** 52 ifadeden seçme, el noktaları, VIDEO kipinde vücut, nesneler, gövde ekseninde iskelet, kare hızında kırpma, görüntü omurgası | güçlü, yüksek | `Algilayici.kt`, `OlcumServisi.kt`, `DuyuKurucu.kt`, `app/build.gradle.kts` | kod bitti ve alındı, tablette denenmedi; `Merkez` kancası P5\'te |
-| P3 | **Etiketçi:** oylar, etiket modeli, bölüm etiketi, uç havuzu, eksik davranışı bulma | güçlü, yüksek | `Etiketci.kt`, `EtiketModeli.kt`, `UcHavuzu.kt`, `araclar/etiketsinama` | sürüyor |
-| P4 | **Öğrenci:** donuk omurga üstünde düzenli baş; yanında TensorFlow'da kurulan, eğitim imzaları LiteRT ile cihazda çalışan küçük dikkat ağı; öz denetim, açı artırması, türev sınaması | güçlü, yüksek | `Ogrenci.kt`, `OgrenciAgi.kt`, `araclar/ogrenciagi`, `araclar/ogrencisinama` | sürüyor |
-| P5 | Merkez'e bağlama, serbest eğitimin sürekli etiketlemesi, özel yönerge, arayüz | ana oturum | `Merkez.kt`, `Yonerge.kt`, `Serbest.kt`, arayüz | P2-P4'ten sonra |
-| P6 | Sadeleştirme: yanlılık yalnız bir yerde düzeltilsin, katkısı olmayan katman sussun | güçlü, yüksek | `Kurul.kt`, `Karne.kt` | P5'ten sonra |
+| P2 | **Algı:** 52 ifadeden seçme, el noktaları, VIDEO kipinde vücut, nesneler, gövde ekseninde iskelet, kare hızında kırpma, görüntü omurgası | güçlü, yüksek | `Algilayici.kt`, `OlcumServisi.kt`, `DuyuKurucu.kt`, `app/build.gradle.kts` | bitti, bağlandı; tablette denenmedi |
+| P3 | **Etiketçi:** oylar, etiket modeli, bölüm etiketi, uç havuzu, eksik davranışı bulma | güçlü, yüksek | `Etiketci.kt`, `EtiketModeli.kt`, `UcHavuzu.kt`, `araclar/etiketsinama` | bitti, bağlandı; ölçülmedi |
+| P4 | **Öğrenci:** donuk omurga üstünde düzenli baş; yanında TensorFlow'da kurulan, eğitim imzaları LiteRT ile cihazda çalışan küçük dikkat ağı; öz denetim, açı artırması, türev sınaması | güçlü, yüksek | `Ogrenci.kt`, `OgrenciAgi.kt`, `araclar/ogrenciagi`, `araclar/ogrencisinama` | bitti, bağlandı; ölçülmedi |
+| P5 | Merkez'e bağlama, serbest eğitimin sürekli etiketlemesi, özel yönerge, arayüz | ana oturum | `Merkez.kt`, `Etiketleyici.kt`, `OgrenciKati.kt`, `OyArsivi.kt`, `Yonerge.kt`, `Serbest.kt`, arayüz | bitti, derlendi (A18) |
+| P6 | Sadeleştirme: kayma yalnız bir yerde düzeltilir; öğrenci yeni üye olmadı, derin ağın yerini paylaşır. Katkısı olmayan üyeyi Kurul zaten susturuyor | ana oturum | `Kurul.kt`, `DikkatMotoru.kt` | bitti, derlendi (A18) |
 | P7 | Var olan yapay veriyle hızlandırılmış kullanım sınaması, hata raporu | hafif, düşük | kod değiştirmez | ertelendi (kullanıcının isteği), yarıda durduruldu |
 | P8 | Raporu değerlendirme, hata çözüm planı ve düzeltmeler | güçlü, yüksek | rapora göre | P7 ile birlikte ertelendi |
 
@@ -60,7 +60,7 @@ Yapay veride görüntü yoktur: P2'nin gerçek başarısı ancak tablette görü
 
 Kullanıcının isteği: şimdilik en az sınama, öncelik kodda.
 
-- Şimdi: derleme ve yeni parçaların birkaç saniyelik kesin sınamaları. Parçalar bağlanınca var olan sınamalar bir kez koşulur.
+- Şimdi: yalnız derleme. Parçalar bağlandıktan sonra var olan sınamalar koşulmadı (kullanıcının isteği); değişen `araclar/etiketsinama` ve `araclar/ogrencisinama` yeniden derlenmedi.
 - Ertelendi: yapay veriyle ölçümler, hızlandırılmış kullanım sınaması (P7), uzun eğitim koşuları, ayar taraması.
 - Ertelenen ölçülmeden hiçbir yeni parça "daha iyi" diye yazılmaz.
 
@@ -68,6 +68,7 @@ Kullanıcının isteği: şimdilik en az sınama, öncelik kodda.
 
 P2-P6 bağlanıp derlendikten ve gönderildikten sonra kullanıcıya yazılır ve hangilerinin yapılacağı sorulur. Kendiliğinden başlatılmaz:
 
+- Var olan kesin sınamaların bağlı kodda bir kez koşulması
 - P7 ve P8: hızlandırılmış kullanım sınaması, hataların değerlendirilmesi
 - Ertelenen ölçümler: etiketçi, öğrenci, A16'nın ayrı doğrulama kişileri
 - Kodun son mantık değerlendirmesi

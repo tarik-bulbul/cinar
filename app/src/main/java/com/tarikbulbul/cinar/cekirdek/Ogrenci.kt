@@ -81,6 +81,11 @@ class OgrenciKaydi(val isi: Int, val yer: Int) {
     }
     fun ekle(s: Duyu.Satir, akisSatirlari: List<FloatArray>) = ekle(s.z, s.v, s.gomu, OgrenciGirisi.akisOzeti(akisSatirlari))
 
+    /** [b, s) satırlarının kopyası. */
+    fun kesit(b: Int, s: Int) = OgrenciKaydi(isi, yer).also { k -> val m = s - b; val o = OgrenciGirisi.SAYI
+        k.v = v.copyOfRange(b * o, maxOf(s, b + 1) * o); k.g = g.copyOfRange(b * Duyu.GOMU, maxOf(s, b + 1) * Duyu.GOMU); k.z = z.copyOfRange(b, maxOf(s, b + 1)); k.n = m
+        for (i in 0 until m) { if (gomulu[b + i]) k.gomulu.set(i); if (i == 0 || kopuk[b + i]) k.kopuk.set(i) } }
+
     /** b'den başlayan 24 saniye kesintisiz mi. */
     fun tam(b: Int): Boolean { if (b < 0 || b + OgrenciGirisi.T > n) return false; val k = kopuk.nextSetBit(b + 1); return k < 0 || k >= b + OgrenciGirisi.T }
     /** Kesintisiz pencerelerin başları. */
@@ -236,8 +241,8 @@ internal class OgrenciUyesi(val olcek: OgrenciOlcegi, val bas: OgrenciBasi, val 
 
 /** Eğitilmiş öğrenci. Değişmez, yenisi yerine geçer. Karar için [OgrenciYargici]. */
 class OgrenciModeli internal constructor(internal val uyeler: List<OgrenciUyesi>, val sonuc: Sonuc) {
-    /** SOZ: kapıdan geçti. ETIKET: etiket modeli daha kullanılabilir değil. AYIRAMADI: yazı turadan iyi olduğu belli değil. KOTU: bugünkü yöntemden belirgin kötü. */
-    enum class Neden { SOZ, AZ_ORNEK, ETIKET, AYIRAMADI, KOTU, BOZUK }
+    /** SOZ: kapıdan geçti. AYIRAMADI: yazı turadan iyi olduğu belli değil. KOTU: bugünkü yöntemden belirgin kötü. */
+    enum class Neden { SOZ, AZ_ORNEK, AYIRAMADI, KOTU, BOZUK }
     /** Kullanıcının yanıtladığı, modelin görmediği olaylardaki sınav: Kurul.belgele'nin istediği sayılar. */
     class Sinav(val odak: AgModeli.Sayi, val dagilma: AgModeli.Sayi, /** Dengeli çapraz düzensizlik. */ val kayip: Float, val neden: Neden) { val sozu: Boolean get() = neden == Neden.SOZ }
     /** gun: sınav olaylarının geldiği gün sayısı. agOnde: ağ aynı olaylarda baştan belirgin iyi, söz onun. */
@@ -308,9 +313,9 @@ object OgrenciEgitimi {
     /**
      * yanitlar: kullanıcının yanıtladığı olaylar. kayitlar: etiketsiz süre de dahil bütün kayıtlar; yazılması sürmeyen kopyalar.
      * yumusak: verilen yanıtlarla (ve yalnız onlarla) ayarlanmış etiket modelinin yumuşak etiketleri. Her üye için ayrı çağrılır:
-     * sınav bölümünün yanıtı etiketçilerin güveni üstünden de sızmasın. etiketModeli: etiket modeli kullanılabilir mi.
+     * sınav bölümünün yanıtı etiketçilerin güveni üstünden de sızmasın.
      */
-    class Girdi(val yanitlar: List<OgrenciOlayi>, val kayitlar: List<OgrenciKaydi>, val etiketModeli: Boolean, val yumusak: (List<OgrenciOlayi>) -> List<OgrenciOlayi> = { emptyList() })
+    class Girdi(val yanitlar: List<OgrenciOlayi>, val kayitlar: List<OgrenciKaydi>, val yumusak: (List<OgrenciOlayi>) -> List<OgrenciOlayi> = { emptyList() })
     /** model null: yanıt yetmedi ya da eğitim durduruldu ([durdu]). Modelin söz hakkı ayrıca sonuc.neden'dedir. */
     class Cevap(val model: OgrenciModeli?, val durdu: Boolean)
 
@@ -342,8 +347,8 @@ object OgrenciEgitimi {
         internal fun yeniUye() { faz = 0; adim = 0; durum = null; en = null; enKayip = Float.MAX_VALUE; enAdim = 0 }
         /** Eğitimin verisi başladığı andakidir. O veri silindiyse ya da değiştiyse baştan başlanır. Dönüş: kullanılacak veri. */
         internal fun basla(g: Girdi, simdi: Long): Girdi {
-            fun an(z: Long) = Girdi(g.yanitlar.filter { it.son <= z }, g.kayitlar.filter { it.n > 0 && it.zaman(it.n - 1) <= z }, g.etiketModeli, g.yumusak)
-            fun izi(q: Girdi): Long { var h = karma(q.yanitlar.size.toLong(), if (q.etiketModeli) 1 else 0); for (o in q.yanitlar) h = karma(h, o.id, o.b.toLong(), o.s.toLong(), o.p.toRawBits().toLong()); for (k in q.kayitlar) h = karma(h, k.iz()); return h }
+            fun an(z: Long) = Girdi(g.yanitlar.filter { it.son <= z }, g.kayitlar.filter { it.n > 0 && it.zaman(it.n - 1) <= z }, g.yumusak)
+            fun izi(q: Girdi): Long { var h = karma(q.yanitlar.size.toLong()); for (o in q.yanitlar) h = karma(h, o.id, o.b.toLong(), o.s.toLong(), o.p.toRawBits().toLong()); for (k in q.kayitlar) h = karma(h, k.iz()); return h }
             if (dolu && simdi - z in 0..ARA_OMUR) { val q = an(z); if (izi(q) == iz) return q }
             bosalt(); z = simdi; return an(simdi).also { iz = izi(it) } }
         internal fun yaz(boy: Int) = sakla(Saglama.koy(ByteArrayOutputStream().also { b -> val c = DataOutputStream(b); c.writeInt(ARA_SURUM); c.writeInt(OgrenciModeli.SURUM); c.writeLong(iz); c.writeLong(z); c.writeInt(boy); c.writeInt(biten.size)
@@ -425,7 +430,7 @@ object OgrenciEgitimi {
         val uyeler = ArrayList<OgrenciUyesi>(); val basL = HashMap<Long, Float>(); val agL = HashMap<Long, Float>(); var bozuk = ag == null
         for (i in 0 until UYE) {
             if (dur()) { if (ara.dolu && ag != null) ara.yaz(ag.boy); return Cevap(null, true) }
-            val egitim = yanit.filter { !bol.yasak(i, it) }; val yumusak = if (g.etiketModeli) birlestir(g.yumusak(egitim).filter { !it.onayli && !bol.yasak(i, it) }) else emptyList()
+            val egitim = yanit.filter { !bol.yasak(i, it) }; val yumusak = birlestir(g.yumusak(egitim).filter { !it.onayli && !bol.yasak(i, it) })
             val serbest = pencereler.filter { (k, b) -> !bol.yasak(i, k.zaman(b), k.zaman(b + OgrenciGirisi.T - 1)) }
             val olcek = OgrenciOlcegi.kur(serbest + egitim.flatMap { o -> o.baslar.map { o.kayit to it } })
             val ic = Bolme(egitim.filter { it.kesin }, UYE); val (bas, be) = basKur(egitim, yumusak, olcek, ic, simdi)
@@ -436,8 +441,8 @@ object OgrenciEgitimi {
                 if (s.first.isEmpty()) bozuk = true else { w = s.first; ae = s.second; for (o in bol.bolumu(i)) agL[o.id] = ag.yargila(son(o, olcek)) * ae } }
             uyeler.add(OgrenciUyesi(olcek, bas, be, w, ae))
         }
-        val gun = kesin.map { Math.floorDiv(it.son, GUN) }.distinct().size; val sb = sinav(kesin, basL, g.etiketModeli)
-        val sa = if (bozuk || agL.values.any { !it.isFinite() }) null else sinav(kesin, agL, g.etiketModeli)
+        val gun = kesin.map { Math.floorDiv(it.son, GUN) }.distinct().size; val sb = sinav(kesin, basL)
+        val sa = if (bozuk || agL.values.any { !it.isFinite() }) null else sinav(kesin, agL)
         return Cevap(OgrenciModeli(if (sa == null) uyeler.map { OgrenciUyesi(it.olcek, it.bas, it.basEgimi, null, 1f) } else uyeler, OgrenciModeli.Sonuc(simdi, gun, sb, sa, sa != null && agOnde(kesin, basL, agL))), false)
     }
 
@@ -521,7 +526,7 @@ object OgrenciEgitimi {
     // ---- Sınav ve kapı ----
 
     /** l: olay başına, onu görmemiş üyenin logiti. */
-    internal fun sinav(kesin: List<OgrenciOlayi>, l: Map<Long, Float>, etiketModeli: Boolean): OgrenciModeli.Sinav {
+    internal fun sinav(kesin: List<OgrenciOlayi>, l: Map<Long, Float>): OgrenciModeli.Sinav {
         val q = kesin.filter { it.id in l }; fun dogru(o: OgrenciOlayi) = (l[o.id]!! > 0f) == o.dagilma
         fun sayi(d: Boolean) = q.filter { it.dagilma == d }.let { s -> AgModeli.Sayi(s.count(::dogru), s.size) }
         val o = sayi(false); val d = sayi(true); val k = if (o.n == 0 || d.n == 0) Float.MAX_VALUE else dengeli(q.map { kayip(l[it.id]!!, it.dagilma) to it.dagilma })
@@ -529,7 +534,7 @@ object OgrenciEgitimi {
         var fark = 0.0; var v = 0.0; val ortak = q.filter { it.simdiki.isFinite() }.groupBy { it.dagilma }
         if (ortak.size == 2) for (s in ortak.values) { val f = s.map { (if (dogru(it)) 1 else 0) - (if ((it.simdiki > 0f) == it.dagilma) 1 else 0) }; fark += f.average() / 2; v += (f.count { it != 0 } + 1.0) / (s.size + 2) / s.size / 4 }
         return OgrenciModeli.Sinav(o, d, k, when { !k.isFinite() || o.n < EN_AZ_ODAK || d.n < EN_AZ_DAGILMA -> OgrenciModeli.Neden.AZ_ORNEK
-            !etiketModeli -> OgrenciModeli.Neden.ETIKET; Kurul.guvenPayi(o, d) <= 0f -> OgrenciModeli.Neden.AYIRAMADI; fark < -sqrt(v) -> OgrenciModeli.Neden.KOTU; else -> OgrenciModeli.Neden.SOZ })
+            Kurul.guvenPayi(o, d) <= 0f -> OgrenciModeli.Neden.AYIRAMADI; fark < -sqrt(v) -> OgrenciModeli.Neden.KOTU; else -> OgrenciModeli.Neden.SOZ })
     }
 
     /** Ağ, aynı olaylarda baştan bir standart hatadan çok daha az yanılıyor mu. Az olayda hata büyüktür, söz başta kalır. */

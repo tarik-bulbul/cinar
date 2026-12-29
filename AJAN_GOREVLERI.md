@@ -30,10 +30,10 @@ Son güncelleme: 29 Aralık 2026 (İstanbul). A1-A15 bitti, A16 ve A17 yarım. S
 1. Her şey tablette ve internetsiz. Görüntü hiçbir zaman dosyaya yazılmaz.
 2. Kod tablette çevrimdışı çalışır. Yeni kitaplık ve hazır model kullanılabilir (kullanıcının kararı, 29 Aralık; ayrıntı `IS_AKISI.md`). Önce var olan kitaplıkla olanı seç.
 3. Tema ve arayüz düzeni korunur. Arayüze açıklama cümlesi ya da slogan ekleme.
-4. Ağın kendi tahmini hiçbir zaman etiket olmaz. Serbest eğitimin kendi etiketi de eğitime girmez, yalnız neyin sorulacağını seçer (A13).
+4. Ağın kendi tahmini hiçbir zaman etiket olmaz. Serbest eğitimin kendi etiketi de eğitime girmez, yalnız neyin sorulacağını seçer (A13). Ağdan bağımsız etiketçilerin yumuşak etiketi yalnız öğrenciyi eğitir; sınamaya, kapıya, Karne'ye, Kurul'a ve haftalık sonuca girmez (A18).
 5. Dış bölüm (gün % 3) yalnız sınamadır. Erken durdurma, ölçek ve ayar seçimi onu göremez.
 6. Rastgele sorular ile seçilen sorular ayrı kalır. `Karne.denge` ve haftalık sonuç yalnız rastgele sorulardan çıkar.
-7. Yapay veri, imza anahtarı ve deneme dosyaları (`Yuk`, `AgYuk`, `IleriYuk`, `Benzetim`, yapay `Algilayici`) `4.1` ve `android` dallarına girmez. Depo herkese açıktır. İstisna: `araclar/seyirsinama`, `araclar/serbestsinama`, `araclar/kurulsinama` ve `araclar/veri`. Yalnız `araclar/` altında durur, APK'ya girmez.
+7. Yapay veri, imza anahtarı ve deneme dosyaları (`Yuk`, `AgYuk`, `IleriYuk`, `Benzetim`, yapay `Algilayici`) `4.1` ve `android` dallarına girmez. Depo herkese açıktır. İstisna: `araclar/seyirsinama`, `araclar/serbestsinama`, `araclar/kurulsinama`, `araclar/duyusinama`, `araclar/etiketsinama`, `araclar/ogrencisinama`, `araclar/ogrenciagi` ve `araclar/veri`. Yalnız `araclar/` altında durur, APK'ya girmez.
 8. Dosya biçimi değişirse sürüm artar. Eski bellek, karne ve ileri eğitim kayıtları silinmez.
 9. Yapay veriyle alınan sonuç gerçek başarı gibi yazılmaz.
 
@@ -823,6 +823,35 @@ Kodda duran, hiçbir yerden çağrılmayan parçalar: `Serbest.etiketsiz()` yön
 Açılması için: öz etiket sınamaya, kapıya, Karne'ye, kurula ve haftalık sonuca girmez; diske yazılmaz; dış bölümün anı ne öğretmene ne öğrenciye gösterilir; öğrenci yalnız onaylı ve görmediği bölümlerde öğretmenden kötü değilse kullanılır. Gerçek kullanımda kapının ölçüsü, emin olunan rastgele anlara verilen yanıtlar olabilir (`SerbestSorular.denetimDogru`).
 
 Kaynaklar: SelfHAR (arXiv 2102.06073), ActiveSelfHAR (arXiv 2303.15107), Debiased Self-Training (arXiv 2202.07136), stres algılamada tutarlılık (arXiv 2202.12935), sınıf sıklığı değişiminde kalibrasyon ve EM (arXiv 1901.06852). Makalelerin kendileri açılamadı, yalnız arama özetleri okundu.
+
+### A18. Etiketçiler, öğrenci, tek kayma düzeltmesi (4.6)
+
+**Kod yapıldı ve derlendi. Başarısı ölçülmedi, tablette çalıştırılmadı.** Bağlandıktan sonra sınama koşulmadı (kullanıcının isteği). Neden yapıldığı ve ertelenenler: `IS_AKISI.md`.
+
+**Akış.** `Merkez.duyu` saniyede bir algının satırını alır.
+
+| Parça | Yer | İş |
+|---|---|---|
+| Etiketçiler | `Etiketleyici.kt`, `cekirdek/EtiketModeli.kt` | Serbest eğitimde dakikada bir bütün etiketsiz süreyi yeniden etiketler. Hesap uzarsa arası açılır (zamanın en çok onda biri), tablet sıcakken durur |
+| Sorular | `SoruSecici`, `SerbestSorular` | Önce etiketçilerin seçtiği an, sonra eski karşılaştırmanınki. Dört sorudan biri etiketçilerin emin olduğu bir andır |
+| Yönergeler | `SerbestAkisi.eksik` | Eski oturumlarda örneği az toplanan davranış öne geçer |
+| Uç anlar | `UcHavuzu` | Kayıt bitince eskilerle karşılaştırılır; yineleyenlerin en çok 4 temsilcisi sorulur. Oturmayan havuzda bekler |
+| Öğrenci | `OgrenciKati.kt`, `cekirdek/Ogrenci.kt`, `OgrenciAgi.kt` | Baş ve LiteRT'de eğitilen dikkat ağı. Serbest eğitimden sonra ya da üç yeni yanıtta bir (en çok günde bir) baştan eğitilir |
+| Karar | `belgeBak`, `DikkatMotoru.ogrenciKarari` | Kurul'a yeni üye eklenmedi. Derin ağın yerinde, sınavı iyi olan konuşur: öğrenci ya da eski derin ağ |
+
+**Sızıntıya karşı.** Öğrencinin her üyesi için yumuşak etiketler baştan çıkarılır ve yalnız o üyenin eğitimde gördüğü yanıtlarla (`OyArsivi.yumusak`). Arşivde yalnız kural etiketçilerinin oyu durur; benzerlik etiketçilerinin oyunda bütün yanıtların izi olduğu için yazılmaz. Yönergeler eğitime girer, sınava girmez.
+
+**Öğrencinin kapısı.** Kullanıcının yanıtladığı, üyenin görmediği anlardaki sınav. Etiketçilerin denetimi yetmiyorsa öğrenci yumuşak etiketsiz eğitilir; sınavı yine de girer. En az 10 odak, 6 dağılma yanıtı.
+
+**Tek kayma düzeltmesi.** İyimserlik ve katılık hem Karne'nin dengesiyle hem Kurul'un öğrendiği kaymayla düzeltiliyordu. Şimdi Kurul karara ne kadar katılıyorsa denge o kadar çekilir. Kurul kaymayı dengesiz öğrenir, ileriye doğru sınamada denge yalnız önerinindir. Kurul dosyası sürüm 4; eski satırlarda denge kaydırmanın içinde kalır.
+
+**Dosyalar** (`files/ag`): `etiketci`, `oylar`, `uclar`, `ogrenci` yedeğe girer. `o/` saniyelik kayıtlar (son 16 serbest eğitim, 600 yanıt) yedeğe girmez. İş, açı ya da kayıtlar silinince hepsi temizlenir. Kayıtta görüntü yoktur, görüntü omurgasının 96 sayılık özeti vardır.
+
+**Bilinenler**
+- Etiketçilerin denetimi sınıf başına 5 yanıt ister; ilk oturumlarda yumuşak etiket kullanılmaz.
+- Soruları bitmeden uygulama kapanırsa o oturumun saniyelik kaydı saklanmaz. Yönerge etiketleri eskisi gibi hemen yazılır.
+- El, nesne ve görüntü ağları "Kendini eğitme" açıkken ölçüm boyunca çalışır. Pil ve ısı tablette görülmeli.
+- `OzEgitim.kt` hâlâ hiçbir yerden çağrılmaz; yöntemi `Komsuluk` içindedir.
 
 ## 6. Sınama
 

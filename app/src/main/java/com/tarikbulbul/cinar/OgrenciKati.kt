@@ -1,0 +1,153 @@
+package com.tarikbulbul.cinar
+
+import android.content.Context
+import android.util.Log
+import com.tarikbulbul.cinar.cekirdek.AgModeli
+import com.tarikbulbul.cinar.cekirdek.Analiz
+import com.tarikbulbul.cinar.cekirdek.Duyu
+import com.tarikbulbul.cinar.cekirdek.Etiket
+import com.tarikbulbul.cinar.cekirdek.Kurul
+import com.tarikbulbul.cinar.cekirdek.OgrenciEgitimi
+import com.tarikbulbul.cinar.cekirdek.OgrenciGirisi
+import com.tarikbulbul.cinar.cekirdek.OgrenciKaydi
+import com.tarikbulbul.cinar.cekirdek.OgrenciModeli
+import com.tarikbulbul.cinar.cekirdek.OgrenciOlayi
+import com.tarikbulbul.cinar.cekirdek.OgrenciYargici
+import com.tarikbulbul.cinar.cekirdek.OyArsivi
+import com.tarikbulbul.cinar.cekirdek.Serbest
+import java.util.concurrent.ExecutorService
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Öğrencinin uygulama tarafı: saniyelik kayıt, yanıtların ve yönergelerin saklanması, eğitim vakti ve canlı yargı. Öğrenci sınavını
+ * geçince derin ağın Kurul'daki yerinde konuşur, ikisinden sınavı iyi olan.
+ *
+ * Çağrılar Merkez'in kilidi altındadır, [karar] dışında. Dosyalar yazan, eğitim agci iş parçacığındadır. Kayıtta görüntü yoktur.
+ */
+internal class OgrenciKati(private val c: Context, private val ayar: Ayarlar, private val depo: AgDeposu, private val etiketleyici: Etiketleyici,
+                           private val yazan: ExecutorService, private val agci: ExecutorService, private val kilit: Any, private val sicak: () -> Boolean) {
+    /** Kullanıcının yanıtladığı an ya da onaylı yönerge bölümü. [z0, z1]: saatler. simdiki: yanıt anında sistemin logiti. */
+    class Olay(val yonerge: Boolean, val z0: Long, val z1: Long, val isi: Int, val yer: Int, val p: Float, val simdiki: Float) {
+        fun yaz() = "${if (yonerge) "n" else "y"} $z0 $z1 $isi $yer $p $simdiki"
+        companion object { fun oku(s: String): Olay? { val p = s.split(' '); if (p.size != 7) return null
+            return Olay(p[0] == "n", p[1].toLongOrNull() ?: return null, p[2].toLongOrNull() ?: return null, p[3].toIntOrNull() ?: return null, p[4].toIntOrNull() ?: return null, p[5].toFloatOrNull()?.takeIf { it in 0f..1f } ?: return null, p[6].toFloatOrNull() ?: Float.NaN) } }
+    }
+
+    private var olaylar: List<Olay> = emptyList()
+    /** Süren kayıt. Yalnız algının iş parçacığı ekler. */
+    private var kayit = OgrenciKaydi(0, 0)
+    @Volatile private var yargici: OgrenciYargici? = null
+    /** Dosyalar okundu. */
+    var hazir = false; private set
+    @Volatile private var no = 0; private var bekle = 0L
+    var egitiyor = false; private set
+
+    /** Söz hakkı olan öğrenci. */
+    val konusan: OgrenciYargici? get() = yargici?.takeIf { it.belge != null }
+    /** Öğrenci derin ağın yerinde mi konuşmalı. */
+    fun onde(ag: AgModeli?): Boolean { val b = konusan?.belge ?: return false; val s = ag?.sonuc ?: return true; return Kurul.guvenPayi(b.odak, b.dagilma) >= Kurul.guvenPayi(s.sinavOdak, s.sinavDagilma) }
+
+    fun yukle() { val n = ++no; hazir = false
+        yazan.execute { val o = depo.ogrenciOlaylari().mapNotNull(Olay::oku); val m = depo.ogrenci()
+            val y = m?.let(::ac); synchronized(kilit) { if (n == no) { yargici?.close(); olaylar = o; yargici = y; hazir = true } else y?.close() } } }
+    private fun ac(m: OgrenciModeli): OgrenciYargici? = try { OgrenciYargici(m) { OgrenciAgi.ac(c) } } catch (e: Throwable) { Log.e("Cinar", "öğrenci", e); null }
+
+    // ---- Kayıt ----
+
+    /** Saniyenin satırı. akis: o saniyenin hareket satırları. uzun: serbest eğitim sürüyor, kayıt bölünmez. */
+    fun satir(s: Duyu.Satir, akis: List<FloatArray>, isi: Int, yer: Int, uzun: Boolean) {
+        if (kayit.isi != isi || kayit.yer != yer || !uzun && kayit.n >= EN_UZUN) kayit = OgrenciKaydi(isi, yer)
+        if (kayit.n == 0 || s.z > kayit.zaman(kayit.n - 1)) kayit.ekle(s, akis)
+    }
+    /** Son 24 saniyenin yargısı. Satırı ekleyen iş parçacığından, kilit dışında çağrılır. */
+    fun karar(): AgModeli.Karar? = try { konusan?.karar(kayit) } catch (e: Exception) { Log.e("Cinar", "öğrenci", e); null }
+
+    /** Süren serbest eğitimin kaydı. Kayıt biterken alınır: soruları çok sonra yanıtlanabilir. */
+    fun oturumKaydi(s: Serbest, isi: Int, yer: Int): OgrenciKaydi? { val k = kayit; if (k.isi != isi || k.yer != yer || s.n == 0) return null
+        val b = k.satir(s.basi - 1) + 1; val son = k.satir(s.z(s.n - 1)) + 1; return if (son - b < OgrenciGirisi.T) null else k.kesit(b, son) }
+
+    /** Yanıtlanan an, son bir dakikasıyla saklanır. k: anın kaydı, verilmezse süren kayıt. */
+    fun yanit(z: Long, etiket: Int, simdiki: Float, isi: Int, yer: Int, k: OgrenciKaydi = kayit) {
+        val s = k.satir(z) + 1
+        if (yer == 0 || k.isi != isi || k.yer != yer || s < OgrenciGirisi.T || z - k.zaman(s - 1) > 3_000 || !k.tam(s - OgrenciGirisi.T)) return
+        val q = k.kesit(maxOf(0, s - YANIT_BOY), s)
+        val p = when (etiket) { Etiket.ODAK -> 0f; Etiket.DAGILMA -> 1f; else -> 0.5f }
+        ekle(listOf(Olay(false, q.zaman(0), q.zaman(q.n - 1), isi, yer, p, simdiki)), q, false)
+        ayar.sakla(YENI, "${yeni + 1}")
+    }
+    /** Serbest eğitim bitti: bütün kaydı ve onaylı yönergeleri saklanır, eğitim istenir. */
+    fun oturum(s: Serbest, k: OgrenciKaydi, isi: Int, yer: Int) {
+        val y = s.bloklar.filter { it.etiket != null && it.s - it.b > 0 && it.s <= s.n }.map { Olay(true, s.z(it.b), s.z(it.s - 1), isi, yer, if (it.etiket == true) YONERGE_P else 1 - YONERGE_P, Float.NaN) }
+        ekle(y, k, true); iste()
+    }
+    private fun ekle(l: List<Olay>, k: OgrenciKaydi, oturum: Boolean) {
+        olaylar = (olaylar + l).takeLast(EN_COK_OLAY); val m = olaylar.map { it.yaz() }; val n = no
+        yazan.execute { if (n == no) { depo.ogrenciKayitYaz(oturum, k); depo.ogrenciOlayYaz(m) } }
+    }
+
+    /** null: hepsi. yanit: kullanıcının yanıtları da gider, yoksa yalnız serbest eğitimin kaydı. */
+    fun cikar(isi: Int?, yer: Int?, yanit: Boolean) {
+        olaylar = olaylar.filterNot { (isi == null || it.isi == isi) && (yer == null || it.yer == yer) && (yanit || it.yonerge) }; kayit = OgrenciKaydi(0, 0)
+        val m = olaylar.map { it.yaz() }; val n = no; yazan.execute { if (n == no) { depo.ogrenciKayitSil(isi, yer, yanit); depo.ogrenciOlayYaz(m); depo.ogrenciAraYaz(null) } }
+        if (yargici != null) iste()
+    }
+    /** Model gider. kayitlar: kayıtlar ve yanıtlar da. Dosyaları AgDeposu siler. */
+    fun sil(kayitlar: Boolean) { no++; hazir = true; yargici?.close(); yargici = null; ayar.sakla(ISTEK, null); ayar.sakla(YENI, null); ayar.sakla(SON, null)
+        if (kayitlar) { olaylar = emptyList(); kayit = OgrenciKaydi(0, 0) } else if (olaylar.isNotEmpty()) iste() }
+
+    // ---- Eğitim ----
+
+    private val yeni: Int get() = ayar.oku(YENI)?.toIntOrNull() ?: 0
+    private fun iste() { ayar.sakla(ISTEK, "1"); bekle = 0L }
+
+    /** Saniyede bir. Serbest eğitimden sonra hemen, onun dışında üç yeni yanıtta bir ve en çok günde bir. mesgul: başka bir model eğitiliyor. */
+    fun bak(t: Long, mesgul: Boolean) {
+        if (!hazir || egitiyor || mesgul || sicak() || bekle - t in 1..ERTELE) return
+        val son = ayar.oku(SON)?.toLongOrNull() ?: 0L
+        if (ayar.oku(ISTEK) == null && (yeni < 3 || Analiz.gunBasi(son) == Analiz.gunBasi(t))) return
+        egitiyor = true; val n = no; val l = olaylar; val arsiv = etiketleyici.arsiv; val etiketci = etiketleyici.model; ayar.sakla(ISTEK, null); val once = yeni
+        agci.execute {
+            var ag: OgrenciAgi? = null
+            val s = try {
+                yazan.submit(Runnable { }).get()
+                ag = OgrenciAgi.ac(c, 2)
+                val ara = OgrenciEgitimi.Ara(depo.ogrenciAra()) { m -> yazan.execute { if (n == no) depo.ogrenciAraYaz(m) } }
+                OgrenciEgitimi.egit(girdi(l, arsiv, etiketci.denetim.yeter(etiketci.oncelik), { y -> arsiv.yumusak(y, etiketci.denetim, etiketci.oncelik) }), t, ag, ara) { sicak() || n != no }
+            } catch (e: Throwable) { Log.e("Cinar", "öğrenci eğitimi", e); null } finally { ag?.close() }
+            val y = s?.model?.let(::ac)
+            synchronized(kilit) {
+                egitiyor = false
+                if (n != no) { y?.close(); return@synchronized }
+                if (s == null || s.durdu) { bekle = t + ERTELE; if (s != null) ayar.sakla(ISTEK, "1"); return@synchronized }
+                ayar.sakla(SON, "$t"); ayar.sakla(YENI, "${(yeni - once).coerceAtLeast(0)}"); yazan.execute { if (n == no) depo.ogrenciAraYaz(null) }
+                // Yeni model daha çok yanıtla sınandı: sözü olsun olmasın eskisinin yerine geçer.
+                if (y != null) { val eski = yargici; yargici = y; eski?.close(); yazan.execute { if (n == no) depo.ogrenciYaz(y.model) } }
+            }
+        }
+    }
+
+    private fun girdi(l: List<Olay>, arsiv: OyArsivi, acik: Boolean, etiketle: (List<OyArsivi.Yanit>) -> List<OyArsivi.Etiketi>): OgrenciEgitimi.Girdi {
+        val oturumlar = depo.ogrenciOturumlari(EN_COK_SATIR); val anlar = depo.ogrenciYanitlari()
+        fun yeri(q: List<OgrenciKaydi>, isi: Int, yer: Int, z0: Long, z1: Long) = q.firstOrNull { it.isi == isi && it.yer == yer && it.zaman(0) <= z0 + 2_000 && it.zaman(it.n - 1) >= z1 - 2_000 }
+        fun olay(k: OgrenciKaydi, z0: Long, z1: Long, p: Float, w: Float, onayli: Boolean, simdiki: Float = Float.NaN): OgrenciOlayi? {
+            val s = k.satir(z1) + 1; val b = maxOf(0, minOf(k.satir(z0 - 1) + 1, s - OgrenciGirisi.T)); return if (s - b < OgrenciGirisi.T) null else OgrenciOlayi(z1, k, b, s, p, w, onayli, simdiki).takeIf { it.baslar.isNotEmpty() } }
+        val yanitlar = l.filter { !it.yonerge }.mapNotNull { o -> yeri(anlar, o.isi, o.yer, o.z0, o.z1)?.let { olay(it, o.z0, o.z1, o.p, 1f, true, o.simdiki) } }
+        val yonergeler = l.filter { it.yonerge }.mapNotNull { o -> yeri(oturumlar, o.isi, o.yer, o.z0, o.z1)?.let { olay(it, o.z0, o.z1, o.p, YONERGE_AGIRLIK, false) } }
+        return OgrenciEgitimi.Girdi(yanitlar, oturumlar) { y ->
+            // Yönerge kullanıcının onayladığı gösteridir, sınava girmez. Etiketçilerin etiketi, denetimi yetince katılır.
+            yonergeler + if (!acik) emptyList() else etiketle(y.filter { it.kesin }.map { OyArsivi.Yanit(it.son, it.dagilma) }).mapNotNull { e ->
+                val son = e.z + (OgrenciGirisi.T - 1) * Duyu.ADIM; yeri(oturumlar, e.oturum.isi, e.oturum.aci, e.z, son)?.let { olay(it, e.z, son, e.p, e.agirlik, false) } }
+        }
+    }
+
+    fun json(): JSONObject? { val y = yargici ?: return null; val s = y.model.sonuc; val q = if (y.agKonusuyor) s.ag!! else s.bas
+        fun d(x: AgModeli.Sayi) = JSONArray().put(x.dogru).put(x.n)
+        return JSONObject().put("odak", d(q.odak)).put("dagilma", d(q.dagilma)).put("ag", y.agKonusuyor).put("neden", q.neden.name) }
+
+    private companion object {
+        const val ISTEK = "ogrenciIstek"; const val YENI = "ogrenciYeni"; const val SON = "ogrenciSon"
+        const val EN_UZUN = 3_600; const val YANIT_BOY = 60; const val EN_COK_OLAY = 1_200; /** Eğitimde bellekte duran en çok satır: 11 saat, yaklaşık 20 MB. */ const val EN_COK_SATIR = 40_000
+        const val ERTELE = 3_600_000L; const val YONERGE_P = 0.92f; const val YONERGE_AGIRLIK = 0.6f
+    }
+}

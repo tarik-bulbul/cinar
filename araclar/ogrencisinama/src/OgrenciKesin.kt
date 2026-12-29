@@ -28,7 +28,7 @@ private var gecen = 0
 private var dusen = 0
 private fun sina(ad: String, f: () -> Boolean) { val s = try { f() } catch (e: Throwable) { e.printStackTrace(); false }; if (s) gecen++ else dusen++; println((if (s) "  geçti  " else "  DÜŞTÜ  ") + ad) }
 private val SIMDI = T0 + 10 * GUN
-private fun egit(v: Veri, ag: TaklitAg? = null, etiketModeli: Boolean = true, ara: OgrenciEgitimi.Ara = OgrenciEgitimi.Ara(null) {}, dur: () -> Boolean = { false }) = OgrenciEgitimi.egit(OgrenciEgitimi.Girdi(v.yanitlar, v.kayitlar, etiketModeli) { v.yumusak }, SIMDI, ag, ara, dur)
+private fun egit(v: Veri, ag: TaklitAg? = null, ara: OgrenciEgitimi.Ara = OgrenciEgitimi.Ara(null) {}, dur: () -> Boolean = { false }) = OgrenciEgitimi.egit(OgrenciEgitimi.Girdi(v.yanitlar, v.kayitlar) { v.yumusak }, SIMDI, ag, ara, dur)
 private fun ayni(a: AgModeli.Karar?, b: AgModeli.Karar?) = a != null && b != null && a.l == b.l && a.pay == b.pay
 
 private fun giris() {
@@ -55,7 +55,7 @@ private fun bolme() {
     sina("bölüm: değen aynı yönlü yumuşak etiketler tek olay, ters yön ve boşluk ayırıyor") { val k = v.kayitlar[0]; fun o(b: Int, p: Float) = OgrenciOlayi(b.toLong(), k, b, b + 24, p, 0.5f, false)
         val l = OgrenciEgitimi.birlestir(listOf(o(24, 0.9f), o(0, 0.7f), o(12, 0.8f), o(48, 0.1f), o(200, 0.2f)) + List(40) { o(400 + 12 * it, 0.9f) })
         l.take(3).map { it.b to it.s } == listOf(0 to 48, 48 to 72, 200 to 224) && abs(l[0].p - 0.8f) < 1e-5 && l.drop(3).size == 2 && l.all { it.s - it.b <= 300 } }
-    sina("etiket modeli yalnız üyenin eğitim yanıtlarını görüyor") { val gorulen = ArrayList<Set<Long>>(); OgrenciEgitimi.egit(OgrenciEgitimi.Girdi(v.yanitlar, v.kayitlar, true) { y -> gorulen.add(y.map { it.id }.toSet()); v.yumusak }, SIMDI, null, OgrenciEgitimi.Ara(null) {}) { false }
+    sina("etiket modeli yalnız üyenin eğitim yanıtlarını görüyor") { val gorulen = ArrayList<Set<Long>>(); OgrenciEgitimi.egit(OgrenciEgitimi.Girdi(v.yanitlar, v.kayitlar) { y -> gorulen.add(y.map { it.id }.toSet()); v.yumusak }, SIMDI, null, OgrenciEgitimi.Ara(null) {}) { false }
         gorulen.size == 3 && (0..2).all { i -> b.bolumu(i).none { it.id in gorulen[i] } } }
     sina("ağırlık: iki sınıf eşit, tek olay ve yumuşak etiket sınırlı") { val l = OgrenciEgitimi.paylastir(v.yanitlar, v.yumusak, SIMDI); val bir = l.sumOf { (it.pay * it.hedef).toDouble() }; val top = l.sumOf { it.pay.toDouble() }; val y = l.filter { !it.olay.onayli }.sumOf { it.pay.toDouble() }
         abs(top - 1) < 1e-4 && abs(bir - 0.5) < 1e-4 && y < 0.8 && l.maxOf { it.pay } < 0.15f }
@@ -67,12 +67,11 @@ private fun basVeKapi() {
     sina("baş: görmediği günlerde yapay işi öğreniyor, kapı açılıyor") { s.bas.sozu && s.gun == 6 && s.ag == null && s.bas.odak.n + s.bas.dagilma.n == v.yanitlar.size && s.bas.odak.yuzde > 85 && s.bas.dagilma.yuzde > 85 }
     sina("baş: aynı veri aynı model") { egit(v).model!!.yaz().contentEquals(m.yaz()) }
     sina("kapı: rastgele yanıtta söz yok") { (5L..6L).all { !egit(veri(it, etiket = { _, r -> r.nextFloat() < 0.45f })).model!!.sonuc.bas.sozu } }
-    sina("kapı: etiket modeli kullanılamıyorsa söz yok") { egit(v, etiketModeli = false).model!!.sonuc.bas.neden == Neden.ETIKET }
     val l = v.yanitlar.associate { it.id to if (it.dagilma) 1f else -1f }; 
     fun bozuk(n: Int) = l.entries.sortedBy { it.key }.withIndex().associate { (i, e) -> e.key to if (i % n == 0) -e.value else e.value }
     fun simdiki(q: (Long) -> Float) = v.yanitlar.map { OgrenciOlayi(it.id, it.kayit, it.b, it.s, it.p, 1f, true, q(it.id)) }
-    sina("kapı: bugünkü yöntemden belirgin kötüyse söz yok, yakınsa var") { OgrenciEgitimi.sinav(simdiki { l[it]!! }, bozuk(4), true).neden == Neden.KOTU && OgrenciEgitimi.sinav(simdiki { bozuk(5)[it]!! }, bozuk(4), true).sozu && OgrenciEgitimi.sinav(simdiki { Float.NaN }, bozuk(4), true).sozu }
-    sina("kapı: az yanıtta model yok ya da söz yok") { egit(veri(9, gun = 1, hal = 6)).model == null && OgrenciEgitimi.sinav(v.yanitlar.take(8), l, true).neden == Neden.AZ_ORNEK }
+    sina("kapı: bugünkü yöntemden belirgin kötüyse söz yok, yakınsa var") { OgrenciEgitimi.sinav(simdiki { l[it]!! }, bozuk(4)).neden == Neden.KOTU && OgrenciEgitimi.sinav(simdiki { bozuk(5)[it]!! }, bozuk(4)).sozu && OgrenciEgitimi.sinav(simdiki { Float.NaN }, bozuk(4)).sozu }
+    sina("kapı: az yanıtta model yok ya da söz yok") { egit(veri(9, gun = 1, hal = 6)).model == null && OgrenciEgitimi.sinav(v.yanitlar.take(8), l).neden == Neden.AZ_ORNEK }
     sina("kapı: sınav Kurul'un belgesine giriyor") { Kurul().let { it.belgele(Kurul.DERIN, s.z, s.bas.odak, s.bas.dagilma) && it.belgeler[Kurul.DERIN]!!.guven > 0.8f && it.belgele(Kurul.DERIN, s.z, AgModeli.Sayi(0, 0), AgModeli.Sayi(0, 0)) && it.belgeler[Kurul.DERIN] == null } }
     sina("kademe: ağ yalnız belirgin iyiyse öne geçiyor") { val zayif = l.mapValues { it.value * 0.2f }; val guclu = l.mapValues { it.value * 3f }; OgrenciEgitimi.agOnde(v.yanitlar, zayif, guclu) && !OgrenciEgitimi.agOnde(v.yanitlar, guclu, guclu) && !OgrenciEgitimi.agOnde(v.yanitlar.filter { it.id <= 5 }, zayif, l.mapValues { it.value * 0.4f }) }
     dosya(v, m)

@@ -113,7 +113,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     private var vucutAni = -100_000L                 // vucutResmi'nin çekildiği an
     private var yuzAgi = -100_000L                   // yüz ağının son çalıştığı an, ek kareler dahil
     private var yogun = false                        // serbest ya da ileri eğitim kaydı sürüyor
-    private val duyuAcik get() = duyuAlici != null && Merkez.ayar.dikkat
+    private val duyuAcik get() = duyuAlici != null && Merkez.ayar.dikkat && Merkez.duyuGerek
     private var sayac = 0
 
     override fun onBind(intent: Intent?): IBinder? = null

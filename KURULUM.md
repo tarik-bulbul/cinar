@@ -120,6 +120,12 @@ Dosyaların sonunda sağlama (CRC32) vardır. Bozuk dosya açılmaz, ağ kalan b
 
 **Aynı sonuç**, modelin o yanıtı daha öğrenmeden verdiği yargıdır, ezberle yükselmez. En az üç hafta ve yirmi yanıttan sonra derin ağ eski yöntemden iyi değilse pencere ve haftalık bildirim bunu yazar. **İyimser**: odakta denip dağılma çıkan. **Katı**: dağılmış denip odak çıkan.
 
+### Öğrenci
+
+Hazır eğitilmiş ağların çıktısından (yüz ifadesi, el, iskelet, eşya, görüntünün 96 sayılık özeti) öğrenen iki model: az yanıtta küçük bir baş, çok yanıtta dikkat ağı. Tablette, internetsiz eğitilir. Serbest eğitimden sonra, onun dışında üç yeni yanıtta bir ve en çok günde bir çalışır.
+
+Senin yanıtladığın ve görmediği anlarda sınanır. Sınavı eski derin ağınkinden iyiyse kararda onun yerine konuşur, geçemezse susar. Sonuç Eğitim > **Derin öğrenme** tablosundadır. En az 10 odak ve 6 dağılma yanıtı gerekir.
+
 ### Seyir: dakikalar süren davranış sırası
 
 Derin ağ 24 saniyeye bakar. Seyir 3 dakikaya bakar. Baş ve boyun işe dönükken de dağılma, hareketlerin sırasında görünür: kıpırdanma, ele dayanan baş, donan bakış, yeniden kıpırdanma.
@@ -204,7 +210,9 @@ Eğitim > **Serbest eğitim** > iş > **Başlat**. Bir etiketleme kipidir: amac�
 4. **Gruplama.** Oturumun bölümleri birbirine bakar. Karşı gruba kendi grubundan çok benzeyen ya da kendi grubundan çok ayrılan bölüm mutlaka sorulur.
 5. **Serbest süre.** Kendi hâlindeki anları bakış haritası, hareket modeli, derin ağ, seyir, fotoğrafların ve bu oturumun etiketli bölümleri ayrı ayrı değerlendirir. Ayrılırlarsa an kararsızdır ve sorulur: **Odak**, **Kısmen**, **Dağılma**. İsabetine göre 1,5-4 dakikada bir danışır. Dört sorudan biri denetimdir: programın emin olduğu rastgele bir an. **Kendi etiketi** satırı bunlardaki doğruyu gösterir.
 6. **Birikenler.** Yanıtlanmayan soru düşmez, birikir. Bir soruyu yanıtladığında arkasından gelir. Bitirince kararsız kalanların hepsi sorulur; istemezsen **Kalan soruları bırak**.
-7. **Öğrenme.** Bitince uyduğun yönergeler ve yanıtların hareket modeline, derin ağa ve seyir modeline gider. Programın kendi tahmini eğitime girmez, yalnız neyin sorulacağını seçer.
+7. **Öğrenme.** Bitince uyduğun yönergeler ve yanıtların hareket modeline, derin ağa, seyir modeline ve öğrenciye gider.
+
+**Etiketçiler.** On altı küçük kural göze, başa, ele, eşyalara, ekrana ve benzerliğe ayrı ayrı bakar, emin değilse susar. Hangisine ne kadar güvenileceği yanıtlarından öğrenilir. Bütün serbest süreyi dakikada bir yeniden etiketler, karışık bulduğu anı sorar. Hiçbir gruba benzemeyen an atılmaz: bekler, sonraki eğitimlerle karşılaştırılır, yinelerse sorulur. Az gördüğü davranışın yönergesi öne geçer. Bu etiketler yalnız öğrenciyi eğitir, kararı ve sonuçları değiştirmez. Odak ve dağılma için en az beşer denetim yanıtı gelmeden kullanılmaz.
 
 Yönerge sırasında yaptıkların gösteridir: odak puanına, haritaya ve uyarılara girmez. Yalnız odak yönergelerinin süresi günün odağına eklenir. Toplanan etiketler iş ve konum başına listede görünür, oradan silinir; yedeğe girer. Görüntüler yalnız bellekte durur.
 
@@ -270,6 +278,11 @@ Web sürümünde Ayarlar > Yedek indir. Android sürümünde Ayarlar > Yedek yü
 | `cekirdek/AgTakvim.kt` | Eğitim günlüğü ve eğitim vakti |
 | `cekirdek/AgEgitimi.kt` | Günlük ve haftalık eğitim, sınama, kapı |
 | `cekirdek/Bellek.kt` | Haftalık bellek, seyrek anların korunması |
+| `cekirdek/Duyu.kt`, `DuyuKurucu.kt` | Algının saniyelik geniş kaydı |
+| `cekirdek/Etiketci.kt`, `EtiketModeli.kt` | Etiketçiler, güvenleri, yumuşak etiket |
+| `cekirdek/UcHavuzu.kt`, `OyArsivi.kt` | Gruba oturmayan anlar, eski oturumların oyları |
+| `Etiketleyici.kt` | Etiketçilerin serbest eğitime bağlanması |
+| `cekirdek/Ogrenci.kt`, `OgrenciAgi.kt`, `OgrenciKati.kt` | Öğrenci: eğitim ve sınav, LiteRT ağı, uygulamaya bağlanması |
 | `cekirdek/Kurul.kt` | Dört yöntemin yanıtlardaki isabeti ve karardaki payları |
 | `cekirdek/Karne.kt` | Yanıttan önceki yargılar, denge, haftalık sonuç |
 | `AgDeposu.kt` | Derin öğrenmenin dosyaları |

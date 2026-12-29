@@ -24,10 +24,10 @@ import kotlin.math.sqrt
 class Kurul {
     /**
      * l: üyelerin ham logiti, dağılma lehine (bilinmeyen NaN). w0: önerinin o anki payları. son: sistemin son logiti.
-     * k: o anki duyarlılık kaydırması ile denge. b: bağlam, BOYUT sırasıyla, -1 bilinmiyor.
+     * k: o anki duyarlılık kaydırması. denge: Karne'nin o anki kayması; yalnız önerinindir, öğrenilen birleşim kaymayı kendi öğrenir. b: bağlam, BOYUT sırasıyla, -1 bilinmiyor.
      * oturum: yanıtın verildiği serbest eğitimin başlangıcı. 0: olağan soru ya da uyarı.
      */
-    class Not(val z: Long, val rastgele: Boolean, val etiket: Int, val l: FloatArray, val w0: FloatArray, val son: Float, val k: Float, val b: IntArray, val oturum: Long = 0L) {
+    class Not(val z: Long, val rastgele: Boolean, val etiket: Int, val l: FloatArray, val w0: FloatArray, val son: Float, val k: Float, val b: IntArray, val oturum: Long = 0L, val denge: Float = 0f) {
         val dagilma: Boolean get() = etiket == Etiket.DAGILMA
         val kesin: Boolean get() = etiket == Etiket.ODAK || etiket == Etiket.DAGILMA
         val sinif: Int get() = if (dagilma) 1 else 0
@@ -126,7 +126,7 @@ class Kurul {
 
     /** Kayıtlardaki bir bağlam değeri değişir: ortam birleşti (yeni numarası) ya da iş silindi (-1). Yanıtlar kalır. Dönüş: değişen var mı. */
     fun degistir(boyut: Int, eski: Int, yeni: Int): Boolean { var d = false
-        for (i in notlar.indices) { val n = notlar[i]; if (n.b[boyut] == eski) { d = true; notlar[i] = Not(n.z, n.rastgele, n.etiket, n.l, n.w0, n.son, n.k, n.b.copyOf().also { it[boyut] = yeni }, n.oturum) } }
+        for (i in notlar.indices) { val n = notlar[i]; if (n.b[boyut] == eski) { d = true; notlar[i] = Not(n.z, n.rastgele, n.etiket, n.l, n.w0, n.son, n.k, n.b.copyOf().also { it[boyut] = yeni }, n.oturum, n.denge) } }
         return d }
 
     /** ortam, isi: soru sorulduğu andaki; verilmezse şimdiki. */
@@ -142,23 +142,23 @@ class Kurul {
         return (1 - e) * d.p.oneri(l, w0) + e * k
     }
 
-    /** İlk satır sürümdür. Sürüm 1 (4.4) sürüm satırı taşımaz. Olağan yanıtın satırı iki sürümde aynıdır, serbest eğitimin yanıtında sona oturum eklenir. Sürüm 3: sınavlar, 'b' ile başlayan satırlarda. */
-    fun yaz(): String = if (notlar.isEmpty() && belgeler.all { it == null }) "" else (listOf("kurul $SURUM") + belgeler.withIndex().mapNotNull { (i, b) -> b?.let { "b $i ${it.ayni}" } } + notlar.map { n -> (listOf(n.z, if (n.rastgele) 1 else 0, n.etiket) + n.l.toList() + n.w0.toList() + listOf(n.son, n.k) + n.b.toList() + (if (n.oturum == 0L) emptyList() else listOf(n.oturum))).joinToString(" ") }).joinToString("\n")
+    /** İlk satır sürümdür. Sürüm 1 (4.4) sürüm satırı taşımaz. Olağan yanıtın satırı iki sürümde aynıdır, serbest eğitimin yanıtında sona oturum eklenir. Sürüm 3: sınavlar, 'b' ile başlayan satırlarda. Sürüm 4: oturumdan sonra denge; ondan önce kaydırmanın içindeydi. */
+    fun yaz(): String = if (notlar.isEmpty() && belgeler.all { it == null }) "" else (listOf("kurul $SURUM") + belgeler.withIndex().mapNotNull { (i, b) -> b?.let { "b $i ${it.ayni}" } } + notlar.map { n -> (listOf(n.z, if (n.rastgele) 1 else 0, n.etiket) + n.l.toList() + n.w0.toList() + listOf(n.son, n.k) + n.b.toList() + (if (n.denge != 0f) listOf(n.oturum, n.denge) else if (n.oturum == 0L) emptyList() else listOf(n.oturum))).joinToString(" ") }).joinToString("\n")
     fun oku(m: String) { notlar.clear(); belgeler = arrayOfNulls(UYE); for (s in m.split('\n')) { val p = s.split(' ')
         if (p[0] == "b") { val q = p.drop(1).mapNotNull { it.toLongOrNull() }; if (q.size == 7 && q[0] in 1L until UYE && q[2] in 0..q[3] && q[4] in 0..q[5] && q[3] > 0 && q[5] > 0) belgeler[q[0].toInt()] = Belge(q[1], AgModeli.Sayi(q[2].toInt(), q[3].toInt()), AgModeli.Sayi(q[4].toInt(), q[5].toInt()), q[6].toInt()); continue }
-        if (p.size != ALAN && p.size != ALAN + 1) continue
+        if (p.size !in ALAN..ALAN + 2) continue
         val f = p.subList(3, 5 + 2 * UYE).map { it.toFloatOrNull() ?: Float.NaN }
-        val n = Not(p[0].toLongOrNull() ?: continue, p[1] == "1", p[2].toIntOrNull() ?: continue, f.subList(0, UYE).toFloatArray(), f.subList(UYE, 2 * UYE).toFloatArray(), f[2 * UYE], f[2 * UYE + 1], IntArray(BOYUT) { p[5 + 2 * UYE + it].toIntOrNull() ?: -1 }, if (p.size == ALAN) 0L else p[ALAN].toLongOrNull()?.takeIf { it > 0 } ?: continue)
+        val n = Not(p[0].toLongOrNull() ?: continue, p[1] == "1", p[2].toIntOrNull() ?: continue, f.subList(0, UYE).toFloatArray(), f.subList(UYE, 2 * UYE).toFloatArray(), f[2 * UYE], f[2 * UYE + 1], IntArray(BOYUT) { p[5 + 2 * UYE + it].toIntOrNull() ?: -1 }, if (p.size == ALAN) 0L else p[ALAN].toLongOrNull()?.takeIf { it > 0 || it == 0L && p.size == ALAN + 2 } ?: continue, if (p.size < ALAN + 2) 0f else p[ALAN + 1].toFloatOrNull()?.takeIf { it.isFinite() } ?: continue)
         if (n.z > 0 && n.etiket in Etiket.ODAK..Etiket.DAGILMA && n.l.none { it.isInfinite() } && n.w0.all { it in 0f..1f } && n.k.isFinite() && !n.son.isInfinite()) notlar.add(n) } }
 
     companion object {
         /** DikkatMotoru.yargi dizisinin boyu. */
-        const val YARGI = 14
-        const val SURUM = 3
+        const val YARGI = 15
+        const val SURUM = 4
         /** Yargıların alan alan ortalaması. Ondan az saniyeden yargı çıkmaz, beşten az saniyede bilinen alan bilinmiyor sayılır. */
         fun ortala(l: List<FloatArray>): FloatArray? = if (l.size < 10) null else FloatArray(YARGI) { i -> l.map { it[i] }.filter { !it.isNaN() }.let { if (it.size < 5) Float.NaN else it.average().toFloat() } }
         /** Bir anın kaydı. v: [ortala]nın sonucu, DikkatMotoru.yargi sırasıyla. */
-        fun not(z: Long, rastgele: Boolean, etiket: Int, v: FloatArray, b: IntArray, oturum: Long = 0L) = Not(z, rastgele, etiket, floatArrayOf(v[0], v[6], v[2], v[5]), floatArrayOf(v[7], v[8], v[9], v[10]), v[3], v[13], b, oturum)
+        fun not(z: Long, rastgele: Boolean, etiket: Int, v: FloatArray, b: IntArray, oturum: Long = 0L) = Not(z, rastgele, etiket, floatArrayOf(v[0], v[6], v[2], v[5]), floatArrayOf(v[7], v[8], v[9], v[10]), v[3], v[13], b, oturum, v[14])
         const val UYE = 4; const val ESKI = 0; const val HAREKET = 1; const val DERIN = 2; const val SEYIR = 3
         val UYE_ADI = arrayOf("Belirtiler", "Hareket modeli", "Derin ağ", "Seyir", "Son karar")
         /** Bağlam boyutları: göz görünüyor mu, ortam, saat dilimi, iş, davranış tanıdık mı. */
@@ -214,7 +214,7 @@ class Kurul {
 
         /** e: deneyimin payı. haric: çıkarılan üye. Sonuç kaydırmalı. */
         private fun tahmin(p: Parametre, n: Not, e: Float, haric: Int = -1): Float { val o = p.oneri(n.l, n.w0)
-            val k = p.ogrenilen(n.l, n.w0, n.b, haric) ?: return o + n.k; return (1 - e) * o + e * k + n.k }
+            val k = p.ogrenilen(n.l, n.w0, n.b, haric) ?: return o + n.denge + n.k; return (1 - e) * (o + n.denge) + e * k + n.k }
 
         /** Dengeli isabet: iki yanıtın isabeti ayrı ayrı, sonra ortalaması. Dağılma yanıtı seyrektir, böylece ezilmez. */
         private fun dengeli(d: BooleanArray, y: BooleanArray): Float { val t = IntArray(2); val q = IntArray(2)
@@ -325,7 +325,7 @@ class Kurul {
             for (g in gunler.drop(2).takeLast(30)) {
                 val sorular = q.filter { it.rastgele && gun[it] == g }; if (sorular.isEmpty()) continue
                 val once = q.filter { it.z < g }; val p = egit(once, g, belge).p; val e = deneyim(once)
-                for (n in sorular) { y.add(n.dagilma); o.add((p.oneri(n.l, n.w0) + n.k > 0f) == n.dagilma); k.add((tahmin(p, n, e) > 0f) == n.dagilma) }
+                for (n in sorular) { y.add(n.dagilma); o.add((p.oneri(n.l, n.w0) + n.denge + n.k > 0f) == n.dagilma); k.add((tahmin(p, n, e) > 0f) == n.dagilma) }
             }
             if (y.isEmpty()) return null
             val yy = y.toBooleanArray(); val oo = o.toBooleanArray(); val kk = k.toBooleanArray(); val nd = yy.count { it }

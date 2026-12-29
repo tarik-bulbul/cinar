@@ -15,6 +15,8 @@ import com.tarikbulbul.cinar.cekirdek.Dilim
 import com.tarikbulbul.cinar.cekirdek.Durum
 import com.tarikbulbul.cinar.cekirdek.Duyu
 import com.tarikbulbul.cinar.cekirdek.EtiketCapasi
+import com.tarikbulbul.cinar.cekirdek.OgrenciKaydi
+import com.tarikbulbul.cinar.cekirdek.OgrenciYargici
 import com.tarikbulbul.cinar.cekirdek.Egitim
 import com.tarikbulbul.cinar.cekirdek.Evre
 import com.tarikbulbul.cinar.cekirdek.Ad
@@ -81,6 +83,7 @@ object Merkez {
     /** Seyir: hece dizileri, ortamlar, oturum kaydı ve raporlar. */
     private lateinit var seyirci: Seyirci
     private lateinit var etiketleyici: Etiketleyici
+    private lateinit var ogrenci: OgrenciKati
     private var hazir = false
     @Volatile var dinleyici: Dinleyici? = null
 
@@ -142,6 +145,7 @@ object Merkez {
         motor = DikkatMotoru(model, ayar.dikkatAyari(), ::dikkatOlayi)
         seyirci = Seyirci(c, ayar, depo, agDepo, akislar, motor, yazan, agci, this) { sicak }
         etiketleyici = Etiketleyici(agDepo, ogrenen, this) { sicak }
+        ogrenci = OgrenciKati(c, ayar, agDepo, etiketleyici, yazan, agci, this) { sicak }
         motor.seyir = seyirci.akis
         seyirci.yukle()
         // Uygulama aniden kapandıysa süren aralık son kayıt anında biter.
@@ -281,7 +285,7 @@ object Merkez {
     private var yeniSayisi = 0
     private var secimGunu = 0L; private var secimSayisi = 0
 
-    private fun agYukle() { val no = ++agNo; bellek = null; kurul = Kurul(); motor.kurul = kurul; etiketleyici.yukle()
+    private fun agYukle() { val no = ++agNo; bellek = null; kurul = Kurul(); motor.kurul = kurul; etiketleyici.yukle(); ogrenci.yukle()
         yazan.execute { val b = agDepo.bellek(); val m = agDepo.model(); val k = agDepo.karne(); val ku = agDepo.kurul(); val eski = m == null && agDepo.modelEski()
             synchronized(this) { if (no == agNo) { if (eski) ayar.sakla(AG_HEMEN, "1"); bellek = b; karne = k; kurul = ku; motor.kurul = ku; motor.ag = m; karneIsle(); kurulOgren(false) } } } }
 
@@ -299,14 +303,19 @@ object Merkez {
     /** Kurul etkinse ya da ağ sözünü sınavıyla aldıysa derin ağın payını Kurul tartar: karnenin çarpanı ikinci kez uygulanmaz. */
     private fun karneIsle() { val t = simdi(); motor.agCarpani = if (kurul.durum?.etkin == true || kurul.belgeler[Kurul.DERIN] != null) 1f else karne.derinCarpani(t); motor.denge = karne.denge(t) }
 
-    private var belgeAg: AgModeli? = null; private var belgeDavranis: Davranis? = null; private var belgeSeyir: SeyirModeli? = null; private var belgeKurul: Kurul? = null
+    private var belgeAg: AgModeli? = null; private var belgeDavranis: Davranis? = null; private var belgeSeyir: SeyirModeli? = null; private var belgeKurul: Kurul? = null; private var belgeOgrenci: OgrenciYargici? = null
     /** Üyelerden birinin modeli değiştiyse sınavı kurula verilir: söz hakkı eğitim biter bitmez oradan gelir. */
     private fun belgeBak(t: Long) {
-        val a = motor.ag; val d = motor.davranis; val s = seyirci.model; val k = kurul
-        if (a === belgeAg && d === belgeDavranis && s === belgeSeyir && k === belgeKurul) return
-        belgeAg = a; belgeDavranis = d; belgeSeyir = s; belgeKurul = k; var degisti = false
+        val a = motor.ag; val d = motor.davranis; val s = seyirci.model; val k = kurul; val o = ogrenci.konusan
+        if (!ogrenci.hazir) return
+        if (a === belgeAg && o === belgeOgrenci && d === belgeDavranis && s === belgeSeyir && k === belgeKurul) return
+        belgeAg = a; belgeOgrenci = o; belgeDavranis = d; belgeSeyir = s; belgeKurul = k; var degisti = false
         d?.sonuc?.let { if (k.belgele(Kurul.HAREKET, t, it.sinavOdak, it.sinavDagilma)) degisti = true }
-        a?.sonuc?.let { if (k.belgele(Kurul.DERIN, it.z, it.sinavOdak, it.sinavDagilma)) degisti = true }
+        // Kurul'daki derin yerinde öğrenci ile derin ağdan sınavı iyi olan konuşur. Konuşan değişince eskisinin belgesi kalkar.
+        val onde = ogrenci.onde(a); motor.ogrenciKonusur = onde
+        if (onde != (ayar.oku(OGRENCI_SOZU) != null)) { ayar.sakla(OGRENCI_SOZU, if (onde) "1" else null); val bos = AgModeli.Sayi(0, 0); if (k.belgele(Kurul.DERIN, t, bos, bos)) degisti = true }
+        if (onde) o!!.belge?.let { if (k.belgele(Kurul.DERIN, o.model.sonuc.z, it.odak, it.dagilma)) degisti = true }
+        else a?.sonuc?.let { if (k.belgele(Kurul.DERIN, it.z, it.sinavOdak, it.sinavDagilma)) degisti = true }
         s?.sonuc?.let { if (k.belgele(Kurul.SEYIR, it.z, it.oturumOdak, it.oturumDagilma)) degisti = true }
         if (degisti) { karneIsle(); kurulOgren(true) }
     }
@@ -319,6 +328,7 @@ object Merkez {
         motor.yanitlananAl()?.let { q -> val u = bekleyen ?: Bekleyen(t, false, null); bekleyen = null
             seyirci.yanit(u.z, q.etiket, !u.rastgele)
             u.yargi?.let { v -> karne.ekle(Karne.Not(u.z, u.rastgele, q.etiket, v[0], v[1], v[2], v[3], v[4])); karneIsle(); val m = karne.yaz(); yazan.execute { agDepo.karneYaz(m) }; kurulEkle(u.z, u.rastgele, q.etiket, v, u.ortam, u.isi) }
+            if (motor.ayar.egitim) ogrenci.yanit(u.z, q.etiket, u.yargi?.get(3) ?: Float.NaN, y.first, y.second)
             if (y.second != 0 && motor.ayar.egitim) { b.ekle(u.z, y.first, y.second, q.etiket, !u.rastgele, q.satirlar); bellekSakla(t) } }
         // Saat geri alındıysa gelecekte kalan zamanlar beklemeyi günlerce uzatmasın.
         if (sonAni > t + ANI_ARASI) sonAni = 0L; if (sonBellekKaydi > t) sonBellekKaydi = 0L; if (agErtele > t + ERTELE) agErtele = 0L
@@ -334,6 +344,7 @@ object Merkez {
         if (t / 1000 % 10 == 0L) yeniSayisi = if ((motor.sonPencere()?.let { b.yenilik(y.first, y.second, it) } ?: 0f) > YENI_ESIK) yeniSayisi + 1 else 0
         if (t - sonBellekKaydi > 900_000L && b.degisen.isNotEmpty()) bellekSakla(t)
         agEgit(t, b)
+        if (motor.ayar.egitim && motor.ileri == null && motor.serbest == null) ogrenci.bak(t, agEgitiyor || seyirci.egitiyor || davraniyor)
     }
 
     private fun bellekSakla(t: Long) { val b = bellek ?: return; sonBellekKaydi = t; if (b.degisen.isEmpty()) return
@@ -388,11 +399,11 @@ object Merkez {
     private fun agAraSil() { val no = agNo; yazan.execute { if (no == agNo) agDepo.araYaz(null) } }
 
     /** İş ya da açı silindi: anları, yanıtları ve modeldeki olağan hâli de gider. */
-    private fun agCikar(isi: Int?, yer: Int?) { bellek?.sil(isi, yer); etiketleyici.cikar(isi, yer); bellekSakla(simdi()); agYeri = -1 to 0
+    private fun agCikar(isi: Int?, yer: Int?) { bellek?.sil(isi, yer); etiketleyici.cikar(isi, yer); ogrenci.cikar(isi, yer, true); bellekSakla(simdi()); agYeri = -1 to 0
         if (isi != null && kurul.degistir(Kurul.IS, isi, -1)) kurulOgren(true)
         motor.ag?.yalniz(isler.liste.map { it.id }.toSet(), isler.yerler.map { it.id }.toSet())?.let { m -> motor.ag = m; val no = agNo; yazan.execute { if (no == agNo) agDepo.modelYaz(m) } } }
 
-    private fun agSil(arsivDe: Boolean = true) { agNo++; bellek = Bellek(); karne = Karne(); kurul = Kurul(); motor.kurul = kurul; serbest?.s?.yargiSil(); motor.ag = null; agYeri = -1 to 0; bekleyen = null; ayar.sakla(AG_GUNLUK, null); ayar.sakla(AG_HEMEN, null); ayar.sakla(AG_YARIM, null); karneIsle(); seyirci.sil(); etiketleyici.sil(); yazan.execute { agDepo.sil(arsivDe) } }
+    private fun agSil(arsivDe: Boolean = true) { agNo++; bellek = Bellek(); karne = Karne(); kurul = Kurul(); motor.kurul = kurul; serbest?.s?.yargiSil(); motor.ag = null; agYeri = -1 to 0; bekleyen = null; ayar.sakla(AG_GUNLUK, null); ayar.sakla(AG_HEMEN, null); ayar.sakla(AG_YARIM, null); karneIsle(); seyirci.sil(); etiketleyici.sil(); ogrenci.sil(arsivDe); yazan.execute { agDepo.sil(arsivDe) } }
     /** Kullanıcı derin öğrenmeyi baştan başlatır. İleri eğitim kayıtları ve hece arşivi kalır, yeniden kullanılır. */
     @Synchronized fun agSifirla() { agSil(false); if (isler.liste.any { i -> isler.yerler.any { akislar.veriVar(i.id, it.id) } }) ayar.sakla(AG_HEMEN, "1") }
 
@@ -401,7 +412,7 @@ object Merkez {
         val t = simdi(); val b = bellek; val m = motor.ag?.sonuc; val k = karne.toplam(t)
         fun h(x: Karne.Hafta) = JSONObject().put("bas", (x.hafta * 7L - 3) * GUN).put("yanit", x.yanit).put("dogru", x.dogru).put("iyimser", x.iyimser).put("kati", x.kati)
         return JSONObject().put("egitiyor", agEgitiyor).put("oran", (agOrani * 100).toInt()).put("acik", motor.ayar.egitim)
-            .put("odak", b?.sayi(Etiket.ODAK) ?: 0).put("dagilma", b?.sayi(Etiket.DAGILMA) ?: 0).put("ani", b?.anilar?.size ?: 0)
+            .put("odak", b?.sayi(Etiket.ODAK) ?: 0).put("dagilma", b?.sayi(Etiket.DAGILMA) ?: 0).put("ani", b?.anilar?.size ?: 0).put("ogrenci", ogrenci.json() ?: JSONObject.NULL)
             .put("model", m?.let { fun q(x: AgModeli.Sayi) = JSONArray().put(x.dogru).put(x.n)
                 JSONObject().put("gunOdak", q(it.gunOdak)).put("gunDagilma", q(it.gunDagilma)).put("gun", it.gun).put("oturumOdak", q(it.oturumOdak)).put("oturumDagilma", q(it.oturumDagilma)).put("nadir", q(it.nadir)).put("aciOdak", q(it.aciOdak)).put("aciDagilma", q(it.aciDagilma)).put("yeter", it.gunYeter) } ?: JSONObject.NULL)
             .put("pay", if (takip.durum == Durum.MASADA && motor.agKarar != null) (motor.kararPayi(Kurul.DERIN) * 100).toInt() else -1).put("denge", motor.denge.toDouble())
@@ -1201,6 +1212,8 @@ object Merkez {
         var eski: Akis? = null; var okundu = false
         /** Son yazılan bölüm sayısı ve yazılan etiketlerin izi. */
         var yazilan = 0
+        /** Öğrencinin saniyelik kaydı, serbest eğitim bitince alınır. */
+        var kayit: OgrenciKaydi? = null
         /** Etiketler modellere gönderildi. */
         var tamam = false
     }
@@ -1335,6 +1348,8 @@ object Merkez {
         a.araliklar.add(Akis.Aralik(0, a.n, dagilma, if (dagilma) Ad.DAGILMA else Ad.ADSIZ, true))
         ogrenen.execute { synchronized(this) { if (yeriVar(o)) akislar.yanitEkle(o.isi, o.yer, a) } }; o.sonYanit++
         // Yönerge bölümleri kurula girmez: gösterideki isabet doğal davranıştaki isabet değildir (A14).
+        val simdiki = o.s.yargi(q.b)?.v?.get(3) ?: Float.NaN; val k = o.kayit
+        if (k != null) ogrenci.yanit(q.z, etiket, simdiki, o.isi, o.yer, k) else if (!o.sorular.bitti) ogrenci.yanit(q.z, etiket, simdiki, o.isi, o.yer)
         o.s.yargi(q.b)?.let { kurulEkle(q.z, false, etiket, it.v, it.ortam, o.isi, o.s.basi) }
     }
 
@@ -1345,7 +1360,7 @@ object Merkez {
         serbestIstek = null
         val o = serbest ?: return
         if (o.sorular.bitti) return
-        o.akis.bitir(simdi()) { serbestAnlari(o, it) }; motor.yonerge = 0; motor.serbest = null; serbestVeri(o)
+        o.akis.bitir(simdi()) { serbestAnlari(o, it) }; motor.yonerge = 0; motor.serbest = null; serbestVeri(o); if (motor.ayar.egitim) o.kayit = ogrenci.oturumKaydi(o.s, o.isi, o.yer)
         o.masa.bitti({ serbestAnlari(o, it) }) { l -> if (serbest === o) { if (o.sorular.ekle(simdi(), l)) dinleyici?.dikkatCek(1); serbestTamam(o); dinleyici?.degisti() } }
         if (o.sorular.acik != null) dinleyici?.dikkatCek(1)
         serbestTamam(o); dinleyici?.degisti()
@@ -1362,7 +1377,8 @@ object Merkez {
         if (!o.sorular.tamam || o.tamam) return
         o.tamam = true; o.anlar.clear(); serbestVeri(o)
         val bolum = o.s.bloklar.count { it.etiket != null }
-        if (yeriVar(o)) o.masa.kapat(bolum > 0 || o.sonYanit > 0)
+        if (yeriVar(o)) { o.kayit?.let { ogrenci.oturum(o.s, it, o.isi, o.yer) }; o.masa.kapat(bolum > 0 || o.sonYanit > 0) }
+        o.kayit = null
         if (bolum == 0 && o.sonYanit == 0) return
         if (bolum >= 4) { agIste(false); seyirci.agirIste(simdi()) }
         // Dosya öğrenen iş parçacığında yazılıyor: eğitim ondan sonra istenir.
@@ -1389,7 +1405,7 @@ object Merkez {
         serbest = null; akislar.serbestYaz(isi, yer, null); akislar.modelSil(isi, yer)
         // Sırada bekleyen son yazma, silineni geri getirmesin.
         ogrenen.execute { akislar.serbestYaz(isi, yer, null) }
-        agIste(true); seyirci.unut(simdi()); etiketleyici.cikar(isi, yer)
+        agIste(true); seyirci.unut(simdi()); etiketleyici.cikar(isi, yer); ogrenci.cikar(isi, yer, false)
         if (davranisYeri == isi to yer) { motor.davranis = null; davranisEski = akislar.veriVar(isi, yer) }
         dinleyici?.degisti()
         return ""
@@ -1614,13 +1630,24 @@ object Merkez {
 
     // ---- Kameradan gelenler ----
 
+    /** Geniş kayıt bir işe yarıyor mu: öğreniliyor ya da öğrenci konuşuyor. Değilse ek ağlar çalışmaz. */
+    val duyuGerek: Boolean get() = motor.ayar.egitim || motor.ogrenciKonusur
+
     /** Algının geniş kaydı, saniyede bir. Masada değilken, arada ve konum tanınırken alınmaz. */
-    @Synchronized
     private fun duyu(s: Duyu.Satir) {
-        if (takip.durum != Durum.MASADA || molaBitis > 0 || motor.evre != Evre.OLCUYOR || motor.fotoModu) return
+        if (!duyuAl(s)) return
+        // Ağın hesabı kilidi tutmaz.
+        val k = ogrenci.karar() ?: return
+        synchronized(this) { motor.ogrenciKarari(simdi(), k) }
+    }
+    @Synchronized
+    private fun duyuAl(s: Duyu.Satir): Boolean {
+        if (takip.durum != Durum.MASADA || molaBitis > 0 || motor.evre != Evre.OLCUYOR || motor.fotoModu || motor.ogretim) return false
         // Akışın saati ölçüm boyunca elle değiştirilemez, duvar saati değişebilir.
         val fark = simdi() - System.currentTimeMillis(); val q = if (kotlin.math.abs(fark) < 500) s else Duyu.Satir(s.z + fark, s.v, s.gomu)
         serbest?.takeIf { motor.serbest === it.s }?.masa?.duyu(q)
+        ogrenci.satir(q, motor.sonSaniye(simdi()), isler.secili.id, motor.yer, motor.serbest != null)
+        return true
     }
 
     @Synchronized
@@ -2007,6 +2034,7 @@ object Merkez {
     private const val ERTELE = 3_600_000L
     private const val YENI_ESIK = 1.5f
     private const val DERIN_ACIK = "derinAcik"
+    private const val OGRENCI_SOZU = "ogrenciSozu"      // Kurul'daki derin yerinde öğrenci konuşuyor
     private const val OLASILIK = "olasilik"
     private val UYGULAMALAR = listOf("derinIzin", "oyalayanlar", OLASILIK)
     private const val ACIK_ODAK = "acikOdak"
