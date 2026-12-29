@@ -94,7 +94,7 @@ internal class Seyirci(
         if (motor.ayar.egitim) tampon.add(HeceKaydi(z, kaydedici.oturum, ortamNo, isi, yer, (motor.dalgin * 100).roundToInt(), k?.let { (it.p * 100).roundToInt() } ?: -1, h))
     }
 
-    private val ortamNo: Int get() = izleyici.ortam?.id ?: 0
+    val ortamNo: Int get() = izleyici.ortam?.id ?: 0
 
     /** Fotoğraf etiketleri değişince: hecelerin fotoğraflara benzerliği. */
     fun fotoKoy(bloklar: List<Blok>) {
@@ -286,7 +286,7 @@ internal class Seyirci(
             .toString()
     }
 
-    fun html(t: Long, isAdi: (Int) -> String): String = Rapor.html("Çınar odak raporu", depo.oturumlar(t - 365 * GUN), isAdi, ::ortamAdi, akis.model, ::ortamFarki) { Metin.neden(Neden.entries[it]) }
+    fun html(t: Long, isAdi: (Int) -> String, ek: String = ""): String = Rapor.html("Çınar odak raporu", depo.oturumlar(t - 365 * GUN), isAdi, ::ortamAdi, akis.model, ::ortamFarki, ek) { Metin.neden(Neden.entries[it]) }
     fun oturumCsv(t: Long, isAdi: (Int) -> String): String = Rapor.csvOturumlar(depo.oturumlar(t - 365 * GUN), isAdi, ::ortamAdi)
     fun dakikaCsv(t: Long, isAdi: (Int) -> String): String = Rapor.csvDakikalar(depo.oturumDakikalari(t - 90 * GUN), isAdi, ::ortamAdi)
 

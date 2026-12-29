@@ -386,6 +386,38 @@ Kalan riskler:
 - GPU ile MediaPipe bu tablette denenmedi; sorun çıkarsa CPU'ya döner.
 - Eski sürümlerde yanıt verilmiş anların hece arşivi yoktur; kişisel seyir modeli 4.3'ten sonraki yanıtlarla kurulur.
 
+### A12. Kurul: yöntemlerin isabeti, öneriden deneyime
+
+**Durum: İP1 bitti (4.4-ip1). İP2 bitti (4.4).** Kullanıcının isteği: parçaların yanıtlardaki doğru ve yanlışı zaman içinde izlensin. Az isabetli parçanın sözü azalsın (ör. X 10/10, Y 2/10 doğruysa Y'nin payı düşsün). İlk başta elle kurulmuş zincir (öneri) geçerli olsun, zamanla yanıtlardaki örüntüler. Program kendi işleyişindeki örüntüleri de bulsun.
+
+Yardımcı ajan başlatacak araç yok. İş paketleri sırayla tek elden yapılıyor. Her paket bitince commit, temiz kopyada `assembleRelease`, zip ve APK.
+
+Tasarım (`cekirdek/Kurul.kt`, saf Kotlin):
+- Üyeler: belirtiler (eski yöntem), hareket modeli, derin ağ, seyir. Her soruda dördünün son bir dakikalık ham logiti, önerinin payları, son karar, kaydırma ve bağlam yazılır (en çok 3000 kayıt, `AgDeposu` içinde `kurul` dosyası, yedeğe girer).
+- Öneri: eski zincirin açılımı. Paylar w_e = (1-wh)(1-wa)(1-ws), w_h = wh(1-wa)(1-ws), w_a = wa(1-ws), w_s = ws. Sonuç eski koddakiyle aynıdır.
+- İsabet: her üye için iki yanıtta ayrı Beta sonsalı (önsel %70, güç 6, 30 günde yarıya inen unutma; rastgele soru 1, seçilmiş an ve uyarı 0,6). Güven = iki isabetin ortalaması.
+- Bağlam: göz görünüyor mu, ortam, saat dilimi, iş, davranış tanıdık mı. Her bağlamdaki isabet genel isabete çekilir (güç 6), sapmalar toplanır.
+- Pay çarpanı: (güven - 0,5) / 0,2, 0 ile 1,5 arası. Belirtilerinki en az 0,25.
+- Kalibrasyon: üye başına a·l + b, (1, 0)'a çekilir. Yığma: en az 40 kesin yanıttan sonra g ≥ 0 ve c, g = 1'e çekilir.
+- Kapı: günlere göre ileriye doğru sınama (son 30 gün). Öğrenilen birleşim görmediği günlerde öneriden 0,02'den çok kötüyse kullanılmaz.
+- Deneyimin payı n / (n + 20). Sınama 20 yanıta ulaşmadan en çok 0,3.
+- Katkı: üye çıkarılınca dengeli isabetin değişimi, 500 yeniden örnekleme, %90 aralık. Belirgin zararlıysa üye susar. Yanılgıları birlikte olan iki üyede (phi > 0,8) katkısı belirsiz zayıf olan susar.
+- Örüntüler: en az 6 yanıt ve 15 puan fark. Örnek: "Derin ağ, göz görünmüyorken 2/9 doğru (genelde %78)". Son kararın kendisi de taranır.
+
+İş paketleri:
+- **İP1 (bitti, 4.4-ip1):** `Kurul.kt` (defter, isabet, bağlam, kalibrasyon, yığma, kapı, katkı, ilişki, örüntü, haftalık seri). Motorda birleştirme üye ve pay biçimine getirildi, karar değişmedi. Yargı dizisi 14 alana çıktı. `Merkez` her yanıtta kurula yazar, öğrenme yazan iş parçacığında. `AgDeposu` kurul dosyası. Kurul bu pakette karara katılmaz, yalnız kayıt tutar ve öğrenir.
+- **İP2 (bitti, 4.4):** Kurul karara katılır: (1 - pay)·öneri + pay·öğrenilen. Açık kanıt kuralı korunur. `hareketKotu` eşikleri üye çarpanıyla. Kurul etkinken karnenin derin ağ çarpanı 1 olur. Rapor JSON'a ve HTML'e kurul bölümü, Geçmiş penceresine "Yöntemlerin isabeti" tablosu, örüntüler, öneri/deneyim payı. Sürüm 4.4.
+
+Doğrulama (İP1): JVM'de derleme, depoya girmeyen duman programı. Yapay kayıtlarda (240 yanıt, 40 gün) rastgele üye susturuldu, göz yokken yanılan derin ağın o bağlamda payı düştü, örüntü bulundu, yaz/oku tutarlı. Bu yapay sınamadır, gerçek başarı değildir.
+
+Doğrulama (İP2): `assembleRelease` temiz kopyada geçti, duman programı HTML bölümünü üretti. Kurul yokken ya da deneyim payı 0 iken karar eski kodla aynıdır.
+
+Kalan riskler:
+- Gerçek yanıtlarla sınanmadı. Az yanıtta önsel baskındır, ilk haftalarda değişiklik küçük olur.
+- Kalibrasyondaki kayma (b) ile karnenin dengesi aynı yanlılığı iki kez düzeltebilir. b, o anki kaydırmanın üstüne öğrenildiği ve önsele çekildiği için etkisi küçük tutuldu.
+- Katkı hesabı öğrenilen birleşimin kendi kayıtlarında yapılır (biraz iyimser). Susturma kararı yalnız %90 aralığın tamamı eksideyse verilir.
+- Kurul etkinleşince (deneyim payı %50) karnenin derin ağ çarpanı 1'e döner, kararda küçük bir sıçrama olabilir.
+
 ## 6. Sınama
 
 1. Çekirdeği JVM'de derle, yapay kullanıcıyla çalıştır. Yapay kullanıcıyı kendin yaz, depoya koyma. Davranışlar: okuma, kitap, yazma, düşünme, yandaki nota bakma; pencereye bakma, kucakta telefon, etrafa bakma, dalma, uyuklama, elin yüzde olması. Günlük oturuş farkı, gürültü ve %5 yanlış yanıt ekle.
