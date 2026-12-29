@@ -166,7 +166,7 @@ class Isler(private val ayar: Ayarlar, private val depo: Depo, private val akisl
     fun alanSil(id: Int) {
         yerler.forEach { y ->
             ayar.sakla(anahtar(secili.id, y.id, id), null)
-            hafiza(secili.id, y.id)?.let { h -> h.alanSil(id); if (h.bos) hafizaSil(secili.id, y.id) else hafizaYaz(secili.id, y.id, h.yaz()) }
+            hafiza(secili.id, y.id)?.let { h -> h.alanSil(id); if (h.bos) { hafizalar.remove(secili.id to y.id); depo.hafizaSil(secili.id, y.id); akislar.ileriSil(secili.id, y.id) } else hafizaYaz(secili.id, y.id, h.yaz()) }
         }
         secili.alanlar.removeAll { it.id == id }; yaz()
     }
@@ -196,7 +196,8 @@ class Isler(private val ayar: Ayarlar, private val depo: Depo, private val akisl
     }
 
     fun ileriOzet(isi: Int, yer: Int): LongArray? = hafizalar[isi to yer]?.lineSequence()?.firstOrNull { it.startsWith("ileri ") }?.substring(6)?.split(' ')?.mapNotNull { it.toLongOrNull() }?.takeIf { it.size == Hafiza.ILERI_OZET }?.toLongArray()
-    fun ileriSil(isi: Int, yer: Int) { hafiza(isi, yer)?.let { h -> h.ileriSil(); hafizaYaz(isi, yer, h.yaz()) }; akislar.sil(isi, yer) }
+    /** Yalnız ileri eğitim gider. Serbest eğitimin etiketleri, iş ya da konum silinince gider. */
+    fun ileriSil(isi: Int, yer: Int) { hafiza(isi, yer)?.let { h -> h.ileriSil(); hafizaYaz(isi, yer, h.yaz()) }; akislar.ileriSil(isi, yer) }
 
     /** Öğretilirken bilinen bir alanla aynı yerde çıktı. Ayrı haritası yoktur, yeniden sorulmaz. */
     fun ayniSay(yer: Int, id: Int) { if (yer > 0) ayar.sakla(anahtar(secili.id, yer, id), AYNI) }

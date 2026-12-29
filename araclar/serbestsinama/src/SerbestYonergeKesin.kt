@@ -96,3 +96,34 @@ fun yargiSinama() {
     sina("saklanan yargı etiketleri değiştirmiyor") { a.p.contentEquals(k.p) && a.etiketler().map { it.durum } == k.etiketler().map { it.durum } }
     sina("yargısız anda ve modeller sıfırlanınca yargı yok") { k.yargi(600) == null && a.yargi(600) != null && a.also { it.yargiSil() }.yargi(600) == null && a.yargi(a.n - 10) == null }
 }
+
+/** İki yöntem ayrı düşer: her an sorulabilir. */
+private fun kararsiz(s: Serbest, bas: Int, son: Int, gun: YapayKisi.Gun) { for (sn in bas until son) { for ((i, v) in gun.satirlar(sn / 60 % 2 == 1, 5).withIndex()) s.satir(T0 + sn * 1000L + i * 200L, v, false, 0f, 3f, -3f, Float.NaN, Float.NaN, Float.NaN)
+    s.yargi(T0 + sn * 1000L + 800, FloatArray(Kurul.YARGI) { sn.toFloat() }, 1) } }
+
+fun acikSoruSinama() {
+    println("Açık kalan soru"); val resim = { _: Int -> listOf(ByteArray(1)) }; val gun = Kisi(7).gun
+    val s = Serbest(T0); val q = SerbestSorular(s); kararsiz(s, 0, 900, gun); val t = T0 + 900_000L; q.bitir(t, resim)
+    val ilk = q.acik!!; val once = q.bekleyen
+    sina("kayıt bitince açılan soru bir süre bekler") { q.tik(t + 60_000, false, resim); q.tik(t + SerbestSorular.SON_SURE, false, resim); q.acik === ilk }
+    sina("yanıtsız kalırsa birikenlere döner, düşmez") { q.tik(t + SerbestSorular.SON_SURE + 1000, false, resim); q.acik == null && q.bekleyen == once + 1 && !q.tamam }
+    sina("kendiliğinden yeniden açılmaz, olağan soruyu engellemez") { (5..600).all { q.tik(t + it * 60_000L, true, resim); q.acik == null } }
+    sina("istenince hepsi yine gelir") { q.uygunAn(t + 40_000_000L); var n = 0; val gelen = HashSet<Int>(); while (q.acik != null && n++ < 200) { gelen.add(q.acik!!.b); q.yanitla(t + 40_000_000L + n, Etiket.ODAK) }; q.tamam && (ilk.b in gelen || s.etiket(ilk.b).durum != Serbest.Durum.BELIRSIZ) }
+
+    println("Kayıt sırasında olağan soru")
+    fun kur(sn: Int = 200): Pair<Serbest, SerbestSorular> { val a = Serbest(T0); kararsiz(a, 0, sn, Kisi(8).gun); return a to SerbestSorular(a) }
+    val (a, b) = kur(); val n = a.n; b.olaganAcildi(); kararsiz(a, 200, 230, gun)
+    sina("soru ekrandayken satır yazılmaz, öncesindeki üç saniye de gider") { a.n == n - 15 }
+    b.olaganKapandi(T0 + 230_000, Etiket.DAGILMA); kararsiz(a, 230, 400, gun); val c = n - 15 - Akis.PENCERE
+    sina("yanıt, sorudan önceki pencerenin etiketi olur") { a.hesapla(); a.etiket(c).let { it.capali && it.durum == Serbest.Durum.DAGILMA } }
+    sina("kapanınca beş saniye sonra yazma sürer, araya kopukluk girer") { a.akis.kopuk[n - 15] && a.z(n - 15) == T0 + 235_000 && a.n == n - 15 + 165 * 5 }
+    sina("yargılar da soru süresini içermez") { a.yargi(n - 15)!!.v[0] == (235..258).average().toFloat() && a.yargi(c)!!.v[0] < 197f }
+    val (d, e) = kur(); val dn = d.n; e.olaganAcildi(); e.olaganAcildi(); e.olaganKapandi(T0 + 290_000); e.olaganKapandi(T0 + 900_000); kararsiz(d, 295, 300, gun)
+    sina("yanıtsız kapanan soru akışı asılı bırakmaz, etiket koymaz") { d.hesapla(); d.n == dn - 15 + 25 && !d.etiket(dn - 15 - Akis.PENCERE).capali }
+    val (f, g) = kur(); g.olaganAcildi(); g.olaganKapandi(T0 + 210_000, Etiket.KISMEN); f.hesapla()
+    sina("kısmen denen an iki sınıfa da girmez") { f.etiket(dn - 15 - Akis.PENCERE).let { it.durum == Serbest.Durum.BELIRSIZ && it.capali } }
+    val (h, j) = kur(10); j.olaganAcildi(); j.olaganKapandi(T0 + 20_000, Etiket.DAGILMA); kararsiz(h, 30, 100, gun); h.hesapla()
+    sina("pencereden kısa akışta yanıt hiçbir ana yazılmaz") { h.akis.baslar(1, 0, h.n).none { h.etiket(it).capali } }
+    val (k, l) = kur(200); k.bloklar.add(YonergeBlok(listOf(YonergeAdimi(Yonerge.HEPSI[0], 15_000))).also { it.b = 700; it.s = 900 })
+    sina("yönerge bölümüne değen an etiketlenmez") { k.sonPencere() == -1 && Serbest(T0).sonPencere() == -1 && l.acik == null }
+}

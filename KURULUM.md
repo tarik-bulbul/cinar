@@ -267,6 +267,7 @@ Web sürümünde Ayarlar > Yedek indir. Android sürümünde Ayarlar > Yedek yü
 | `cekirdek/AgTakvim.kt` | Eğitim günlüğü ve eğitim vakti |
 | `cekirdek/AgEgitimi.kt` | Günlük ve haftalık eğitim, sınama, kapı |
 | `cekirdek/Bellek.kt` | Haftalık bellek, seyrek anların korunması |
+| `cekirdek/Kurul.kt` | Dört yöntemin yanıtlardaki isabeti ve karardaki payları |
 | `cekirdek/Karne.kt` | Yanıttan önceki yargılar, denge, haftalık sonuç |
 | `AgDeposu.kt` | Derin öğrenmenin dosyaları |
 | `AkisDeposu.kt` | Akış ve model dosyaları |

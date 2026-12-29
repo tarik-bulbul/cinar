@@ -172,8 +172,11 @@ class AnaEkran : Activity() {
 
     private fun fotoKapat() = Merkez.fotoKapat()
 
+    private val tutulsun get() = (Merkez.ayar.ekranAcik || Merkez.serbestSuruyor) && Merkez.calisiyor
+    @Volatile private var tutuluyor = false
     private fun ekraniTut() {
-        if ((Merkez.ayar.ekranAcik || Merkez.serbestSuruyor) && Merkez.calisiyor) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        tutuluyor = tutulsun
+        if (tutuluyor) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
@@ -252,7 +255,8 @@ class AnaEkran : Activity() {
 
     /** Sayfanın çağırdığı işlevler. */
     inner class Kopru {
-        @JavascriptInterface fun durum(): String = Merkez.durumJson()
+        /** Arayüz saniyede bir okur. Ölçüm ya da serbest eğitim nasıl biterse bitsin ekranın açık tutulması da biter. */
+        @JavascriptInterface fun durum(): String = Merkez.durumJson().also { if (tutulsun != tutuluyor) runOnUiThread { ekraniTut() } }
         @JavascriptInterface fun gecmis(gun: Int): String = Merkez.gecmisJson(gun.coerceIn(1, 60))
         @JavascriptInterface fun alan(): String = Merkez.alanJson()
         @JavascriptInterface fun isler(): String = Merkez.islerJson()

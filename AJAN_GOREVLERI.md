@@ -33,7 +33,7 @@ Son güncelleme: 29 Aralık 2026 (İstanbul). A1-A15 bitti. Durum sütunu deği�
 4. Ağın kendi tahmini hiçbir zaman etiket olmaz. Serbest eğitimin kendi etiketi de eğitime girmez, yalnız neyin sorulacağını seçer (A13).
 5. Dış bölüm (gün % 3) yalnız sınamadır. Erken durdurma, ölçek ve ayar seçimi onu göremez.
 6. Rastgele sorular ile seçilen sorular ayrı kalır. `Karne.denge` ve haftalık sonuç yalnız rastgele sorulardan çıkar.
-7. Yapay veri, imza anahtarı ve deneme dosyaları (`Yuk`, `AgYuk`, `IleriYuk`, `Benzetim`, yapay `Algilayici`) `4.1` ve `android` dallarına girmez. Depo herkese açıktır.
+7. Yapay veri, imza anahtarı ve deneme dosyaları (`Yuk`, `AgYuk`, `IleriYuk`, `Benzetim`, yapay `Algilayici`) `4.1` ve `android` dallarına girmez. Depo herkese açıktır. İstisna: `araclar/seyirsinama`, `araclar/serbestsinama` ve `araclar/kurulsinama`. Yalnız `araclar/` altında durur, APK'ya girmez.
 8. Dosya biçimi değişirse sürüm artar. Eski bellek, karne ve ileri eğitim kayıtları silinmez.
 9. Yapay veriyle alınan sonuç gerçek başarı gibi yazılmaz.
 
@@ -529,7 +529,7 @@ Ne demek:
 - Fotoğraf olasılığa katılınca doğruluk artmadı (68,1). Yine de katılır, çünkü kullanıcı istedi ve payı küçüktür. Asıl işi ters düşen etiketi durdurmaktır.
 - Seçilen anlar modelin daha çok yanıldığı anlar değildir (%35,5 ve %35,1).
 
-**Sınama:** `araclar/serbestsinama` ("gradle run", APK'ya girmez) 56 geçti. `araclar/seyirsinama` 34 geçti, 4.3 ile aynı. `assembleRelease` geçti.
+**Sınama:** `araclar/serbestsinama` ("gradle run", APK'ya girmez) 56 geçti (4.4'teki sayı, sonradan arttı: A14). `araclar/seyirsinama` 34 geçti, 4.3 ile aynı. `assembleRelease` geçti.
 
 Kalan riskler:
 - Gerçek kamerada ve tablette denenmedi. Ekran, tarayıcıda sahte veriyle sınandı.
