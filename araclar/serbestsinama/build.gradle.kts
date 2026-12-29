@@ -8,8 +8,8 @@ val kaynak = file("../../app/src/main/java")
 val uygulama = "com/tarikbulbul/cinar"
 sourceSets { main {
     // Uygulamanın kendi çekirdeği ve öteki sınamanın yapay kişisi olduğu gibi derlenir.
-    kotlin.setSrcDirs(listOf("src", "../seyirsinama/src", kaynak))
-    kotlin.include("Serbest*.kt", "YapayKisi.kt", "$uygulama/cekirdek/*.kt", "libsvm/*.java")
+    kotlin.setSrcDirs(listOf("src", "../seyirsinama/src", "../veri/src", kaynak))
+    kotlin.include("Serbest*.kt", "Veri*.kt", "YapayKisi.kt", "$uygulama/cekirdek/*.kt", "libsvm/*.java")
     java.setSrcDirs(listOf(kaynak)); java.include("libsvm/*.java")
 } }
 application { mainClass.set("serbest.SerbestAnaKt"); applicationDefaultJvmArgs = listOf("-Xmx6g", "-Dstdout.encoding=UTF-8") }
