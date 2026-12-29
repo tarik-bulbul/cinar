@@ -37,14 +37,14 @@ Her ajan yalnız kendi dosyalarını değiştirir. Ortak sözleşme: `cekirdek/D
 
 | No | İş | Model, efor | Dosyalar | Durum |
 |---|---|---|---|---|
-| P0 | Kodu toparla, derle, sına, gönder | ana oturum | hepsi | sürüyor |
+| P0 | Kodu toparla, derle, sına, gönder | ana oturum | hepsi | bitti: `92aa958`, sınamalar 114 + 77 + 34 geçti |
 | P1 | Web araştırması | hafif, orta | yalnız not | sürüyor |
-| P2 | **Algı:** 52 ifadeden seçme, el noktaları, VIDEO kipinde vücut, nesneler, gövde ekseninde iskelet, kare hızında kırpma, görüntü omurgası | güçlü, yüksek | `Algilayici.kt`, `OlcumServisi.kt`, `DuyuKurucu.kt`, `app/build.gradle.kts` | bekliyor |
-| P3 | **Etiketçi:** oylar, etiket modeli, bölüm etiketi, uç havuzu, eksik davranışı bulma | güçlü, yüksek | `Etiketci.kt`, `EtiketModeli.kt`, `UcHavuzu.kt`, `araclar/etiketsinama` | bekliyor |
+| P2 | **Algı:** 52 ifadeden seçme, el noktaları, VIDEO kipinde vücut, nesneler, gövde ekseninde iskelet, kare hızında kırpma, görüntü omurgası | güçlü, yüksek | `Algilayici.kt`, `OlcumServisi.kt`, `DuyuKurucu.kt`, `app/build.gradle.kts` | sürüyor |
+| P3 | **Etiketçi:** oylar, etiket modeli, bölüm etiketi, uç havuzu, eksik davranışı bulma | güçlü, yüksek | `Etiketci.kt`, `EtiketModeli.kt`, `UcHavuzu.kt`, `araclar/etiketsinama` | sürüyor |
 | P4 | **Öğrenci:** donuk omurga + küçük baş, yumuşak etiketle eğitim, açı artırması, türev sınaması | güçlü, yüksek | `Ogrenci.kt`, `araclar/ogrencisinama` | P1 sonucunu bekliyor |
 | P5 | Merkez'e bağlama, serbest eğitimin sürekli etiketlemesi, özel yönerge, arayüz | ana oturum | `Merkez.kt`, `Yonerge.kt`, `Serbest.kt`, arayüz | P2-P4'ten sonra |
 | P6 | Sadeleştirme: yanlılık yalnız bir yerde düzeltilsin, katkısı olmayan katman sussun | güçlü, yüksek | `Kurul.kt`, `Karne.kt` | P5'ten sonra |
-| P7 | Var olan yapay veriyle hızlandırılmış kullanım sınaması, hata raporu | hafif, düşük | kod değiştirmez | bekliyor |
+| P7 | Var olan yapay veriyle hızlandırılmış kullanım sınaması, hata raporu | hafif, düşük | kod değiştirmez | sürüyor |
 | P8 | Raporu değerlendirme, hata çözüm planı ve düzeltmeler | güçlü, yüksek | rapora göre | P7'den sonra |
 
 Yapay veride görüntü yoktur: P2'nin gerçek başarısı ancak tablette görülür. Uç havuzunun etkisi yapay veriyle ölçülmez (kullanıcının isteği). Kodun son mantık değerlendirmesi kullanıcı söyleyince yapılır.
