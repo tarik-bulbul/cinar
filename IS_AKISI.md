@@ -56,3 +56,12 @@ Kullanıcının isteği: şimdilik en az sınama, öncelik kodda.
 - Şimdi: derleme ve yeni parçaların birkaç saniyelik kesin sınamaları. Parçalar bağlanınca var olan sınamalar bir kez koşulur.
 - Ertelendi: yapay veriyle ölçümler, hızlandırılmış kullanım sınaması (P7), uzun eğitim koşuları, ayar taraması.
 - Ertelenen ölçülmeden hiçbir yeni parça "daha iyi" diye yazılmaz.
+
+## 5. Bitince
+
+P2-P6 bağlanıp derlendikten ve gönderildikten sonra kullanıcıya yazılır ve hangilerinin yapılacağı sorulur. Kendiliğinden başlatılmaz:
+
+- P7 ve P8: hızlandırılmış kullanım sınaması, hataların değerlendirilmesi
+- Ertelenen ölçümler: etiketçi, öğrenci, A16'nın ayrı doğrulama kişileri
+- Kodun son mantık değerlendirmesi
+- Yapay veri deposunun tamamlanması
