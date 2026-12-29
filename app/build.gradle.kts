@@ -61,6 +61,7 @@ kotlin {
 
 dependencies {
     implementation(libs.mediapipe.tasks.vision)
+    implementation(libs.litert)
 }
 
 // ---- Yapay zekâ modelleri ----

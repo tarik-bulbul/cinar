@@ -1,9 +1,12 @@
 [versions]
 agp = "9.3.1"
 mediapipe = "1.5.0"
+# MediaPipe 1.5.0'ın kendisinin getirdiği sürüm. İkisi aynı libLiteRt.so dosyasını kullanır, birlikte yükseltilir.
+litert = "2.4.2"
 
 [libraries]
 mediapipe-tasks-vision = { group = "com.google.mediapipe", name = "tasks-vision", version.ref = "mediapipe" }
+litert = { group = "com.google.ai.edge.litert", name = "litert", version.ref = "litert" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
