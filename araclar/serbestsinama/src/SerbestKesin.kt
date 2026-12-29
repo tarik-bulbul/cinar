@@ -372,6 +372,7 @@ fun kesin(): Boolean {
     yonergeSinama()
     yargiSinama()
     acikSoruSinama()
+    ozSinama()
     println("\n$gecen geçti, $dusen düştü")
     return dusen == 0
 }

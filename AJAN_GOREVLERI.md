@@ -702,6 +702,40 @@ Kalan riskler:
 - Tek oturum tek günün ışığı ve oturuşudur.
 - "Gördüm, yaptım" diyen ama yapmayan kullanıcı yanlış etiket verir.
 
+### A17. Kendi kendini eğitme
+
+**Kanıtlanmadı, kapalı.** Kullanıcının isteği: kendi kendine eğitim gerçekten işe yarasın; kanıtlanan hâl korunsun, kanıtlanmayan yerine başka yöntem bulunsun. Yapay veri ölçümü kullanıcının isteğiyle yarıda bırakıldı, hiçbir öz etiketli eğitim kolu yeterli kişide koşulmadı. §2 kural 4 olduğu gibi geçerlidir: programın kendi etiketi hiçbir eğitime girmez.
+
+Yapay kişilerde görülenler (hepsi ön gözlem, gerçek başarı değildir):
+
+| Kol | Veri | Kişi | Sonuç (ayırma gücü, bugüne fark) |
+|---|---|---|---|
+| Ön öğrenme yok | ilk üreteç, yalnız serbest eğitim | 2 | derin ağ +0,2 ± 0,2: ön öğrenmenin yararı görülmedi |
+| Etiketsiz anlar sık | depo taslağı, 14 gün kullanım | 1 | derin ağ +0,3, doğrusal yargıyla birlikte +0,1 |
+| Etiketsiz anların gerçek etiketi verilse (üst sınır) | ilk üreteç, yalnız serbest eğitim | 2 | derin ağ +0,3 ± 1,1, doğrusal yargı +4,6 ± 2,7 |
+| Aynı üst sınır | depo taslağı, 14 gün kullanım | 1 | hareket +2,5, derin ağ ve doğrusal yargı +1,5, görülmemiş açıda +2,4 |
+
+Öz etiketin kendisi (depo taslağı, 2 kişi, bütün etiketsiz anlar; model eğitilmedi):
+
+| Seçim | Kapsam | Odak doğru | Dağılma doğru | Bulunan dağılma |
+|---|---|---|---|---|
+| Küme | %47 | %96 | %71 | %55 |
+| Yayma | %48 | %98 | %82 | %65 |
+| Öğretmenler (hareket, doğrusal) | %60 | %98 | %76 | %50 |
+| Yakınlık + öğretmenler | %55 | %98 | %83 | %46 |
+| Yayma + öğretmenler | %57 | %98 | %83 | %51 |
+
+- Eşik sabit olasılıkken (0,8) dağılma neredeyse hiç seçilmiyordu. Sınır dağılmanın olağan sıklığından (yönergesiz anlara verilen yanıtlar) ve her sınıfın kendi içindeki sıradan alınınca iki sınıf da seçildi.
+- Etiketsiz kurulan kaba kümeler iki sınıfı ayırmıyor. Karışık küme tanıklara göre bölününce ayrışıyor.
+
+- Serbest eğitimin yönergesiz süreleri bugün derin ağa yalnız 4-5 dakikada bir 24 saniye olarak ulaşıyor (`Merkez.agBak`); koddan hesapla 3 saatten 25-40 an, geri kalanı kullanılmıyor.
+
+Kodda duran, hiçbir yerden çağrılmayan parçalar: `Serbest.etiketsiz()` yönergesiz sürenin pencereleri; `OzGruplama` (`OzEgitim.kt`) ayrışan küme, yayma ve ayrım. `OzGruplama.sec` hiçbir anı silmez: `kullanilan`, `tekrar` (seyreltilen), `bekleyen` (hiçbir gruba oturmayan uç) ve `kalan` ayrı döner. Uçlar havuzda bekletilecek, ileride bir gruba katılabilecek; bunun etkisi yapay veriyle ölçülmez.
+
+Açılması için: öz etiket sınamaya, kapıya, Karne'ye, kurula ve haftalık sonuca girmez; diske yazılmaz; dış bölümün anı ne öğretmene ne öğrenciye gösterilir; öğrenci yalnız onaylı ve görmediği bölümlerde öğretmenden kötü değilse kullanılır. Gerçek kullanımda kapının ölçüsü, emin olunan rastgele anlara verilen yanıtlar olabilir (`SerbestSorular.denetimDogru`).
+
+Kaynaklar: SelfHAR (arXiv 2102.06073), ActiveSelfHAR (arXiv 2303.15107), Debiased Self-Training (arXiv 2202.07136), stres algılamada tutarlılık (arXiv 2202.12935), sınıf sıklığı değişiminde kalibrasyon ve EM (arXiv 1901.06852). Makalelerin kendileri açılamadı, yalnız arama özetleri okundu.
+
 ## 6. Sınama
 
 1. Çekirdeği JVM'de derle, yapay kullanıcıyla çalıştır. Yapay kullanıcıyı kendin yaz, depoya koyma. Davranışlar: okuma, kitap, yazma, düşünme, yandaki nota bakma; pencereye bakma, kucakta telefon, etrafa bakma, dalma, uyuklama, elin yüzde olması. Günlük oturuş farkı, gürültü ve %5 yanlış yanıt ekle.
