@@ -222,17 +222,16 @@ object Merkez {
         for (t in temel) akislar.egitim(t, yer)?.let { l.add(Davranis.Kayit(it)) }
         // Bu açının kaydı kısaysa eksiği, başka açıda yapılmış eğitim tamamlar.
         if (a != null && a.n < TAM_KAYIT) baskaAcidan(isi, yerler, a)?.let { l.add(Davranis.Kayit(it)) }
-        akislar.serbest(isi, yer)?.let { l.add(Davranis.Kayit(it)) }
+        // Serbest eğitimde birkaç açı arka arkaya gösterilir: hepsi, bu açıya oturtularak öğrenilir.
+        akislar.serbest(isi, yer)?.let { s -> l.add(Davranis.Kayit(s)); for (q in yerler) akislar.serbest(isi, q)?.let { l.add(Davranis.Kayit(it.oturt(a ?: s))) } }
         akislar.yanit(isi, yer)?.let { l.add(Davranis.Kayit(it, 3)) }
         l.forEach { it.akis.haritala(harita) }
         return l
     }
 
-    /** Öteki açılardaki en uzun kayıt, bu açının ölçülerine oturtulmuş hâliyle. Hareketin biçimi açıdan bağımsızdır, yeri kaydırılır. */
+    /** Öteki açılardaki en uzun kayıt, bu açının ölçülerine oturtulmuş hâliyle. */
     private fun baskaAcidan(isi: Int, yerler: List<Int>, ornek: Akis): Akis? {
-        val o = yerler.mapNotNull { akislar.egitim(isi, it) }.maxByOrNull { it.n } ?: return null
-        for (k in 0 until Akis.DISARI) { val u = ornek.ortanca(k) - o.ortanca(k); if (!u.isNaN()) o.kaydir(k, u) }
-        return o
+        return yerler.mapNotNull { akislar.egitim(isi, it) }.maxByOrNull { it.n }?.oturt(ornek)
     }
 
     private fun davranisEgit(y: Pair<Int, Int>) {
@@ -1355,7 +1354,9 @@ object Merkez {
         if (bolum == 0 && o.sonYanit == 0) return
         if (bolum >= 4) { agIste(false); seyirci.agirIste(simdi()) }
         // Dosya öğrenen iş parçacığında yazılıyor: eğitim ondan sonra istenir.
-        ogrenen.execute { akislar.modelSil(o.isi, o.yer); val v = akislar.veriVar(o.isi, o.yer); synchronized(this) { if (v && davranisYeri == o.isi to o.yer) davranisEski = true } }
+        // Öteki açıların modeli de bu veriden öğrenir: o açıya geçilince yeniden kurulur.
+        val yerler = isler.yerler.map { it.id }.filter { it != o.yer }
+        ogrenen.execute { akislar.modelSil(o.isi, o.yer); for (q in yerler) if (akislar.serbestVar(o.isi, q)) akislar.modelSil(o.isi, q); val v = akislar.veriVar(o.isi, o.yer); synchronized(this) { if (v && davranisYeri == o.isi to o.yer) davranisEski = true } }
     }
 
     /** Sonuç görüldü ya da kalan sorular bırakıldı. Görüntüler ve satırlar silinir. */

@@ -60,3 +60,12 @@ fun kararOlc(n: Int, bas: Int, ters: String, duzen: List<String>) {
             println(c); println("     pay: " + ad.indices.joinToString(" ") { j -> "${ad[j]} %.0f".format(r.map { it.pay[j] }.average() * 100) } + " | çıkarılınca değişen karar % (dalgın %), dengede kayıp: " + (1..3).joinToString("  ") { j ->
                 val s = t.map { (_, v) -> ver(a, v.second, v.first[k], b.toFloat(), j) }; "${ad[j]} %.1f (%.1f) %+.1f".format(r.indices.map { q -> 100.0 * r[q].isaret.indices.count { r[q].isaret[it] != s[q].isaret[it] } / r[q].isaret.size }.average(), r.indices.map { q -> 100.0 * r[q].dalgin.indices.count { r[q].dalgin[it] != s[q].dalgin[it] } / r[q].dalgin.size }.average(), r.indices.map { r[it].o[1] - s[it].o[1] }.average()) }) } }
 }
+
+/** Hareket modeli: yalnız bu açının serbest eğitimi ile öteki açılarınki de katılınca, görülmemiş koşullarda. */
+fun acilarOlc(n: Int, bas: Int) {
+    val ad = listOf("yalnız bu açı", "ötekiler olduğu gibi", "ötekiler oturtulmuş")
+    val t = kisiler(n) { i -> val u = UcAci(i + bas); ad.indices.map { v -> val l = arrayListOf(disKoy(u.serbest[0].kopya())); if (v > 0) for (j in 1..2) l.add(disKoy(if (v == 1) u.serbest[j].kopya() else u.serbest[j].kopya().oturt(u.serbest[0])))
+        val h = Davranis.egit(l.map { Davranis.Kayit(it) } + listOfNotNull(u.yanit[0].takeIf { it.n > 0 }?.let { Davranis.Kayit(disKoy(it.kopya()), 3) }), harita, 1)
+        val s = sinaHepsi(u.sina, h, null, null)["hareket"]; doubleArrayOf(s?.auc ?: 0.5, s?.denge ?: 0.5, (s?.pay ?: 0.0), h?.sonuc?.guc?.toDouble() ?: 0.0).map { it * 100 } } }
+    ad.forEachIndexed { v, a -> println(a.padEnd(24) + listOf("ayırma", "denge", "pay", "güç").mapIndexed { j, b -> val f = t.map { it[v][j] - it[0][j] }; "$b %.1f (%+.1f ±%.1f, %d/%d)".format(t.map { it[v][j] }.average(), f.average(), ortHata(f), f.count { it > 0 }, n) }.joinToString("  ")) }
+}

@@ -101,7 +101,8 @@ class SeyirModeli internal constructor(
         val tanidik = (2f - sqrt(en) / izSinir).coerceIn(0f, 1f)
         // Yüz ve vücut çoğunlukla görünmüyorsa dizi davranışı değil boşluğu taşır.
         var gor = 0f; for (h in s) gor += max(h[Hece.GOZ_VAR], h[Hece.VUCUT_VAR]); gor /= s.size
-        val belirsiz = (v / 1.5f).coerceIn(0f, 1f)
+        // Kişisel modelde üyelerin ayrılığı olasılıkta ölçülür: üçü de emin ve aynı yandaysa logitleri ne kadar açık olursa olsun ayrılık yoktur.
+        val belirsiz = if (sonuc.onEgitim) (v / 1.5f).coerceIn(0f, 1f) else { val o = q.map { OdakModeli.sigmoid(it) }; val om = o.average().toFloat(); (2.5f * sqrt(o.map { (it - om) * (it - om) }.average().toFloat())).coerceIn(0f, 1f) }
         val l = (egim * m + kayma).coerceIn(-5f, 5f)
         return Karar(l, OdakModeli.sigmoid(l), sonuc.guc * tanidik * (1 - belirsiz) * gor.coerceAtMost(1f), belirsiz, tanidik, kal.lastOrNull() ?: -1, katki(s))
     }

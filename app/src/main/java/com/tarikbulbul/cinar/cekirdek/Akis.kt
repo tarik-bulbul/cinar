@@ -60,6 +60,9 @@ class Akis {
     /** Bir ölçüyü baştan sona aynı miktarda kaydırır. Başka kamera açısının kaydını bu açıya oturtmak için. */
     fun kaydir(k: Int, u: Float, bas: Int = 0) { if (u != 0f) for (i in bas until n) d[i * KANAL + k] += u }
 
+    /** Başka açıda alınmış bu kaydı ornek'in açısına oturtur. Hareketin biçimi açıdan bağımsızdır, yeri kaydırılır. */
+    fun oturt(ornek: Akis): Akis { for (k in 0 until DISARI) { val u = ornek.ortanca(k) - ortanca(k); if (!u.isNaN()) kaydir(k, u) }; return this }
+
     /** Öteki kaydı sona ekler. */
     fun ekle(o: Akis) { val u = n; for (i in 0 until o.n) ekle(o.d.copyOfRange(i * KANAL, (i + 1) * KANAL), i == 0 || o.kopuk[i]); for (r in o.araliklar) araliklar.add(Aralik(r.b + u, r.s + u, r.dagilma, r.ad, r.etiketli)) }
 

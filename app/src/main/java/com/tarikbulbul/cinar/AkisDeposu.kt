@@ -41,6 +41,7 @@ class AkisDeposu(private val kok: File) {
 
     /** Eğitime yetecek kayıt var mı: ileri ya da serbest eğitim. */
     @Synchronized fun veriVar(isi: Int, yer: Int) = varMi(isi, yer) || dosya('s', isi, yer).exists()
+    @Synchronized fun serbestVar(isi: Int, yer: Int) = dosya('s', isi, yer).exists()
     @Synchronized fun serbest(isi: Int, yer: Int): Akis? = oku(dosya('s', isi, yer))?.let(Akis::oku)
     /** Son yazıldığı an, yoksa 0. */
     @Synchronized fun serbestAni(isi: Int, yer: Int): Long = dosya('s', isi, yer).lastModified()
