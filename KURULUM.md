@@ -112,7 +112,7 @@ Eğitim > **Derin öğrenme**. Kendiliğinden çalışır, başlatmak gerekmez.
 | Seyrek belirti | Anlar türlerine kümelenir, seyrek tür daha sık gösterilir. En büyük özet (max pooling) bir iki saniyelik belirtiyi korur. Bellek dolunca benzeri olmayan an çıkmaz |
 | Kapı | Aday, görmediği günlerde belirgin biçimde kötüyse, bir türü kaçırıyorsa ya da eski haftaları unuttuysa kullanılmaz |
 | İyimserlik ve katılık | Her sorudan önce yargı yazılır, sonra yanıtla karşılaştırılır. Yalnız rastgele sorular dengeyi belirler, kayma sınırlıdır |
-| Karardaki pay | En çok %85. Güven aralığının alt sınırı (Wilson, %95), farklı gün verisi (en az 5 gün, 15 odak, 10 dağılma; yoksa pay en çok %15), anın tanıdık olması, üç ağın uyuşması ve yanıtlardaki isabetle değişir |
+| Karardaki pay | En çok %85. Güven aralığının alt sınırı (Wilson, %95), farklı gün verisi (en az 5 gün, 15 odak, 10 dağılma; yoksa pay sınavına göre %15 ile %45 arası), anın tanıdık olması, üç ağın uyuşması ve yanıtlardaki isabetle değişir |
 
 Tablet dönmeden kaydırılırsa hiza ölçüm sürerken denetlenir, yaklaşık 1,5-2,5 dakikada düzelir. 20 cm yükseltmede göz ve baş birlikte görülüyorsa oturuşa uyumla düzelir (yapay veride sınandı), düzelmezse "Burada mı çalışıyorsun?" sorusu gelir.
 
@@ -137,7 +137,7 @@ Derin ağ 24 saniyeye bakar. Seyir 3 dakikaya bakar. Baş ve boyun işe dönükk
 | Tam | Günde bir, yeni yanıt varsa | Başlangıç modeline bağlı, örüntüler yeniden kurulur |
 | Ağır | İleri eğitimden sonra. Isınma ya da kapanma durdurursa 10 dakika sonra yeniden | Bütün çekirdekler (ısındıysa 2), 6 üye, 6 kat çoğaltma, 60 devire kadar |
 
-Aşırı ve eksik öğrenmeye karşı: günler ve ileri eğitimin blokları üçe bölünür, her üye bir bölümü hiç görmez. Hangi günün hangi bölümde olduğu modelle saklanır, sonraki eğitimde değişmez. Durma anını ayrı günler söyler. 40 kesin yanıta kadar yinelemeli bölüm donuktur, yalnız karar başı öğrenir. İleri eğitim bu sayıya girmez. Ağırlıklar başlangıç modeline bağlıdır (L2-SP). Sınıf ağırlığı, bırakma, sönüm, kalibrasyon (Platt) vardır. Her dizi kamera açısı, ışık, görünürlük ve zaman bükmesiyle çoğaltılır. Yeni ve eski model, ikisinin de görmediği aynı yanıtlarda karşılaştırılır; yenisinin kötü olduğuna dair kanıt varsa kullanılmaz. Rastgele sorular, seçilmiş sorular ve ileri eğitim ayrı sayılır. En az 4 günden 12 odak ve 8 dağılma yanıtı (yalnız rastgele sorular) birikene kadar kişisel modelin payı da en çok %15'tir. Karardaki payı en çok %50'dir ve güven aralığının alt sınırıyla, belirsizlikle, dizinin tanıdıklığıyla küçülür.
+Aşırı ve eksik öğrenmeye karşı: günler ve ileri eğitimin blokları üçe bölünür, her üye bir bölümü hiç görmez. Hangi günün hangi bölümde olduğu modelle saklanır, sonraki eğitimde değişmez. Durma anını ayrı günler söyler. 40 kesin yanıta ya da serbest eğitim bölümüne kadar yinelemeli bölüm donuktur, yalnız karar başı öğrenir. İleri eğitim bu sayıya girmez. Ağırlıklar başlangıç modeline bağlıdır (L2-SP). Sınıf ağırlığı, bırakma, sönüm, kalibrasyon (Platt) vardır. Her dizi kamera açısı, ışık, görünürlük ve zaman bükmesiyle çoğaltılır. Yeni ve eski model, ikisinin de görmediği aynı yanıtlarda karşılaştırılır; yenisinin kötü olduğuna dair kanıt varsa kullanılmaz. Rastgele sorular, seçilmiş sorular ve ileri eğitim ayrı sayılır. En az 4 günden 12 odak ve 8 dağılma yanıtı (yalnız rastgele sorular) birikene kadar kişisel modelin payı sınavına göre %15 ile %45 arasıdır. Karardaki payı en çok %50'dir ve güven aralığının alt sınırıyla, belirsizlikle, dizinin tanıdıklığıyla küçülür.
 
 **Hece arşivi**: `files/ag/h` içinde gün gün. Saatte yaklaşık 70 KB, 365 gün tutulur, yedeğe girmez. "Kendini eğitme" kapalıyken yazılmaz. Derin öğrenmeyi sıfırlamak arşivi silmez, kayıtları silmek siler.
 
@@ -158,6 +158,8 @@ Aşırı ve eksik öğrenmeye karşı: günler ve ileri eğitimin blokları üç
 Karar dört yöntemden çıkar: belirtiler, hareket modeli, derin ağ ve seyir. Her soruda dördünün ne dediği ve senin yanıtın kaydedilir. Bu kayıtlar soru anındadır, yöntemler o yanıtı daha öğrenmemiştir. İsabet bu yüzden ezberle yükselmez.
 
 Başta söz elle kurulmuş sıralamanındır (öneri). Yanıtlar biriktikçe her yöntemin "odaktaydım" ve "dalmıştım" yanıtlarındaki isabeti ayrı ayrı izlenir. Az isabetli yöntemin payı küçülür, çok isabetlininki büyür. Belirli durumlardaki yanılgı da izlenir: göz görünmüyorken, belli bir ortamda, saatte ya da işte, alışılmadık davranışta. Örnek: "Derin ağ, göz görünmüyorken 2/9 doğru (genelde %78)".
+
+Eğitilen yöntem sözünü sınavından alır: eğitimde görmediği, senin doğruladığın bölümlerde kaç doğru bildiği. Sınavı iyi olan eğitimin hemen ardından karara katılır, yazı tura olan katılmaz. Doğal anlardaki yanıtlarda yanılırsa payı hemen küçülür. Tabloda payın yanında kaynağı yazar: "sınav" ya da "yanıt".
 
 Deneyimin payı yanıt sayısıyla büyür: 20 yanıtta yarı yarıya. Öğrenilen birleşim her gün yalnız önceki günlerle, rastgele sorularda sınanır. Öneriden belirgin biçimde iyi çıkmazsa kullanılmaz. Sınama yetene kadar (20 rastgele yanıt, her iki yanıttan en az 5) deneyimin payı en çok %30'dur. Çıkarılınca isabet belirgin biçimde artan yöntem susturulur. Hep birlikte yanılan iki yöntemden katkısı belirsiz olan susar. Elde telefon, kapalı göz ve oyalayan uygulama her durumda kanıttır.
 

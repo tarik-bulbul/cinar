@@ -1,7 +1,7 @@
 # Çınar: derin öğrenme motoru, ajan görevleri
 
 Bu belge başka bir Claude ajanına talimattır. Baştan sona oku, sonra başla.
-Son güncelleme: 29 Aralık 2026 (İstanbul). A1-A15 bitti. Durum sütunu değişebilir, işe başlamadan önce belgeyi yeniden çek.
+Son güncelleme: 29 Aralık 2026 (İstanbul). A1-A15 bitti, A16 ve A17 yarım. Süren iş: `IS_AKISI.md`. Durum sütunu değişebilir, işe başlamadan önce belgeyi yeniden çek.
 
 ## 1. Proje
 
@@ -28,7 +28,7 @@ Son güncelleme: 29 Aralık 2026 (İstanbul). A1-A15 bitti. Durum sütunu deği�
 ## 2. Değişmez kurallar
 
 1. Her şey tablette ve internetsiz. Görüntü hiçbir zaman dosyaya yazılmaz.
-2. Kod Code On The Go ile derlenebilir kalır: yeni kitaplık, yerel (NDK) kod, eklenti yok.
+2. Kod tablette çevrimdışı çalışır. Yeni kitaplık ve hazır model kullanılabilir (kullanıcının kararı, 29 Aralık; ayrıntı `IS_AKISI.md`). Önce var olan kitaplıkla olanı seç.
 3. Tema ve arayüz düzeni korunur. Arayüze açıklama cümlesi ya da slogan ekleme.
 4. Ağın kendi tahmini hiçbir zaman etiket olmaz. Serbest eğitimin kendi etiketi de eğitime girmez, yalnız neyin sorulacağını seçer (A13).
 5. Dış bölüm (gün % 3) yalnız sınamadır. Erken durdurma, ölçek ve ayar seçimi onu göremez.
@@ -545,7 +545,7 @@ Yardımcı ajan başlatacak araç yok. İş paketleri sırayla tek elden yapıl�
 
 Tasarım (`cekirdek/Kurul.kt`, saf Kotlin):
 - Üyeler: belirtiler (eski yöntem), hareket modeli, derin ağ, seyir. Her soruda dördünün son bir dakikalık ham logiti, önerinin payları, son karar, kaydırma ve bağlam yazılır (en çok 3000 kayıt, `AgDeposu` içinde `kurul` dosyası, yedeğe girer).
-- Öneri: eski zincirin açılımı. Paylar w_e = (1-wh)(1-wa)(1-ws), w_h = wh(1-wa)(1-ws), w_a = wa(1-ws), w_s = ws. Sonuç eski koddakiyle aynıdır.
+- Öneri: eski zincirin açılımı. Paylar w_e = (1-wh)(1-wa)(1-ws), w_h = wh(1-wa)(1-ws), w_a = wa(1-ws), w_s = ws. Sonuç eski koddakiyle aynıdır. Sınavı olan model varsa dağıtım A16'daki gibidir.
 - İsabet: her üye için iki yanıtta ayrı Beta sonsalı (önsel %70, güç 6, 30 günde yarıya inen unutma; rastgele soru 1, seçilmiş an ve uyarı 0,6). Güven = iki isabetin ortalaması.
 - Bağlam (soru anındaki): göz görünüyor mu, ortam, saat dilimi, iş, davranış tanıdık mı. Her bağlamdaki isabet genel isabete çekilir (güç 6), sapmalar toplanır.
 - Pay çarpanı: (güven - 0,5) / 0,2, 0 ile 1,5 arası. Belirtilerinki en az 0,25.
@@ -595,7 +595,7 @@ Doğrulama (İP2): `assembleRelease` temiz kopyada geçti, duman programı HTML 
 Kalan riskler:
 - Gerçek yanıtlarla sınanmadı. Az yanıtta önsel baskındır, ilk haftalarda değişiklik küçük olur.
 - Kalibrasyondaki kayma (b) ile karnenin dengesi aynı yanlılığı iki kez düzeltebilir. b, o anki kaydırmanın üstüne öğrenildiği ve önsele çekildiği için etkisi küçük tutuldu.
-- İleri eğitim geri alınıp derin ağ ya da seyir baştan kurulunca eski modelin isabet kayıtları Kurul'da kalır. Yanlış karar çıkarmaz: modelin payı kendi sınamasından gelir, Kurul onu en çok 1,5 ile çarpar ve kayıtlar 30 günde yarıya iner. Ama ilk haftalarda çarpan eski modelindir.
+- Yeniden eğitilen modelin eski isabet kayıtları A16'da çözüldü: 0,3 ile ve sınıf başına en çok bir yanıt kadar sayılır.
 - Rastgele yanıt veren yapay kişide kapı 40 tohumun 6'sında açıldı, isabet ortalama 1,2 puan düştü.
 - Katkı hesabı öğrenilen birleşimin kendi kayıtlarında yapılır (biraz iyimser). Susturma kararı yalnız %90 aralığın tamamı eksideyse verilir.
 - Kurul etkinleşince (deneyim payı %50) karnenin derin ağ çarpanı 1'e döner, kararda küçük bir sıçrama olabilir.
@@ -701,6 +701,94 @@ Kalan riskler:
 - İstenerek dağılmak, farkında olmadan dalmaya benzemeyebilir. Bunun ölçüsü yalnız sonraki günlerin rastgele sorularıdır.
 - Tek oturum tek günün ışığı ve oturuşudur.
 - "Gördüm, yaptım" diyen ama yapmayan kullanıcı yanlış etiket verir.
+
+### A16. Eğitilen yöntemin kurulda söz hakkı
+
+**Kod yapıldı (4.5). Kabul ölçümü yarım: ayrı doğrulama kişilerinde sınanmadı.** Kullanıcının isteği: eğitimin karar üzerinde etkisi olsun, program sabit kabullerini zamanla eğitim verisine bıraksın. Son söz Kurul'da kalsın. Kendi kendine etiketleme A17'nin işidir.
+
+**Bulgu.** Üç saatlik, üç açılı serbest eğitim derin ağı ve hareket modelini gerçekten eğitiyordu, ama kararda duyulmuyordu. Seyir ise eğitilmiyordu: bölümlerin yalnız beşte biri ona ulaşıyor, yinelemeli bölümü donuk kaldığı için hiç değişmiyordu.
+
+#### Karardaki paylar
+
+Bir yöntemin sözü artık sınavından gelir (`Kurul.Belge`): eğitimde görmediği, kullanıcının doğruladığı bölümlerde kaç doğru bildiği. Yanıt geldikçe yerini doğal davranıştaki isabetine bırakır.
+
+- **Söz (`Kurul.soz`):** sınav güçlendikçe %15'ten en çok %45'e kesintisiz büyür. Doğal davranışta gün ve yanıt biriktikçe yöntemin kendi tavanına (derin ağ %85, seyir %50) yaklaşır. Sınavı yazı tura olanın sözü sıfırdır.
+- **Dağıtım (`Kurul.paylar`):** belirtilerin payı eski zincirdeki gibi çıkar. Kalanı üç model payı × (2·güven - 1)² oranında bölüşür. Belgesi olan model yoksa eski zincir birebir geçerlidir.
+- **Geri alma:** model kurulduktan sonraki yanıtlarda isabeti %60'ın altına inenin sözü hemen azalır, Kurul'un deneyim payını ve kapısını beklemez. Yalnız azaltır.
+- **Sürüm:** model yeni veriyle yeniden kurulunca sınavı yenilenir. Eski modelin yanıtları 0,3 ile ve sınıf başına en çok bir yanıt kadar sayılır.
+- Açık kanıt kuralı, telefon, kapalı göz, oyalayan uygulama ve belirtilerin tabanı değişmedi.
+
+Tıkanma, üç saat ve üç açının hemen ardından (sayılar eski üreticinin 4-6 yapay kişisinden):
+
+| Halka | Neyi koruyor | Önce | Sonra |
+|---|---|---|---|
+| İlk pay sınırı (doğal yanıt yetene kadar) | Gösteriyi öğrenen modele | Sabit %15 | Sınava bağlı, en çok %45 |
+| Seyir: kısa bölümler | 7 heceden kısa dizi | 117 bölümün 23'ü ulaşıyor | Turun önceki bölümleriyle birleşir |
+| Seyir: donuk bölüm | Az veride ezber | 40 yanıta kadar donuk | 40 bölüm ya da yanıtta çözülür |
+| Seyir: tanıdıklık | Yabancı davranışa | Kalan %47 | Kalan %96 |
+| Seyir: belirsizlik | Kararsız yargıya | Kalan yaklaşık %48, logit ölçeğinde | Olasılık ölçeğinde; seyrin karardaki payı %28'den %42'ye |
+| Hareket: açı başına ayrı veri | Açı farkı | Yalnız o açının verisi | Bütün açılar, o açıya hizalanmış |
+| Kurul deneyim payı ve kapısı | Rastgele yanıta | Yanıt gelene kadar kapalı | Aynı; söz sınavdan gelir |
+
+Son karardaki pay (%), ortak yapay depo, 6 eleme kişisi:
+
+| | Belirtiler | Hareket | Derin ağ | Seyir |
+|---|---|---|---|---|
+| Eğitimin hemen ardından, önce | 44 | 45 | 11 | 0 |
+| Eğitimin hemen ardından, sonra | 14 | 52 | 21 | 13 |
+| 14. gün, önce | 44 | 45 | 11 | 0 |
+| 14. gün, sonra | 30 | 43 | 18 | 9 |
+
+Çıkarılınca değişen karar, eğitimin hemen ardından, kaba belirtilerle: hareket %7,9'dan %9,5'e, derin ağ %1,5'ten %2,0'a, seyir %0'dan %2,6'ya.
+
+#### Son karar
+
+Yapay veridir, gerçek başarı değildir. Görülmemiş üç gün ve görülmemiş bir açı. Eski: 6ff0866, yeni: bu düzen. Ortak depo (`araclar/veri`) ölçüm sırasında taslaktı. Altı eleme kişisi azdır.
+
+| | Eski | Yeni | Fark | Artan kişi |
+|---|---|---|---|---|
+| Kaba belirti, 0. gün: birleşimin dengesi | 67,2 | 72,1 | +4,9 ± 2,7 | 5/6 |
+| Dalgın kararının dengesi | 60,6 | 65,8 | +5,2 ± 4,0 | 4/6 |
+| Yakalanan dağılma, % | 22,8 | 33,2 | +10,3 ± 5,1 | 4/6 |
+| Odakta saatte boşuna uyarı | 1,5 | 1,0 | -0,4 ± 0,7 | |
+| Yeni açıda birleşim | 65,5 | 72,3 | +6,8 ± 3,5 | 4/6 |
+| Kaba belirti, 14. gün: birleşim | 67,2 | 71,5 | +4,3 ± 2,3 | 6/6 |
+| Orta güçte belirti, 0. gün: birleşim | 76,7 | 76,0 | -0,7 ± 3,1 | 3/6 |
+| Orta güçte belirti, 0. gün: dalgın | 65,4 | 68,1 | +2,7 ± 3,7 | 4/6 |
+| Orta güçte belirti, 14. gün: birleşim | 76,8 | 80,1 | +3,4 ± 2,8 | 4/6 |
+| Orta güçte belirti, 14. gün: dalgın | 65,5 | 70,5 | +5,0 ± 2,8 | 5/6 |
+
+Ne demek: belirtiler zayıfken eğitim kararı düzeltir. Belirtiler kendi başına iyiyken (81,5) birleşim ilk gün onların altındadır (76,0), eski düzende de böyleydi (76,7). Hareketin payı orada fazladır, yanıtlar geldikçe azalır. Seyrin çıkarılması dalgın kararının dengesini belirgin değiştirmez (-1,2 ile +0,4 puan): seyir söz aldı, ama bu depoda kararı iyileştirdiği gösterilemedi.
+
+Eski üreticinin kişilerinde (12) kazanç daha büyüktü: kaba belirtide birleşim 68,2'den 86,3'e (+18,0 ± 3,4). O üretici kolaydı, bu sayı esas alınmaz.
+
+#### Bozuk eğitim ve geri alma
+
+- Rastgele etiketle eğitilen derin ağ, 12 yapay kişi (eski üretici): 11'inde model kabul edilmedi, birinde gücü 0,01 kaldı. Doğru etikette ortalama 0,34.
+- Geri alma benzetimi, 24 tohum, günde 5 yanıt, pay %42. Fark, aynı yanıtlarla eski kurala (%15) göredir. Modelin sınavı ve doğal isabeti benzetimde elle verilmiştir, ağ eğitilmez:
+
+| Eğitilen model | 0. gün | 3. gün | 7. gün | 14. gün | 30. gün | Payı yarılayan yanıt |
+|---|---|---|---|---|---|---|
+| Sınavda iyi, doğalda iyi | +9,2 | +7,3 | +7,5 | +7,4 | +6,3 | |
+| Sınavda iyi, doğalda yazı tura | -14,5 | -6,7 | -3,0 | -0,1 | +0,1 | 17 |
+| Sınavda iyi, doğalda ters | -30,0 | -1,0 | +5,8 | +5,6 | +0,8 | 9 |
+| Sınavda yazı tura | +0,6 | +0,4 | +0,7 | +0,6 | +0,7 | 1 |
+
+**Tutmayan ölçüt.** Gösteride iyi, doğal davranışta bilgisiz olan bir model ilk iki haftada kararı eskisinden kötüleştirir. Sınav bunu göremez, yalnız doğal andaki yanıt görür. Pay %28 olsa kayıp -9,5, kazanç +7,0 olurdu; %55'te kayıp -18,4, kazanç +10,0.
+
+**Denenip bırakılan.** Zincirin içinde %45 (eski üretici: 83,5), kalan payı eşit üstünlük oranıyla bölüşmek (daha kötü), doğrusal beceri (biraz kötü), tavanı %60 yapmak (birleşim 87,6, ama boşuna uyarı artıyor).
+
+**Ölçülmedi:** ortak depoda ayrı doğrulama kişileri, rastgele ve %30 yanlış etiketle uçtan uca son karar, bozuk ağ, dağılması az kişi, ortak depoda 30. gün, eski zincirle yeni dağıtımın aynı modellerle karşılaştırması. **Yapılmadı:** koşula göre pay (göz, ortam, saat, iş), öğrenilen birleşimin başlangıcı, yöntemler arası ilişkinin paya katılması, açık kanıt kuralı ile dalgın süzgecinin doğru eğitilmiş kararı kaç kez bastırdığının sayımı.
+
+**Dosya.** `kurul` sürüm 3: başa sınav satırları (`b`) eklendi. 1 ve 2 okunur. Pay sütununda sözün kaynağı kısaca yazar: "sınav 39/44" ya da "yanıt". HTML ve JSON raporda da vardır.
+
+**Sınama:** `kurulsinama` 77, `serbestsinama` 114, `seyirsinama` 34 geçti, düşen yok.
+
+Kalan riskler:
+- Hiçbiri gerçek kullanımda sınanmadı.
+- Sınav, eğitimle aynı oturumlardandır. Seyrin sınavı görülmemiş güne göre iyimserdir.
+- Doğal anlarda yanıt verilmezse geri alma çalışmaz.
+- Derin ağ yeni açıda zayıf kalabilir: eski üreticide yeni açıda dengesi 63,0'tı.
 
 ### A17. Kendi kendini eğitme
 
