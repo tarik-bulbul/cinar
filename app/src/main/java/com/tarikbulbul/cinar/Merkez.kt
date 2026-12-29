@@ -57,6 +57,8 @@ object Merkez {
         fun degisti()
         fun derinHedef()
         fun fotoCekildi()
+        /** İleri eğitimde kullanıcıyı çağıran ses. kez: 1 soru ya da haber, 2 bölüm değişti. */
+        fun dikkatCek(kez: Int)
     }
 
     lateinit var ayar: Ayarlar
@@ -788,7 +790,7 @@ object Merkez {
         private set
     @Volatile var ileriAnIster = false
         private set
-    private var ileriSoru: Ileri.Grup? = null; private var ileriSoruAni = 0L
+    private var ileriSoru: Ileri.Grup? = null; private var ileriSoruAni = 0L; private var soruHatirlat = false
     /** Sorulan davranış: pencerenin başı. */
     private var davranisSoru: Gruplar.Grup? = null
     private val sorulanlar = ArrayList<Int>(); private var kareSoruldu = false
@@ -801,7 +803,7 @@ object Merkez {
     private var gruplar: Gruplar? = null; private var grupOzeti: List<Gruplar.Grup> = emptyList(); private var grupluyor = false; private var grupAni = 0L
     /** Bu işin önceki eğitimi. Yeni ortamda neyin zaten bilindiğini söyler. */
     private var onceki: Davranis? = null; private var oncekiBakildi = false; private var tanidik = 0; private var tanidikSira = 0; private var tanidikYuzde = -1
-    private var ileriKayit = 0L; private var hazirSes = 0L; private var hazirSayi = 0; private var ileriNo = 0
+    private var ileriKayit = 0L; private var hazirSes = 0L; private var hazirSayi = 0; private var ileriNo = 0; private var dagilSesi = false
     private class IleriSonuc(val isi: Int, val yer: Int, val hafiza: com.tarikbulbul.cinar.cekirdek.Hafiza, val eklenen: List<com.tarikbulbul.cinar.cekirdek.Blok>, val once: LongArray?, val eskiAkis: Akis?, val sure: Int, val grup: Int, val kabul: Int, var kareTamam: Boolean = false, var hazir: Boolean = false)
     private var ileriSonuc: IleriSonuc? = null
 
@@ -845,6 +847,7 @@ object Merkez {
         if (!motor.ileriBasla(e)) { ileriIstek = i; return }
         ileriTemizle(); ileriKayit = t; ileriNo++; hazirSayi = 0
         soyle(if (e.sureMs == 0L) "İleri eğitim başladı" else "İleri eğitim sürüyor", 30)
+        if (e.asama == Ileri.Asama.CALISMA) dinleyici?.dikkatCek(2)
     }
 
     /** Saniyede bir: başlama, soru, süre, kümeleme, yarım kayıt. */
@@ -853,6 +856,8 @@ object Merkez {
         val e = motor.ileri ?: return
         if (motor.ileriKoptu) { ileriKapat(); soyle("Kamera açısı değişti, ileri eğitim durdu", 120); return }
         if ((ileriSoru != null || davranisSoru != null) && t - ileriSoruAni > ILERI_SORU) ileriYanitla(-1)
+        // Yanıtlanmayan soru bir kez daha haber verilir.
+        if ((ileriSoru != null || davranisSoru != null) && !soruHatirlat && t - ileriSoruAni > ILERI_SORU / 2) { soruHatirlat = true; dinleyici?.dikkatCek(1) }
         if (e.asama != Ileri.Asama.HAZIR && t - ileriKayit > 120_000) ileriYarimSakla(t)
         when (e.asama) {
             Ileri.Asama.CALISMA -> {
@@ -862,13 +867,13 @@ object Merkez {
                 if (ileriSoru == null && davranisSoru == null && e.soruVakti && !grupluyor && ekran && AnaEkran.gorunur && durum == Durum.MASADA) {
                     // Kare sorusu ile davranış sorusu dönüşümlü gelir.
                     val g = if (sorulanlar.size % 3 == 2 && !kareSoruldu) null else sorulacakGrup(e)
-                    if (g != null) { sorulanlar.add(g.satir); kareSoruldu = false; davranisSoru = g; e.soruAcildi(t); ileriSoruAni = t; dinleyici?.fotoCekildi() }
-                    else if (t / 1000 % 15 == 0L || sorulanlar.size % 3 == 2) { kareSoruldu = true; e.soru(ileriResimler.keys)?.let { q -> q.soruldu = true; e.soruAcildi(t); ileriSoru = q; ileriSoruAni = t; dinleyici?.fotoCekildi() } }
+                    if (g != null) { sorulanlar.add(g.satir); kareSoruldu = false; davranisSoru = g; e.soruAcildi(t); ileriSoruAni = t; soruHatirlat = false; dinleyici?.dikkatCek(1) }
+                    else if (t / 1000 % 15 == 0L || sorulanlar.size % 3 == 2) { kareSoruldu = true; e.soru(ileriResimler.keys)?.let { q -> q.soruldu = true; e.soruAcildi(t); ileriSoru = q; ileriSoruAni = t; soruHatirlat = false; dinleyici?.dikkatCek(1) } }
                 }
             }
             // Kullanıcı o sırada çalışıyor. Fark edene kadar birkaç kez haber verilir.
-            Ileri.Asama.HAZIR -> if (hazirSayi < 8 && t - hazirSes > if (hazirSayi < 3) 1_500 else 15_000) { hazirSayi++; hazirSes = t; dinleyici?.fotoCekildi() }
-            Ileri.Asama.KOTU -> if (e.kotuBitti) ileriEtikete() 
+            Ileri.Asama.HAZIR -> if (hazirSayi < 8 && t - hazirSes > if (hazirSayi < 3) 3_000 else 15_000) { hazirSayi++; hazirSes = t; dinleyici?.dikkatCek(1) }
+            Ileri.Asama.KOTU -> if (e.kotuBitti) ileriEtikete() else if (!e.hazirlik && !dagilSesi) { dagilSesi = true; dinleyici?.dikkatCek(2) }
             Ileri.Asama.ETIKET -> Unit
         }
     }
@@ -878,7 +883,7 @@ object Merkez {
         if (!i.konumBekliyor) {
             i.konumBekliyor = true; hazirSes = t; hazirSayi = 1
             dinleyici?.uyar(Uyari(t, Tur.HAZIRLIK, Neden.HAREKET, null, "Konum optimizasyonu", "Ölçüm durdu", "")); dinleyici?.degisti()
-        } else if (gozNoktalari == null && hazirSayi < 8 && t - hazirSes > 15_000) { hazirSayi++; hazirSes = t; dinleyici?.fotoCekildi() }
+        } else if (gozNoktalari == null && hazirSayi < 8 && t - hazirSes > 15_000) { hazirSayi++; hazirSes = t; dinleyici?.dikkatCek(1) }
     }
 
     /** Davranışları kümeler. Hesap ayrı iş parçacığında, akışın kopyasıyla yapılır. */
@@ -974,7 +979,7 @@ object Merkez {
         if (e.asama != Ileri.Asama.CALISMA) return ""
         if (!ileriYeterli(e)) return "En az ${Ileri.EN_AZ_SURE / 60_000} dakika gerekli"
         ileriYanitla(-1); motor.ileriHazirla(); ileriYarimSakla(simdi())
-        hazirSayi = 0; hazirSes = 0
+        hazirSayi = 0; hazirSes = simdi()
         grupla(e, simdi())
         dinleyici?.uyar(Uyari(simdi(), Tur.HAZIRLIK, Neden.HAREKET, null, "Dağılma bölümüne hazırlan", "Çalışma bölümü tamam, ${e.sureMs / 60_000} dk", ""))
         dinleyici?.degisti()
@@ -989,6 +994,7 @@ object Merkez {
         val e = motor.ileri ?: return ""
         if (e.kotuBitti) { motor.ileriEtikete(); ileriEtiketKur(e); return "" }
         if (takip.durum != Durum.MASADA || !motor.ileriKotuye()) return "Yüz görünmüyor"
+        dagilSesi = false
         dinleyici?.uyariKapandi(); dinleyici?.fotoCekildi(); dinleyici?.degisti()
         return ""
     }
@@ -999,7 +1005,7 @@ object Merkez {
     private fun ileriEtikete() {
         val e = motor.ileri ?: return
         motor.ileriEtikete(); ileriYarimSakla(simdi()); ileriEtiketKur(e)
-        dinleyici?.fotoCekildi(); dinleyici?.degisti()
+        dinleyici?.dikkatCek(2); dinleyici?.degisti()
     }
 
     private fun ileriEtiketKur(e: Ileri) {
@@ -1044,7 +1050,7 @@ object Merkez {
         val m = motor.kareModeli; val v = motor.davranis?.sonuc
         motor.hafiza.ileriOzet = longArrayOf(simdi(), s.sure.toLong(), s.grup.toLong(), s.kabul.toLong(), v?.calisma?.toLong() ?: m?.calisma?.toLong() ?: -1, v?.bilinen?.toLong() ?: m?.dagilma?.toLong() ?: -1)
         haritalariSakla()
-        soyle("İleri eğitim tamam", 120); dinleyici?.fotoCekildi()
+        soyle("İleri eğitim tamam", 120); dinleyici?.dikkatCek(1)
     }
 
     /** kullan false: eklenenler geri alınır. */

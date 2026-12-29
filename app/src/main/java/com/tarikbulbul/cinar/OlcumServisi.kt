@@ -486,6 +486,8 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     /** Kişi çekim sırasında ekrana bakmıyor olabilir. Kulaklıktan kısa bir ses, çekimin bittiğini söyler. */
     override fun fotoCekildi() { isci.post { ses.cal("ahsap", 0.5f) } }
 
+    override fun dikkatCek(kez: Int) { for (k in 0 until kez) isci.postDelayed({ ses.cal(Merkez.ayar.sesTuru, maxOf(0.7f, Merkez.ayar.sesDuzeyi)) }, k * 2_500L) }
+
     override fun derinHedef() {
         val s = Merkez.derinSure
         if (!AnaEkran.gorunur) ana.post { bildirim.derinHedef(s) }

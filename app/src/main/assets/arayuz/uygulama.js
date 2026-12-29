@@ -61,7 +61,7 @@ function ustCiz() {
 const ogrenmeAdi = (k) => (k.tur === 'ekle' ? `${k.hedef} öğreniliyor` : 'Öğreniyor');
 const ogrenmeSuresi = (k) => `${Math.floor(k.ogrenme * ayarlar.ogrenme)}/${ayarlar.ogrenme} dk`;
 
-const ILERI_AD = { bekliyor: 'Konum tanınıyor', calisma: 'İleri eğitim', konum: 'Konum optimizasyonu', hazir: 'Dağılma bölümüne hazırlan', etiket: 'İleri eğitim, etiketleme', kotu: 'İleri eğitim, dağılma', hesap: 'İleri eğitim hesaplanıyor' };
+const ILERI_AD = { bekliyor: 'Konum tanınıyor', calisma: 'Odaklan', konum: 'Konum optimizasyonu', hazir: 'Dağılma bölümüne hazırlan', etiket: 'İleri eğitim, etiketleme', kotu: 'Dağıl', hesap: 'İleri eğitim hesaplanıyor' };
 
 /** Aynı satır hem ana ekranda hem derin çalışmada durur. */
 function odakCiz() {
@@ -69,12 +69,14 @@ function odakCiz() {
   const gizli = k.evre === 'kapali' || d.mola > 0 || d.durum !== 'masada';
   const yuzYok = k.evre === 'olcemiyor' || ((k.evre === 'ogreniyor' || k.evre === 'taniyor') && k.yuz < 0.3 && d.seri > 60_000);
   let ad = 'Odak'; let deger = '–'; let dolu = 0;
-  const ileri = d.ileri && ILERI_AD[d.ileri.asama];
+  const ileri = d.ileri && (d.ileri.hazirlik ? 'Hazırlan' : ILERI_AD[d.ileri.asama]);
   if (yuzYok) { ad = 'Yüz görünmüyor'; deger = ''; }
   if (ileri) {
-    if (!yuzYok) ad = ileri;
-    deger = d.ileri.asama === 'calisma' ? `${Math.floor(d.ileri.sure / DK)}/${d.ileri.hedef / DK} dk` : '';
-    dolu = d.ileri.asama === 'calisma' ? Math.min(1, d.ileri.sure / d.ileri.hedef) : 1;
+    const [gecen, hedef] = d.ileri.asama === 'calisma' ? [d.ileri.sure, d.ileri.hedef] : d.ileri.asama === 'kotu' ? [d.ileri.kotu, d.ileri.kotuHedef] : [0, 0];
+    // Dağılırken yüz kaçabilir, talimat yerinde kalır.
+    if (!yuzYok || d.ileri.asama === 'kotu') ad = ileri;
+    deger = hedef ? `${Math.floor(gecen / DK)}/${hedef / DK} dk` : '';
+    dolu = hedef ? Math.min(1, gecen / hedef) : 1;
   } else if (k.ogretim) {
     if (!yuzYok) ad = k.ogretim.kotu ? 'Dağılma örneği' : 'Eğitim';
     deger = ogretimSuresi(k.ogretim);
@@ -894,7 +896,8 @@ function ileriCiz() {
   if (asama === 'bekliyor' || asama === 'calisma') {
     const calisma = asama === 'calisma';
     yaz('i-ad', i.is);
-    yaz('i-sure', calisma ? `${Math.floor(i.sure / DK)}/${i.hedef / DK} dk` : 'Bekliyor');
+    yaz('i-yap', calisma ? 'Odaklan' : 'Bekliyor');
+    yaz('i-sure', calisma ? `${Math.floor(i.sure / DK)}/${i.hedef / DK} dk` : '');
     $('i-dolu').style.width = calisma ? `${Math.min(100, i.sure / i.hedef * 100)}%` : '0';
     yaz('i-durum', calisma ? `${i.grup} farklı duruş${i.tanidik >= 0 ? `, önceki eğitimle eşleşen %${i.tanidik}` : ''}` : 'Konum tanınınca başlar');
     $('i-hazirla').hidden = !calisma;
@@ -906,7 +909,8 @@ function ileriCiz() {
   } else if (asama === 'etiket') { ileriSinirlar(i.sinir, i.seciliyor); ileriKareler(i.liste); }
   else if (asama === 'kotu') {
     const sn = Math.floor(i.kotu / 1000);
-    yaz('i-kotu-sure', i.hazirlik ? 'Hazırlan' : `${Math.floor(sn / 60)}:${String(sn % 60).padStart(2, '0')} / ${i.kotuHedef / DK} dk`);
+    yaz('i-kotu-yap', i.hazirlik ? 'Hazırlan' : 'Dağıl');
+    yaz('i-kotu-sure', `${Math.floor(sn / 60)}:${String(sn % 60).padStart(2, '0')} / ${i.kotuHedef / DK} dk`);
     yaz('i-kotu-durum', `${i.kotuGrup} farklı duruş`);
     $('i-kotu-bitir').disabled = !i.kotuYeterli;
     $('i-kotu-dolu').style.width = `${Math.min(100, i.kotu / i.kotuHedef * 100)}%`;
@@ -1003,7 +1007,7 @@ function ileriIzle() {
   const a = d.ileri?.asama || '';
   if (a === ileriAsama) return;
   ileriAsama = a;
-  if (['konum', 'hazir', 'kotu', 'etiket', 'sonuc'].includes(a)) ileriAc();
+  if (['calisma', 'konum', 'hazir', 'kotu', 'etiket', 'sonuc'].includes(a)) ileriAc();
   else if (a === '') ileriSifirla();
 }
 
