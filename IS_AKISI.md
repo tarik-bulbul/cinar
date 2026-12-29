@@ -39,7 +39,7 @@ Her ajan yalnız kendi dosyalarını değiştirir. Ortak sözleşme: `cekirdek/D
 |---|---|---|---|---|
 | P0 | Kodu toparla, derle, sına, gönder | ana oturum | hepsi | bitti: `92aa958`, sınamalar 114 + 77 + 34 geçti |
 | P1 | Web araştırması | - | - | iptal: bulgular yetersiz bulundu, hiçbir karar ona dayanmaz |
-| P2 | **Algı:** 52 ifadeden seçme, el noktaları, VIDEO kipinde vücut, nesneler, gövde ekseninde iskelet, kare hızında kırpma, görüntü omurgası | güçlü, yüksek | `Algilayici.kt`, `OlcumServisi.kt`, `DuyuKurucu.kt`, `app/build.gradle.kts` | sürüyor |
+| P2 | **Algı:** 52 ifadeden seçme, el noktaları, VIDEO kipinde vücut, nesneler, gövde ekseninde iskelet, kare hızında kırpma, görüntü omurgası | güçlü, yüksek | `Algilayici.kt`, `OlcumServisi.kt`, `DuyuKurucu.kt`, `app/build.gradle.kts` | kod bitti ve alındı, tablette denenmedi; `Merkez` kancası P5\'te |
 | P3 | **Etiketçi:** oylar, etiket modeli, bölüm etiketi, uç havuzu, eksik davranışı bulma | güçlü, yüksek | `Etiketci.kt`, `EtiketModeli.kt`, `UcHavuzu.kt`, `araclar/etiketsinama` | sürüyor |
 | P4 | **Öğrenci:** donuk omurga üstünde düzenli baş; yanında TensorFlow'da kurulan, eğitim imzaları LiteRT ile cihazda çalışan küçük dikkat ağı; öz denetim, açı artırması, türev sınaması | güçlü, yüksek | `Ogrenci.kt`, `OgrenciAgi.kt`, `araclar/ogrenciagi`, `araclar/ogrencisinama` | sürüyor |
 | P5 | Merkez'e bağlama, serbest eğitimin sürekli etiketlemesi, özel yönerge, arayüz | ana oturum | `Merkez.kt`, `Yonerge.kt`, `Serbest.kt`, arayüz | P2-P4'ten sonra |
@@ -48,6 +48,13 @@ Her ajan yalnız kendi dosyalarını değiştirir. Ortak sözleşme: `cekirdek/D
 | P8 | Raporu değerlendirme, hata çözüm planı ve düzeltmeler | güçlü, yüksek | rapora göre | P7 ile birlikte ertelendi |
 
 Yapay veride görüntü yoktur: P2'nin gerçek başarısı ancak tablette görülür. Uç havuzunun etkisi yapay veriyle ölçülmez (kullanıcının isteği). Kodun son mantık değerlendirmesi kullanıcı söyleyince yapılır.
+
+### Tablette bakılacaklar (P2)
+
+- `OlcumServisi.agSureleri`, ısınma, pil; yoğun kayıtta saniyede 15 yüz karesine yaklaşılıyor mu
+- `Merkez.hiz` düşüyor mu; vücut ağının VIDEO kipi, kişi yer değiştirince izleme
+- Kırpma sayısı elle sayımla uyuşuyor mu; yazarken el bulunuyor mu, sağ-sol doğru mu
+- Vücut noktaları artık yumuşatılmış gelir ve eski modellerin girdisini de besler. Etkisi ölçülmedi
 
 ## 4. Sınama düzeni
 
