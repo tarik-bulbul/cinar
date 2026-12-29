@@ -1,7 +1,7 @@
 # Çınar: derin öğrenme motoru, ajan görevleri
 
 Bu belge başka bir Claude ajanına talimattır. Baştan sona oku, sonra başla.
-Son güncelleme: 29 Aralık 2026 (İstanbul). A1-A14 bitti. Durum sütunu değişebilir, işe başlamadan önce belgeyi yeniden çek.
+Son güncelleme: 29 Aralık 2026 (İstanbul). A1-A15 bitti. Durum sütunu değişebilir, işe başlamadan önce belgeyi yeniden çek.
 
 ## 1. Proje
 
@@ -643,6 +643,49 @@ Kalan riskler:
 - Gerçek oturumla denenmedi. Yapay oturumda yöntemlerin logiti doğrudan üretilir.
 - Serbest eğitimin soruları yöntemlerin ayrıldığı anlardır, isabetleri orada düşük görünür. Ağırlık bu yüzden küçüktür, kapı bu yanıtlara bakmaz.
 - Oturum sürerken uygulama kapanırsa yanıtlanmamış anlar ve yargıları gider. Verilmiş yanıtlar kalır.
+
+### A15. Serbest eğitim: yönergeler
+
+**Yapıldı (4.5).** Kullanıcının isteği: serbest eğitim kalibrasyonla başlasın; ekranda ve başka uygulamaların üstünde "odaklan", "kitaba bak", "dağıl" gibi kısa uyarılar çıksın; uygulama o süreyi kendisi etiketlesin; uyarının görülüp görülmediği sorulsun; veriler kendi aralarında gruplansın, çok ayrılan ve kararsız kalınanlar mutlaka sorulsun. Serbest eğitim bir etiketleme kipidir, amacı veri sağlamaktır. İleri eğitimin amacı model eğitmektir.
+
+- **Kalibrasyon:** konum optimizasyonu istenir (`Istek`, ileri eğitimle ortak). Aynı konumda bir saat içinde yapıldıysa yinelenmez. İlk tur da ayardır: yöntemlerin o günkü eğimi ve kayması yönerge bölümlerinden de düzeltilir.
+- **Yönerge (`Yonerge.kt`):** 10 odak, 10 dağılma. İşin alanına uymayan verilmez. 15-45 saniye. Aynı sınıftan bir ikisi arka arkaya gelir ve tek bölüm olur (30-75 saniye), çünkü modellerin penceresi 24 saniyedir. Dört bölüm bir tur, arada 2-3 dakika serbest süre. İlk 3 saniye etiketlenmez.
+- **Etkileşim:** "Uyarıyı gördün mü?" ilk turda her bölümden sonra; sonra aykırı bölümde, yeni yönergede ve rastgele dörtte birinde. Görülmediyse ne yapıldığı sorulur. Geç görüldüyse ikinci yarı sayılır. Yanıtsız bölüm etiketlenmez, kuyruğa girer.
+- **Gruplama (`Serbest.grupla`):** bölümler `Hareket.anlam` ölçüleriyle birbirine bakar. Karşı sınıfa yakın ya da kendi sınıfının ortancasından 1,6 kat uzak bölüm aykırıdır. Aynı benzerlik, yönergesiz anlar için altıncı yöntem olarak oy verir.
+- **Kesin soru:** soru artık düşmez (4.4'te üçüncü kapatmada düşüyordu). Kalanları yalnız kullanıcı bırakabilir.
+- **Gösteri ölçüm değildir:** motorda `yonerge` açıkken yöntemler yargılarını söyler, karar durur. Harita, arşiv, uyarı, duruş olasılığı ve odak dilimleri beslenmez.
+- **Verinin yeri:** `AkisDeposu` `s_` dosyası (en çok 2 saat), yedeğe girer. Hareket modeli, derin ağ ve seyir onu ileri eğitim kaydı gibi okur. İleri eğitim silinince durur, serbest eğitim listesinden silinir. Yalnız serbest eğitimle de hareket modeli kurulabilir.
+- **Kural 4:** eğitime giren etiket kullanıcının uyduğu yönerge ya da kendi sözüdür. Gruplama etiketi değiştirmez, yalnız durdurur ve sordurur.
+
+**Sayılar.** Hepsi yapay veridendir, gerçek başarı değildir. Yapay kişi yönergelerin %12'sini görmez, %12'sini geç görür, soruların %4'ünü yanlış yanıtlar. Gerçek kişinin "Dağıl" deyince yaptığı ile kendiliğinden dalması burada aynı kaynaktan gelir; bu, sonucu gerçekte beklenenden iyi gösterir.
+
+Bir saatlik oturum, 24 kişi: 39 bölüm, 31 dakika etiket, satırların %98,5'i doğru. 23 kez "gördün mü", 8-9 görüntülü soru.
+
+Hareket modelinin görülmemiş üç gündeki ayırma gücü (50 yazı tura, 100 tam):
+
+| Yol | Değer | Fark | Artan |
+|---|---|---|---|
+| Yalnız ileri eğitim | 73,5 | | |
+| Yönergesiz oturumdan 10 yanıt (4.4) | 78,6 | +5,1 ± 2,1 | 19/24 |
+| Yönergeler, hepsi doğru sayılsa | 88,1 | +14,6 ± 2,4 | 22/24 |
+| Yönergeler, aykırılar atılınca | 91,7 | +18,2 ± 2,2 | 23/24 |
+| Yönergeler, sorulup düzeltilince | 91,2 | +17,7 ± 2,3 | 23/24 |
+| **Aynısı, yanıtlarla (kullanılan)** | 89,7 | +16,2 ± 2,2 | 23/24 |
+| İleri eğitim yok, yalnız serbest eğitim | 81,4 | +7,9 ± 3,7 | 19/24 |
+
+Son dört yolun arası hata payı kadardır. Yanıtlar kullanıcı istediği ve doğal davranışı taşıdığı için katılır.
+
+Aykırı bulma (20 kişi, hiç soru yanıtlanmasa): uyulmayan bölümlerin %87'si yakalanır, uyulanların %18'i boşuna sorulur. Yanlış etiket %10,1'den %1,8'e iner.
+
+Denenip bırakılan: yönergenin davranış adını (okuma, yazma) veriye yazmak. 20 kişide adsız +15,5 ± 3,3, adlı +10,4 ± 4,4. Yapay kişide ad ile davranış ilgisizdir, sonuç gerçekte böyle olmayabilir; yine de adsız olan güvenlidir.
+
+Yakalanan hata: dağılma bölümü yönerge yönerge ayrı aralık yazılınca 24 saniyelik pencere hiçbirine oturmuyor ve odak sayılıyordu. Bölüm artık tek aralıktır, sınaması vardır.
+
+Kalan riskler:
+- Tablette, gerçek kamerada ve gerçek üst pencereyle denenmedi.
+- İstenerek dağılmak, farkında olmadan dalmaya benzemeyebilir. Bunun ölçüsü yalnız sonraki günlerin rastgele sorularıdır.
+- Tek oturum tek günün ışığı ve oturuşudur.
+- "Gördüm, yaptım" diyen ama yapmayan kullanıcı yanlış etiket verir.
 
 ## 6. Sınama
 
