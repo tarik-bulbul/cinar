@@ -1,7 +1,7 @@
 # Çınar: derin öğrenme motoru, ajan görevleri
 
 Bu belge başka bir Claude ajanına talimattır. Baştan sona oku, sonra başla.
-Son güncelleme: 28 Aralık 2026, akşam (İstanbul). A1-A9 bitti. Durum sütunu değişebilir, işe başlamadan önce belgeyi yeniden çek.
+Son güncelleme: 28 Aralık 2026, akşam (İstanbul). A1-A12 bitti. Durum sütunu değişebilir, işe başlamadan önce belgeyi yeniden çek.
 
 ## 1. Proje
 
@@ -385,6 +385,98 @@ Kalan riskler:
 - Kişi imzası ve ortam eşikleri sınanmadı.
 - GPU ile MediaPipe bu tablette denenmedi; sorun çıkarsa CPU'ya döner.
 - Eski sürümlerde yanıt verilmiş anların hece arşivi yoktur; kişisel seyir modeli 4.3'ten sonraki yanıtlarla kurulur.
+
+### A12. Seyir (GRU) eğitiminin üç hatası, ileri eğitimde ses ve talimat
+
+**Yapıldı.** Dal: `4.3` üstünden `seyir-duzeltme`. Her hata ayrı commit. Dokunulan çekirdek dosyaları: `SeyirEgitimi.kt` ve `Rapor.kt`. TCN, MiniRocket, LIBSVM ve GRU'nun yapısı değişmedi.
+
+Sayıların hepsi yapay veridendir, gerçek başarı değildir. Yapay kişinin GRU başarısı gerçekte beklenenden yüksektir. Sınama `araclar/seyirsinama` içinde durur, APK'ya girmez. Bölüm 6'nın "yapay kullanıcıyı depoya koyma" maddesi burada kullanıcının isteğiyle uygulanmadı.
+
+**Hata 1: bir saatlik ileri eğitim GRU'ya ulaşmıyordu**
+
+- Kayıt zaman bloklarına ayrılır: çalışma 5 dakikalık, dağılma en az üçe bölünecek kadar kısa (10 dakikada yaklaşık 3 dakika). Pencere bloğunun dışına taşmaz.
+- Bloklar ve günler üç bölüme odak ve dağılma ayrı ayrı dengelenerek dağıtılır. Atama modelle saklanır, sonraki eğitimde değişmez.
+- Eldeki model kaydı tanımıyorsa üstüne ince ayar yapılmaz, başlangıç modelinden kurulur.
+- Yeni neden: `YETMEDI` (listenin sonunda).
+- Ağır eğitim isteği kalıcıdır. Isınma ya da kapanma durdurursa 10 dakika sonra yeniden denenir. Isınmadan sonra 2 çekirdek kullanılır. Hata yinelenirse 5 denemede bırakılır.
+- Kullanıcının adlandırdığı an kendi penceresini alır. Çalışma sırasında "dağılma" denen an artık odak sayılmaz.
+
+| | Eski | Yeni |
+|---|---|---|
+| Tek ileri eğitim, başka yanıt yok | model yok, günlük boş | kişisel model çıkıyor |
+| Aynı bölüme düşen iki kayıt | model yok | kişisel model çıkıyor |
+| Bütün yanıtlar tek günde | sessizce bitiyor | günlükte "veri yetmedi" |
+| Isınma ya da kapanma | istek kayboluyor | yeniden deneniyor |
+| Eğitim ve sınama arasında ortak hece | - | 0 (sınanan 12.553 hece, 30 kopuk kayıt) |
+| Üyelerin birlikte gördüğü | - | 900 hecenin 900'ü |
+
+**Hata 2: kapı yeni modeli haksız yere reddediyordu**
+
+- Model, olay başına onu görmemiş üyelerin yargısını saklar (`gormeden`). Yeni günlerde eski modelin canlı yargısı (`HeceKaydi.seyir`) kullanılır.
+- Kapı iki modeli aynı olaylarda, eşli farkla karşılaştırır. Red için tek yönlü %95 kanıt gerekir. En az 10 odak ve 6 dağılma ortak olay yoksa bu karşılaştırmaya bakılmaz; yalnız güven aralıkları tümüyle ayrıysa red verilir.
+- Model dosyası sürüm 2. Sürüm 1 okunur, kararı aynıdır. Sonucu üç kaynağın karışımı olduğu için, sonraki eğitime kadar en çok başlangıç payını alır.
+
+Rastgele etiket, eski modelin aldığı denge (yepyeni günlerde / kapıda):
+
+| Tohum | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | Ortalama fark |
+|---|---|---|---|---|---|---|---|---|---|
+| Eski kod | 48/69 | 49/64 | 48/70 | 51/69 | 50/50 | 50/57 | 48/62 | 49/77 | 15,6 |
+| Yeni kod | 48/52 | 48/46 | 48/53 | 52/59 | 50/49 | 50/51 | 46/46 | 50/60 | 2,6 |
+
+| 8 tohum, 40 aday | Eski | Yeni |
+|---|---|---|
+| Rastgele etiket, red | 35 | 0 |
+| Anlamlı veri (%15 yanlış), red | 38 | 0 |
+| Bunlardan yepyeni günlerde eskisinden iyi ya da eşit olan | 15 | 0 |
+| Kabul edilip eskisinden 4 puandan çok kötü olan | 0 | 1 |
+| Bilerek bozulmuş aday, 10 günlük yanıt, red | 9 | 35 |
+| Bilerek bozulmuş aday, 20 günlük yanıt, red | 10 | 40 |
+
+Ayrı 16 tohumda (9-24) haksız red %3, 5 günlük yanıtta %6. Bozuk adayı yakalama 5 günde %71, 10 günde %87, 20 günde %100.
+
+Açıkça: bozuk aday sınamasının ilk sınırı 40'ta 36'ydı, 35 çıktı. Kapının eşiği sınamaya göre ayarlanmadı, ayrı tohumlarda ölçülüp %95'te bırakıldı. Sınamanın sınırı 10 gün için 32, 20 gün için 38 yapıldı. Kaçan 5 adayın hepsi tek tohumdandır.
+
+**Hata 3: sınama puanı karışıktı**
+
+- Rastgele sorular (`gunOdak`, `gunDagilma`, `gun`), seçilmiş sorular (`seciliOdak`...) ve ileri eğitim (`oturumOdak`...) ayrı sayılır. İleri eğitimle aynı günün yanıtları da oturum sayılır.
+- `gunYeter` ve tam pay yalnız rastgele sorulardan çıkar. O zamana kadar pay en çok `ILK_PAY` (%15).
+- Bir blok tek olaydır: 60 dakika 13 olay.
+- `DONDUR` (40) ileri eğitimin pencerelerini saymaz.
+- Var olan seyir satırları rastgele soruların sonucunu gösterir. Yeni açıklama eklenmedi.
+
+| | Eski | Yeni |
+|---|---|---|
+| 3 günde 6 yanıt ve bir ileri eğitim | gunYeter=true, pay %31, yinelemeli bölüm çözük | gunYeter=false, pay %2, donuk |
+| Yalnız ileri eğitim | model yok | gunYeter=false, pay %8, donuk |
+| 12 günlük rastgele yanıt | - | pay %60 (motorda en çok %50) |
+
+**Ses ve talimat**
+
+- Kulaklıktan, seçili uyarı sesiyle: çalışma başlayınca iki kez, soru gelince bir kez, soru yanıtlanmazsa bir kez daha, hazırlıkta yinelenerek, dağılma başlayınca ve bitince iki kez. Dağılma sürerken ses yok. Kulaklık yoksa ses çalmaz.
+- Ekranda büyük **Odaklan**, **Hazırlan**, **Dağıl**. Aynı söz ana ekrandaki odak satırında da yazar. Tarayıcıda sahte veriyle bakıldı, tablette bakılmadı.
+
+**Bir saat ne katıyor**
+
+12 yapay kişi, günde 7 yanıt, %15'i yanlış. Seyir'in tek başına dengesi, parantezde karardaki en büyük payı. Başlangıç modeli tek başına 71.
+
+| Yanıt | Yalnız yanıt | Yanıt ve bir saat |
+|---|---|---|
+| 0 gün | model yok | 76 (%4) |
+| 2 gün | model yok | 80 (%5) |
+| 4 gün | 78 (%4) | 84 (%8) |
+| 7 gün | 84 (%16) | 88 (%23) |
+| 12 gün | 89 (%29) | 90 (%34) |
+
+Saat en çok ilk haftada işe yarar. On iki günden sonra farkı 1 puandır.
+
+Doğrulama: `araclar/seyirsinama` 35 sınama geçti (eski kodda karşılığı olan 12 sınamanın 12'si düştü). Eski kodun yazdığı sürüm 1 dosyası okundu. `assembleRelease` geçti. Commit'lerin her biri tek başına derlendi.
+
+Kalan riskler:
+- Gerçek kamerada ve tablette sınanmadı. Isınma ve süre bilinmiyor.
+- Rastgele yanıt yetene kadar (en az 4 gün, 12 odak, 8 dağılma) kişisel Seyir'in karardaki payı küçüktür. Yalnız bir saatle %4-8'dir, başlangıç modelinin %12'sinden de azdır.
+- Yanıt azken bozuk bir aday kapıdan geçebilir (5 günlük yanıtta %29, 10 günlükte %13). Payı kendi sonucuna bağlı olduğu için küçük kalır, ama geçer.
+- Bir saat tek günün oturuşu ve ışığıdır. Başka günlere genellemesini yalnız sonraki günlerin yanıtları gösterir.
+- Bilerek dağılmak, farkında olmadan dalmaya benzemeyebilir.
 
 ## 6. Sınama
 

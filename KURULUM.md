@@ -129,15 +129,15 @@ Derin ağ 24 saniyeye bakar. Seyir 3 dakikaya bakar. Baş ve boyun işe dönükk
 3. **Ağ**: küçük bir yinelemeli ağ (GRU, 20 birim) ve dizinin elle tanımlı özelliklerinden öğrenen doğrusal yargı. Üç üye birlikte karar verir. Üyelerin ayrılığı belirsizliktir.
 4. **Örüntüler**: heceler etiketsiz olarak 6-24 kalıba kümelenir. Kalıplar ve kalıptan kalıba geçişler yanıtlarla eşlenir. Az görülen kalıp hüküm vermez.
 5. **Başlangıç modeli** (`assets/seyir_on.txt`): yapay benzetimle eğitildi, gerçek kişide sınanmadı. Payı en çok %12'dir.
-6. **Kişisel model**: her yanıt (odaktaydım, kısmen, dalmıştım) bir etikettir. Dizi, sorudan önceki 3 dakikanın hece arşivinden kesilir. İleri eğitimin akışları da dizi olur. En az 10 odak ve 6 dağılma yanıtı ya da bir ileri eğitim kaydı gerekir.
+6. **Kişisel model**: her yanıt (odaktaydım, kısmen, dalmıştım) bir etikettir. Dizi, sorudan önceki 3 dakikanın hece arşivinden kesilir. İleri eğitimin akışları da dizi olur. En az 10 odak ve 6 dağılma yanıtı ya da bir ileri eğitim kaydı gerekir. İleri eğitimin saati 5 dakikalık çalışma ve 3 dakikalık dağılma bloklarına ayrılır, bloklar hece paylaşmaz.
 
 | Eğitim | Ne zaman | Nasıl |
 |---|---|---|
 | Kısa | Yanıttan 2 dakika sonra, en çok 20 dakikada bir | Eldeki modelin üstüne, düşük öğrenme hızı, 8 devir |
 | Tam | Günde bir, yeni yanıt varsa | Başlangıç modeline bağlı, örüntüler yeniden kurulur |
-| Ağır | İleri eğitimden sonra | Bütün çekirdekler, 6 üye, 6 kat çoğaltma, 60 devire kadar |
+| Ağır | İleri eğitimden sonra. Isınma ya da kapanma durdurursa 10 dakika sonra yeniden | Bütün çekirdekler (ısındıysa 2), 6 üye, 6 kat çoğaltma, 60 devire kadar |
 
-Aşırı ve eksik öğrenmeye karşı: günler üçe bölünür, her üye bir bölümü hiç görmez. Durma anını ayrı günler söyler. 40 kesin yanıta kadar yinelemeli bölüm donuktur, yalnız karar başı öğrenir. Ağırlıklar başlangıç modeline bağlıdır (L2-SP). Sınıf ağırlığı, bırakma, sönüm, kalibrasyon (Platt) vardır. Her dizi kamera açısı, ışık, görünürlük ve zaman bükmesiyle çoğaltılır. Yeni model görmediği günlerde eskisinden kötüyse kullanılmaz. Karardaki payı en çok %50'dir ve güven aralığının alt sınırıyla, belirsizlikle, dizinin tanıdıklığıyla küçülür.
+Aşırı ve eksik öğrenmeye karşı: günler ve ileri eğitimin blokları üçe bölünür, her üye bir bölümü hiç görmez. Hangi günün hangi bölümde olduğu modelle saklanır, sonraki eğitimde değişmez. Durma anını ayrı günler söyler. 40 kesin yanıta kadar yinelemeli bölüm donuktur, yalnız karar başı öğrenir. İleri eğitim bu sayıya girmez. Ağırlıklar başlangıç modeline bağlıdır (L2-SP). Sınıf ağırlığı, bırakma, sönüm, kalibrasyon (Platt) vardır. Her dizi kamera açısı, ışık, görünürlük ve zaman bükmesiyle çoğaltılır. Yeni ve eski model, ikisinin de görmediği aynı yanıtlarda karşılaştırılır; yenisinin kötü olduğuna dair kanıt varsa kullanılmaz. Rastgele sorular, seçilmiş sorular ve ileri eğitim ayrı sayılır. En az 4 günden 12 odak ve 8 dağılma yanıtı (yalnız rastgele sorular) birikene kadar kişisel modelin payı da en çok %15'tir. Karardaki payı en çok %50'dir ve güven aralığının alt sınırıyla, belirsizlikle, dizinin tanıdıklığıyla küçülür.
 
 **Hece arşivi**: `files/ag/h` içinde gün gün. Saatte yaklaşık 70 KB, 365 gün tutulur, yedeğe girmez. "Kendini eğitme" kapalıyken yazılmaz. Derin öğrenmeyi sıfırlamak arşivi silmez, kayıtları silmek siler.
 
@@ -164,9 +164,9 @@ Eğitim > **İleri eğitim**. Sıra: önce Defter (yazma ve defterle çalışma)
 - O işin birincil konumda eğitimi yoksa yeni konum kendi başına öğrenilir.
 - Tablet az oynadıysa gerekmez, günlük hizalama yeter.
 
-1. **Çalışma, 50 dakika.** Görülen her şey odak sayılır. Olağan biçimde çalış, duruşunu değiştir, notlarına bak, düşün. Masadan kalkınca süre durur, en az 20 dakika gerekir. Çınar ekrandayken 2 dakikada bir (Ders'te bir buçuk) soru gelir, 45 saniyede yanıtlanmazsa geçilir. Sorunun 3 saniye öncesi ve 5 saniye sonrası eğitime girmez.
+1. **Çalışma, 50 dakika.** Görülen her şey odak sayılır. Olağan biçimde çalış, duruşunu değiştir, notlarına bak, düşün. Masadan kalkınca süre durur, en az 20 dakika gerekir. Çınar ekrandayken 2 dakikada bir (Ders'te bir buçuk) soru gelir, 45 saniyede yanıtlanmazsa geçilir. Sorunun 3 saniye öncesi ve 5 saniye sonrası eğitime girmez. Soru gelince kulaklıktan ses çalar, yanıtlanmazsa bir kez daha çalar. Ekranda **Odaklan** yazar.
 2. **Uyarı.** Ses çalar, pencere açılır. **Hazırım** deyince 5 saniye sonra dağılma başlar. Aradaki süre eğitime girmez.
-3. **Dağılma, 10 dakika.** Dilediğin gibi dağıl. 3 dakikadan sonra **Bitir** ile kısaltılabilir.
+3. **Dağılma, 10 dakika.** Dilediğin gibi dağıl. Başlarken ve biterken ses iki kez çalar. Ekranda **Dağıl** yazar. 3 dakikadan sonra **Bitir** ile kısaltılabilir.
 4. **Etiketleme.** Sınırdaki anlara (odağa benzeyen dağılma, dağılmaya benzeyen odak) ve farklı duruşlara **Odak** ya da **Dağılma** de. Emin olmadığını boş bırak.
 5. **Hesap.** Ölçüm durmaz. Sonucu **Kullan** ya da **Sil**.
 
