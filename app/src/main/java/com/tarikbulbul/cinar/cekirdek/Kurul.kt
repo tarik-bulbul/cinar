@@ -135,8 +135,25 @@ class Kurul {
         fun anahtar(i: Int, d: Int, v: Int): Long = (i.toLong() shl 56) or (d.toLong() shl 48) or (v.toLong() and 0xFFFFFFFFL)
         fun saatDilimi(z: Long): Int = Calendar.getInstance().apply { timeInMillis = z }.get(Calendar.HOUR_OF_DAY) / 6
 
+        const val ILK_PAY = 0.15f
+        @JvmField var SINAV_PAY = System.getProperty("d.tavan", "0.45").toFloat(); @JvmField var DAGIT = System.getProperty("d.dagit", "1").toInt()
+        /** Güven aralığının alt sınırı yazı turayı aştıkça büyür, 0-1. */
+        fun guvenPayi(o: AgModeli.Sayi, d: AgModeli.Sayi) = (((o.alt + d.alt) / 2 - 0.5f) / 0.3f).coerceIn(0f, 1f)
+        /**
+         * Eğitilmiş bir üyenin söz hakkı. Eğitim biter bitmez sınavından gelir: görmediği, kullanıcının onayladığı bölümler (hep: onlarla
+         * birlikte bütün yanıtlar). Gösteri doğal davranış değildir, bu yüzden tavanı SINAV_PAY'dir. olgun: başka günlerin rastgele
+         * yanıtları tek başına konuşmaya ne kadar yakın, 0-1. Söz, basamaksız olarak sınavdan yanıtlara (dogal, tavanı enCok) geçer.
+         */
+        fun soz(dogalO: AgModeli.Sayi, dogalD: AgModeli.Sayi, olgun: Float, hepO: AgModeli.Sayi, hepD: AgModeli.Sayi, sinavO: AgModeli.Sayi, sinavD: AgModeli.Sayi, enCok: Float): Float {
+            val n = min(sinavO.n, sinavD.n).toFloat(); val t = olgun.coerceIn(0f, 1f)
+            return (1 - t) * guvenPayi(hepO, hepD) * (ILK_PAY + (SINAV_PAY - ILK_PAY) * n / (n + 5f)) + t * guvenPayi(dogalO, dogalD) * enCok
+        }
+
         /** Zincirin açılımı: hareket modeli belirtilerin, derin ağ ikisinin, seyir üçünün üstüne katılır. Toplam 1'dir. */
-        fun paylar(wh: Float, wa: Float, ws: Float, w: FloatArray) { w[ESKI] = (1 - wh) * (1 - wa) * (1 - ws); w[HAREKET] = wh * (1 - wa) * (1 - ws); w[DERIN] = wa * (1 - ws); w[SEYIR] = ws }
+        fun paylar(wh: Float, wa: Float, ws: Float, w: FloatArray) {
+            if (DAGIT == 1) { val h = wh.coerceIn(0f, 0.95f).let { it / (1 - it) }; val a = wa.coerceIn(0f, 0.95f).let { it / (1 - it) }; val s = ws.coerceIn(0f, 0.95f).let { it / (1 - it) }; val t = 1 + h + a + s
+                w[ESKI] = 1 / t; w[HAREKET] = h / t; w[DERIN] = a / t; w[SEYIR] = s / t; return }
+            w[ESKI] = (1 - wh) * (1 - wa) * (1 - ws); w[HAREKET] = wh * (1 - wa) * (1 - ws); w[DERIN] = wa * (1 - ws); w[SEYIR] = ws }
 
         /** Önerinin kararı, kaydırmasız: payların ağırlıklı ortalaması. */
         fun oneri(l: FloatArray, w0: FloatArray): Float { var s = 0f; var w = 0f

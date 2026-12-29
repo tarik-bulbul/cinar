@@ -47,7 +47,7 @@ fun sinaHepsi(t: List<Kayitli>, h: Davranis?, a: AgModeli?, s: SeyirModeli?, yer
             koy("belirti", y, e, 1f); var z = e
             h?.karar(p)?.let { koy("hareket", y, it.l, it.pay); z = (1 - it.pay) * z + it.pay * it.l }
             a?.karar(p, 1, yer, bag)?.let { koy("derin", y, it.l, it.pay); val w = it.pay.coerceAtMost(0.85f); z = (1 - w) * z + w * it.l }
-            val i = (b + 120) / 20; if (i <= x.size) s?.karar(x.subList(maxOf(0, i - 45), i))?.let { koy("seyir", y, it.l, it.pay); val w = it.pay.coerceIn(0f, 0.5f); z = (1 - w) * z + w * it.l }
+            val i = (b + 120) / 20; if (i <= x.size) s?.karar(x.subList(maxOf(0, i - 45), i))?.let { koy("seyir", y, it.l, it.pay); koy("s.tanidik", y, it.l, it.tanidik); koy("s.kesin", y, it.l, 1 - it.belirsizlik); val w = it.pay.coerceIn(0f, 0.5f); z = (1 - w) * z + w * it.l }
             koy("birlikte", y, z, 1f) }
         for ((ad, l) in m) aucG.getOrPut(ad) { ArrayList() }.add(auc(l.drop(b0[ad] ?: 0).map { it.first to it.second }))
     }
@@ -57,13 +57,19 @@ fun degisim(a: FloatArray, b: FloatArray, r: IntRange): Double { var d = 0.0; va
 
 /** Üretimdeki yol: Merkez.davranisKayitlari (bu açının serbest eğitimi ve yanıtları). */
 fun hareketKur(u: UcAci, yer: Int = 0): Davranis? = Davranis.egit(listOf(Davranis.Kayit(disKoy(u.serbest[yer].kopya()))) + listOfNotNull(u.yanit[yer].takeIf { it.n > 0 }?.let { Davranis.Kayit(disKoy(it.kopya()), 3) }), harita, 1)
+/** Derin ağın eğitimi uzundur: ölçümler arasında saklanır (kasa klasörü verilirse). */
+class AgSonucu(val model: AgModeli?, val neden: AgEgitimi.Neden, val sure: Long)
+fun agAl(u: UcAci, ad: String): AgSonucu { val f = System.getProperty("kasa")?.let { File(it, "ag_${ad}_${u.no}.bin") }
+    if (System.getProperty("derinsiz") != null) return AgSonucu(null, AgEgitimi.Neden.DURDU, 0)
+    if (f != null && f.exists()) return AgSonucu(f.readBytes().takeIf { it.isNotEmpty() }?.let { AgModeli.oku(it) }, AgEgitimi.Neden.KABUL, 0)
+    val c = agKur(u); f?.writeBytes(c.model?.yaz() ?: ByteArray(0)); return AgSonucu(c.model, c.neden, c.sure) }
 fun agKur(u: UcAci) = AgEgitimi.egit(u.bellek, u.serbest.mapIndexed { i, a -> AgEgitimi.Kayit(1, i + 1, a, u.z0 + i) }, null, true, u.z0 + 20_000_000L)
-fun seyirDizileri(u: UcAci) = u.serbest.flatMap { SeyirEgitimi.ileriDizileri(it, null) }
+fun seyirDizileri(u: UcAci) = u.serbest.flatMap { SeyirEgitimi.ileriDizileri(it, null, true) }
 fun seyirKur(d: List<Dizi>, u: UcAci) = SeyirEgitimi.egit(d, onModel.oruntu, null, onModel, SeyirEgitimi.Ayar(true, false, 1, 3), u.z0)
 
 fun yaz(baslik: String, l: List<Map<String, Sonuc>>) {
     println(baslik)
-    for (ad in listOf("belirti", "hareket", "derin", "seyir", "birlikte")) { val q = l.mapNotNull { it[ad] }; if (q.isEmpty()) continue
+    for (ad in listOf("belirti", "hareket", "derin", "seyir", "s.tanidik", "s.kesin", "birlikte")) { val q = l.mapNotNull { it[ad] }; if (q.isEmpty()) continue
         println("  ${ad.padEnd(9)} ${"%2d".format(q.size)} kişi   ayırma ${"%5.1f".format(q.map { it.auc }.average() * 100)} ±${"%.1f".format(ortHata(q.map { it.auc }) * 100)}   denge ${"%5.1f".format(q.map { it.denge }.average() * 100)} ±${"%.1f".format(ortHata(q.map { it.denge }) * 100)}   pay ${"%5.1f".format(q.map { it.pay }.average() * 100)}") }
 }
 /** Kişi kişi fark. */
@@ -85,11 +91,12 @@ fun ogrenmeOlc(n: Int, bas: Int, sec: Set<String>) {
         sm?.let { not.append(", donuk ${it.sonuc.donuk}, değişim: yinelemeli %.3f baş %.3f, oturum %d/%d %d/%d, güç %.2f".format(degisim(it.aglar[0].w, onModel.aglar[0].w, 0 until Seyir.O_A), degisim(it.aglar[0].w, onModel.aglar[0].w, Seyir.O_A until Seyir.BOY), it.sonuc.oturumOdak.dogru, it.sonuc.oturumOdak.n, it.sonuc.oturumDagilma.dogru, it.sonuc.oturumDagilma.n, it.sonuc.guc)) }
         val ol = AgEgitimi.olaylar(u.bellek, u.serbest.mapIndexed { q, a -> AgEgitimi.Kayit(1, q + 1, a, u.z0 + q) }, u.z0)
         not.append("\n   derin: olay odak ${ol.count { it.y == 0f }} dağılma ${ol.count { it.y == 1f }}, pencere ${ol.sumOf { it.v.size }}")
-        val ac = agKur(u); val am = ac.model; not.append(", sonuç ${ac.neden}, süre ${ac.sure / 1000} sn")
-        ac.aday?.let { not.append(", oturum %d/%d %d/%d, açı dışı %d/%d %d/%d, güç %.2f, yeni açı %.2f".format(it.oturumOdak.dogru, it.oturumOdak.n, it.oturumDagilma.dogru, it.oturumDagilma.n, it.aciOdak.dogru, it.aciOdak.n, it.aciDagilma.dogru, it.aciDagilma.n, it.guc, it.yeniAciGucu)) }
+        val ac = if ("derinsiz" in sec) AgSonucu(null, AgEgitimi.Neden.DURDU, 0) else agAl(u, ters.ifEmpty { "olagan" }); val am = ac.model; not.append(", sonuç ${ac.neden}, süre ${ac.sure / 1000} sn")
+        am?.sonuc?.let { not.append(", oturum %d/%d %d/%d, açı dışı %d/%d %d/%d, güç %.2f, yeni açı %.2f".format(it.oturumOdak.dogru, it.oturumOdak.n, it.oturumDagilma.dogru, it.oturumDagilma.n, it.aciOdak.dogru, it.aciOdak.n, it.aciDagilma.dogru, it.aciDagilma.n, it.guc, it.yeniAciGucu)) }
         am?.let { not.append(", değişim %.3f".format(degisim(it.aglar[0].w, Ag.kur(17).w, 0 until Ag.BOY))) }
-        val h = hareketKur(u); not.append("\n   hareket: ${h?.sonuc?.let { "pencere ${it.pencere}, çalışma %${it.calisma} dağılma %${it.bilinen} yeni %${it.yeni}, ayık ${it.ayik}, güç %.2f".format(it.guc) } ?: "model yok"}")
+        val h = hareketKur(u); not.append("\n   hareket: ${h?.sonuc?.let { "pencere ${it.pencere}, çalışma ${it.calisma} dağılma ${it.bilinen} yeni ${it.yeni}, ayık ${it.ayik}, güç ${"%.2f".format(it.guc)}" } ?: "model yok"}")
         S(sinaHepsi(u.sina, null, null, onModel), sinaHepsi(u.sina, h, am, sm ?: onModel), not.toString()) }
     s.forEach { println(it.not) }
     yaz("\nEğitimden önce, görülmemiş üç koşul ($n kişi)", s.map { it.once }); yaz("Üç açıda birer saat serbest eğitimden sonra ${ters}", s.map { it.sonra }); fark("sonra - önce", s.map { it.once }, s.map { it.sonra })
 }
+

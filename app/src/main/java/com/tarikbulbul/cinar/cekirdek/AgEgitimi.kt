@@ -47,11 +47,10 @@ class AgModeli internal constructor(
         val gunYeter: Boolean get() = gun >= EN_AZ_GUN && gunOdak.n >= 15 && gunDagilma.n >= 10
         val odak: Sayi get() = if (gunYeter) gunOdak else Sayi(gunOdak.dogru + oturumOdak.dogru, gunOdak.n + oturumOdak.n)
         val dagilma: Sayi get() = if (gunYeter) gunDagilma else Sayi(gunDagilma.dogru + oturumDagilma.dogru, gunDagilma.n + oturumDagilma.n)
-        /** Karardaki en büyük payı, güven aralığının alt sınırından. Farklı gün verisi yetene kadar düşük kalır. */
-        val guc: Float get() = pay(odak, dagilma) * if (gunYeter) EN_COK_PAY else ILK_PAY
+        /** Karardaki en büyük payı, güven aralığının alt sınırından. Sınavla başlar, farklı günlerin yanıtları geldikçe onlara devreder. */
+        val guc: Float get() = Kurul.soz(gunOdak, gunDagilma, min(gun.toFloat() / EN_AZ_GUN, min(gunOdak.n / 15f, gunDagilma.n / 10f)), Sayi(gunOdak.dogru + oturumOdak.dogru, gunOdak.n + oturumOdak.n), Sayi(gunDagilma.dogru + oturumDagilma.dogru, gunDagilma.n + oturumDagilma.n), oturumOdak, oturumDagilma, EN_COK_PAY)
         /** Hiç yanıt verilmemiş kamera açısındaki payı. Açıyı dışarıda bırakan sınama yapılamadıysa düşüktür. */
-        val yeniAciGucu: Float get() = min(guc, if (aci >= 2 && aciOdak.n >= 15 && aciDagilma.n >= 10) pay(aciOdak, aciDagilma) * EN_COK_PAY else ILK_PAY)
-        private fun pay(o: Sayi, d: Sayi) = (((o.alt + d.alt) / 2 - 0.5f) / 0.3f).coerceIn(0f, 1f)
+        val yeniAciGucu: Float get() = min(guc, if (aci >= 2 && aciOdak.n >= 15 && aciDagilma.n >= 10) Kurul.guvenPayi(aciOdak, aciDagilma) * EN_COK_PAY else Kurul.ILK_PAY)
     }
 
     /** l: dağılma lehine log-olasılık oranı. pay: bu anda ne kadar güvenilir. tanidik: 0-1. uyum: üç ağ ne kadar aynı fikirde, 0-1. */
@@ -94,7 +93,7 @@ class AgModeli internal constructor(
         /** 1: sınama bölümü eğitimi durdurmada ve ölçekte de kullanılıyordu, sonuçları iyimserdi. O modeller açılmaz, bellekten yeniden eğitilir. 2: hız kanalı ve doğrusal yargı yoktu, okunur ve kullanılır. */
         private const val SURUM = 3
         const val EN_COK_PAY = 0.75f
-        private const val ILK_PAY = 0.15f; private const val EN_AZ_GUN = 5
+        private const val EN_AZ_GUN = 5
 
         internal fun izOlc(a: FloatArray, orta: FloatArray, olcek: FloatArray) = FloatArray(a.size) { ((a[it] - orta[it]) / olcek[it]).coerceIn(-6f, 6f) }
 
