@@ -44,7 +44,15 @@ Her ajan yalnız kendi dosyalarını değiştirir. Ortak sözleşme: `cekirdek/D
 | P4 | **Öğrenci:** donuk omurga üstünde düzenli baş; yanında TensorFlow'da kurulan, eğitim imzaları LiteRT ile cihazda çalışan küçük dikkat ağı; öz denetim, açı artırması, türev sınaması | güçlü, yüksek | `Ogrenci.kt`, `OgrenciAgi.kt`, `araclar/ogrenciagi`, `araclar/ogrencisinama` | sürüyor |
 | P5 | Merkez'e bağlama, serbest eğitimin sürekli etiketlemesi, özel yönerge, arayüz | ana oturum | `Merkez.kt`, `Yonerge.kt`, `Serbest.kt`, arayüz | P2-P4'ten sonra |
 | P6 | Sadeleştirme: yanlılık yalnız bir yerde düzeltilsin, katkısı olmayan katman sussun | güçlü, yüksek | `Kurul.kt`, `Karne.kt` | P5'ten sonra |
-| P7 | Var olan yapay veriyle hızlandırılmış kullanım sınaması, hata raporu | hafif, düşük | kod değiştirmez | sürüyor |
-| P8 | Raporu değerlendirme, hata çözüm planı ve düzeltmeler | güçlü, yüksek | rapora göre | P7'den sonra |
+| P7 | Var olan yapay veriyle hızlandırılmış kullanım sınaması, hata raporu | hafif, düşük | kod değiştirmez | ertelendi (kullanıcının isteği), yarıda durduruldu |
+| P8 | Raporu değerlendirme, hata çözüm planı ve düzeltmeler | güçlü, yüksek | rapora göre | P7 ile birlikte ertelendi |
 
 Yapay veride görüntü yoktur: P2'nin gerçek başarısı ancak tablette görülür. Uç havuzunun etkisi yapay veriyle ölçülmez (kullanıcının isteği). Kodun son mantık değerlendirmesi kullanıcı söyleyince yapılır.
+
+## 4. Sınama düzeni
+
+Kullanıcının isteği: şimdilik en az sınama, öncelik kodda.
+
+- Şimdi: derleme ve yeni parçaların birkaç saniyelik kesin sınamaları. Parçalar bağlanınca var olan sınamalar bir kez koşulur.
+- Ertelendi: yapay veriyle ölçümler, hızlandırılmış kullanım sınaması (P7), uzun eğitim koşuları, ayar taraması.
+- Ertelenen ölçülmeden hiçbir yeni parça "daha iyi" diye yazılmaz.
