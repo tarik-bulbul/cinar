@@ -148,6 +148,16 @@ class DikkatMotoru(
         set(v) { field = v; serbestZ = null }
     /** Son karenin ölçüsü, etiketli fotoğraflarla karşılaştırmak için. */
     private var serbestZ: FloatArray? = null; private var yargiAni = 0L
+    /**
+     * Serbest eğitimin yönergesi uygulanıyor: 0 yok, 1 odak, 2 dağılma. Yapılanlar gösteridir. Yöntemler yargılarını söylemeyi sürdürür
+     * (o günkü ayarları bundan çıkar) ama hiçbiri olağan ölçüm sayılmaz: günün odağına, haritaya, arşive ve uyarılara girmez.
+     */
+    var yonerge = 0
+        set(v) { if (field == v) return
+            if (field == 0) { odagiBitir(sonKare); blokSil() }
+            // Tur bitti: yönergeli satırlar son pencerede kalmasın.
+            if (v == 0) { satirlar.clear(); yargilar.clear(); sonKapak.clear(); sonDurus.clear(); yukselisAni = -1; esikUstu = 0; kotuler.clear(); hareketBelirsizSn = 0; agBelirsizSn = 0 }
+            field = v }
 
     /** Fotoğraflı eğitim açık: yargılanmaz, hiçbir şey kendiliğinden öğrenilmez. */
     var fotoModu = false
@@ -311,7 +321,7 @@ class DikkatMotoru(
     fun basla(yerlesimler: List<Yerlesim>, sonYer: Int, adlar: List<AlanAdi>, atla: Boolean, oturum: List<Alan> = emptyList()) {
         yerler = yerlesimler.filter { !it.hafiza.bos }; agBaglamSil()
         this.adlar = adlar
-        oturumBloklari.clear(); saklanir = true; fotoModu = false; ileri = null; ileriResim = 0; serbest = null; davranis = null; akisKes(); uyariSatirlari = null; yanitAkisi = null; dogrulaBasi = -1; dikeyKaydi = false; ortakKareler = emptyList(); sonKareler.clear(); sonKapak.clear(); vucut = null; kareBirak(); ogretim = false; ogretimKotu = false; seciliDurus = null; oynatildi = false; yeniAci = false; beklenen = maxOf(0, adlar.size - 1); ilkMs = 0; bakimAni = 0; oturumNo = 0; blokSil()
+        oturumBloklari.clear(); saklanir = true; fotoModu = false; ileri = null; ileriResim = 0; serbest = null; yonerge = 0; davranis = null; akisKes(); uyariSatirlari = null; yanitAkisi = null; dogrulaBasi = -1; dikeyKaydi = false; ortakKareler = emptyList(); sonKareler.clear(); sonKapak.clear(); vucut = null; kareBirak(); ogretim = false; ogretimKotu = false; seciliDurus = null; oynatildi = false; yeniAci = false; beklenen = maxOf(0, adlar.size - 1); ilkMs = 0; bakimAni = 0; oturumNo = 0; blokSil()
         gecici = emptyList(); geciciYerlesim = false; egitim = null
         kx.fill(0f); ky.fill(0f); etkin.fill(true); govde = Float.NaN; sonGovde.clear()
         kuyruk.clear(); belirtiler = null
@@ -501,7 +511,7 @@ class DikkatMotoru(
         val dt = if (sonKare < 0) 0L else (t - sonKare).coerceIn(0L, 1000L)
         sonKare = t
         if (b != null) { sonBakis = b; sonBakisAni = t; kip = if (b.gozVar) Uzay.GOZ else Uzay.BAS } else if (t - sonBakisAni > 2000) kip = -1
-        if (odakBasi < 0 && odakta) odakBasi = t
+        if (odakBasi < 0 && odakta && yonerge == 0) odakBasi = t
 
         if (oturumNo == 0L) oturumNo = t
         if (ogretim) ogretimMs += dt
@@ -521,7 +531,7 @@ class DikkatMotoru(
                 if (kaynak != durusKaynak) { sonDurus.clear(); durusKaynak = kaynak }
                 sonDurus.addLast(floatArrayOf(b.yerX, b.yerY, b.boyut)); while (sonDurus.size > 24) sonDurus.removeFirst()
                 b.bas?.let { sonGovde.addLast(it.govde); while (sonGovde.size > 9) sonGovde.removeFirst() }
-                val gosteri = ogretimKotu || fotoModu
+                val gosteri = ogretimKotu || fotoModu || yonerge != 0
                 if (!gosteri && b.gozVar) { sonKapak.addLast(floatArrayOf(b.y, b.kapali)); while (sonKapak.size > 1200) sonKapak.removeFirst() }
                 val u = if (gosteri) -1 else belirtiler?.uzay(b) ?: -1
                 if (u >= 0 && (u == Uzay.BAS || b.kapali < tb.esik(b.y))) {
@@ -1030,7 +1040,7 @@ class DikkatMotoru(
 
     /** Ölçüm sürerken de örnek toplanır: ilk dakikalarda her şey, sonra ara sıra yalnızca duruş ve göz davranışı. */
     private fun blokKare(t: Long, dt: Long, b: Bakis?, telefon: Boolean, ortam: Boolean) {
-        if (evre != Evre.OLCUYOR || uyumBasi >= 0 || uyumIste || egitim != null || fotoModu) return
+        if (evre != Evre.OLCUYOR || uyumBasi >= 0 || uyumIste || egitim != null || fotoModu || yonerge != 0) return
         ilkMs += dt
         if (ogretimKotu) {
             if (ileri?.hazirlik == true) return
@@ -1163,7 +1173,7 @@ class DikkatMotoru(
         satirlar.addLast(v); while (satirlar.size > SATIR_EN_COK) satirlar.removeFirst()
         if (ogretim && !ileriKoptu) ileri?.satir(satirAni, v, kopuk)
         // Eğitim ve fotoğraf anları bilerek yapılan davranıştır: seyir ve arşiv onları ölçüm sanmasın.
-        if (ogretim || fotoModu) seyir?.kes() else seyir?.satir(satirAni, v, kopuk, ekranda)
+        if (ogretim || fotoModu || yonerge != 0) seyir?.kes() else seyir?.satir(satirAni, v, kopuk, ekranda)
         serbestSatir(v, kopuk)
         if (davranis == null && ag == null || ++satirSayi % KARAR_ARASI != 0 || satirlar.size < Akis.PENCERE || ogretim || fotoModu) return
         val p = Bellek.duz(satirlar, satirlar.size - Akis.PENCERE)
@@ -1222,7 +1232,7 @@ class DikkatMotoru(
         return FloatArray(5) { i -> l.map { it[i] }.filter { !it.isNaN() }.let { if (it.size < 5) Float.NaN else it.average().toFloat() } } }
 
     /** Etiketsiz bir an: yalnız davranışın nasıl sürdüğünü öğrenmek için. */
-    fun sonPencere(gecici: Boolean = false): FloatArray? = if (evre != Evre.OLCUYOR || ogretim || fotoModu || !saklanir && !gecici || satirlar.size < Akis.PENCERE) null else Bellek.duz(satirlar, satirlar.size - Akis.PENCERE)
+    fun sonPencere(gecici: Boolean = false): FloatArray? = if (evre != Evre.OLCUYOR || ogretim || fotoModu || yonerge != 0 || !saklanir && !gecici || satirlar.size < Akis.PENCERE) null else Bellek.duz(satirlar, satirlar.size - Akis.PENCERE)
 
     /** Kullanıcının yanıtladığı an: son bir dakikanın akışı. Alınınca boşalır. secili: modelin sorduğu an. */
     class Yanitlanan(val etiket: Int, val satirlar: List<FloatArray>)
@@ -1381,7 +1391,7 @@ class DikkatMotoru(
     fun fotoSil(hepsi: Boolean) { if (hepsi) hafiza.fotoSil() else hafiza.fotoGeriAl(); hafiza.kareAyari = null; if (hafiza.etiketVar) kareEski = true else kareBirak() }
 
     /** Vücut noktalarından çıkan duruş, ardından eklemler. Saniyede yaklaşık bir. */
-    fun vucutGor(v: FloatArray, t: Long) { vucut = v; vucutAni = t; if (!fotoModu && !ogretimKotu) olasilik.gor(v.copyOf(VucutHesabi.ADET).also { it[VucutHesabi.EL] = VucutHesabi.elUzak(it[VucutHesabi.EL]) }) }
+    fun vucutGor(v: FloatArray, t: Long) { vucut = v; vucutAni = t; if (!fotoModu && !ogretimKotu && yonerge == 0) olasilik.gor(v.copyOf(VucutHesabi.ADET).also { it[VucutHesabi.EL] = VucutHesabi.elUzak(it[VucutHesabi.EL]) }) }
 
     /** "Dalmıştım": son bir buçuk dakikada çalışma alanının dışında ağırlıklı bakılan yer, dağılma yeri olarak saklanır. */
     fun daldim() {
@@ -1674,7 +1684,7 @@ class DikkatMotoru(
 
     private fun saniye(t: Long, yuzVar: Boolean, telefon: Boolean, ortam: Boolean, uygulama: Boolean) {
         if (dkBasi < 0) dkBasi = t
-        if (olasilik.saniye(t, oturumNo, odakta && dalgin < 0.5f) && !ogretim) bildir(Olay.NadirDurus)
+        if (olasilik.saniye(t, oturumNo, odakta && dalgin < 0.5f && yonerge == 0) && !ogretim && yonerge == 0) bildir(Olay.NadirDurus)
         if (evre != Evre.OLCUYOR) {
             if (odakta) dkOdak++
             return
@@ -1690,12 +1700,14 @@ class DikkatMotoru(
             return
         }
 
-        if (!fotoModu && !ogretimKotu) dogrula(t)
+        if (!fotoModu && !ogretimKotu && yonerge == 0) dogrula(t)
 
         // Uzun eğitimde kullanıcı düzgün çalıştığını söylemiştir. Yargılanmaz, yalnız örnek toplanır.
         if (ogretim) { d.saniyeAtla(); if (!ogretimKotu) dkOdak++; return }
         // Fotoğraf çekilirken kişi bilerek başka yere bakar.
         if (fotoModu) { d.saniyeAtla(); if (odakta) dkOdak++; return }
+
+        if (yonerge != 0) { yonergeSaniye(t, d, telefon, uygulama); return }
 
         // Yanına biri geldi. Ona bakmak çevreye verilen olağan bir tepkidir.
         if (ortam) ortamBos = 0 else if (++ortamBos > 60) ortamSn = 0
@@ -1798,6 +1810,16 @@ class DikkatMotoru(
             yakinSn = if (b.boyut > tb.boyut * 1.35f) yakinSn + 1 else 0
             if (yakinSn == 60) bildir(Olay.Yakin)
         }
+    }
+
+    /** Yönerge sırasında: yöntemlerin ham yargısı hesaplanır, karar durur. */
+    private fun yonergeSaniye(t: Long, d: Belirtiler, telefon: Boolean, uygulama: Boolean) {
+        if (yonerge == 1) dkOdak++
+        d.saniyeBitir(telefon, uygulama)
+        if (d.doluluk < 15) return
+        val eski = model.puan(Belirtiler.olcekle(d.ham(), kume!!.taban, ayar.telefon)) + olasilik.katki()
+        val l = birlestir(eski + KAYDIRMA[ayar.duyarlilik], t) + denge
+        yargilar.addLast(floatArrayOf(eski, if (karar != null && t - kararAni < 5_000) kararL else Float.NaN, if (agKarar != null && t - agAni < 5_000) agL else Float.NaN, l, dalgin)); yargiAni = t; while (yargilar.size > 60) yargilar.removeFirst()
     }
 
     private fun nedenBul(f: FloatArray, d: Belirtiler): Neden = when (model.neden(f)) {

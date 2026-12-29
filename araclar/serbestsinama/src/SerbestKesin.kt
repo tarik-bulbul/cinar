@@ -13,7 +13,7 @@ private var gecen = 0
 private var dusen = 0
 
 /** Bir sınama. Koşul tutmazsa ya da hata verirse düştü yazılır, ötekiler sürer. */
-private fun sina(ad: String, f: () -> Boolean) {
+internal fun sina(ad: String, f: () -> Boolean) {
     val s = try { f() } catch (e: Throwable) { e.printStackTrace(); false }
     if (s) gecen++ else dusen++
     println((if (s) "  geçti  " else "  DÜŞTÜ  ") + ad)
@@ -292,7 +292,7 @@ private fun soruAkisi() {
     var gCevap = 0
     while (g.q.acik != null) { g.q.yanitla(g.zaman(), Etiket.DAGILMA); gCevap++ }
     println("  bitir: yanıtlanan $gCevap, tamam ${g.q.tamam}")
-    sina("(g) hepsi yanıtlanınca tamam=true") { !gOnce && g.q.tamam && gCevap == gYeni }
+    sina("(g) hepsi yanıtlanınca tamam=true") { !gOnce && g.q.tamam && gCevap >= gYeni }
 
     // (h) birak: tamam
     val h = KesinKos(7, 30)
@@ -310,24 +310,16 @@ private fun soruAkisi() {
     iK2.sn(1200, true)
     sina("(i) resimsiz an sorulmaz (kısmi resim)") { iK2.acilan.isNotEmpty() && iK2.acilan.all { iK2.resim(it.b).isNotEmpty() } }
 
-    // (j) üç kez kapatılan soru bir daha gelmez
+    // (j) kararsız an mutlaka sorulur: kapatılan soru düşmez, yalnız kullanıcı kalanları bırakınca gider
     val j = KesinKos(10, 30)
     j.kadarAc(600, true)
     val q0 = j.q.acik
     sina("(j) ilk soru açıldı") { q0 != null }
-    if (q0 != null) {
-        var yenidenAcildi = 0
-        for (t in 1..3) {
-            j.q.yanitla(j.zaman(), Etiket.YOK)
-            if (t < 3 && j.q.uygunAn(j.zaman()) && j.q.acik === q0) yenidenAcildi++
-        }
-        val kuyrukBos = j.q.bekleyen == 0
-        sina("(j) kapatılan soru 1-2. kapanıştan sonra yeniden gelir") { yenidenAcildi == 2 }
-        sina("(j) üçüncü kapanıştan sonra kuyrukta yok") { kuyrukBos && !j.q.uygunAn(j.zaman()) }
-        val onceki = j.acilan.size
-        j.sn(900, true)
-        sina("(j) üç kez kapatılan soru bir daha açılmaz") { j.acilan.drop(onceki).none { it === q0 } }
-    }
+    var geldi = 0
+    repeat(6) { j.q.yanitla(j.zaman(), Etiket.YOK); if (j.q.uygunAn(j.zaman()) && j.q.acik === q0) geldi++ }
+    sina("(j) altı kez kapatılan soru yine gelir") { geldi == 6 }
+    j.q.birak()
+    sina("(j) kullanıcı bırakınca gider") { j.q.tamam && !j.q.uygunAn(j.zaman()) }
 }
 
 // ---------- 9. Süre ----------
@@ -377,6 +369,7 @@ fun kesin(): Boolean {
     soruAkisi()
     sure()
     uc()
+    yonergeSinama()
     println("\n$gecen geçti, $dusen düştü")
     return dusen == 0
 }

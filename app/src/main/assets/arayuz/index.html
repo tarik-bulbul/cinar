@@ -238,6 +238,14 @@
 <dialog id="serbest">
   <header><h2>Serbest eğitim</h2><button type="button" class="kapat" aria-label="Kapat">✕</button></header>
   <div id="s-liste"></div>
+  <button type="button" class="yan genis" id="s-ust" data-komut="ustIzin" hidden>Başka uygulamaların üstünde göster</button>
+  <section class="ogretim" id="s-konum" hidden>
+    <span id="s-konum-ad"></span>
+    <strong class="orta">Konum optimizasyonu</strong>
+    <small>Ölçüm durdu. Noktaya bak.</small>
+    <button type="button" class="ana genis" id="s-konum-basla">Başla</button>
+    <button type="button" class="yan genis" data-komut="serbestBitir">Vazgeç</button>
+  </section>
   <section class="ogretim" id="s-kayit" hidden>
     <span id="s-ad"></span>
     <strong id="s-yap"></strong>

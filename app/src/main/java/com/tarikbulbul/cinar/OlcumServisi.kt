@@ -55,6 +55,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     private lateinit var ses: Ses
     private lateinit var bildirim: Bildirim
     private lateinit var yuzen: YuzenGosterge
+    private lateinit var yonerge: YonergePencere
     private lateinit var sessizlik: Sessizlik
     private lateinit var uygulamalar: AcikUygulama
     private lateinit var derinUyg: DerinUygulamalar
@@ -115,6 +116,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         ses = Ses(this)
         bildirim = Bildirim(this)
         yuzen = YuzenGosterge(this)
+        yonerge = YonergePencere(this)
         sessizlik = Sessizlik(this)
         uygulamalar = AcikUygulama(this)
         derinUyg = DerinUygulamalar(this)
@@ -239,6 +241,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             if (!basladi) return
             try {
                 Merkez.tik()
+                if (Merkez.serbestSuruyor || yonerge.acik) { Merkez.ustIzni = android.provider.Settings.canDrawOverlays(this@OlcumServisi); ana.post { if (basladi) yonerge.yenile() } }
                 if (Merkez.durum != Durum.DURAKLATILDI) kamera.denetle()
                 if (sayac % 5 == 0) { Merkez.kulaklik = ses.kulaklikAdi(); oyalayan = Merkez.seriOturuyor && uygulamalar.oyalayan(); Merkez.ekran = guc.isInteractive; ekranIzinli = izinliEkran() }
                 // Kilit 12 saatte kendiliğinden düşer. Saatte bir yenilenir ki uzun ölçüm ekran kapalıyken durmasın.
@@ -501,7 +504,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             basladi && (Merkez.derinde || Merkez.ayar.rahatsiz && (d == Durum.MASADA || d == Durum.ARANIYOR) && Merkez.mola == 0L)
         }
         bildirim.olcumYenile()
-        ana.post { yuzen.yenile() }
+        ana.post { yuzen.yenile(); yonerge.yenile() }
     }
 
     private fun bitir() {
@@ -520,6 +523,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         isci.post { kamera.kapat(); algi.kapat() }
         birakKilit()
         yuzen.kaldir()
+        yonerge.kaldir()
         derinPencere.kaldir()
         ortam.kapat()
         bildirim.uyariyiKapat()
@@ -546,6 +550,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         is_.quitSafely(); derinIs.quitSafely()
         birakKilit()
         yuzen.kaldir()
+        yonerge.kaldir()
         derinPencere.son()
         ortam.son()
         sessizlik.ayarla(false)

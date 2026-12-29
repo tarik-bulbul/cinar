@@ -7,7 +7,12 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Serbest eğitim: kullanıcı kendi hâlinde çalışır ve dağılır, program anları kendisi etiketler.
+ * Serbest eğitim: bir etiketleme kipidir. Amacı model eğitmek değil, çeşitli davranışlardan bol ve doğru etiketli veri toplamaktır.
+ *
+ * Etiketin üç kaynağı vardır. Yönerge ([Yonerge]): kullanıcı kısa süre söyleneni yapar, o süre kendiliğinden etiketlenir. Kullanıcının
+ * sözü: her zaman üstündür. Karşılaştırma: yönergesiz sürelerde yöntemlerin ortak yargısı; eğitime girmez, yalnız neyin sorulacağını seçer.
+ *
+ * Oturumun anları kendi aralarında gruplanır. Yönergesine değil öteki sınıfa benzeyen ya da kendi grubundan çok ayrılan bölüm sorulur.
  *
  * Motor canlı karar verirken yalnız geçmişi bilir. Burada karar beklemez: her satır (saniyenin beşte biri) hem öncesindeki hem
  * sonrasındaki satırlarla birlikte değerlendirilir (ileri-geri yumuşatma). Odakta olduğu bilinen bir andan 0,2 saniye önce ve sonra
@@ -20,7 +25,7 @@ import kotlin.math.min
  */
 class Serbest(val basi: Long) {
     /** Etiketi veren yöntemler. Sıraları kayıtta durmaz. */
-    object Yontem { const val ESKI = 0; const val HAREKET = 1; const val DERIN = 2; const val SEYIR = 3; const val FOTO = 4; const val ADET = 5 }
+    object Yontem { const val ESKI = 0; const val HAREKET = 1; const val DERIN = 2; const val SEYIR = 3; const val FOTO = 4; /** Bu oturumda etiketi bilinen anlara benzerlik. */ const val GRUP = 5; const val ADET = 6 }
 
     enum class Durum { ODAK, DAGILMA, BELIRSIZ }
 
@@ -33,6 +38,10 @@ class Serbest(val basi: Long) {
     /** Kullanıcının yanıtları: [b, s) satırları, dağılma mı. */
     private class Capa(val b: Int, val s: Int, val dagilma: Boolean)
     private val capalar = ArrayList<Capa>()
+    /** Bitmiş yönerge bölümleri, zaman sırasıyla. */
+    val bloklar = ArrayList<YonergeBlok>()
+    /** Aykırılık sınırları. Yalnız ölçüm aracı değiştirir. */
+    internal var ayrilik = AYRILIK; internal var uzaklik = UZAKLIK
     private var haric = 0L
 
     /** Son hesap. p: dağılma olasılığı. */
@@ -46,7 +55,11 @@ class Serbest(val basi: Long) {
     fun satir(z: Long): Int { if (n == 0 || z < zaman[0]) return -1; val i = java.util.Arrays.binarySearch(zaman, 0, n, z).let { if (it < 0) -it - 2 else it }; return if (z - zaman[i] > 2_000) -1 else i }
 
     /** Soru ekrandayken yapılanlar davranış değildir: sorudan önceki üç saniye ve kapandıktan sonraki beş saniye alınmaz. */
-    fun soruAcildi() { if (haric == Long.MAX_VALUE) return; haric = Long.MAX_VALUE; val k = min(ONCE, n - (capalar.maxOfOrNull { it.s } ?: 0)); if (k > 0) akis.geriAl(k); ara = true }
+    fun soruAcildi() { if (haric == Long.MAX_VALUE) return; haric = Long.MAX_VALUE; val k = min(ONCE, n - max(capalar.maxOfOrNull { it.s } ?: 0, geriSinir)); if (k > 0) akis.geriAl(k); geriSinir = n; ara = true
+        for (q in bloklar) if (q.s > n) q.s = n
+        olcu.keys.removeAll { it + Akis.PENCERE > n } }
+    /** Arka arkaya gelen sorular aynı satırları yeniden silmesin. */
+    private var geriSinir = 0
     fun soruKapandi(t: Long) { haric = t + SONRA }
     private var ara = true
     fun kes() { ara = true }
@@ -60,6 +73,9 @@ class Serbest(val basi: Long) {
         akis.ekle(v, kopuk || ara || i > 0 && t - zaman[i - 1] > 3_000); ara = false
     }
 
+    private val kismenler = HashSet<Int>()
+    /** Kullanıcı da kararsız: an ne odak ne dağılma örneğidir, yeniden sorulmaz. */
+    fun kismen(b: Int) { kismenler.add(b) }
     /** Kullanıcının sözü. Yanıt, sorulan pencereye aittir. */
     fun yanit(b: Int, s: Int, dagilma: Boolean) { capalar.removeAll { it.b < s && it.s > b }; capalar.add(Capa(b.coerceIn(0, n), s.coerceIn(0, n), dagilma)); hesapla() }
 
@@ -67,12 +83,15 @@ class Serbest(val basi: Long) {
      * Bütün satırları önceki ve sonraki satırlarla birlikte yeniden değerlendirir. Doğrusal zamanlıdır: iki saatlik kayıt bile birkaç
      * milisaniyedir. Ardışık satırların kanıtı birbirinin tekrarıdır, bu yüzden ağırlığı motordaki gibi küçüktür.
      */
-    fun hesapla() {
+    fun hesapla(grupla: Boolean = true) {
+        if (grupla) grupla()
         val m = n; val e = FloatArray(m); val (oa, ob) = ayar(ortak)
-        for (i in 0 until m) e[i] = (if (ortak[i].isNaN()) 0f else (oa * ortak[i] + ob) * AGIRLIK) + tek[Yontem.FOTO][i].let { if (it.isNaN()) 0f else it * AGIRLIK_FOTO }
-        for (c in capalar) for (i in c.b until c.s) e[i] = if (c.dagilma) SABIT else -SABIT
+        val (ga, gb) = ayar(tek[Yontem.GRUP])
+        for (i in 0 until m) e[i] = (if (ortak[i].isNaN()) 0f else (oa * ortak[i] + ob) * AGIRLIK) + tek[Yontem.GRUP][i].let { if (it.isNaN()) 0f else (ga * it + gb) * AGIRLIK_GRUP } + tek[Yontem.FOTO][i].let { if (it.isNaN()) 0f else it * AGIRLIK_FOTO }
+        for (q in bloklar) { val y = q.etiket ?: continue; for (i in q.b until min(q.s, m)) e[i] = if (y) SABIT_YONERGE else -SABIT_YONERGE }
+        for (c in capalar) for (i in c.b until min(c.s, m)) e[i] = if (c.dagilma) SABIT else -SABIT
         p = yumusat(e, m)
-        for (k in 0 until Yontem.ADET) { val a = if (k == Yontem.FOTO) AGIRLIK_FOTO else AGIRLIK; val (ka, kb) = if (k == Yontem.FOTO) 1f to 0f else ayar(tek[k]); for (i in 0 until m) e[i] = tek[k][i].let { if (it.isNaN()) 0f else (ka * it + kb) * a }; pTek[k] = yumusat(e, m) }
+        for (k in 0 until Yontem.ADET) { val a = if (k == Yontem.FOTO) AGIRLIK_FOTO else if (k == Yontem.GRUP) AGIRLIK_GRUP else AGIRLIK; val (ka, kb) = if (k == Yontem.FOTO) 1f to 0f else ayar(tek[k]); for (i in 0 until m) e[i] = tek[k][i].let { if (it.isNaN()) 0f else (ka * it + kb) * a }; pTek[k] = yumusat(e, m) }
     }
 
     /**
@@ -81,7 +100,10 @@ class Serbest(val basi: Long) {
      */
     private fun ayar(l: FloatArray): Pair<Float, Float> {
         val x = ArrayList<Float>(); val y = ArrayList<Float>()
-        for (c in capalar) { var t = 0f; var m = 0; for (i in c.b until min(c.s, n)) if (!l[i].isNaN()) { t += l[i]; m++ }; if (m >= 20) { x.add(t / m); y.add(if (c.dagilma) 0.95f else 0.05f) } }
+        fun ekle(b: Int, s: Int, hedef: Float) { var t = 0f; var m = 0; for (i in b until min(s, n)) if (!l[i].isNaN()) { t += l[i]; m++ }; if (m >= 20) { x.add(t / m); y.add(hedef) } }
+        for (c in capalar) ekle(c.b, c.s, if (c.dagilma) 0.95f else 0.05f)
+        // Yönergeler de bu günün ayarıdır: modelin o gün nereye kaydığını iki sınıftan da gösterirler.
+        for (q in bloklar) q.etiket?.let { ekle(q.b, q.s, if (it) 0.88f else 0.12f) }
         if (x.isEmpty()) return 1f to 0f
         var a = 1f; var b = 0f
         repeat(60) { var ga = (a - 1f) / EGIM2; var gb = b / KAYMA2; var haa = 1f / EGIM2; var hbb = 1f / KAYMA2; var hab = 0f
@@ -119,6 +141,9 @@ class Serbest(val basi: Long) {
     fun etiket(b: Int): Etiketli {
         val s = b + Akis.PENCERE; var t = 0f; for (i in b until s) t += p[i]; t /= Akis.PENCERE
         capalar.lastOrNull { min(it.s, s) - max(it.b, b) > Akis.PENCERE / 2 }?.let { return Etiketli(b, if (it.dagilma) Durum.DAGILMA else Durum.ODAK, if (it.dagilma) 1f else 0f, 1f, 0, true) }
+        if (kismenler.any { abs(it - b) < Akis.PENCERE / 2 }) return Etiketli(b, Durum.BELIRSIZ, t, 1f, 0, true)
+        // Yönerge bölümü: etiketi kesinse odur, değilse bölüm bütün olarak sorulur.
+        bloklar.firstOrNull { min(it.s, s) - max(it.b, b) > Akis.PENCERE / 2 }?.let { q -> val y = q.etiket; return Etiketli(b, if (y == null) Durum.BELIRSIZ else if (y) Durum.DAGILMA else Durum.ODAK, t, 1f, 0, y != null || q.soz != Etiket.YOK) }
         // Her yöntemin kendi başına vereceği etiket. Kararsız yöntem oy kullanmaz.
         var ayni = 0f; var ters = 0f; var foto = 0
         for (k in 0 until Yontem.ADET) {
@@ -155,6 +180,79 @@ class Serbest(val basi: Long) {
         }
         return sec
     }
+
+    // ---- Oturum içi gruplama ----
+
+    /** Pencere başına davranış ölçüleri. Pencere değişmediği için bir kez hesaplanır. */
+    private val olcu = HashMap<Int, FloatArray>()
+    private var doldur: FloatArray? = null
+    private fun pencereleri(b: Int, s: Int, adim: Int): List<Int> = if (b < 0) emptyList() else akis.baslar(adim, b, min(s, n))
+
+    /**
+     * Etiketi bilinen bölümler birbirine bakar. Bir bölüm öteki sınıfa kendi sınıfından yakınsa ya da kendi sınıfının bütün bölümlerinden
+     * çok uzaksa aykırıdır: yönerge görülmemiş, geç görülmüş ya da başka türlü uygulanmış olabilir. Bölüm kendisiyle ve kendi
+     * komşu pencereleriyle karşılaştırılmaz. Sonra yönergesiz pencereler, aykırılar dışında kalanlara benzerlikleriyle yargılanır.
+     */
+    private fun grupla() {
+        class P(val b: Int, val blok: Int, val dagilma: Boolean?)
+        val l = ArrayList<P>()
+        for ((i, q) in bloklar.withIndex()) if (q.aday != null) for (b in pencereleri(q.b, q.s, 20)) l.add(P(b, i, q.aday))
+        for ((i, c) in capalar.withIndex()) if (c.s - c.b >= Akis.PENCERE) l.add(P(c.b, 10_000 + i, c.dagilma))
+        val bilinen = l.size
+        for (b in akis.baslar(SERBEST_ADIM, 0, n - ONCE)) if (bloklar.none { it.b < b + Akis.PENCERE && it.s > b }) l.add(P(b, -1, null))
+        tek[Yontem.GRUP].fill(Float.NaN, 0, n)
+        for (q in bloklar) q.aykiri = false
+        val say = l.subList(0, bilinen).groupBy { it.dagilma }.mapValues { (_, v) -> v.map { it.blok }.distinct().size }
+        if (min(say[true] ?: 0, say[false] ?: 0) < EN_AZ_BLOK) return
+        val dol = doldur ?: Hareket.ortancalar(l.map { akis.pencere(it.b) }).also { doldur = it }
+        val z = Gruplar.olcekli(l.map { p -> olcu.getOrPut(p.b) { Hareket.anlam(akis.pencere(p.b), dol) } })
+        /** i penceresinin, bir sınıfın en yakın bölümlerine ortalama uzaklığı. Her bölüm bir kez sayılır. */
+        fun uzak(i: Int, dagilma: Boolean): Float {
+            val en = HashMap<Int, Float>(); for (j in 0 until bilinen) { val p = l[j]; if (p.dagilma != dagilma || p.blok == l[i].blok || p.blok < 10_000 && bloklar[p.blok].aykiri) continue
+                val u = Gruplar.uzaklik(z[i], z[j]); val e = en[p.blok]; if (e == null || u < e) en[p.blok] = u }
+            return if (en.isEmpty()) Float.NaN else en.values.sorted().take(YAKIN).average().toFloat()
+        }
+        val ay = HashMap<Int, Pair<Float, Float>>()
+        for ((i, v) in (0 until bilinen).filter { l[it].blok < 10_000 }.groupBy { l[it].blok }) {
+            val d = bloklar[i].aday!!; val o = v.map { uzak(it, d) to uzak(it, !d) }.filter { !it.first.isNaN() && !it.second.isNaN() }
+            if (o.isNotEmpty()) ay[i] = o.map { it.first }.average().toFloat() to o.map { ln(it.first.coerceAtLeast(1e-3f) / it.second.coerceAtLeast(1e-3f)) }.average().toFloat()
+        }
+        for (d in listOf(false, true)) {
+            val u = ay.filterKeys { bloklar[it].aday == d }; if (u.size < EN_AZ_BLOK) continue
+            val orta = u.values.map { it.first }.sorted()[u.size / 2]
+            for ((i, v) in u) bloklar[i].let { q -> q.ayrilik = v.second; q.uzaklik = v.first / orta }
+        }
+        for ((i, _) in ay) bloklar[i].let { q -> q.aykiri = q.soz == Etiket.YOK && (q.gordu == YonergeBlok.Gordu.SORULMADI || q.gordu == YonergeBlok.Gordu.YANITSIZ) && (q.ayrilik > ayrilik || q.uzaklik > uzaklik) }
+        for (i in bilinen until l.size) { val o = uzak(i, false); val d = uzak(i, true); if (o.isNaN() || d.isNaN()) continue
+            val v = (GRUP_EGIM * ln(o.coerceAtLeast(1e-3f) / d.coerceAtLeast(1e-3f))).coerceIn(-3f, 3f); val b = l[i].b + (Akis.PENCERE - SERBEST_ADIM) / 2
+            for (k in b until min(n, b + SERBEST_ADIM)) tek[Yontem.GRUP][k] = v }
+        for ((i, c) in capalar.withIndex()) { val k = l.indexOfFirst { it.blok == 10_000 + i }; if (k < 0) continue; val o = uzak(k, false); val d = uzak(k, true); if (o.isNaN() || d.isNaN()) continue
+            tek[Yontem.GRUP].fill((GRUP_EGIM * ln(o.coerceAtLeast(1e-3f) / d.coerceAtLeast(1e-3f))).coerceIn(-3f, 3f), c.b, min(n, c.s)) }
+    }
+
+    /**
+     * Eğitime giden veri: etiketi kesinleşmiş yönerge bölümleri, arka arkaya. Kullanıcının kendi söylediği bölüm ayrıca işaretlidir.
+     * Program tahmini içermez. Davranış adı (okuma, yazma) yazılmaz: yönergenin adı yapılanı tam anlatmayabilir, adlı veri ölçümde daha zayıftı.
+     */
+    fun veri(): Akis {
+        val a = Akis()
+        for (q in bloklar) { val d = q.etiket ?: continue; if (q.s - q.b < Akis.PENCERE) continue
+            val o = a.n; for (i in q.b until min(q.s, n)) a.ekle(akis.pencere(i, 1), i == q.b || akis.kopuk[i])
+            // Dağılma bölümü tek aralıktır: 24 saniyelik pencere tek yönergeden uzundur, aralıklar bölünürse pencere hiçbirine oturmaz.
+            if (d) a.araliklar.add(Akis.Aralik(o, a.n, true, Ad.ADIM, false))
+            if (q.soz != Etiket.YOK) a.araliklar.add(Akis.Aralik(o, a.n, d, if (d) Ad.DAGILMA else Ad.ADSIZ, true)) }
+        return a
+    }
+
+    /** Kullanıcının yönergesiz anlar için verdiği yanıtlar, bir dakikalık bölümler hâlinde. Hepsi kullanıcının kendi sözüdür. */
+    fun yanitVerisi(): Akis {
+        val a = Akis()
+        for (c in capalar) { if (c.s - c.b < Akis.PENCERE) continue
+            val (x, s) = yanitAraligi(c.b); val o = a.n; for (i in x until s) a.ekle(akis.pencere(i, 1), i == x)
+            a.araliklar.add(Akis.Aralik(o, a.n, c.dagilma, if (c.dagilma) Ad.DAGILMA else Ad.ADSIZ, true)) }
+        return a
+    }
+
     private fun ozet(b: Int) = Ani(0, 0, 0, Etiket.YOK, 0, false, Ani.sikistir(akis.pencere(b))).ozet
     private fun deger(e: Etiketli): Float = (1 - e.uyum) + (1 - abs(e.p - 0.5f) * 2) + if (e.foto < 0) 0.5f else 0f
 
@@ -168,6 +266,10 @@ class Serbest(val basi: Long) {
         private const val DURAGAN = DALMA / (DALMA + DONUS)
         /** Bir satırın ağırlığı: motorun saniyelik ağırlığının beşte biri. */
         private const val AGIRLIK = 0.14f / 5; private const val AGIRLIK_FOTO = 0.6f / 5
+        private const val AGIRLIK_GRUP = 0.14f / 5; private const val SABIT_YONERGE = 1f
+        /** Gruplama: bir sınıfta en az bölüm, bakılan en yakın bölüm sayısı, yönergesiz pencerelerin arası. */
+        private const val EN_AZ_BLOK = 3; private const val YAKIN = 3; private const val SERBEST_ADIM = 60; private const val GRUP_EGIM = 4f
+        private const val AYRILIK = 0f; private const val UZAKLIK = 1.6f
         private const val SABIT = 3f
         /** Yöntem ayarının beklenen oynaması, karesi. */
         private const val EGIM2 = 0.5f; private const val KAYMA2 = 2.25f
@@ -179,7 +281,7 @@ class Serbest(val basi: Long) {
         const val GECIKME = 300
         /** Sorulan iki an arası en az, satır: bir dakika. */
         private const val ARA = 300; private const val BENZER2 = 0.35f
-        private const val ONCE = 15; private const val SONRA = 5_000L
+        private const val ONCE = 15; internal const val SONRA = 5_000L
         /** Üç saat. */
         const val EN_COK = 54_000
 
@@ -198,53 +300,66 @@ class Serbest(val basi: Long) {
 }
 
 /**
- * Serbest eğitimin soru düzeni. Kararsız kalınan an, kullanıcı uygunsa birkaç dakikada bir sorulur. Uygun değilse, süresi dolarsa ya da
- * kapatılırsa biriker. Kullanıcı herhangi bir soruyu yanıtladığı anda birikenler arka arkaya gelir; kapatınca kalanlar yine bekler.
+ * Serbest eğitimin soru düzeni. Kararsız kalan her an sorulur, soru düşmez: kullanıcı uygunsa birkaç dakikada bir, değilse birikir.
+ * Kullanıcı herhangi bir soruyu yanıtladığında birikenler arka arkaya gelir; kapatınca kalanlar yine bekler. Birbirine benzeyen kararsız
+ * anlardan biri sorulur, yanıtı ötekileri de gruplamadan geçirir; hâlâ kararsız kalan yeniden sıraya girer.
  *
- * Arada gelen yanıtlar bekleyen bir anın etiketini kesinleştirdiyse o soru düşer. Görüntüler yalnız burada, bellekte durur.
+ * Görüntüler yalnız burada, bellekte durur.
  */
 class SerbestSorular(val s: Serbest) {
-    class Soru(val b: Int, val z: Long, val resimler: List<ByteArray>) { internal var kapandi = 0 }
+    /** blok: yönerge bölümüne ait soru. Yanıt bölümün tamamınadır. */
+    class Soru(val b: Int, val z: Long, val resimler: List<ByteArray>, val blok: YonergeBlok? = null)
 
     var acik: Soru? = null; private set
     var bitti = false; private set
     var ozet = Serbest.Ozet(0, 0, 0); private set
-    var yanit = 0; private set
+    var yanit = 0; internal set
     private val kuyruk = ArrayList<Soru>(); private val sorulan = ArrayList<Int>()
-    private var acikAni = 0L; private var sonSoru = 0L; private var sonHesap = 0L
+    private var acikAni = 0L; private var sonSoru = 0L; private var sonHesap = 0L; private var resimler: ((Int) -> List<ByteArray>)? = null
     val bekleyen: Int get() = kuyruk.size
     /** Kayıt da sorular da bitti. */
     val tamam: Boolean get() = bitti && acik == null && kuyruk.isEmpty()
 
+    internal fun tazele() { ozet = s.ozet() }
     private fun ac(q: Soru, t: Long) { acik = q; acikAni = t; s.soruAcildi() }
     private fun kapat(t: Long) { acik = null; s.soruKapandi(t) }
-    /** Yeniden kuyruğa. Üçüncü kez kapanan soru bir daha gelmez. */
-    private fun ertele(q: Soru) { if (++q.kapandi < EN_COK_KAPANMA) kuyruk.add(q) }
-    private fun siradaki(t: Long): Boolean { while (kuyruk.isNotEmpty()) { val q = kuyruk.removeAt(0); if (s.etiket(q.b).durum == Serbest.Durum.BELIRSIZ) { ac(q, t); return true } }; return false }
-    private fun yeni(adet: Int, resim: (Int) -> List<ByteArray>): List<Soru> = s.sorulacaklar(sorulan, adet) { resim(it).isNotEmpty() }.map { b -> sorulan.add(b); Soru(b, s.z(b + Akis.PENCERE - 1), resim(b)) }
+    private fun gerekli(q: Soru) = q.blok?.sorulmali ?: s.etiket(q.b).let { it.durum == Serbest.Durum.BELIRSIZ && !it.capali }
+    private fun siradaki(t: Long): Boolean {
+        while (true) { val q = kuyruk.removeFirstOrNull() ?: break; if (gerekli(q)) { ac(q, t); return true } }
+        // Kayıt bitti, sıra boşaldı: yanıtlardan sonra hâlâ kararsız kalan an varsa o da sorulur.
+        if (bitti) resimler?.let { r -> kuyruk.addAll(yeni(TOPLU, r)); kuyruk.removeFirstOrNull()?.let { ac(it, t); return true }; resimler = null }
+        return false
+    }
+    private fun yeni(adet: Int, resim: (Int) -> List<ByteArray>): List<Soru> {
+        val l = ArrayList<Soru>()
+        for (q in s.bloklar) if (l.size < adet && q.sorulmali && sorulan.none { it == q.b } ) { val b = (q.b + q.s - Akis.PENCERE) / 2; sorulan.add(q.b); val g = resim(b); if (g.isNotEmpty()) l.add(Soru(b, s.z(b + Akis.PENCERE - 1), g, q)) }
+        for (b in s.sorulacaklar(sorulan, adet - l.size) { resim(it).isNotEmpty() }) { sorulan.add(b); l.add(Soru(b, s.z(b + Akis.PENCERE - 1), resim(b))) }
+        return l
+    }
 
     /** Saniyede bir. uygun: kullanıcı ekranı görüyor ve başka soru yok. true: yeni soru açıldı. */
     fun tik(t: Long, uygun: Boolean, resim: (Int) -> List<ByteArray>): Boolean {
-        acik?.let { q -> if (!bitti && t - acikAni > SURE) { ertele(q); kapat(t) }; return false }
+        acik?.let { q -> if (!bitti && t - acikAni > SURE) { kuyruk.add(q); kapat(t) }; return false }
         if (bitti) return false
         if (t - sonHesap >= HESAP_ARASI) { sonHesap = t; s.hesapla(); ozet = s.ozet() }
         if (s.sureMs < ILK || t - sonSoru < SORU_ARASI) return false
         val q = yeni(1, resim).firstOrNull() ?: return false
         sonSoru = t
         if (uygun) { ac(q, t); return true }
-        if (kuyruk.size < EN_COK_BEKLEYEN) kuyruk.add(q)
+        kuyruk.add(q)
         return false
     }
 
     /** Kullanıcı başka bir soruyu yanıtladı ya da birikenleri istedi: birikenler gelir. */
     fun uygunAn(t: Long): Boolean { if (acik != null || kuyruk.isEmpty()) return false; s.hesapla(); return siradaki(t) }
 
-    /** etiket: Etiket numarası, YOK: kapat. Dönüş: yanıtlanan soru. Yanıt verildiyse sıradaki hemen açılır. */
+    /** etiket: Etiket numarası, YOK: kapat, sonra yeniden sorulur. Dönüş: yanıtlanan soru. Yanıt verildiyse sıradaki hemen açılır. */
     fun yanitla(t: Long, etiket: Int): Soru? {
         val q = acik ?: return null
-        if (etiket == Etiket.YOK) { ertele(q); kapat(t); return null }
+        if (etiket == Etiket.YOK) { kuyruk.add(q); kapat(t); return null }
         acik = null; yanit++; sonSoru = t
-        if (etiket == Etiket.KISMEN) s.hesapla() else s.yanit(q.b, q.b + Akis.PENCERE, etiket == Etiket.DAGILMA)
+        if (q.blok != null) { q.blok.soz = etiket; s.hesapla() }
+        else if (etiket == Etiket.KISMEN) { s.kismen(q.b); s.hesapla() } else s.yanit(q.b, q.b + Akis.PENCERE, etiket == Etiket.DAGILMA)
         ozet = s.ozet()
         if (!siradaki(t)) kapat(t)
         return q
@@ -253,19 +368,20 @@ class SerbestSorular(val s: Serbest) {
     /** Kayıt biter. Kararsız anların en öğreticileri kuyruğa eklenir ve sorular başlar. */
     fun bitir(t: Long, resim: (Int) -> List<ByteArray>) {
         if (bitti) return
-        bitti = true; s.hesapla(); ozet = s.ozet()
-        kuyruk.addAll(yeni((SON_SORU - kuyruk.size - if (acik != null) 1 else 0).coerceAtLeast(0), resim))
+        bitti = true; resimler = resim; s.hesapla(); ozet = s.ozet()
+        kuyruk.addAll(yeni((TOPLU - kuyruk.size - if (acik != null) 1 else 0).coerceAtLeast(0), resim))
         if (acik == null) siradaki(t)
     }
 
     /** Kalan sorular bırakılır. */
-    fun birak() { acik = null; kuyruk.clear(); bitti = true }
+    fun birak() { acik = null; kuyruk.clear(); bitti = true; resimler = null }
 
     companion object {
         /** Soru bu kadar süre yanıt bekler, sonra birikenlere katılır. */
         const val SURE = 45_000L
         const val SORU_ARASI = 150_000L; const val ILK = 240_000L
-        private const val HESAP_ARASI = 10_000L; private const val EN_COK_KAPANMA = 3
-        const val EN_COK_BEKLEYEN = 24; const val SON_SORU = 12
+        private const val HESAP_ARASI = 20_000L
+        /** Kayıt bitince bir seferde hazırlanan soru. Bunlar bitince kararsız kalanlardan yenileri hazırlanır. */
+        const val TOPLU = 12
     }
 }

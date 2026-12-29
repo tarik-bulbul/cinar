@@ -180,15 +180,18 @@ Eğitim > **İleri eğitim**. Sıra: önce Defter (yazma ve defterle çalışma)
 
 ### Serbest eğitim
 
-Eğitim > **Serbest eğitim** > iş > **Başlat**. Kendi hâlinde çalış ve dağıl, ne yaptığını önceden söylemen gerekmez. Süreyi sen belirlersin, en çok 3 saat. **Bitir** ile biter. Bu sırada dağılma uyarısı gelmez, ölçüm ve günlük kayıt sürer.
+Eğitim > **Serbest eğitim** > iş > **Başlat**. Bir etiketleme kipidir: amacı çeşitli davranışlardan bol ve doğru etiketli veri toplamaktır. İleri eğitimin amacı ise modeli eğitmektir. Süreyi sen belirlersin, en çok 3 saat. **Bitir** ile biter. Bu sırada dağılma uyarısı gelmez.
 
-1. **Kendi etiketi.** Saniyenin beşte biri kadar arayla her an, öncesindeki ve sonrasındaki anlarla birlikte değerlendirilir. Odakta olduğun bilinen bir andan 0,2 ve 0,4 saniye önce ve sonra da büyük olasılıkla odaktasındır; uzaklaştıkça bu bilgi söner.
-2. **Karşılaştırma.** Bakış haritası, hareket modeli, derin ağ, seyir ve **Odak** / **Dağılma** dediğin fotoğraflar aynı ana ayrı ayrı etiket verir. Aynı şeyi söylüyorlarsa an etiketlenir. Ayrılıyorlarsa ya da fotoğrafların tersini söylüyorsa an **kararsız** kalır.
-3. **Soru.** Kararsız anlardan en öğretici olanı, Çınar ekrandayken en sık iki buçuk dakikada bir sorulur: **Odak**, **Kısmen**, **Dağılma**. Soru sırasındaki saniyeler kayda girmez.
-4. **Birikenler.** 45 saniyede yanıtlanmayan, kapatılan ya da ekran görünmezken çıkan soru birikir. Herhangi bir soruyu yanıtladığın anda birikenler arka arkaya gelir. ✕ ile durur, kalanlar bekler. Bitirince de sorulur. Arada kesinleşen an sorulmaz.
-5. **Öğrenme.** Yanıtların bütün oturumun etiketini düzeltir ve hareket modeline, derin ağa, seyir modeline gider. Programın kendi etiketi eğitime girmez: neyin sorulacağını seçer.
+0. **Kalibrasyon.** Önce konum optimizasyonu istenir. Aynı konumda son bir saat içinde yaptıysan yinelenmez. Başka bir masada yapacaksan orada bir kez çalışıp konumu tanıtman yeterlidir. İlk yönerge turu da ayardır: her yöntemin o günkü kayması bu bölümlerden düzeltilir.
+1. **Yönergeler.** Ekranda kısa bir söz ve geri sayım çıkar: **Odaklan**, **Kitaba bak**, **Yaz**, **Bir soruyu düşün**, **Dağıl**, **Pencereye bak**, **Boşluğa dal**... 20 yönerge vardır, işine uymayan çıkmaz. Her biri 15-45 saniye sürer, aynı türden bir ikisi arka arkaya gelir. Dört bölümlük bir turdan sonra 2-3 dakika kendi hâlindesin, sonra yeni tur başlar. Az örnek toplanan yönerge öne geçer. Kulaklık takılıysa ses de çalar.
+2. **Başka uygulamanın üstünde.** Çınar arkadayken aynı söz küçük bir pencerede görünür, sorular orada yanıtlanır. Parmakla taşınır. Pencere açıkken ekran kapanmaz. **Başka uygulamaların üstünde göster** izni gerekir.
+3. **Uyarıyı gördün mü?** **Gördüm, yaptım**: bölüm etiketlenir. **Geç gördüm**: yalnız ikinci yarısı sayılır. **Görmedim**: ne yaptığın sorulur, söylediğin geçerli olur. İlk turda her bölümden sonra, sonra bölüm ötekilere benzemiyorsa ve arada bir sorulur. Yanıtlamazsan bölüm etiketlenmez, sonra yeniden sorulur.
+4. **Gruplama.** Oturumun bölümleri birbirine bakar. Karşı gruba kendi grubundan çok benzeyen ya da kendi grubundan çok ayrılan bölüm mutlaka sorulur.
+5. **Serbest süre.** Kendi hâlindeki anları bakış haritası, hareket modeli, derin ağ, seyir, fotoğrafların ve bu oturumun etiketli bölümleri ayrı ayrı değerlendirir. Ayrılırlarsa an kararsızdır ve sorulur: **Odak**, **Kısmen**, **Dağılma**.
+6. **Birikenler.** Yanıtlanmayan soru düşmez, birikir. Bir soruyu yanıtladığında arkasından gelir. Bitirince kararsız kalanların hepsi sorulur; istemezsen **Kalan soruları bırak**.
+7. **Öğrenme.** Bitince uyduğun yönergeler ve yanıtların hareket modeline, derin ağa ve seyir modeline gider. Programın kendi tahmini eğitime girmez, yalnız neyin sorulacağını seçer.
 
-Pencerede etiketlenen süreler, kararsız kalan süre ve soru sayısı görünür. Görüntüler yalnız bellekte durur; uygulama kapanırsa yanıtlanmamış sorular silinir, yanıtlananlar kalır.
+Yönerge sırasında yaptıkların gösteridir: odak puanına, haritaya ve uyarılara girmez. Yalnız odak yönergelerinin süresi günün odağına eklenir. Toplanan etiketler iş ve konum başına listede görünür, oradan silinir; yedeğe girer. Görüntüler yalnız bellekte durur.
 
 Nasıl işler:
 
@@ -240,6 +243,9 @@ Web sürümünde Ayarlar > Yedek indir. Android sürümünde Ayarlar > Yedek yü
 | `cekirdek/Kare.kt` | Bir anın bütün ölçüleri, benzerlik, örnek seçimi |
 | `cekirdek/KareModeli.kt` | Etiketli karelerden öğrenen model ve sınaması |
 | `cekirdek/Ileri.kt` | İleri eğitim: bölümler, kare grupları, soru ve seçim |
+| `cekirdek/Serbest.kt` | Serbest eğitim: karşılaştırma, gruplama, sorular |
+| `cekirdek/Yonerge.kt` | Serbest eğitimin yönergeleri ve akışı |
+| `YonergePencere.kt` | Yönergenin başka uygulama üstündeki penceresi |
 | `cekirdek/Akis.kt` | Hareket akışı: saniyede beş satır, yirmi ölçü |
 | `cekirdek/Hareket.kt` | 24 saniyelik pencerenin özellikleri, MiniRocket |
 | `cekirdek/Kume.kt` | Davranış kümeleme: k-medoids, siluet, sorulacak an |

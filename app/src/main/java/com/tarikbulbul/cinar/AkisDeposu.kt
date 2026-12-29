@@ -14,7 +14,7 @@ import org.json.JSONObject
 
 /**
  * İleri eğitimin sayı akışları ve onlardan eğitilen hareket modelleri, (iş, açı) başına. Görüntü içermez.
- * a: eğitimin tamamı, y: kullanıcının uyarılara yanıtları, m: eğitilmiş model.
+ * a: ileri eğitimin tamamı, s: serbest eğitimde yönergeyle etiketlenen bölümler, y: kullanıcının sorulara yanıtları, m: eğitilmiş model.
  */
 class AkisDeposu(private val kok: File) {
     init { kok.mkdirs() }
@@ -39,11 +39,25 @@ class AkisDeposu(private val kok: File) {
         yaz(dosya('y', isi, yer), h.yaz()); dosya('m', isi, yer).delete()
     }
 
+    /** Eğitime yetecek kayıt var mı: ileri ya da serbest eğitim. */
+    @Synchronized fun veriVar(isi: Int, yer: Int) = varMi(isi, yer) || dosya('s', isi, yer).exists()
+    @Synchronized fun serbest(isi: Int, yer: Int): Akis? = oku(dosya('s', isi, yer))?.let(Akis::oku)
+    /** Son yazıldığı an, yoksa 0. */
+    @Synchronized fun serbestAni(isi: Int, yer: Int): Long = dosya('s', isi, yer).lastModified()
+    /** En çok son iki saatlik etiketli bölüm durur. */
+    @Synchronized fun serbestYaz(isi: Int, yer: Int, a: Akis?) {
+        if (a == null || a.n == 0) dosya('s', isi, yer).delete() else { if (a.n > SERBEST_SINIR) a.bastanAt(a.n - SERBEST_SINIR); yaz(dosya('s', isi, yer), a.yaz()) }
+    }
+    @Synchronized fun modelSil(isi: Int, yer: Int) { dosya('m', isi, yer).delete() }
+
     @Synchronized fun model(isi: Int, yer: Int): Davranis? = oku(dosya('m', isi, yer))?.let(Davranis::oku)
     @Synchronized fun modelYaz(isi: Int, yer: Int, m: Davranis?) { if (m == null) dosya('m', isi, yer).delete() else yaz(dosya('m', isi, yer), m.yaz()) }
 
     @Synchronized fun yarim(): Akis? = oku(yarimDosya)?.let(Akis::oku)
     @Synchronized fun yarimYaz(m: ByteArray?) { if (m == null) yarimDosya.delete() else yaz(yarimDosya, m) }
+
+    /** İleri eğitimin kaydı ve yanıtlar. Serbest eğitimin etiketleri durur. */
+    @Synchronized fun ileriSil(isi: Int, yer: Int) { for (k in "aym") dosya(k, isi, yer).delete() }
 
     /** null: hepsi. */
     @Synchronized fun sil(isi: Int?, yer: Int?) {
@@ -61,10 +75,10 @@ class AkisDeposu(private val kok: File) {
         sil(null, null)
         for (i in 0 until (a?.length() ?: 0)) a!!.getJSONObject(i).let { o ->
             val p = o.getString("ad").split('_'); val isi = p.getOrNull(1)?.toIntOrNull(); val yer = p.getOrNull(2)?.toIntOrNull()
-            if (p.size != 3 || p[0] !in setOf("a", "y") || isi == null || yer == null) return@let
+            if (p.size != 3 || p[0] !in setOf("a", "y", "s") || isi == null || yer == null) return@let
             runCatching { GZIPInputStream(ByteArrayInputStream(Base64.decode(o.getString("veri"), Base64.NO_WRAP))).use { it.readBytes() } }.getOrNull()?.let { m -> if (Akis.oku(m) != null) yaz(dosya(p[0][0], isi, yer), m) }
         }
     }
 
-    private companion object { const val YANIT_SINIR = 18_000 }
+    private companion object { const val YANIT_SINIR = 18_000; const val SERBEST_SINIR = 36_000 }
 }

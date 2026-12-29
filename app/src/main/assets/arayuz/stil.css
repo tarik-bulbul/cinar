@@ -320,6 +320,7 @@ input[type="text"]::placeholder { color: var(--kum-soluk); }
 .ogretim[hidden] { display: none; }
 .ogretim strong { font-size: 44px; line-height: 1.05; }
 .ogretim strong.orta { font-size: 30px; line-height: 1.15; }
+#s-sure.dagil { color: var(--kehribar, #E0A458); }
 .ogretim small { font-size: 16px; color: var(--kum-soluk); }
 .ogretim .odak-cubuk { background: var(--toprak-cizgi); }
 .ogretim .odak-cubuk i { background: var(--yaprak); }

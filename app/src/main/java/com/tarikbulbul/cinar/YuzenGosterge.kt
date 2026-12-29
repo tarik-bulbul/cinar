@@ -22,7 +22,7 @@ class YuzenGosterge(private val c: Context) {
 
     /** Ana iş parçacığında çağrılır. */
     fun yenile() {
-        val istenen = Merkez.ayar.yuzen && Merkez.calisiyor && !Merkez.derinde && !AnaEkran.gorunur && Settings.canDrawOverlays(c)
+        val istenen = Merkez.ayar.yuzen && Merkez.calisiyor && !Merkez.derinde && !Merkez.serbestSuruyor && !AnaEkran.gorunur && Settings.canDrawOverlays(c)
         if (!istenen) { kaldir(); return }
         val g = gorunum ?: ekle() ?: return
         val (an, _, puan) = Merkez.ozet()
