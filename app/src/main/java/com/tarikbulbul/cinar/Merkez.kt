@@ -1369,7 +1369,7 @@ object Merkez {
         odaklariYaz()
         fotoIlerle(t); kareEgit(); davranisBak(); agBak(t); ileriIlerle(t, an.durum)
         seyirci.yaz(t)
-        seyirci.bak(t, motor.ayar.egitim && motor.ileri == null && ileriIstek == null && !motor.ogretim && !motor.fotoModu && !agEgitiyor && !davraniyor) { isler.liste.flatMap { i -> isler.yerler.filter { akislar.varMi(i.id, it.id) }.map { i.id to it.id } } }
+        seyirci.bak(t, motor.ayar.egitim && motor.ileri == null && ileriIstek == null && !motor.ogretim && !motor.fotoModu && !agEgitiyor && !davraniyor) { isler.liste.flatMap { i -> isler.yerler.filter { akislar.varMi(i.id, it.id) }.map { Triple(i.id, it.id, isler.ileriOzet(i.id, it.id)?.get(0) ?: 0L) } } }
         // Yüz bulunamadıysa 10 dakika sonra yeniden denenir.
         if (motor.evre == Evre.OLCEMIYOR && an.durum == Durum.MASADA && t - olcemediAni > 600_000) { olcemediAni = t; motor.yenidenDene() }
         anlar(t, an)

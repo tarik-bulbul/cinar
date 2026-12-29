@@ -164,8 +164,9 @@ internal class Seyirci(
     /**
      * Saniyede bir. Kısa ince ayar: son yanıttan 2 dakika sonra, en çok 20 dakikada bir. Tam eğitim: kişisel model yokken eşik
      * aşılınca, sonra günde bir. Ağır eğitim: ileri eğitimden sonra. Yarıda kalırsa on dakika sonra yeniden denenir.
+     * kayitlar: ileri eğitim kayıtlarının işi, açısı ve yapıldığı an.
      */
-    fun bak(t: Long, uygun: Boolean, kayitlar: () -> List<Pair<Int, Int>>) {
+    fun bak(t: Long, uygun: Boolean, kayitlar: () -> List<Triple<Int, Int, Long>>) {
         if (egitiyor || !uygun || sicak() || etiketler == null) return
         if (istek == 0 && yeniEtiket > 0 && Analiz.gunBasi(t) != Analiz.gunBasi(sonTam) && t - sonEgitim > 3_600_000L) istek = TAM
         if (istek == 0 || istek == KISA && (t - istekAni < 120_000 || t - sonEgitim < 20 * 60_000L)) return
@@ -178,7 +179,7 @@ internal class Seyirci(
         egit(t, tur, k)
     }
 
-    private fun egit(t: Long, tur: Int, kayitlar: List<Pair<Int, Int>>) {
+    private fun egit(t: Long, tur: Int, kayitlar: List<Triple<Int, Int, Long>>) {
         val et = etiketler!!.filter { !it.kisiFarkli }; val n = no
         val bazlar = ortamlar.liste.associate { it.id to it.baz } + esler.mapNotNull { (a, b) -> ortamlar.bul(b)?.let { a to it.baz } }
         val foto = akis.foto; val once = kisisel; val onm = on
@@ -213,15 +214,15 @@ internal class Seyirci(
                 c.model?.let { m -> kisisel = m; akis.model = m; yazan.execute { agDepo.seyirYaz(m) } }
                 val s = c.aday
                 val g = (ayar.oku(GUNLUK)?.split('\n')?.filter { it.isNotBlank() } ?: emptyList()) +
-                    listOf(t, tur, c.neden.ordinal, s?.odak?.dogru ?: 0, s?.odak?.n ?: 0, s?.dagilma?.dogru ?: 0, s?.dagilma?.n ?: 0).joinToString(" ")
+                    listOf(t, tur, c.neden.ordinal, s?.gunOdak?.dogru ?: 0, s?.gunOdak?.n ?: 0, s?.gunDagilma?.dogru ?: 0, s?.gunDagilma?.n ?: 0).joinToString(" ")
                 ayar.sakla(GUNLUK, g.takeLast(8).joinToString("\n"))
             }
         }
     }
 
     /** Yanıtların dizileri arşivden, ileri eğitimin dizileri kayıtlı akışlardan. Kendi iş parçacığında çağrılır. */
-    private fun diziler(et: List<SeyirEtiketi>, bazlar: Map<Int, Baz?>, foto: FotoIzi?, kayitlar: List<Pair<Int, Int>>): List<Dizi> {
-        val l = ArrayList<Dizi>()
+    private fun diziler(et: List<SeyirEtiketi>, bazlar: Map<Int, Baz?>, foto: FotoIzi?, kayitlar: List<Triple<Int, Int, Long>>): List<Dizi> {
+        val l = ArrayList<Dizi>(); val ileriGun = kayitlar.map { Arsiv.gunu(it.third) }.toSet()
         // Gece yarısının iki yanındaki yanıtların pencereleri ortak hece taşır: ikincisi önceki günle birlikte saklanır.
         val gunler = HashMap<Long, Long>(); var onceki: SeyirEtiketi? = null
         for (e in et.sortedBy { it.z }) { gunler[e.z] = onceki?.takeIf { e.z - it.z < 200_000 }?.let { gunler.getValue(it.z) } ?: Arsiv.gunu(e.z); onceki = e }
@@ -235,10 +236,10 @@ internal class Seyirci(
                 val baz = bazlar[son.ortam] ?: oturumBaz.getOrPut(son.oturum) { Baz.kur(h.filter { it.oturum == son.oturum }.map { it.h }) }
                 l.add(Dizi(e.z, g, Etiket.hedef(e.etiket), if (e.etiket == Etiket.KISMEN) 0.5f else 1f, e.kaynak, p.map { Hece.olcekle(it.h, baz, foto) },
                     // Bu hecede kullanımdaki modelin yargısı: yanıt daha verilmemişti.
-                    if (son.seyir < 0) Float.NaN else (son.seyir / 100f).coerceIn(0.01f, 0.99f).let { v -> ln(v / (1 - v)) }))
+                    if (son.seyir < 0) Float.NaN else (son.seyir / 100f).coerceIn(0.01f, 0.99f).let { v -> ln(v / (1 - v)) }, Arsiv.gunu(e.z) in ileriGun))
             }
         }
-        for ((i, y) in kayitlar) l += SeyirEgitimi.ileriDizileri(akislar.egitim(i, y) ?: continue, foto)
+        for ((i, y, _) in kayitlar) l += SeyirEgitimi.ileriDizileri(akislar.egitim(i, y) ?: continue, foto)
         return l
     }
 
@@ -290,7 +291,7 @@ internal class Seyirci(
             .put("egilim", JSONObject().put("gun", eg.gun).put("egim", sayi(eg.egim)).put("p", sayi(eg.p)).put("yon", eg.yon).put("ilk", sayi(eg.ilk)).put("son", sayi(eg.son)))
             .put("oruntuler", JSONArray().also { a -> Rapor.oruntuler(m).forEach { a.put(JSONObject().put("ad", it.ad).put("oran", it.oran).put("n", it.n.roundToInt())) } })
             .put("seyir", JSONObject().put("kisisel", s?.onEgitim == false).put("var", m != null).put("egitiyor", egitiyor)
-                .put("odak", JSONArray().put(s?.odak?.dogru ?: 0).put(s?.odak?.n ?: 0)).put("dagilma", JSONArray().put(s?.dagilma?.dogru ?: 0).put(s?.dagilma?.n ?: 0))
+                .put("odak", JSONArray().put(s?.gunOdak?.dogru ?: 0).put(s?.gunOdak?.n ?: 0)).put("dagilma", JSONArray().put(s?.gunDagilma?.dogru ?: 0).put(s?.gunDagilma?.n ?: 0))
                 .put("gun", s?.gun ?: 0).put("donuk", s?.donuk ?: false).put("pay", if (motor.seyirPayi() > 0f) (motor.seyirPayi() * 100).roundToInt() else -1)
                 .put("yanit", JSONArray().put(e.count { it.etiket == Etiket.ODAK }).put(e.count { it.etiket == Etiket.DAGILMA }).put(e.count { it.etiket == Etiket.KISMEN }))
                 .put("arsivGun", agDepo.arsivGunleri().size).put("arsivKb", agDepo.arsivBoyu() / 1024)

@@ -46,3 +46,4 @@ fun ileriDizileri(a: Akis, i: Int, y: Int): List<Dizi> {
 fun egitAnda(l: List<Dizi>, onceki: SeyirModeli?, a: SeyirEgitimi.Ayar, simdi: Long) = SeyirEgitimi.egit(l, null, onceki, onModel, a)
 fun canliYaz(l: List<Dizi>, m: SeyirModeli) = l
 fun baskaDizi(d: Dizi, x: List<FloatArray>) = Dizi(d.z, d.grup, d.y, d.agirlik, d.kaynak, x)
+fun saat() {}

@@ -179,7 +179,7 @@ object Rapor {
 
         model?.sonuc?.let { s ->
             b.append("<h2>Seyir modeli</h2><p>").append(if (s.onEgitim) "Başlangıç modeli: yalnız benzetimle eğitildi, senin yanıtlarınla daha sınanmadı. Karardaki payı küçüktür." else
-                "Kişisel model: görmediği günlerde odağı " + (s.odak.yuzde.takeIf { it >= 0 }?.let { "%" + it } ?: "–") + " (" + s.odak.n + " yanıt), dağılmayı " + (s.dagilma.yuzde.takeIf { it >= 0 }?.let { "%" + it } ?: "–") + " (" + s.dagilma.n + " yanıt) doğru bildi.")
+                "Kişisel model: görmediği günlerde odağı " + (s.gunOdak.yuzde.takeIf { it >= 0 }?.let { "%" + it } ?: "–") + " (" + s.gunOdak.n + " yanıt), dağılmayı " + (s.gunDagilma.yuzde.takeIf { it >= 0 }?.let { "%" + it } ?: "–") + " (" + s.gunDagilma.n + " yanıt) doğru bildi.")
                 .append("</p>")
         }
         return b.append("</body></html>").toString()

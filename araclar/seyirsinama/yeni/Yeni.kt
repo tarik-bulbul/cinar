@@ -10,7 +10,7 @@ import com.tarikbulbul.cinar.cekirdek.SeyirModeli
 import java.util.IdentityHashMap
 
 // Düzeltilmiş kodla derlenince kullanılan karşılıklar ve yalnız yeni kodda sınanabilenler.
-fun ucuncu(k: Pair<Int, Int>) = k
+fun ucuncu(k: Pair<Int, Int>) = Triple(k.first, k.second, 1_798_500_000_000L)
 fun ileriDizileri(a: Akis, i: Int, y: Int): List<Dizi> = SeyirEgitimi.ileriDizileri(a, null)
 
 /** Kapının iki modele verdiği puan, yüzde. */
@@ -78,13 +78,27 @@ fun hata2Yeni() {
 }
 
 /** Modelin sürüm 1 dosyası: yeni sürüm yalnız sona ekler. */
-private fun surum1(m: SeyirModeli): ByteArray = m.yaz().let { b -> b.copyOf(b.size - 8 - 12 * (m.bolumler.size + m.gormeden.size)) }.also { it[3] = 1 }
-fun hata3Yeni() {}
+private fun surum1(m: SeyirModeli): ByteArray = m.yaz().let { b -> b.copyOf(b.size - 8 - 12 * (m.bolumler.size + m.gormeden.size) - 32) }.also { it[3] = 1 }
+fun hata3Yeni() {
+    val k = YapayKisi(7, 0.2f); val a = k.ileri(7); val ileri = SeyirEgitimi.ileriDizileri(a, null)
+    fun gunler(n: Int, y: Int, kaynak: Int = Dizi.YANIT, bas: Int = 0) = (0 until n).flatMap { k.gun(20_400L + bas + it, 7, y, 0.4f, kaynak = kaynak) }
+    fun e(l: List<Dizi>) = SeyirEgitimi.egit(l, null, null, onModel, ayar(4, agir = true)).model!!.sonuc
+    sina("ileri eğitimin her bloğu tek olay: 60 dakika en çok 15 örnek") { val s = e(ileri)
+        println("         oturum: odak ${s.oturumOdak.dogru}/${s.oturumOdak.n}, dağılma ${s.oturumDagilma.dogru}/${s.oturumDagilma.n}, pay ${s.guc}"); s.oturumOdak.n + s.oturumDagilma.n in 6..15 && s.gunOdak.n + s.gunDagilma.n + s.gun == 0 }
+    sina("üç kaynak ayrı: seçilmiş sorular ve ileri eğitim günlük sonuca karışmıyor") { val g = gunler(5, 6); val sc = gunler(5, 6, Dizi.SECILI, 10); val s = e(ileri + g + sc)
+        println("         gün ${s.gunOdak.n + s.gunDagilma.n} yanıt ${s.gun} gün, seçili ${s.seciliOdak.n + s.seciliDagilma.n}, oturum ${s.oturumOdak.n + s.oturumDagilma.n}, gunYeter=${s.gunYeter} pay=${s.guc}")
+        s.gunOdak.n + s.gunDagilma.n == 30 && s.gun == 5 && s.seciliOdak.n + s.seciliDagilma.n == 30 && s.gunYeter == (s.gunOdak.n >= 12 && s.gunDagilma.n >= 8) }
+    sina("yalnız seçilmiş soru, 20 gün: tam pay yok") { val s = e(gunler(20, 6, Dizi.SECILI)); println("         gunYeter=${s.gunYeter} pay=${s.guc}"); !s.gunYeter && s.guc <= SeyirModeli.ILK_PAY && s.gun == 0 }
+    sina("yeterli rastgele yanıt: pay ILK_PAY'ı aşabiliyor") { val s = e(ileri + gunler(12, 7)); println("         ${s.gun} gün, odak ${s.gunOdak.dogru}/${s.gunOdak.n}, dağılma ${s.gunDagilma.dogru}/${s.gunDagilma.n}, pay=${s.guc}"); s.gunYeter && s.guc > SeyirModeli.ILK_PAY && !s.donuk }
+    sina("ileri eğitimle aynı günün yanıtları gerçek gün sayılmıyor") {
+        val d = Duzen(); d.ileriKoy(1, 1, a); val z0 = d.t / GUN * GUN + 3_600_000L; val (h, q) = gunYanitlari(k, z0, 3, 4, 3); d.yanitKoy(h, q); d.ac(); d.seyirci.agirIste(d.t); d.ilerle(5); val s = d.seyirci.kisisel!!.sonuc
+        println("         günlük ${s.gunOdak.n + s.gunDagilma.n}, oturum ${s.oturumOdak.n + s.oturumDagilma.n}"); s.gun == 0 && s.gunOdak.n + s.gunDagilma.n == 0 && s.oturumOdak.n + s.oturumDagilma.n > 13 && d.json.getJSONArray("odak").getInt(1) == 0 && d.json.getInt("gun") == 0 }
+}
 fun dosya() {
     val k = YapayKisi(9, 0.4f); val v = (0..11).flatMap { k.gun(20_400L + it, 9, 7, 0.4f) }; val m = SeyirEgitimi.egit(v, null, null, onModel, ayar(1)).model!!
     sina("sürüm 1: başlangıç modeli okunuyor") { onModel.sonuc.onEgitim && onModel.bolumler.isEmpty() && onModel.karar(v[0].x) != null }
     fun ayni(a: SeyirModeli, b: SeyirModeli) = v.all { a.karar(it.x)!!.l == b.karar(it.x)!!.l }
-    sina("sürüm 1: kişisel model okunuyor, kararı aynı") { val e = SeyirModeli.oku(surum1(m))!!; ayni(e, m) && e.gormeden.isEmpty() && e.bolumler.isEmpty() && e.sonuc.odak.n == m.sonuc.odak.n }
+    sina("sürüm 1: kişisel model okunuyor, kararı aynı") { val e = SeyirModeli.oku(surum1(m))!!; ayni(e, m) && e.gormeden.isEmpty() && e.bolumler.isEmpty() && e.sonuc.odak.n == m.sonuc.odak.n && !e.sonuc.gunYeter && e.sonuc.guc <= SeyirModeli.ILK_PAY }
     sina("sürüm 1 modelin üstüne yeni model kurulabiliyor") { val e = SeyirModeli.oku(surum1(m))!!; SeyirEgitimi.egit(v, null, e, onModel, ayar(2, gunluk = true)).model?.gormeden?.size == v.size }
     sina("yeni sürüm yazılıp okununca aynı") { val e = SeyirModeli.oku(m.yaz())!!; ayni(e, m) && e.gormeden == m.gormeden && e.bolumler == m.bolumler && e.gormeden.size == v.size }
     sina("bozuk dosya okunmuyor") { val b = m.yaz(); SeyirModeli.oku(b.copyOf(b.size - 5)) == null && SeyirModeli.oku(b.also { it[3] = 99 }) == null }

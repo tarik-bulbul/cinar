@@ -5,7 +5,7 @@ import com.tarikbulbul.cinar.cekirdek.HeceKaydi
 import com.tarikbulbul.cinar.cekirdek.SeyirEtiketi
 import kotlin.random.Random
 
-private const val GUN = 86_400_000L
+const val GUN = 86_400_000L
 
 /** Bir günün yanıtları, arşiv ve etiket biçiminde. */
 fun gunYanitlari(k: YapayKisi, z0: Long, tohum: Int, odak: Int, dagilma: Int): Pair<List<HeceKaydi>, List<SeyirEtiketi>> {

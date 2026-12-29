@@ -18,6 +18,7 @@ fun main(a: Array<String>) {
     if ("bozuk" in sec) { println("\nHata 2: bozuk adaya karşı koruma"); hata2Bozuk() }
     if ("hata3" in sec) { println("\nHata 3: sınama puanı ve pay"); hata3(); hata3Yeni() }
     if ("dosya" in sec) { println("\nDosya uyumu"); dosya() }
+    if ("saat" in sec) { println("\nBir saatlik ileri eğitimin katkısı (ölçüm)"); saat() }
     println("\n$gecen geçti, $dusen düştü")
     exitProcess(if (dusen == 0) 0 else 1)
 }
