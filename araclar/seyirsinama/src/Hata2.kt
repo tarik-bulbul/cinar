@@ -22,12 +22,14 @@ fun ayar(tohum: Int, gunluk: Boolean = false, agir: Boolean = false) = SeyirEgit
 /** ilkGun günlük yanıtla eski model, sonra üç gün daha eklenip beş aday (yalnız eğitim tohumu başka). */
 fun kapiDene(tohum: Int, rastgele: Boolean, bozuk: Boolean = false, ilkGun: Int = 10): KapiSonucu {
     val k = YapayKisi(100 + tohum, 0.45f); fun gunler(a: Int, b: Int, yanlis: Float) = (a until b).flatMap { k.gun(20_400L + it, tohum, 7, 0.4f, yanlis, rastgele) }
-    val eskiVeri = gunler(0, ilkGun, 0.15f); val yeniVeri = eskiVeri + gunler(ilkGun, ilkGun + 3, 0.15f); val taze = gunler(200, 300, 0f)
-    val m = SeyirEgitimi.egit(eskiVeri, null, null, onModel, ayar(tohum + 1)).model ?: error("ilk model çıkmadı")
+    val eskiVeri = gunler(0, ilkGun, 0.15f); val taze = gunler(200, 300, 0f); val an = (20_400L + ilkGun) * 86_400_000L
+    val m = egitAnda(eskiVeri, null, ayar(tohum + 1), an).model ?: error("ilk model çıkmadı")
+    // Üç yeni günde kullanımdaki model eskisidir: arşivde onun canlı yargısı durur.
+    val yeniVeri = eskiVeri + canliYaz(gunler(ilkGun, ilkGun + 3, 0.15f), m)
     // Bozuk aday: etiketler doğru, ölçüler başka anlarınkiyle karışmış.
-    val veri = if (!bozuk) yeniVeri else yeniVeri.map { it.x }.shuffled(kotlin.random.Random(tohum)).let { x -> yeniVeri.mapIndexed { i, d -> Dizi(d.z, d.grup, d.y, d.agirlik, d.kaynak, x[i]) } }
+    val veri = if (!bozuk) yeniVeri else yeniVeri.map { it.x }.shuffled(kotlin.random.Random(tohum)).let { x -> yeniVeri.mapIndexed { i, d -> baskaDizi(d, x[i]) } }
     var kapida = 0f
-    val l = (0 until ADAY).map { a -> val c = SeyirEgitimi.egit(veri, null, m, onModel, ayar(50 + tohum * 10 + a)); val (e, y) = kapiPuani(m, c, veri); kapida += e / ADAY
+    val l = (0 until ADAY).map { a -> val c = egitAnda(veri, m, ayar(50 + tohum * 10 + a), an + 3 * 86_400_000L); val (e, y) = kapiPuani(m, c, veri); kapida += e / ADAY
         // Reddedilen adayın kendisi dönmez: aynı aday karşılaştırmasız kurulup yepyeni günlerde ölçülür.
         val s = c.model ?: SeyirEgitimi.egit(veri, null, null, onModel, ayar(50 + tohum * 10 + a)).model!!
         KapiSonucu.Aday(y, denge(s, taze), c.neden == SeyirEgitimi.Neden.KOTU) }
@@ -46,6 +48,10 @@ fun hata2() {
     val hep = a.flatMap { s -> s.adaylar.map { s to it } }; val red = hep.count { it.second.red }; val bosuna = hep.count { (s, q) -> q.red && q.taze >= s.taze }
     println("         ${hep.size} aday, $red red. Yepyeni günlerde eskisinden iyi ya da eşit olduğu hâlde reddedilen: $bosuna. Kabul edilenlerden eskisinden 4 puandan çok kötü olan: ${hep.count { (s, q) -> !q.red && q.taze < s.taze - 4 }}")
     sina("anlamlı veri, 8 tohum: haksız red en çok %10") { bosuna * 10 <= hep.size }
-    val b = kosut(8) { kapiDene(it, false, bozuk = true) }; kapiYaz(b); val br = b.flatMap { it.adaylar }.count { it.red }
-    sina("bilerek bozulmuş aday: 40 adayın $br tanesi reddedildi (en az 36)") { br >= 36 }
+}
+
+/** Az yanıtta puanlar çok oynar, kötülük kanıtlanamaz: yakalama oranı yanıt sayısıyla artar. */
+fun hata2Bozuk() {
+    for ((g, enAz) in listOf(10 to 32, 20 to 38)) { val b = kosut(8) { kapiDene(it, false, bozuk = true, ilkGun = g) }; kapiYaz(b); val br = b.flatMap { it.adaylar }.count { it.red }
+        sina("bilerek bozulmuş aday, $g günlük yanıt: 40 adayın $br tanesi reddedildi (en az $enAz)") { br >= enAz } }
 }

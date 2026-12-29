@@ -31,6 +31,7 @@ import com.tarikbulbul.cinar.cekirdek.SeyirEgitimi
 import com.tarikbulbul.cinar.cekirdek.SeyirEtiketi
 import com.tarikbulbul.cinar.cekirdek.SeyirModeli
 import java.util.concurrent.ExecutorService
+import kotlin.math.ln
 import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONObject
@@ -232,7 +233,9 @@ internal class Seyirci(
                 val son = h[r.last]; val p = h.subList(r.first, r.last + 1).filter { it.oturum == son.oturum }
                 if (p.size < Seyir.EN_AZ_T || e.z - son.z > 60_000) continue
                 val baz = bazlar[son.ortam] ?: oturumBaz.getOrPut(son.oturum) { Baz.kur(h.filter { it.oturum == son.oturum }.map { it.h }) }
-                l.add(Dizi(e.z, g, Etiket.hedef(e.etiket), if (e.etiket == Etiket.KISMEN) 0.5f else 1f, e.kaynak, p.map { Hece.olcekle(it.h, baz, foto) }))
+                l.add(Dizi(e.z, g, Etiket.hedef(e.etiket), if (e.etiket == Etiket.KISMEN) 0.5f else 1f, e.kaynak, p.map { Hece.olcekle(it.h, baz, foto) },
+                    // Bu hecede kullanımdaki modelin yargısı: yanıt daha verilmemişti.
+                    if (son.seyir < 0) Float.NaN else (son.seyir / 100f).coerceIn(0.01f, 0.99f).let { v -> ln(v / (1 - v)) }))
             }
         }
         for ((i, y) in kayitlar) l += SeyirEgitimi.ileriDizileri(akislar.egitim(i, y) ?: continue, foto)

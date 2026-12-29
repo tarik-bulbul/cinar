@@ -1,5 +1,5 @@
 // Seyir (GRU) eğitiminin sınamaları. APK'ya girmez. Yapay veriyle çalışır, sonuçları gerçek başarı değildir.
-// Çalıştırma: bu klasörde "gradle run" (Gradle 8+, JDK 17+). Bölüm seçmek için: gradle run --args="hata1 hata2 hata3 dosya".
+// Çalıştırma: bu klasörde "gradle run" (Gradle 8+, JDK 17+). Bölüm seçmek için: gradle run --args="hata1 hata2 bozuk hata3 dosya".
 // Eski kodla karşılaştırma: gradle run -Peski=/eski/kopya/app/src/main/java
 plugins {
     kotlin("jvm") version "2.3.21"

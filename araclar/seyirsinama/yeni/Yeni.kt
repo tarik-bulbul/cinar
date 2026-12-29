@@ -13,9 +13,12 @@ import java.util.IdentityHashMap
 fun ucuncu(k: Pair<Int, Int>) = k
 fun ileriDizileri(a: Akis, i: Int, y: Int): List<Dizi> = SeyirEgitimi.ileriDizileri(a, null)
 
-fun kapiPuani(onceki: SeyirModeli, c: SeyirEgitimi.Cevap, veri: List<Dizi>): Pair<Float, Float> { val s = c.aday!!
-    fun oran(x: Int, n: Int) = if (n == 0) 50f else x * 100f / n
-    return denge(onceki, veri) to (oran(s.odak.dogru, s.odak.n) + oran(s.dagilma.dogru, s.dagilma.n)) / 2 }
+/** Kapının iki modele verdiği puan, yüzde. */
+fun kapiPuani(onceki: SeyirModeli, c: SeyirEgitimi.Cevap, veri: List<Dizi>): Pair<Float, Float> = c.kapi!!.let { it.eski * 100 to it.yeni * 100 }
+
+fun egitAnda(l: List<Dizi>, onceki: SeyirModeli?, a: SeyirEgitimi.Ayar, simdi: Long) = SeyirEgitimi.egit(l, null, onceki, onModel, a, simdi)
+fun canliYaz(l: List<Dizi>, m: SeyirModeli) = l.map { Dizi(it.z, it.grup, it.y, it.agirlik, it.kaynak, it.x, m.karar(it.x)!!.l) }
+fun baskaDizi(d: Dizi, x: List<FloatArray>) = Dizi(d.z, d.grup, d.y, d.agirlik, d.kaynak, x, d.canli)
 
 /** Sorularla bölünmüş, dağılması kısa ve adlandırılmış bir kayıt: gerçekteki gibi kopuk. */
 private fun kopukKayit(tohum: Int): Akis { val a = YapayKisi(tohum, 0.4f).ileri(tohum, 23 + tohum % 5, 3 + tohum % 6); val r = kotlin.random.Random(tohum)
@@ -58,6 +61,32 @@ fun hata1Yeni() {
         val s = l.filter { it.agirlik == 1f }; println("         ayrı pencere: ${s.size}, dağılma: ${s.count { it.y > 0.5f }}")
         s.size == 1 && s[0].y == 1f && s[0].x.size >= Seyir.EN_AZ_T && s[0].x.takeLast(5).let { q -> l.none { d -> d.y == 0f && d.x.takeLast(Seyir.EN_AZ_T).any { h -> q.any { it === h } } } } }
 }
-fun hata2Yeni() {}
+fun hata2Yeni() {
+    val k = YapayKisi(120, 0.4f); val an = 20_410L * 86_400_000L
+    fun gunler(a: Int, b: Int) = (a until b).flatMap { k.gun(20_400L + it, 20, 7, 0.4f) }
+    val m = egitAnda(gunler(0, 10), null, ayar(1), an).model!!
+    sina("ortak olay sayısı: eski olaylar saklanan yargıyla, yeni günler canlı yargıyla sınanıyor") {
+        val y = gunler(0, 10) + canliYaz(gunler(10, 13), m); val c = egitAnda(y, m, ayar(2), an + 3 * 86_400_000L); val s = egitAnda(gunler(0, 13), m, ayar(2), an + 3 * 86_400_000L)
+        println("         canlı yargıyla ${c.kapi?.n} olay, canlı yargı yokken ${s.kapi?.n}"); c.kapi?.n == 91 && s.kapi?.n == 70 }
+    sina("modelin eğitiminden önceki olayda canlı yargı kullanılmıyor") {
+        val c = egitAnda(gunler(0, 10) + canliYaz(gunler(10, 13), m), SeyirModeli.oku(surum1(m)), ayar(2), an); c.kapi == null || c.kapi!!.n == 21 }
+    sina("ortak olay yoksa anlamlı aday reddedilmiyor") { val c = egitAnda(gunler(20, 32), m, ayar(3), an); c.kapi == null && c.neden == SeyirEgitimi.Neden.KABUL }
+    sina("ortak olay yoksa bozuk aday yine reddediliyor") {
+        val v = gunler(40, 60); val x = v.map { it.x }.shuffled(kotlin.random.Random(1)); val c = egitAnda(v.mapIndexed { i, d -> baskaDizi(d, x[i]) }, m, ayar(3), an); c.kapi == null && c.neden == SeyirEgitimi.Neden.KOTU }
+    sina("ağırlığı sayı olmayan aday kullanılmıyor") {
+        val v = gunler(0, 10); val b = v[3].x.map { it.copyOf() }; for (h in b) h[0] = Float.NaN; val c = egitAnda(v.toMutableList().also { it[3] = baskaDizi(v[3], b) }, null, ayar(3), an); c.model == null && c.neden == SeyirEgitimi.Neden.KOTU }
+}
+
+/** Modelin sürüm 1 dosyası: yeni sürüm yalnız sona ekler. */
+private fun surum1(m: SeyirModeli): ByteArray = m.yaz().let { b -> b.copyOf(b.size - 8 - 12 * (m.bolumler.size + m.gormeden.size)) }.also { it[3] = 1 }
 fun hata3Yeni() {}
-fun dosya() {}
+fun dosya() {
+    val k = YapayKisi(9, 0.4f); val v = (0..11).flatMap { k.gun(20_400L + it, 9, 7, 0.4f) }; val m = SeyirEgitimi.egit(v, null, null, onModel, ayar(1)).model!!
+    sina("sürüm 1: başlangıç modeli okunuyor") { onModel.sonuc.onEgitim && onModel.bolumler.isEmpty() && onModel.karar(v[0].x) != null }
+    fun ayni(a: SeyirModeli, b: SeyirModeli) = v.all { a.karar(it.x)!!.l == b.karar(it.x)!!.l }
+    sina("sürüm 1: kişisel model okunuyor, kararı aynı") { val e = SeyirModeli.oku(surum1(m))!!; ayni(e, m) && e.gormeden.isEmpty() && e.bolumler.isEmpty() && e.sonuc.odak.n == m.sonuc.odak.n }
+    sina("sürüm 1 modelin üstüne yeni model kurulabiliyor") { val e = SeyirModeli.oku(surum1(m))!!; SeyirEgitimi.egit(v, null, e, onModel, ayar(2, gunluk = true)).model?.gormeden?.size == v.size }
+    sina("yeni sürüm yazılıp okununca aynı") { val e = SeyirModeli.oku(m.yaz())!!; ayni(e, m) && e.gormeden == m.gormeden && e.bolumler == m.bolumler && e.gormeden.size == v.size }
+    sina("bozuk dosya okunmuyor") { val b = m.yaz(); SeyirModeli.oku(b.copyOf(b.size - 5)) == null && SeyirModeli.oku(b.also { it[3] = 99 }) == null }
+    System.getProperty("surum1")?.let { y -> sina("eski kodun yazdığı dosya okunuyor") { val e = SeyirModeli.oku(java.io.File(y).readBytes())!!; println("         okundu: odak ${e.sonuc.odak.dogru}/${e.sonuc.odak.n}, dağılma ${e.sonuc.dagilma.dogru}/${e.sonuc.dagilma.n}, gün ${e.sonuc.gun}"); e.karar(v[0].x) != null && !e.sonuc.onEgitim } }
+}

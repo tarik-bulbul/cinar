@@ -14,7 +14,9 @@ fun ucuncu(k: Pair<Int, Int>) = k
 fun hata1Yeni() {}
 fun hata2Yeni() {}
 fun hata3Yeni() {}
-fun dosya() {}
+/** Eski kodun yazdığı kişisel model dosyası: -Dsurum1=yol verilirse oraya yazılır, yeni kod aynı yolla okur. */
+fun dosya() { val y = System.getProperty("surum1") ?: return; val k = YapayKisi(9, 0.4f)
+    val m = SeyirEgitimi.egit((0..11).flatMap { k.gun(20_400L + it, 9, 7, 0.4f) }, null, null, onModel, ayar(1)).model!!; java.io.File(y).writeBytes(m.yaz()); println("         yazıldı: odak ${m.sonuc.odak.dogru}/${m.sonuc.odak.n}, dağılma ${m.sonuc.dagilma.dogru}/${m.sonuc.dagilma.n}, gün ${m.sonuc.gun}") }
 
 /** Eski kapının iki modele verdiği puanlar, SeyirEgitimi.birlestir'deki hesapla. */
 fun kapiPuani(onceki: SeyirModeli, c: SeyirEgitimi.Cevap, veri: List<Dizi>): Pair<Float, Float> { val s = c.aday!!
@@ -40,3 +42,7 @@ fun ileriDizileri(a: Akis, i: Int, y: Int): List<Dizi> {
     }
     return l
 }
+
+fun egitAnda(l: List<Dizi>, onceki: SeyirModeli?, a: SeyirEgitimi.Ayar, simdi: Long) = SeyirEgitimi.egit(l, null, onceki, onModel, a)
+fun canliYaz(l: List<Dizi>, m: SeyirModeli) = l
+fun baskaDizi(d: Dizi, x: List<FloatArray>) = Dizi(d.z, d.grup, d.y, d.agirlik, d.kaynak, x)
