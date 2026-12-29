@@ -1104,7 +1104,7 @@ function raporCiz() {
   $('g-oruntu').replaceChildren(...r.oruntuler.map((o) => satir([o.ad, `%${o.oran}`, String(o.n)])));
   const s = r.seyir;
   const oran = ([d, n]) => (n ? `%${Math.round((d * 100) / n)} (${n})` : '–');
-  const NEDEN = ['kabul edildi', 'az örnek', 'eskisi daha iyi', 'yarıda kaldı'];
+  const NEDEN = ['kabul edildi', 'az örnek', 'eskisi daha iyi', 'yarıda kaldı', 'veri yetmedi'];
   const TUR = ['', 'kısa', 'tam', 'ağır'];
   $('g-seyir').replaceChildren(...[
     ['Model', !s.var ? 'yok' : s.kisisel ? 'kişisel' : 'başlangıç modeli' + (s.egitiyor ? ', eğitiliyor' : '')],

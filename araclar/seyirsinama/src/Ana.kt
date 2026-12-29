@@ -1,0 +1,22 @@
+package sinama
+
+import kotlin.system.exitProcess
+
+private var dusen = 0; private var gecen = 0
+
+/** Bir sınama. Koşul tutmazsa düştü yazılır, ötekiler sürer. */
+fun sina(ad: String, f: () -> Boolean) {
+    val s = try { f() } catch (e: Throwable) { e.printStackTrace(); false }
+    if (s) gecen++ else dusen++
+    println((if (s) "  geçti  " else "  DÜŞTÜ  ") + ad)
+}
+
+fun main(a: Array<String>) {
+    val sec = a.ifEmpty { arrayOf("hata1", "hata2", "hata3", "dosya") }.toSet()
+    if ("hata1" in sec) { println("\nHata 1: ileri eğitim GRU'ya ulaşıyor mu"); hata1(); hata1Yeni() }
+    if ("hata2" in sec) { println("\nHata 2: kapı"); hata2(); hata2Yeni() }
+    if ("hata3" in sec) { println("\nHata 3: sınama puanı ve pay"); hata3(); hata3Yeni() }
+    if ("dosya" in sec) { println("\nDosya uyumu"); dosya() }
+    println("\n$gecen geçti, $dusen düştü")
+    exitProcess(if (dusen == 0) 0 else 1)
+}

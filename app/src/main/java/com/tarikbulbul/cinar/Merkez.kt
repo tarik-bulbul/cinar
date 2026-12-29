@@ -1056,7 +1056,7 @@ object Merkez {
         if (kullan) return
         akislar.egitimYaz(s.isi, s.yer, s.eskiAkis)
         // Derin ağ bu kaydı çoktan öğrenmiş olabilir. Kayıt olmadan baştan eğitilir, eski hâliyle karşılaştırılmaz.
-        agIste(true)
+        agIste(true); seyirci.unut(simdi())
         if (davranisYeri == s.isi to s.yer) { motor.davranis = null; davranisEski = s.eskiAkis != null }
         if (motor.hafiza === s.hafiza) { motor.ileriGeriAl(s.eklenen, s.once); haritalariSakla(); kareEgit() }
     }
@@ -1069,7 +1069,7 @@ object Merkez {
         if (motor.ileri != null || ileriIstek != null || davraniyor) return
         val vardi = akislar.varMi(isi, yer); akislar.sil(isi, yer)
         // Derin ağ silinen kaydı bilmeyi sürdürmesin, onsuz baştan eğitilsin.
-        if (vardi) agIste(false)
+        if (vardi) { agIste(false); seyirci.unut(simdi()) }
         if (davranisYeri == isi to yer) { motor.davranis = null; davranisEski = false }
         if (takip.durum != Durum.BOSTA && isler.secili.id == isi && motor.yer == yer) { motor.ileriSil(); haritalariSakla(); kareEgit() } else isler.ileriSil(isi, yer)
     }
