@@ -123,13 +123,13 @@ object Rapor {
 
     private fun e(m: String) = m.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
-    /** Tek dosyalık rapor: her tarayıcıda açılır, internet istemez. */
-    fun html(baslik: String, oturumlar: List<Oturum>, isAdi: (Int) -> String, ortamAdi: (Int) -> String, model: SeyirModeli?, ortamFarki: (Int) -> String, nedenAdi: (Int) -> String): String {
+    /** Tek dosyalık rapor: her tarayıcıda açılır, internet istemez. ek: sona eklenen bölüm, ör. yöntemlerin isabeti. */
+    fun html(baslik: String, oturumlar: List<Oturum>, isAdi: (Int) -> String, ortamAdi: (Int) -> String, model: SeyirModeli?, ortamFarki: (Int) -> String, ek: String = "", nedenAdi: (Int) -> String): String {
         val b = StringBuilder()
         b.append("<!doctype html><html lang=\"tr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>").append(e(baslik)).append("</title><style>")
         b.append("body{font-family:sans-serif;margin:24px;color:#1a2a3c;max-width:1100px}table{border-collapse:collapse;margin:8px 0 20px;width:100%}th,td{border-bottom:1px solid #d5dde6;padding:4px 8px;text-align:right}th:first-child,td:first-child{text-align:left}h2{margin-top:28px}.k{color:#5b6b7c;font-size:90%}svg{background:#f4f7fa}")
         b.append("</style></head><body><h1>").append(e(baslik)).append("</h1>")
-        if (oturumlar.isEmpty()) return b.append("<p>Kayıt yok.</p></body></html>").toString()
+        if (oturumlar.isEmpty()) return b.append("<p>Kayıt yok.</p>").append(ek).append("</body></html>").toString()
         val ilk = oturumlar.minOf { it.b }; val son = oturumlar.maxOf { it.s }
         b.append("<p class=\"k\">").append(tarih(ilk)).append(" – ").append(tarih(son)).append(", ").append(oturumlar.size).append(" oturum. Bütün ölçümler tablette yapıldı, görüntü saklanmadı.</p>")
 
@@ -182,7 +182,26 @@ object Rapor {
                 "Kişisel model: görmediği günlerde odağı " + (s.gunOdak.yuzde.takeIf { it >= 0 }?.let { "%" + it } ?: "–") + " (" + s.gunOdak.n + " yanıt), dağılmayı " + (s.gunDagilma.yuzde.takeIf { it >= 0 }?.let { "%" + it } ?: "–") + " (" + s.gunDagilma.n + " yanıt) doğru bildi.")
                 .append("</p>")
         }
-        return b.append("</body></html>").toString()
+        return b.append(ek).append("</body></html>").toString()
+    }
+
+    /** Yöntemlerin sorulardaki isabeti: kim ne zaman ne kadar dinleniyor. */
+    fun kurulHtml(d: Kurul.Durum?, ortamAdi: (Int) -> String, isAdi: (Int) -> String): String {
+        if (d == null || d.uyeler.all { it.sayi.sum() == 0 }) return ""
+        fun o(x: Int, n: Int) = if (n == 0) "–" else "$x/$n"
+        val b = StringBuilder("<h2>Yöntemlerin isabeti</h2><p class=\"k\">Sorulardaki yanıtlarına göre. Önerinin payı %").append(((1 - d.pay) * 100).roundToInt())
+            .append(", deneyimin payı %").append((d.pay * 100).roundToInt()).append(if (d.kapi) "." else ". Öğrenilen birleşim görmediği günlerde öneriden iyi çıkmadı, kullanılmıyor.")
+        d.sinama?.let { b.append(" Görmediği günlerde dengeli isabet: öneri %").append((it.oneri * 100).roundToInt()).append(", kurul %").append((it.kurul * 100).roundToInt()).append(" (").append(it.n).append(" yanıt).") }
+        b.append("</p><table><tr><th>Yöntem</th><th>Odak doğru</th><th>Dağılma doğru</th><th>Güven</th><th>Pay çarpanı</th><th>Katkı, %90 aralık</th></tr>")
+        d.uyeler.forEachIndexed { i, u -> b.append("<tr><td>").append(e(Kurul.UYE_ADI[i])).append("</td><td>").append(o(u.dogru[0], u.sayi[0])).append("</td><td>").append(o(u.dogru[1], u.sayi[1]))
+            .append("</td><td>%").append((u.guven * 100).roundToInt()).append("</td><td>").append(if (u.susturuldu) "susturuldu" else sayi(u.carpan.toDouble(), 2))
+            .append("</td><td>").append(u.katki?.let { k -> sayi(k[0] * 100.0, 1) + " (" + sayi(k[1] * 100.0, 1) + " – " + sayi(k[2] * 100.0, 1) + ")" } ?: "–").append("</td></tr>") }
+        b.append("</table>")
+        if (d.oruntuler.isNotEmpty()) { b.append("<ul>"); for (x in d.oruntuler) b.append("<li>").append(e(Kurul.metin(x, ortamAdi, isAdi))).append("</li>"); b.append("</ul>") }
+        if (d.haftalar.size >= 2) { b.append("<table><tr><th>Hafta</th>"); for (a in Kurul.UYE_ADI) b.append("<th>").append(e(a)).append("</th>"); b.append("</tr>")
+            for (h in d.haftalar) { b.append("<tr><td>").append(tarih((h.hafta * 7L - 3) * 86_400_000L)).append("</td>"); for (i in h.sayi.indices) b.append("<td>").append(o(h.dogru[i], h.sayi[i])).append("</td>"); b.append("</tr>") }
+            b.append("</table>") }
+        return b.toString()
     }
 
     /** Günlük puan çizgisi, satır içi SVG. */

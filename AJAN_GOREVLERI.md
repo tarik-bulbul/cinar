@@ -1,7 +1,7 @@
 # Çınar: derin öğrenme motoru, ajan görevleri
 
 Bu belge başka bir Claude ajanına talimattır. Baştan sona oku, sonra başla.
-Son güncelleme: 29 Aralık 2026 (İstanbul). A1-A13 bitti. Durum sütunu değişebilir, işe başlamadan önce belgeyi yeniden çek.
+Son güncelleme: 29 Aralık 2026 (İstanbul). A1-A14 bitti. Durum sütunu değişebilir, işe başlamadan önce belgeyi yeniden çek.
 
 ## 1. Proje
 
@@ -20,6 +20,7 @@ Son güncelleme: 29 Aralık 2026 (İstanbul). A1-A13 bitti. Durum sütunu deği�
 | `AgTakvim.kt` | Eğitim günlüğü, günlük ve haftalık eğitimin vakti |
 | `Karne.kt` | Yanıttan önceki yargılar: denge, derin ağın payı, eski yöntemle karşılaştırma |
 | `DikkatMotoru.kt` | Belirtiler, hizalama, `derinle` (derin ağın karara katılması) |
+| `Kurul.kt` | Dört yöntemin yanıtlardaki isabeti, karardaki payları, kapı (A14) |
 | `Serbest.kt` | Serbest eğitim: geriye dönük etiket, yöntemlerin karşılaştırılması, biriken sorular (A13) |
 | `../Merkez.kt` | Sorular, eğitim zamanlaması, kayıt |
 | `../AgDeposu.kt` | Dosyalar |
@@ -535,6 +536,69 @@ Kalan riskler:
 - Dağılma etiketi çok azdır: yanıtsız oturumda dağılmaların %1'i, 10 yanıtla %16'sı bulunur. Gerisi kararsız kalır.
 - Yanıt sonradan verilir. Kullanıcı anı üç küçük görüntüden hatırlar, yanlış hatırlayabilir.
 - Uygulama kapanırsa yanıtlanmamış sorular gider: görüntü dosyaya yazılmaz (kural 1).
+
+### A14. Kurul: yöntemlerin isabeti, öneriden deneyime
+
+**Durum: İP1 bitti (4.4-ip1). İP2 bitti (4.4).** Kullanıcının isteği: parçaların yanıtlardaki doğru ve yanlışı zaman içinde izlensin. Az isabetli parçanın sözü azalsın (ör. X 10/10, Y 2/10 doğruysa Y'nin payı düşsün). İlk başta elle kurulmuş zincir (öneri) geçerli olsun, zamanla yanıtlardaki örüntüler. Program kendi işleyişindeki örüntüleri de bulsun.
+
+Yardımcı ajan başlatacak araç yok. İş paketleri sırayla tek elden yapılıyor. Her paket bitince commit, temiz kopyada `assembleRelease`, zip ve APK.
+
+Tasarım (`cekirdek/Kurul.kt`, saf Kotlin):
+- Üyeler: belirtiler (eski yöntem), hareket modeli, derin ağ, seyir. Her soruda dördünün son bir dakikalık ham logiti, önerinin payları, son karar, kaydırma ve bağlam yazılır (en çok 3000 kayıt, `AgDeposu` içinde `kurul` dosyası, yedeğe girer).
+- Öneri: eski zincirin açılımı. Paylar w_e = (1-wh)(1-wa)(1-ws), w_h = wh(1-wa)(1-ws), w_a = wa(1-ws), w_s = ws. Sonuç eski koddakiyle aynıdır.
+- İsabet: her üye için iki yanıtta ayrı Beta sonsalı (önsel %70, güç 6, 30 günde yarıya inen unutma; rastgele soru 1, seçilmiş an ve uyarı 0,6). Güven = iki isabetin ortalaması.
+- Bağlam (soru anındaki): göz görünüyor mu, ortam, saat dilimi, iş, davranış tanıdık mı. Her bağlamdaki isabet genel isabete çekilir (güç 6), sapmalar toplanır.
+- Pay çarpanı: (güven - 0,5) / 0,2, 0 ile 1,5 arası. Belirtilerinki en az 0,25.
+- Kalibrasyon: üye başına a·l + b, (1, 0)'a çekilir. Yığma: en az 40 kesin yanıttan sonra g ≥ 0 ve c, g = 1'e çekilir. İkisinde de odak ve dağılma yanıtlarının toplam ağırlığı eşittir (4.5).
+- Kapı (4.5'te değişti): günlere göre ileriye doğru sınama (son 30 gün), yalnız rastgele sorularda. Öğrenilen birleşim, görmediği günlerde öneriden tek yönlü %90 kanıtla iyi değilse kullanılmaz.
+- Deneyimin payı n / (n + 20). Sınama 20 rastgele yanıta ve her iki yanıttan 5'e ulaşmadan en çok 0,3.
+- Katkı: üye çıkarılınca dengeli isabetin değişimi, %90 aralık (yalnız birinin bildiği yanıtlardan). Belirgin zararlıysa üye susar. Yanılgıları birlikte olan iki üyede (phi > 0,8) katkısı belirsiz zayıf olan susar. Üye susunca yığma onsuz yeniden öğrenilir.
+- Haftalık seri yalnız rastgele sorulardan çıkar (kural 6).
+- Örüntüler: en az 6 yanıt ve 15 puan fark. Örnek: "Derin ağ, göz görünmüyorken 2/9 doğru (genelde %78)". Son kararın kendisi de taranır.
+
+İş paketleri:
+- **İP1 (bitti, 4.4-ip1):** `Kurul.kt` (defter, isabet, bağlam, kalibrasyon, yığma, kapı, katkı, ilişki, örüntü, haftalık seri). Motorda birleştirme üye ve pay biçimine getirildi, karar değişmedi. Yargı dizisi 14 alana çıktı. `Merkez` her yanıtta kurula yazar, öğrenme yazan iş parçacığında. `AgDeposu` kurul dosyası. Kurul bu pakette karara katılmaz, yalnız kayıt tutar ve öğrenir.
+- **İP2 (bitti, 4.4):** Kurul karara katılır: (1 - pay)·öneri + pay·öğrenilen. Açık kanıt kuralı korunur. `hareketKotu` eşikleri üye çarpanıyla. Kurul etkinken karnenin derin ağ çarpanı 1 olur. Rapor JSON'a ve HTML'e kurul bölümü, Geçmiş penceresine "Yöntemlerin isabeti" tablosu, örüntüler, öneri/deneyim payı. Sürüm 4.4.
+
+Doğrulama (İP1): JVM'de derleme, depoya girmeyen duman programı. Yapay kayıtlarda (240 yanıt, 40 gün) rastgele üye susturuldu, göz yokken yanılan derin ağın o bağlamda payı düştü, örüntü bulundu, yaz/oku tutarlı. Bu yapay sınamadır, gerçek başarı değildir.
+
+**4.5'te birleştirme.** Kurul, Serbest eğitim ve Seyir düzeltmesiyle birleştirildi. Yargı dizisinin ilk beş alanı yerinde kaldığı için Karne ve Serbest aynı alanları okur. Bu sırada bulunan ve düzeltilen hatalar:
+
+- Kapı canlıda çalışandan başka bir birleşimi sınıyordu: susturma sınamaya girmiyor, yığma da susan üyeyle öğrenilmiş kalıyordu.
+- Dağılma yanıtı seyrek olduğu için kalibrasyon ve yığma kararı odağa kaydırıyordu. Dağılmanın seyrekliğini motorun süzgeci zaten sayar. Yanıt biriktikçe Kurul öneriden kötüleşiyordu.
+- Kapı, öneriden 2 puan kötü olanı da geçiriyordu. Rastgele yanıtta yarı yarıya açılıyordu.
+- Kapı ve haftalık seri seçilmiş anları da sayıyordu (kural 6).
+- Tek yanıt türüyle (hep "odaktaydım") kapı yeterli sayılıyordu.
+- Bağlamdaki iş ve ortam, sorunun değil yanıtın anındandı.
+- Birleşen ortamın eski kayıtları kopuk kalıyordu, numarası yeni ortama geçebiliyordu. Silinen işin adı örüntülerde "Diğer" diye kalıyordu.
+- Bir dakikadan eski yargı şimdiki yanıtla eşleşebiliyordu (izinli ekrana uzun bakınca). Karne için de geçerlidir.
+
+Doğrulama: aynı yapay bakışla 4.4 (Kurulsuz) ve yeni motor yan yana çalıştırıldı. 3 tohum, 3 duyarlılık, iki ve dört üye, telefonlu ve telefonsuz, 36 koşu: son karar, dalgın, Serbest'e giden satırlar ve yargılar en çok 2e-6 ayrıldı. `araclar/kurulsinama` 47 geçti.
+
+Yapay ölçüm (gerçek başarı değildir), günde 5 yanıt, yepyeni 20 günde dengeli isabet:
+
+| Yapay kişi (24 tohum) | Öneri | 14 gün, fark | 30 gün, fark | 60 gün, fark | Kapı açık, 60. gün |
+|---|---|---|---|---|---|
+| Öneri zaten yerinde | 90,5 | +0,0 ± 0,0 | +0,0 ± 0,0 | +0,0 ± 0,0 | 0/24 |
+| Derin ağ yazı tura | 75,8 | +3,2 ± 1,0 | +9,0 ± 0,9 | +10,2 ± 0,9 | 21/24 |
+| Derin ağ ters | 64,0 | +16,6 ± 2,0 | +23,2 ± 0,4 | +24,3 ± 0,3 | 24/24 |
+| Derin ağ göz yokken ters | 82,1 | +0,4 ± 0,3 | +3,4 ± 0,7 | +5,1 ± 0,7 | 17/24 |
+| Belirtiler dağılmaya kaymış | 85,3 | +0,5 ± 0,3 | +1,8 ± 0,5 | +1,9 ± 0,5 | 9/24 |
+| Yanıtlar rastgele | 90,5 | +0,0 ± 0,0 | -0,6 ± 0,4 | -0,9 ± 0,6 | 2/24 |
+
+Düzeltmeden önceki kod aynı ölçümde (16 tohum, 60. gün): yerinde öneride -1,0 ± 0,7, göz yokken ters derin ağda -1,8 ± 0,7, rastgele yanıtta -5,6 ± 2,1.
+
+Ne demek: bir yöntem yanılıyorsa Kurul onu bulur, öneriyi belirgin düzeltir. Öneri zaten yerindeyse kazanç yoktur.
+
+Doğrulama (İP2): `assembleRelease` temiz kopyada geçti, duman programı HTML bölümünü üretti. Kurul yokken ya da deneyim payı 0 iken karar eski kodla aynıdır.
+
+Kalan riskler:
+- Gerçek yanıtlarla sınanmadı. Az yanıtta önsel baskındır, ilk haftalarda değişiklik küçük olur.
+- Kalibrasyondaki kayma (b) ile karnenin dengesi aynı yanlılığı iki kez düzeltebilir. b, o anki kaydırmanın üstüne öğrenildiği ve önsele çekildiği için etkisi küçük tutuldu.
+- İleri eğitim geri alınıp derin ağ ya da seyir baştan kurulunca eski modelin isabet kayıtları Kurul'da kalır. Yanlış karar çıkarmaz: modelin payı kendi sınamasından gelir, Kurul onu en çok 1,5 ile çarpar ve kayıtlar 30 günde yarıya iner. Ama ilk haftalarda çarpan eski modelindir.
+- Rastgele yanıt veren yapay kişide kapı 40 tohumun 6'sında açıldı, isabet ortalama 1,2 puan düştü.
+- Katkı hesabı öğrenilen birleşimin kendi kayıtlarında yapılır (biraz iyimser). Susturma kararı yalnız %90 aralığın tamamı eksideyse verilir.
+- Kurul etkinleşince (deneyim payı %50) karnenin derin ağ çarpanı 1'e döner, kararda küçük bir sıçrama olabilir.
 
 ## 6. Sınama
 
