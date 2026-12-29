@@ -178,6 +178,7 @@
     <h3>Çalışma modeli</h3>
     <div id="e-modeller"></div>
     <div class="satir"><span>İleri eğitim<small id="e-ileri-ozet"></small></span><button type="button" class="yan kucuk" id="e-ileri">Aç</button></div>
+    <div class="satir"><span>Serbest eğitim<small id="e-serbest-ozet"></small></span><button type="button" class="yan kucuk" id="e-serbest">Aç</button></div>
     <div class="satir"><span>Derin öğrenme<small id="e-ag-ozet"></small></span><button type="button" class="yan kucuk" id="e-ag">Aç</button></div>
     <h3>Etiketli örnek</h3>
     <div class="satir"><span>Fotoğraf<small id="e-foto-ozet"></small></span><button type="button" class="yan kucuk" id="e-foto">Aç</button></div>
@@ -232,6 +233,27 @@
     <button type="button" class="yan" data-kisa data-onay="fotoGeriAl">Son etiketi geri al</button>
     <button type="button" class="yan" data-kisa data-onay="fotoSil">Etiketleri sil</button>
   </div>
+</dialog>
+
+<dialog id="serbest">
+  <header><h2>Serbest eğitim</h2><button type="button" class="kapat" aria-label="Kapat">✕</button></header>
+  <div id="s-liste"></div>
+  <section class="ogretim" id="s-kayit" hidden>
+    <span id="s-ad"></span>
+    <strong id="s-yap"></strong>
+    <strong class="orta" id="s-sure"></strong>
+    <table class="ozet"><tbody>
+      <tr><th scope="row">Odak etiketi</th><td id="s-etiket-odak"></td></tr>
+      <tr><th scope="row">Dağılma etiketi</th><td id="s-dagilma"></td></tr>
+      <tr><th scope="row">Kararsız</th><td id="s-belirsiz"></td></tr>
+      <tr><th scope="row">Yanıtlanan soru</th><td id="s-yanit"></td></tr>
+      <tr><th scope="row">Bekleyen soru</th><td id="s-bekleyen"></td></tr>
+    </tbody></table>
+    <button type="button" class="ana genis" id="s-sor" data-komut="serbestSor">Soruları yanıtla</button>
+    <button type="button" class="yan genis" id="s-bitir" data-kisa>Bitir</button>
+    <button type="button" class="yan genis" id="s-birak" data-kisa>Kalan soruları bırak</button>
+    <button type="button" class="ana genis" id="s-kapat">Tamam</button>
+  </section>
 </dialog>
 
 <dialog id="ileri">

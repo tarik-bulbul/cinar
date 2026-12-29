@@ -33,7 +33,7 @@ class AkisDeposu(private val kok: File) {
     @Synchronized fun egitimYaz(isi: Int, yer: Int, a: Akis?) { if (a == null) dosya('a', isi, yer).delete() else yaz(dosya('a', isi, yer), a.yaz()); dosya('m', isi, yer).delete() }
 
     @Synchronized fun yanit(isi: Int, yer: Int): Akis? = oku(dosya('y', isi, yer))?.let(Akis::oku)
-    /** En çok son yarım saatlik yanıt durur. */
+    /** En çok son bir saatlik yanıt durur. */
     @Synchronized fun yanitEkle(isi: Int, yer: Int, a: Akis) {
         val h = yanit(isi, yer) ?: Akis(); h.ekle(a); if (h.n > YANIT_SINIR) h.bastanAt(h.n - YANIT_SINIR)
         yaz(dosya('y', isi, yer), h.yaz()); dosya('m', isi, yer).delete()
@@ -66,5 +66,5 @@ class AkisDeposu(private val kok: File) {
         }
     }
 
-    private companion object { const val YANIT_SINIR = 9_000 }
+    private companion object { const val YANIT_SINIR = 18_000 }
 }

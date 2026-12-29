@@ -1,7 +1,7 @@
 # Çınar: derin öğrenme motoru, ajan görevleri
 
 Bu belge başka bir Claude ajanına talimattır. Baştan sona oku, sonra başla.
-Son güncelleme: 28 Aralık 2026, akşam (İstanbul). A1-A12 bitti. Durum sütunu değişebilir, işe başlamadan önce belgeyi yeniden çek.
+Son güncelleme: 29 Aralık 2026 (İstanbul). A1-A13 bitti. Durum sütunu değişebilir, işe başlamadan önce belgeyi yeniden çek.
 
 ## 1. Proje
 
@@ -20,6 +20,7 @@ Son güncelleme: 28 Aralık 2026, akşam (İstanbul). A1-A12 bitti. Durum sütun
 | `AgTakvim.kt` | Eğitim günlüğü, günlük ve haftalık eğitimin vakti |
 | `Karne.kt` | Yanıttan önceki yargılar: denge, derin ağın payı, eski yöntemle karşılaştırma |
 | `DikkatMotoru.kt` | Belirtiler, hizalama, `derinle` (derin ağın karara katılması) |
+| `Serbest.kt` | Serbest eğitim: geriye dönük etiket, yöntemlerin karşılaştırılması, biriken sorular (A13) |
 | `../Merkez.kt` | Sorular, eğitim zamanlaması, kayıt |
 | `../AgDeposu.kt` | Dosyalar |
 
@@ -28,7 +29,7 @@ Son güncelleme: 28 Aralık 2026, akşam (İstanbul). A1-A12 bitti. Durum sütun
 1. Her şey tablette ve internetsiz. Görüntü hiçbir zaman dosyaya yazılmaz.
 2. Kod Code On The Go ile derlenebilir kalır: yeni kitaplık, yerel (NDK) kod, eklenti yok.
 3. Tema ve arayüz düzeni korunur. Arayüze açıklama cümlesi ya da slogan ekleme.
-4. Ağın kendi tahmini hiçbir zaman etiket olmaz.
+4. Ağın kendi tahmini hiçbir zaman etiket olmaz. Serbest eğitimin kendi etiketi de eğitime girmez, yalnız neyin sorulacağını seçer (A13).
 5. Dış bölüm (gün % 3) yalnız sınamadır. Erken durdurma, ölçek ve ayar seçimi onu göremez.
 6. Rastgele sorular ile seçilen sorular ayrı kalır. `Karne.denge` ve haftalık sonuç yalnız rastgele sorulardan çıkar.
 7. Yapay veri, imza anahtarı ve deneme dosyaları (`Yuk`, `AgYuk`, `IleriYuk`, `Benzetim`, yapay `Algilayici`) `4.1` ve `android` dallarına girmez. Depo herkese açıktır.
@@ -477,6 +478,63 @@ Kalan riskler:
 - Yanıt azken bozuk bir aday kapıdan geçebilir (5 günlük yanıtta %29, 10 günlükte %13). Payı kendi sonucuna bağlı olduğu için küçük kalır, ama geçer.
 - Bir saat tek günün oturuşu ve ışığıdır. Başka günlere genellemesini yalnız sonraki günlerin yanıtları gösterir.
 - Bilerek dağılmak, farkında olmadan dalmaya benzemeyebilir.
+
+### A13. Serbest eğitim
+
+**Yapıldı (4.4).** Kullanıcının isteği: kendi hâlinde çalışıp dağılırken program anları kendisi etiketlesin; etiketleri karşılaştırsın, fotoğraflarını da kullansın; bilinen bir andan 0,2-0,4 saniye önceki ve sonraki anları ona bağlasın; bilemediğini sorsun, biriken soruları kullanıcının yanıt verdiği ilk anda arka arkaya getirsin. Taban: `seyir-duzeltme` (4.3).
+
+Tespit motorunun kararı değişmedi. `DikkatMotoru` satırları ve yöntemlerin yargılarını `Serbest`e de verir, o kadar.
+
+- **Komşu anlar:** her satır (0,2 sn) öncesi ve sonrasıyla birlikte değerlendirilir (ileri-geri yumuşatma). Geçiş hızları motorunkidir.
+- **Karşılaştırma:** bakış haritası, hareket, derin ağ, seyir ve etiketli fotoğraflar ayrı ayrı etiketler. Olasılık %88'i, uyum %75'i geçmezse ya da fotoğraf tersini söylerse an kararsızdır.
+- **Yanıtın yayılması:** yanıt o ana sabitlenir. Ayrıca her yöntemin o günkü eğimini ve kaymasını düzeltir (düzenli lojistik), oturumun bütün etiketleri yeniden hesaplanır.
+- **Soru:** en öğretici, birbirine benzemeyen kararsız anlar. En sık 2,5 dakikada bir. Yanıtsız, kapatılan ya da ekran görünmezken çıkan soru birikir. Herhangi bir soru yanıtlanınca birikenler arka arkaya gelir.
+- **Yanıtların yeri:** hareket modeli, bellek ve seyir. Hepsinde "seçili" işaretlidir. Karneye ve haftalık sonuca yazılmaz (kural 6). Hareket modelinde saklanan yanıt süresi yarım saatten bir saate çıktı; dosya biçimi aynıdır.
+- Kayıt sürerken dağılma ve yorgunluk uyarısı ile öteki seçili sorular gelmez, rastgele soru gelir.
+
+**Sayılar.** Hepsi yapay veridendir, gerçek başarı değildir. Yapay kişilerde hareket modeli bir günlük ileri eğitimle kurulur, sınama başka günlerdir.
+
+Etiketler, 12 kişi, 60 dakika:
+
+| | Değer |
+|---|---|
+| Dengeli doğruluk, motorun canlı süzgeci | 66,9 ± 3,7 |
+| Önceki ve sonraki satırlarla | 69,5 ± 4,7 |
+| Fotoğraflar da katılınca | 68,1 ± 4,1 |
+| Karşılaştırmasız etiket: kapsam / doğruluk | %89 / %67 |
+| Karşılaştırmalı etiket: kapsam / odak doğruluğu | %31 / %91 |
+| Modelin yanılması: sorulan anlarda / bütün anlarda | %35,5 / %35,1 |
+
+| Yanıt | Etiketlenen | Odak etiketi doğru | Dağılma etiketi doğru | Bulunan dağılma |
+|---|---|---|---|---|
+| 0 | %31 | %91 | %100 | %1 |
+| 5 | %40 | %92 | %100 | %11 |
+| 10 | %40 | %94 | %99 | %16 |
+| 15 | %40 | %93 | %99 | %16 |
+
+Yanıtları kullanma yolları, 10 soru, görülmemiş üç günde ayırma gücü. Yalnız ileri eğitime göre fark (puan, ± ortalamanın hatası):
+
+| Yol | İlk 12 kişi | Başka 24 kişi |
+|---|---|---|
+| Rastgele an, 60 sn | +1,9 ± 3,1 | +2,0 ± 2,8 |
+| **Seçili an, 60 sn (kullanılan)** | +5,3 ± 2,7 | +3,3 ± 2,1 |
+| Seçili an, çevresi 2 dk | +3,6 ± 3,0 | +1,5 ± 2,0 |
+| Seçili 60 sn ve programın öz etiketleri | +2,9 ± 3,2 | +3,8 ± 1,8 |
+| Yalnız öz etiket | -2,7 ± 3,1 | - |
+
+Ne demek:
+- Önceki ve sonraki satırlar, seçili soru ve 60 saniye en yüksek ya da en yükseğe yakın sonucu verdi. Farklar hata payı kadar küçüktür, kesin üstünlük değildir. 36 kişinin 25'inde kazanç var, 11'inde yok.
+- Öz etiketle eğitim ilk grupta düşürdü, ikincide yarım puan oynattı. Yalnız başına zarar verdi. Bu yüzden eğitime girmez (kural 4).
+- Fotoğraf olasılığa katılınca doğruluk artmadı (68,1). Yine de katılır, çünkü kullanıcı istedi ve payı küçüktür. Asıl işi ters düşen etiketi durdurmaktır.
+- Seçilen anlar modelin daha çok yanıldığı anlar değildir (%35,5 ve %35,1).
+
+**Sınama:** `araclar/serbestsinama` ("gradle run", APK'ya girmez) 56 geçti. `araclar/seyirsinama` 34 geçti, 4.3 ile aynı. `assembleRelease` geçti.
+
+Kalan riskler:
+- Gerçek kamerada ve tablette denenmedi. Ekran, tarayıcıda sahte veriyle sınandı.
+- Dağılma etiketi çok azdır: yanıtsız oturumda dağılmaların %1'i, 10 yanıtla %16'sı bulunur. Gerisi kararsız kalır.
+- Yanıt sonradan verilir. Kullanıcı anı üç küçük görüntüden hatırlar, yanlış hatırlayabilir.
+- Uygulama kapanırsa yanıtlanmamış sorular gider: görüntü dosyaya yazılmaz (kural 1).
 
 ## 6. Sınama
 

@@ -178,6 +178,18 @@ Eğitim > **İleri eğitim**. Sıra: önce Defter (yazma ve defterle çalışma)
 - Aynı açıda yeniden yapılırsa öncekinin üstüne eklenir. Yeni açıda önceki eğitimle eşleşme yüzdesi görünür; %85 olunca 10 dakika yeter.
 - Eğitim sürerken tablet başka açıya konursa bölüm durur. Yarıda kalan çalışma **Sürdür** ile devam eder.
 
+### Serbest eğitim
+
+Eğitim > **Serbest eğitim** > iş > **Başlat**. Kendi hâlinde çalış ve dağıl, ne yaptığını önceden söylemen gerekmez. Süreyi sen belirlersin, en çok 3 saat. **Bitir** ile biter. Bu sırada dağılma uyarısı gelmez, ölçüm ve günlük kayıt sürer.
+
+1. **Kendi etiketi.** Saniyenin beşte biri kadar arayla her an, öncesindeki ve sonrasındaki anlarla birlikte değerlendirilir. Odakta olduğun bilinen bir andan 0,2 ve 0,4 saniye önce ve sonra da büyük olasılıkla odaktasındır; uzaklaştıkça bu bilgi söner.
+2. **Karşılaştırma.** Bakış haritası, hareket modeli, derin ağ, seyir ve **Odak** / **Dağılma** dediğin fotoğraflar aynı ana ayrı ayrı etiket verir. Aynı şeyi söylüyorlarsa an etiketlenir. Ayrılıyorlarsa ya da fotoğrafların tersini söylüyorsa an **kararsız** kalır.
+3. **Soru.** Kararsız anlardan en öğretici olanı, Çınar ekrandayken en sık iki buçuk dakikada bir sorulur: **Odak**, **Kısmen**, **Dağılma**. Soru sırasındaki saniyeler kayda girmez.
+4. **Birikenler.** 45 saniyede yanıtlanmayan, kapatılan ya da ekran görünmezken çıkan soru birikir. Herhangi bir soruyu yanıtladığın anda birikenler arka arkaya gelir. ✕ ile durur, kalanlar bekler. Bitirince de sorulur. Arada kesinleşen an sorulmaz.
+5. **Öğrenme.** Yanıtların bütün oturumun etiketini düzeltir ve hareket modeline, derin ağa, seyir modeline gider. Programın kendi etiketi eğitime girmez: neyin sorulacağını seçer.
+
+Pencerede etiketlenen süreler, kararsız kalan süre ve soru sayısı görünür. Görüntüler yalnız bellekte durur; uygulama kapanırsa yanıtlanmamış sorular silinir, yanıtlananlar kalır.
+
 Nasıl işler:
 
 | Adım | Yöntem |
