@@ -131,7 +131,7 @@ private fun oturum() {
         saf.count { (e.p[it] > 0.5f) == k.gercek[e.anlar[it].b] } > saf.size * 0.85f }
     sina("isabet: denetimde yalanlanan sınıfın olasılığı, görülen isabeti aşmaz") { m.denetim.guven(true).let { g -> g < 0.6f && o.also { it.hesapla(k.akis, k::zaman, null) }.durum!!.etiketler.filter { it.kaynaklar and (YumusakEtiket.YANIT or YumusakEtiket.YONERGE) == 0 }.all { it.p <= g + 1e-5f } } }
     sina("eksik davranış: yapılmamış yönerge önce, tablet yönergesi defterde istenmez") { val l = m.eksikDavranis(setOf("Defter"), 30); l.first().no !in m.yonergeSayisi && l.none { it.alan == "Tablet" } && l.last().no in m.yonergeSayisi }
-    m.aciSil(1); sina("silme: açının onayları gider") { m.hafiza.isEmpty() }
+    m.sil(null, 1); sina("silme: açının onayları gider") { m.hafiza.isEmpty() }
 }
 
 private fun derin() {
@@ -158,7 +158,7 @@ private fun havuz() {
     val dolu = UcHavuzu(); val tek = uc(9_999, 6)
     dolu.oturumSonu(List(UcHavuzu.EN_COK + 30) { uc(it.toLong(), it % 5) } + tek, onayli)
     sina("havuz: dolunca benzeri olan çıkar, tek olan kalır, sayılar korunur") { dolu.uclar.size == UcHavuzu.EN_COK && tek in dolu.uclar && dolu.uclar.sumOf { it.kez } == UcHavuzu.EN_COK + 31 }
-    h.uclar.add(uc(77, 5, aci = 2)); h.aciSil(2); val a = h.uclar.size == yeni.size; h.isSil(1)
+    h.uclar.add(uc(77, 5, aci = 2)); h.sil(null, 2); val a = h.uclar.size == yeni.size; h.sil(1, null)
     sina("havuz: açı ve iş silinince uçları gider") { a && h.uclar.isEmpty() }
 }
 

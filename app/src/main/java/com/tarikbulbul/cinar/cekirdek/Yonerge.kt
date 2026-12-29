@@ -68,10 +68,11 @@ class YonergeBlok(val adimlar: List<YonergeAdimi>) {
  *
  * Yönergeler dengelidir: az veri toplanan önce gelir, uygulanamayan yinelenir. Süreler her seferinde değişir, kullanıcı ezberlemez.
  */
-class SerbestAkisi(val s: Serbest, alanlar: Set<String>, tohum: Long, /** Bu iş ve açıda daha önce eğitim yapılmış. */ private val biliyor: Boolean = false) {
+class SerbestAkisi(val s: Serbest, alanlar: Set<String>, tohum: Long, /** Bu iş ve açıda daha önce eğitim yapılmış. */ private val biliyor: Boolean = false,
+                   /** Soruları seçen etiketçiler. */ secici: SoruSecici? = null, /** Bugüne dek örneği az toplanan yönergelerin numaraları, en gereklisi başta. */ private val eksik: List<Int> = emptyList()) {
     enum class Asama { SERBEST, YONERGE, GORDUN, NE }
 
-    val sorular = SerbestSorular(s)
+    val sorular = SerbestSorular(s, secici)
     var asama = Asama.SERBEST; private set
     var blok: YonergeBlok? = null; private set
     /** Verilen yönergelerin sayısı: ekran, yenisini bundan anlar. */
@@ -96,8 +97,9 @@ class SerbestAkisi(val s: Serbest, alanlar: Set<String>, tohum: Long, /** Bu iş
 
     private fun sec(dagilma: Boolean, haric: Set<Int>): Yonerge {
         val a = liste.filter { it.dagilma == dagilma && it.no !in haric }
-        // Az toplanan önce. Eşitlikte sıra rastgeledir.
-        return a.minByOrNull { (toplanan[it.no] ?: 0) / 150f + (verildi[it.no] ?: 0) * 0.5f + r.nextFloat() * 1.2f }!!
+        // Az toplanan önce, eski oturumlarda da az görülen onların da önünde. Eşitlikte sıra rastgeledir.
+        val once = eksik.filter { e -> a.any { it.no == e } }.take(EKSIK)
+        return a.minByOrNull { (if (it.no in once) -EKSIK_PAY else 0f) + (toplanan[it.no] ?: 0) / 150f + (verildi[it.no] ?: 0) * 0.5f + r.nextFloat() * 1.2f }!!
     }
 
     private fun turKur() {
@@ -199,7 +201,7 @@ class SerbestAkisi(val s: Serbest, alanlar: Set<String>, tohum: Long, /** Bu iş
         /** Tanıma: turdaki bölüm, en az ve en çok tur, turların arası. */
         const val TANIMA_BLOK = 4; const val TANIMA_EN_AZ = 2; const val TANIMA_EN_COK = 3; private const val TANIMA_ARASI = 15_000L
         /** Salıverme: kısa turdaki bölüm, ilk ve en uzun serbest süre. */
-        const val SALMA_BLOK = 2; const val SERBEST_ILK = 180_000L; const val SERBEST_EN_COK = 900_000L
+        const val SALMA_BLOK = 2; private const val EKSIK = 3; private const val EKSIK_PAY = 0.8f; const val SERBEST_ILK = 180_000L; const val SERBEST_EN_COK = 900_000L
         private const val ILK_BEKLEME = 6_000L; private const val SORU_SONRASI = 40_000L; private const val SORU_PAY = 0.25f
     }
 }

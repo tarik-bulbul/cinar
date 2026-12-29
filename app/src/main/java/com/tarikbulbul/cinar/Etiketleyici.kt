@@ -1,0 +1,89 @@
+package com.tarikbulbul.cinar
+
+import android.util.Log
+import com.tarikbulbul.cinar.cekirdek.Akis
+import com.tarikbulbul.cinar.cekirdek.Duyu
+import com.tarikbulbul.cinar.cekirdek.DuyuTamponu
+import com.tarikbulbul.cinar.cekirdek.Etiket
+import com.tarikbulbul.cinar.cekirdek.EtiketCapasi
+import com.tarikbulbul.cinar.cekirdek.EtiketModeli
+import com.tarikbulbul.cinar.cekirdek.EtiketOturumu
+import com.tarikbulbul.cinar.cekirdek.OyArsivi
+import com.tarikbulbul.cinar.cekirdek.Serbest
+import com.tarikbulbul.cinar.cekirdek.SerbestSorular
+import com.tarikbulbul.cinar.cekirdek.UcHavuzu
+import java.util.concurrent.ExecutorService
+
+/**
+ * Etiketçilerin uygulama tarafı: serbest eğitim sürerken etiketsiz süreyi dakikada bir yeniden etiketler, sorulacak anları seçer,
+ * hiçbir gruba oturmayan anları havuzda bekletir. Etiketleri yalnız öğrenciye gider.
+ *
+ * Çağrılar Merkez'in kilidi altındadır. Hesap ve dosya işleri ogrenen iş parçacığındadır, havuza yalnız orada dokunulur.
+ */
+internal class Etiketleyici(private val depo: AgDeposu, private val ogrenen: ExecutorService, private val kilit: Any, private val sicak: () -> Boolean) {
+    @Volatile var model = EtiketModeli(); private set
+    @Volatile var arsiv = OyArsivi(); private set
+    private var havuz = UcHavuzu()
+    /** Kayıtlar silindi ya da yedekten geldi: sıradaki eski işler sonucunu yazmaz. */
+    @Volatile private var no = 0
+
+    /** Bir serbest eğitim. */
+    inner class Masa(val s: Serbest, private val isi: Int, private val yer: Int) {
+        val oturum = EtiketOturumu(model, s.basi, isi, yer)
+        private val tampon = DuyuTamponu(); private val benim = no
+        private var sonHesap = s.basi; @Volatile private var hesapta = false; /** Hesaplar arası en az süre: hesap uzadıkça açılır, zamanın onda birini geçmez. */ @Volatile private var ara = HESAP_ARASI; private var kapandi = false
+
+        fun duyu(q: Duyu.Satir) = tampon.ekle(q)
+
+        /** Saniyede bir ve yanıttan sonra. */
+        fun tik(t: Long, hemen: Boolean = false) {
+            if (hesapta || kapandi || s.n < Akis.PENCERE || sicak() || t - sonHesap < if (hemen) ara / 10 else ara) return
+            sonHesap = t; hesapta = true
+            val h = hesap(); ogrenen.execute { val b = System.nanoTime(); try { h() } finally { ara = maxOf(HESAP_ARASI, (System.nanoTime() - b) / 100_000); hesapta = false } }
+        }
+        /** Hesabın girdisi kilit altında kopyalanır, kendisi arkada koşar. */
+        private fun hesap(): () -> Unit {
+            val a = s.akis.kopya(); val z = LongArray(a.n) { s.z(it) }; oturum.yonergeler(s.bloklar)
+            return { dene { oturum.hesapla(a, z::get, tampon) } }
+        }
+
+        /** Kullanıcının bir ana yanıtı. b: pencerenin ilk satırı. */
+        fun yanit(b: Int, etiket: Int, tur: EtiketCapasi.Tur) { oturum.yanit(b, etiket, tur) }
+
+        /** Kayıt bitti: uç anlar eski oturumlardakilerle birlikte karşılaştırılır. sonra: yineleyenlerin soruları, kilit altında çağrılır. */
+        fun bitti(resim: (Int) -> List<ByteArray>, sonra: (List<SerbestSorular.Soru>) -> Unit) {
+            val h = hesap()
+            ogrenen.execute {
+                h()
+                val uc = dene { if (benim != no) null else { val uygun: (UcHavuzu.Uc) -> Boolean = { u -> u.oturum == s.basi && synchronized(kilit) { s.satir(u.z).let { it >= 0 && resim(it).isNotEmpty() } } }
+                    havuz.oturumSonu(oturum.uclar(), model.hafiza, uygun).also { depo.uclarYaz(havuz) }.sorulacak.take(UC_SORU) } }.orEmpty()
+                synchronized(kilit) { sonra(uc.mapNotNull { u -> val b = s.satir(u.z); if (b < 0 || b + Akis.PENCERE > s.n) null else SerbestSorular.Soru(b, s.z(b + Akis.PENCERE - 1), resim(b), uc = u) }) }
+            }
+        }
+        fun ucYanit(u: UcHavuzu.Uc, etiket: Int) { ogrenen.execute { dene { if (benim == no) { havuz.yanitla(u, etiket); depo.uclarYaz(havuz) } } } }
+
+        /** Sorular da bitti: öğrenilenler modele geçer. etiketli: kullanıcıdan bir etiket geldi. */
+        fun kapat(etiketli: Boolean) {
+            if (kapandi) return
+            kapandi = true; val h = hesap()
+            ogrenen.execute { h(); dene { if (benim == no) { if (etiketli) { oturum.kapat(); depo.etiketciYaz(model) }; oturum.oylar()?.let { arsiv.ekle(it) }; depo.oylarYaz(arsiv) } } }
+        }
+    }
+
+    /** Serbest eğitimin dışındaki rastgele soruya yanıt: dağılmanın olağan sıklığı bundan çıkar. */
+    fun rastgele(etiket: Int) { if (etiket != Etiket.ODAK && etiket != Etiket.DAGILMA) return; model.rastgeleYanit(etiket == Etiket.DAGILMA); val n = no; ogrenen.execute { if (n == no) depo.etiketciYaz(model) } }
+
+    /** Örneği az davranışların yönergeleri, en gereklisi başta. */
+    fun eksik(alanlar: Set<String>): List<Int> = model.eksikDavranis(alanlar, 12).map { it.no }
+
+    fun yukle() { val n = ++no
+        ogrenen.execute { val m = depo.etiketci(); val h = depo.uclar(); val a = depo.oylar(); synchronized(kilit) { if (n == no) { model = m; havuz = h; arsiv = a } } } }
+    /** null: hepsi. İş ya da açı silindi. */
+    fun cikar(isi: Int?, yer: Int?) { val n = no; ogrenen.execute { dene { if (n == no) { model.sil(isi, yer); arsiv.sil(isi, yer); havuz.sil(isi, yer); depo.etiketciYaz(model); depo.oylarYaz(arsiv); depo.uclarYaz(havuz) } } } }
+    /** Her şey baştan. Dosyaları AgDeposu siler. */
+    fun sil() { no++; model = EtiketModeli(); arsiv = OyArsivi(); ogrenen.execute { havuz = UcHavuzu() } }
+
+    private fun <T> dene(f: () -> T): T? = try { f() } catch (e: Exception) { Log.e("Cinar", "etiketçi", e); null }
+
+    private companion object { const val HESAP_ARASI = 60_000L; /** Bir oturumun sonunda uç anlardan en çok bu kadarı sorulur. */ const val UC_SORU = 4 }
+}

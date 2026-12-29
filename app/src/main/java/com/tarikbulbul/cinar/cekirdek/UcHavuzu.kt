@@ -132,9 +132,8 @@ class UcHavuzu {
 
     // ---- Silme ve dosya ----
 
-    fun isSil(isi: Int) { uclar.removeAll { it.isi == isi } }
-    fun aciSil(aci: Int) { uclar.removeAll { it.aci == aci } }
-    fun hepsiniSil() { uclar.clear() }
+    /** null: hepsi. */
+    fun sil(isi: Int?, aci: Int?) { uclar.removeAll { (isi == null || it.isi == isi) && (aci == null || it.aci == aci) } }
 
     fun yaz(): ByteArray = IzDosyasi.yaz(IM, SURUM) { c ->
         c.writeInt(uclar.size)

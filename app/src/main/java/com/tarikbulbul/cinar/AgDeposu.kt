@@ -7,6 +7,9 @@ import com.tarikbulbul.cinar.cekirdek.Bellek
 import com.tarikbulbul.cinar.cekirdek.Karne
 import com.tarikbulbul.cinar.cekirdek.Kurul
 import com.tarikbulbul.cinar.cekirdek.Arsiv
+import com.tarikbulbul.cinar.cekirdek.EtiketModeli
+import com.tarikbulbul.cinar.cekirdek.OyArsivi
+import com.tarikbulbul.cinar.cekirdek.UcHavuzu
 import com.tarikbulbul.cinar.cekirdek.HeceKaydi
 import com.tarikbulbul.cinar.cekirdek.Saglama
 import com.tarikbulbul.cinar.cekirdek.SeyirEtiketi
@@ -44,6 +47,14 @@ class AgDeposu(private val kok: File) {
     /** Kurul: her soruda üyelerin yargısı ve yanıt. */
     @Synchronized fun kurul(): Kurul = Kurul().also { k -> oku(KURUL)?.let { k.oku(String(it)) } }
     @Synchronized fun kurulYaz(m: String) = yaz(KURUL, m.toByteArray())
+    // ---- Etiketçiler: güvenleri, eski anların oyları, gruba oturmayan anlar ----
+    @Synchronized fun etiketci(): EtiketModeli = oku(ETIKETCI)?.let(EtiketModeli::oku) ?: EtiketModeli()
+    @Synchronized fun etiketciYaz(m: EtiketModeli) = yaz(ETIKETCI, m.yaz())
+    @Synchronized fun oylar(): OyArsivi = oku(OYLAR)?.let(OyArsivi::oku) ?: OyArsivi()
+    @Synchronized fun oylarYaz(a: OyArsivi) = yaz(OYLAR, a.yaz())
+    @Synchronized fun uclar(): UcHavuzu = oku(UCLAR)?.let(UcHavuzu::oku) ?: UcHavuzu()
+    @Synchronized fun uclarYaz(h: UcHavuzu) = yaz(UCLAR, h.yaz())
+
     /** Yarıda kalan haftalık eğitim. Yedeğe girmez. */
     @Synchronized fun ara(): ByteArray? = oku(ARA)
     @Synchronized fun araYaz(m: ByteArray?) = yaz(ARA, m)
@@ -76,8 +87,8 @@ class AgDeposu(private val kok: File) {
     @Synchronized fun yukle(j: JSONObject?) {
         if (j == null || j.length() == 0) return
         sil(false)
-        for (ad in j.keys()) if (ad == MODEL || ad == KARNE || ad == KURUL || ad == SEYIR || ad == ETIKET || ad == ORTAM || Regex("b_\\d+").matches(ad)) runCatching { GZIPInputStream(ByteArrayInputStream(Base64.decode(j.getString(ad), Base64.NO_WRAP))).use { it.readBytes() } }.getOrNull()?.let { yaz(ad, it) }
+        for (ad in j.keys()) if (ad == MODEL || ad == KARNE || ad == KURUL || ad == SEYIR || ad == ETIKET || ad == ORTAM || ad == ETIKETCI || ad == OYLAR || ad == UCLAR || Regex("b_\\d+").matches(ad)) runCatching { GZIPInputStream(ByteArrayInputStream(Base64.decode(j.getString(ad), Base64.NO_WRAP))).use { it.readBytes() } }.getOrNull()?.let { yaz(ad, it) }
     }
 
-    private companion object { const val MODEL = "model"; const val KARNE = "karne"; const val ARA = "ara"; const val SEYIR = "seyir"; const val ETIKET = "etiket"; const val ORTAM = "ortam"; const val KURUL = "kurul"; const val ARSIV_GUN = 365 }
+    private companion object { const val MODEL = "model"; const val KARNE = "karne"; const val ARA = "ara"; const val SEYIR = "seyir"; const val ETIKET = "etiket"; const val ORTAM = "ortam"; const val KURUL = "kurul"; const val ETIKETCI = "etiketci"; const val OYLAR = "oylar"; const val UCLAR = "uclar"; const val ARSIV_GUN = 365 }
 }

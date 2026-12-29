@@ -258,7 +258,7 @@ class EtiketDenetimi {
  *
  * Yumuşak etiket yalnız öğrenciyi eğitir. Sınamaya, Karne'ye, Kurul'a ve haftalık sonuca girmez. Oturumlar arası saklanır.
  */
-class EtiketModeli {
+class EtiketModeli(/** Verildiyse dağılmanın sıklığı yanıtlardan değil buradan gelir. */ private val sabitOncelik: Float? = null) {
     /** Eski oturumların onaylı anı. */
     class Hafiza(val z: Long, val isi: Int, val aci: Int, val olay: Long, val dagilma: Boolean, val dogal: Boolean, val iz: FloatArray, val gomu: FloatArray?)
 
@@ -278,7 +278,7 @@ class EtiketModeli {
 
     fun rastgeleYanit(dagilma: Boolean) { rastgele[if (dagilma) 1 else 0]++ }
     /** Dağılmanın olağan sıklığı. Yanıt yokken dörtte bir. */
-    val oncelik: Float get() = ((rastgele[1] + 1f) / (rastgele[0] + rastgele[1] + 4f)).coerceIn(0.08f, 0.5f)
+    val oncelik: Float get() = sabitOncelik ?: ((rastgele[1] + 1f) / (rastgele[0] + rastgele[1] + 4f)).coerceIn(0.08f, 0.5f)
 
     /**
      * Derin kümeleme KAPALI başlar. En az [DERIN_YANIT] doğal yanıtta genel yargıyla karşılaştırılır; yalnız birinin bildiği anlarda
@@ -383,12 +383,8 @@ class EtiketModeli {
         (1 + bilinmez) / (1 + (yonergeSayisi[y.no] ?: 0))
     }.take(adet)
 
-    @Synchronized fun isSil(isi: Int) { hafiza = hafiza.filter { it.isi != isi } }
-    @Synchronized fun aciSil(aci: Int) { hafiza = hafiza.filter { it.aci != aci } }
-    @Synchronized fun hepsiniSil() {
-        sayim = EtiketciPaylari.bosSayim(); hafiza = emptyList(); denetim.notlar = emptyList(); yonergeSayisi.clear()
-        rastgele.fill(0); golge.fill(0); dogalYanit = 0
-    }
+    /** null: hepsi. Etiketçilerin sayımları iş ve açı bilmez, durur. */
+    @Synchronized fun sil(isi: Int?, aci: Int?) { hafiza = hafiza.filterNot { (isi == null || it.isi == isi) && (aci == null || it.aci == aci) } }
 
     @Synchronized fun yaz(): ByteArray = IzDosyasi.yaz(IM, SURUM) { c ->
         c.writeInt(Etiketci.ADET)
@@ -452,7 +448,7 @@ internal object IzDosyasi {
  * [hesapla] arka planda koşabilir; öteki işlevler son biten hesabı okur. Hesap üç saatlik oturumda saniyeler içindedir, dakikada birden
  * sık çağrılmasın.
  */
-class EtiketOturumu(val model: EtiketModeli, private val basi: Long, private val isi: Int, private val aci: Int, tohum: Long = basi) {
+class EtiketOturumu(val model: EtiketModeli, private val basi: Long, private val isi: Int, private val aci: Int, tohum: Long = basi) : SoruSecici {
     /** Son hesap. */
     class Durum internal constructor(
         val anlar: List<EtiketAni>, /** Dağılma olasılığı. */ val p: FloatArray, internal val toplam: List<EtiketciPaylari.Toplam>,
@@ -584,15 +580,8 @@ class EtiketOturumu(val model: EtiketModeli, private val basi: Long, private val
         if (yanit != null) return yanit.dagilma?.let { YumusakEtiket(a.b, a.s, if (it) YANIT_P else 1 - YANIT_P, 1f, t.kaynaklar or YumusakEtiket.YANIT) }
         // Uç, havuzda bekler.
         if (uc && ek == 0f) return null
-        // Olasılık, denetimde görülen isabeti aşamaz.
-        val dag = p > 0.5f
-        val guven = model.denetim.guven(dag)
-        val q = p.coerceIn(1 - max(0.5f, model.denetim.guven(false)), max(0.5f, model.denetim.guven(true)))
-        // Tek kaynak kararı tek başına vermez: yanıtın bölümü ve açık kanıt dışında iki aile gerekir.
-        val aile = if (dag) t.dagilma else t.odak
-        val destek = if (aile >= 2 || dag && t.acik || abs(ek) > 1f && ek > 0f == dag) 1f else if (aile == 1) 0.5f else 0.25f
-        val agirlik = abs(2 * q - 1) * destek * ((guven - 0.5f) * 2).coerceIn(0f, 1f)
-        return YumusakEtiket(a.b, a.s, q, max(EN_AZ_AGIRLIK, agirlik), t.kaynaklar or if (ek != 0f) YumusakEtiket.BOLUM else 0)
+        val (q, agirlik) = tart(p, t, ek, model.denetim)
+        return YumusakEtiket(a.b, a.s, q, agirlik, t.kaynaklar or if (ek != 0f) YumusakEtiket.BOLUM else 0)
     }
     private fun yonergeEtiketleri(l: List<Pair<List<Int>, Boolean>>) = l.flatMap { (b, dag) -> b.map { YumusakEtiket(it, it + Akis.PENCERE, if (dag) YONERGE_P else 1 - YONERGE_P, EtiketCapasi.Tur.YONERGE.agirlik, YumusakEtiket.YONERGE) } }
 
@@ -616,7 +605,7 @@ class EtiketOturumu(val model: EtiketModeli, private val basi: Long, private val
      * En çok bilgi getirecek anlar: olasılığı ortada, etiketçileri birbirine ters ve büyük belirsiz bir kümeyi temsil eden. Birbirine
      * benzeyen iki an sorulmaz. haric: sorulmuş pencereler. uygun: anın görüntüsü duruyor mu.
      */
-    fun sorulacak(adet: Int, haric: List<Int> = emptyList(), uygun: (Int) -> Boolean = { true }): List<Int> {
+    override fun sorulacak(adet: Int, haric: List<Int>, uygun: (Int) -> Boolean): List<Int> {
         val d = durum ?: return emptyList(); val k = d.komsuluk
         val temsilci = d.anlar.indices.filter { k.kume[it] >= 0 }.groupBy { k.kume[it] }.mapNotNull { (_, l) -> l.maxByOrNull { k.merkezde[it] } }.toSet()
         fun deger(i: Int): Float {
@@ -625,7 +614,7 @@ class EtiketOturumu(val model: EtiketModeli, private val basi: Long, private val
         }
         val sec = ArrayList<Int>()
         for (i in d.anlar.indices.filter { !k.uc[it] && uzak(d.anlar[it].b, haric) && uygun(d.anlar[it].b) }.sortedByDescending(::deger)) {
-            if (sec.size >= adet) break
+            if (sec.size >= adet || deger(i) < EN_AZ_DEGER) break
             if (sec.none { abs(d.anlar[it].b - d.anlar[i].b) < ARA || AnIzi.uzaklik(d.olcekli[it], d.olcekli[i]) < BENZER }) sec.add(i)
         }
         return sec.map { d.anlar[it].b }
@@ -635,7 +624,7 @@ class EtiketOturumu(val model: EtiketModeli, private val basi: Long, private val
      * Denetim sorusu: programın emin olduğu, rastgele bir an. Yarı yarıya az olan sınıftan seçilir; isabet sınıf sınıf sayıldığı için
      * bu sonucu kaydırmaz. Yanıt, [yanit] işlevine DENETIM olarak verilir. Uygun an yoksa null.
      */
-    @Synchronized fun denetimSec(haric: List<Int> = emptyList(), uygun: (Int) -> Boolean = { true }): Int? {
+    @Synchronized override fun denetimSec(haric: List<Int>, uygun: (Int) -> Boolean): Int? {
         val d = durum ?: return null
         val l = d.anlar.indices.filter { i -> emin(d.p[i]) && !d.komsuluk.uc[i] && d.etiketler.none { it.b == d.anlar[i].b && it.kaynaklar and BILINEN != 0 } && uzak(d.anlar[i].b, haric) && uygun(d.anlar[i].b) }
         if (l.isEmpty()) return null
@@ -645,6 +634,10 @@ class EtiketOturumu(val model: EtiketModeli, private val basi: Long, private val
         denetlenen[d.anlar[i].b] = d.p[i] > 0.5f
         return d.anlar[i].b
     }
+
+    /** Son hesaptaki anların kural oyları. Olağan, yanıtlardan değil bütün oturumdan çıkar: yanıtın izi kalmaz. */
+    fun oylar(): OyArsivi.Oturum? { val d = durum ?: return null; val o = Olagan(d.anlar.map { it.iz })
+        return OyArsivi.Oturum(basi, isi, aci, d.anlar.map { a -> OyArsivi.An(a.z, a.bagli, FloatArray(Etiketci.ADET) { Etiketci.HEPSI[it].oy(a.iz, o) }) }) }
 
     /** Hiçbir gruba oturmayan anlar: [UcHavuzu]'nda bekler. Kullanıcının yanıtladığı an uç değildir. */
     fun uclar(): List<UcHavuzu.Uc> {
@@ -681,6 +674,19 @@ class EtiketOturumu(val model: EtiketModeli, private val basi: Long, private val
         const val EN_AZ_AGIRLIK = 0.05f
         const val EMIN_DAGILMA = 0.7f; const val EMIN_ODAK = 0.12f
         private const val ARA = 300; private const val BENZER = 0.5f
+        /** Bundan az şey öğretecek an sorulmaz: olasılığı ortada değil, etiketçileri de anlaşıyor. */
+        private const val EN_AZ_DEGER = 0.8f
+
+        /** Yumuşak etiketin olasılığı ve ağırlığı. ek: yanıtın bölümünden gelen kanıt. */
+        internal fun tart(p: Float, t: EtiketciPaylari.Toplam, ek: Float, denetim: EtiketDenetimi): Pair<Float, Float> {
+            // Olasılık, denetimde görülen isabeti aşamaz.
+            val dag = p > 0.5f
+            val q = p.coerceIn(1 - max(0.5f, denetim.guven(false)), max(0.5f, denetim.guven(true)))
+            // Tek kaynak kararı tek başına vermez: yanıtın bölümü ve açık kanıt dışında iki aile gerekir.
+            val aile = if (dag) t.dagilma else t.odak
+            val destek = if (aile >= 2 || dag && t.acik || abs(ek) > 1f && ek > 0f == dag) 1f else if (aile == 1) 0.5f else 0.25f
+            return q to max(EN_AZ_AGIRLIK, abs(2 * q - 1) * destek * ((denetim.guven(dag) - 0.5f) * 2).coerceIn(0f, 1f))
+        }
         /** Etiketi yanıttan gelen an denetime girmez. */
         private const val BILINEN = YumusakEtiket.YANIT or YumusakEtiket.BOLUM
     }

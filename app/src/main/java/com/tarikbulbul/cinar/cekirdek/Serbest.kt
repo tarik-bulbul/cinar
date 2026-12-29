@@ -329,6 +329,14 @@ class Serbest(val basi: Long) {
     }
 }
 
+/** Soruyu seçen. Verilmezse serbest eğitim kendi karşılaştırmasıyla seçer. */
+interface SoruSecici {
+    /** En çok bilgi getirecek anlar. haric: sorulmuş pencereler. uygun: anın görüntüsü duruyor mu. */
+    fun sorulacak(adet: Int, haric: List<Int> = emptyList(), uygun: (Int) -> Boolean = { true }): List<Int>
+    /** Programın emin olduğu, rastgele bir an. */
+    fun denetimSec(haric: List<Int> = emptyList(), uygun: (Int) -> Boolean = { true }): Int?
+}
+
 /**
  * Serbest eğitimin soru düzeni. Kararsız kalan her an sorulur, soru düşmez: kullanıcı uygunsa birkaç dakikada bir, değilse birikir.
  * Kullanıcı herhangi bir soruyu yanıtladığında birikenler arka arkaya gelir; kapatınca kalanlar yine bekler. Birbirine benzeyen kararsız
@@ -336,9 +344,10 @@ class Serbest(val basi: Long) {
  *
  * Görüntüler yalnız burada, bellekte durur.
  */
-class SerbestSorular(val s: Serbest) {
+class SerbestSorular(val s: Serbest, private val secici: SoruSecici? = null) {
     /** blok: yönerge bölümüne ait soru. Yanıt bölümün tamamınadır. */
-    class Soru(val b: Int, val z: Long, val resimler: List<ByteArray>, val blok: YonergeBlok? = null, /** Programın emin olduğu bir an: kendi etiketini kullanıcıya denetletir. */ val denetim: Boolean = false)
+    class Soru(val b: Int, val z: Long, val resimler: List<ByteArray>, val blok: YonergeBlok? = null, /** Programın emin olduğu bir an: kendi etiketini kullanıcıya denetletir. */ val denetim: Boolean = false,
+        /** Etiketçilerin seçtiği an. Karşılaştırma ondan emin olsa da sorulur. */ internal val secilen: Boolean = false, /** Hiçbir gruba oturmayan, yineleyen anların temsilcisi. */ val uc: UcHavuzu.Uc? = null)
 
     var acik: Soru? = null; private set
     var bitti = false; private set
@@ -349,18 +358,28 @@ class SerbestSorular(val s: Serbest) {
     private var acikAni = 0L; private var sonSoru = 0L; private var sonHesap = 0L; private var resimler: ((Int) -> List<ByteArray>)? = null
     val bekleyen: Int get() = kuyruk.size
     /** Kayıt da sorular da bitti. */
-    val tamam: Boolean get() = bitti && acik == null && kuyruk.isEmpty()
+    val tamam: Boolean get() = bitti && acik == null && kuyruk.isEmpty() && !bekle
+    /** Kayıt bitti, uç anların soruları hesaplanıyor. */
+    var bekle = false; private set
+
+    /** Uç anların soruları geldi, boş da olabilir. true: soru açıldı. */
+    fun ekle(t: Long, l: List<Soru>): Boolean {
+        if (!bekle) return false
+        bekle = false; for (q in l) if (sorulan.none { abs(it - q.b) < Akis.PENCERE }) { sorulan.add(q.b); kuyruk.add(q) }
+        return acik == null && siradaki(t)
+    }
 
     /** Ölçümün olağan sorusu ekranda. pencere: sorulan an. */
     private var olagan = false; private var pencere = -1
     /** Olağan soru açıldı: ekrana bakılan süre bu akışa da girmez. */
     fun olaganAcildi() { if (bitti || olagan || acik != null) return; s.soruAcildi(); olagan = true; pencere = s.sonPencere() }
-    /** Olağan soru kapandı ya da süresi doldu. etiket: kullanıcının yanıtı, bu oturumda da o anın etiketidir. */
-    fun olaganKapandi(t: Long, etiket: Int = Etiket.YOK) {
-        if (!olagan) return
+    /** Olağan soru kapandı ya da süresi doldu. etiket: kullanıcının yanıtı, bu oturumda da o anın etiketidir. Dönüş: yanıtlanan an, yoksa -1. */
+    fun olaganKapandi(t: Long, etiket: Int = Etiket.YOK): Int {
+        if (!olagan) return -1
         olagan = false; s.soruKapandi(t)
-        if (pencere < 0 || etiket == Etiket.YOK) return
+        if (pencere < 0 || etiket == Etiket.YOK) return -1
         if (etiket == Etiket.KISMEN) s.kismen(pencere) else s.yanit(pencere, pencere + Akis.PENCERE, etiket == Etiket.DAGILMA)
+        return pencere
     }
 
     internal fun tazele() { ozet = s.ozet() }
@@ -377,7 +396,7 @@ class SerbestSorular(val s: Serbest) {
     /** Yanıldıkça daha sık danışır. */
     private val soruArasi: Long get() = (SORU_SIK + ((guven - 0.5f) / 0.4f).coerceIn(0f, 1f) * (SORU_SEYREK - SORU_SIK)).toLong()
 
-    private fun gerekli(q: Soru) = q.denetim && !s.etiket(q.b).capali || q.blok?.sorulmali ?: s.etiket(q.b).let { it.durum == Serbest.Durum.BELIRSIZ && !it.capali }
+    private fun gerekli(q: Soru) = (q.denetim || q.secilen) && !s.etiket(q.b).capali || q.blok?.sorulmali ?: s.etiket(q.b).let { it.durum == Serbest.Durum.BELIRSIZ && !it.capali }
     private fun siradaki(t: Long): Boolean {
         while (true) { val q = kuyruk.removeFirstOrNull() ?: break; if (gerekli(q)) { ac(q, t); return true } }
         // Kayıt bitti, sıra boşaldı: yanıtlardan sonra hâlâ kararsız kalan an varsa o da sorulur.
@@ -386,6 +405,7 @@ class SerbestSorular(val s: Serbest) {
     }
     /** Programın kendiliğinden etiketlediği, rastgele bir an. Kararsız anlar gibi seçilmez, bu yüzden öz etiketin gerçek doğruluğunu gösterir. */
     private fun denetle(resim: (Int) -> List<ByteArray>): Soru? {
+        secici?.denetimSec(sorulan) { it + Akis.PENCERE <= s.n && resim(it).isNotEmpty() }?.let { b -> sorulan.add(b); return Soru(b, s.z(b + Akis.PENCERE - 1), resim(b), denetim = true) }
         val l = s.etiketler().filter { it.durum != Serbest.Durum.BELIRSIZ && !it.capali && sorulan.none { h -> abs(h - it.b) < 300 } }.shuffled(r)
         // Az görülen sınıf yarı yarıya öne alınır: dağılma etiketleri de denetlensin.
         val az = if (l.count { it.durum == Serbest.Durum.DAGILMA } * 2 < l.size) Serbest.Durum.DAGILMA else Serbest.Durum.ODAK
@@ -395,6 +415,7 @@ class SerbestSorular(val s: Serbest) {
     private fun yeni(adet: Int, resim: (Int) -> List<ByteArray>): List<Soru> {
         val l = ArrayList<Soru>()
         for (q in s.bloklar) if (l.size < adet && q.sorulmali && sorulan.none { it == q.b } ) { val b = (q.b + q.s - Akis.PENCERE) / 2; sorulan.add(q.b); val g = resim(b); if (g.isNotEmpty()) l.add(Soru(b, s.z(b + Akis.PENCERE - 1), g, q)) }
+        secici?.sorulacak(adet - l.size, sorulan) { it + Akis.PENCERE <= s.n && resim(it).isNotEmpty() }?.forEach { b -> sorulan.add(b); l.add(Soru(b, s.z(b + Akis.PENCERE - 1), resim(b), secilen = true)) }
         for (b in s.sorulacaklar(sorulan, adet - l.size) { resim(it).isNotEmpty() }) { sorulan.add(b); l.add(Soru(b, s.z(b + Akis.PENCERE - 1), resim(b))) }
         return l
     }
@@ -432,13 +453,13 @@ class SerbestSorular(val s: Serbest) {
     /** Kayıt biter. Kararsız anların en öğreticileri kuyruğa eklenir ve sorular başlar. */
     fun bitir(t: Long, resim: (Int) -> List<ByteArray>) {
         if (bitti) return
-        bitti = true; resimler = resim; s.hesapla(); ozet = s.ozet()
+        bitti = true; bekle = secici != null; resimler = resim; s.hesapla(); ozet = s.ozet()
         kuyruk.addAll(yeni((TOPLU - kuyruk.size - if (acik != null) 1 else 0).coerceAtLeast(0), resim))
         if (acik == null) siradaki(t)
     }
 
     /** Kalan sorular bırakılır. */
-    fun birak() { acik = null; kuyruk.clear(); bitti = true; resimler = null }
+    fun birak() { acik = null; kuyruk.clear(); bitti = true; bekle = false; resimler = null }
 
     companion object {
         /** Soru bu kadar süre yanıt bekler, sonra birikenlere katılır. */
