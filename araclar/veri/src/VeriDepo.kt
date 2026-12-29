@@ -89,6 +89,8 @@ class VeriKisisi internal constructor(val no: Int, val bolum: Bolum, /** Üretic
     val harita get() = Akim.harita
     /** Canlı serbest eğitim. Aynı açı, gün ve tohum aynı kişiyi verir. */
     fun canli(aci: Int = 1, gun: Int = aci - 1, tohum: Long = 0, gormez: Float = 0.12f, gec: Float = 0.12f) = CanliKisi(insan, Aci(insan.tohum, aci), gun, 1_000 + tohum, gormez, gec)
+    /** O günün etiketsiz anlarından daha çoğu: 2,5 saate yayılmış 3'er dakikalık pencereler. Dosyada durmaz, aynı günün aynı hâlleriyle üretilir. */
+    fun ekEtiketsiz(g: Gun, adet: Int = 10): List<Pencere> = Uret.etiketsiz(insan, g.gun, g.aci, adet).map { Pencere(Kayit(it), Pencere.Tip.ETIKETSIZ, Etiket.YOK) }
     fun ileriAkis(): Akis = ileri.akis().also { a -> ileriAdimlar.forEachIndexed { i, q -> a.araliklar.add(Akis.Aralik(q[1], q[2], true, Ad.ADIM + i, false)) } }
     val yanitlar get() = gunler.flatMap { it.yanitlar }
 

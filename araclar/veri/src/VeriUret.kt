@@ -63,6 +63,10 @@ object Uret {
         repeat(7_500) { k.ekle(c.satir()) }; k.kopuk.add(k.n); val sira = DAG.toMutableList(); repeat(8) { val no = sira.removeAt(z.tam(sira.size)); c.iste(no); repeat(15) { c.satir() }; val b = k.n; repeat(300) { k.ekle(c.satir()) }; a.add(intArrayOf(no, b, k.n)) }
         return k.kes(T0 + 3 * 3_600_000L, 0, 1) to a }
 
+    /** 2,5 saatin eşit aralıklarından birer pencere. */
+    fun etiketsiz(i: Insan, gun: Int, aci: Int, adet: Int): List<Ham> { val a = Akim(i, gun, Aci(i.tohum, aci), 500); val z = Zar(Zar.tohum(i.tohum, 13, gun.toLong())); val dilim = maxOf(PENCERE, 45_000 / adet)
+        return List(adet) { q -> val b = z.tam(dilim - PENCERE + 1); repeat(b) { a.satir() }; val k = Biriktir(); repeat(PENCERE) { k.ekle(a.satir()) }; repeat(dilim - PENCERE - b) { a.satir() }; k.kes(T0 + gun * GUN + 7_200_000L + (q.toLong() * dilim + b) * 200L, gun, aci) } }
+
     fun duz(i: Insan, gun: Int, aci: Int, n: Int = SINAMA_SATIR): Ham { val a = Akim(i, gun, Aci(i.tohum, aci), 300); val k = Biriktir(); repeat(300) { a.satir() }; repeat(n) { k.ekle(a.satir()) }; return k.kes(T0 + gun * GUN, gun, aci) }
 
     /** Olağan bir gün: 40 dakikadan 3 rastgele ve 2 seçilmiş yanıt anı, 2 etiketsiz pencere. Pencereler örtüşmez. */
