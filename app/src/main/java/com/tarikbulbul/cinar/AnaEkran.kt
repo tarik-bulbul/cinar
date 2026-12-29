@@ -173,7 +173,7 @@ class AnaEkran : Activity() {
     private fun fotoKapat() = Merkez.fotoKapat()
 
     private fun ekraniTut() {
-        if (Merkez.ayar.ekranAcik && Merkez.calisiyor) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if ((Merkez.ayar.ekranAcik || Merkez.serbestSuruyor) && Merkez.calisiyor) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
@@ -320,7 +320,9 @@ class AnaEkran : Activity() {
         fun ileriBasla(isi: Int, surdur: Boolean): String = Merkez.ileriBasla(isi, surdur).also { m -> if (m.isEmpty() && !Merkez.calisiyor) runOnUiThread { baslat(false) } }
         /** Serbest eğitim. Ölçüm kapalıysa onu da başlatır. */
         @JavascriptInterface
-        fun serbestBasla(isi: Int): String = Merkez.serbestBasla(isi).also { m -> if (m.isEmpty() && !Merkez.calisiyor) runOnUiThread { baslat(false) } }
+        fun serbestBasla(isi: Int): String = Merkez.serbestBasla(isi).also { m -> if (m.isEmpty()) runOnUiThread { if (!Merkez.calisiyor) baslat(false); ekraniTut() } }
+        @JavascriptInterface fun serbestListesi(): String = Merkez.serbestListesi()
+        @JavascriptInterface fun serbestSil(isi: Int, yer: Int): String = Merkez.serbestSil(isi, yer)
         @JavascriptInterface fun serbestAn(k: Int): String = Merkez.serbestAn(k)
         @JavascriptInterface fun ileriListesi(): String = Merkez.ileriListesi()
         @JavascriptInterface fun ag(): String = Merkez.agJson()
@@ -396,6 +398,8 @@ class AnaEkran : Activity() {
                 "ogretimBitir" -> Merkez.ogretimBitir()
                 "ileriYanit" -> Merkez.ileriYanitla(deger)
                 "serbestYanit" -> Merkez.serbestYanitla(deger)
+                "serbestGordu" -> Merkez.serbestGordu(deger)
+                "serbestNe" -> Merkez.serbestNe(deger)
                 "serbestSor" -> Merkez.serbestSor()
                 "serbestBitir" -> Merkez.serbestDur()
                 "serbestKapat" -> Merkez.serbestKapat()

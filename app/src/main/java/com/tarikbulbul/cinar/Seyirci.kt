@@ -241,7 +241,7 @@ internal class Seyirci(
                     if (son.seyir < 0) Float.NaN else (son.seyir / 100f).coerceIn(0.01f, 0.99f).let { v -> ln(v / (1 - v)) }, Arsiv.gunu(e.z) in ileriGun))
             }
         }
-        for ((i, y, _) in kayitlar) l += SeyirEgitimi.ileriDizileri(akislar.egitim(i, y) ?: continue, foto)
+        for ((i, y, _) in kayitlar) for (a in listOfNotNull(akislar.egitim(i, y), akislar.serbest(i, y))) l += SeyirEgitimi.ileriDizileri(a, foto)
         return l
     }
 

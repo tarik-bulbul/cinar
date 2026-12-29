@@ -1,0 +1,74 @@
+package serbest
+
+import com.tarikbulbul.cinar.cekirdek.*
+import kotlin.random.Random
+
+/** Yönerge akışının saat gibi sınanması: satırlar rastgele, zaman saniye saniye. */
+private class Akan(alanlar: Set<String> = setOf("Defter", "Tablet"), tohum: Long = 5) {
+    val s = Serbest(T0); val a = SerbestAkisi(s, alanlar, tohum); var sn = 0; val r = Random(tohum); val resim = { _: Int -> listOf(ByteArray(1)) }
+    val gun = Kisi(3).gun; val tampon = ArrayDeque<FloatArray>(); val verilen = ArrayList<YonergeAdimi>(); private var sira = 0
+    fun zaman() = T0 + sn * 1000L
+    /** Bir saniye. */
+    fun adim(uygun: Boolean = true) { val d = a.blok?.dagilma ?: false
+        if (tampon.size < 5) tampon.addAll(gun.satirlar(d, 25))
+        for (i in 0 until 5) s.satir(zaman() + i * 200L, tampon.removeFirst(), false, 0f, 0f, 0f, Float.NaN, Float.NaN, Float.NaN)
+        sn++; a.tik(zaman(), uygun, uygun, resim); if (a.sira != sira) { sira = a.sira; verilen.add(a.adim!!) } }
+    fun kadar(enCok: Int = 600, uygun: Boolean = true, f: () -> Boolean): Boolean { repeat(enCok) { if (f()) return true; adim(uygun) }; return f() }
+}
+
+fun yonergeSinama() {
+    println("Yönergeler")
+    sina("işe göre: yalnız tablet işinde defter yönergesi yok") { Yonerge.uygun(setOf("Tablet")).none { it.ad == "Yaz" || it.ad == "Kitaba bak" } && Yonerge.uygun(setOf("Defter")).none { it.ad == "Ekrandan oku" } && Yonerge.uygun(setOf("Kitap")).any { it.ad == "Kitaba bak" } }
+    val x = Akan(); val sureler = ArrayList<Long>()
+    val turlar = x.kadar(3600) { if (x.a.asama == SerbestAkisi.Asama.GORDUN) x.a.gordu(x.zaman(), YonergeBlok.Gordu.GORDU); x.a.sorular.acik?.let { x.a.sorular.yanitla(x.zaman(), Etiket.ODAK) }; x.a.turNo >= 5 }
+    x.verilen.forEach { sureler.add(it.sure) }; val b = x.s.bloklar
+    sina("turlar sürer") { turlar && b.size >= 16 }
+    sina("yönerge 15-45 saniye, süreler değişir") { sureler.all { it in 15_000..45_000 } && sureler.distinct().size >= 3 }
+    sina("ilk iki bölüm Odaklan ve Dağıl ile başlar") { x.verilen[0].yonerge.ad == "Odaklan" && b[1].adimlar[0].yonerge.ad == "Dağıl" }
+    sina("odak ve dağılma bölümleri dengeli") { kotlin.math.abs(b.count { it.dagilma } - b.count { !it.dagilma }) <= 1 }
+    sina("yönergelerin çoğu en az bir kez verildi") { x.verilen.map { it.yonerge.no }.distinct().size >= 14 }
+    sina("bölümler pencereden uzun ve çakışmaz") { b.all { it.s - it.b >= Akis.PENCERE } && b.zipWithNext().all { (p, q) -> p.s <= q.b } }
+    sina("tepki süresi etiketlenmez") { b.all { q -> q.b - q.adimlar[0].b >= 14 } }
+    val v = x.s.veri(); val dag = v.araliklar.filter { it.dagilma }
+    sina("verideki satır ve aralıklar bölümlerle aynı") { v.n == b.filter { it.etiket != null }.sumOf { it.s - it.b } && dag.sumOf { it.s - it.b } == b.filter { it.etiket == true }.sumOf { it.s - it.b } }
+    sina("dağılma bölümünün hiçbir penceresi odak sayılmaz") { dag.all { d -> v.baslar(5, d.b, d.s).all { v.aralik(it)?.dagilma == true } } }
+    sina("veri yazılıp okununca aynı") { Akis.oku(v.yaz())!!.let { o -> o.n == v.n && o.araliklar.size == v.araliklar.size } }
+
+    // Görülmeyen, geç görülen ve yanıtsız kalan.
+    val g = Akan(tohum = 9); g.kadar { g.a.asama == SerbestAkisi.Asama.GORDUN }; val g1 = g.a.blok!!
+    sina("ilk turda her bölümden sonra sorulur") { g1 === g.s.bloklar[0] }
+    g.a.gordu(g.zaman(), YonergeBlok.Gordu.GORMEDI)
+    sina("görmediyse ne yaptığı sorulur") { g.a.asama == SerbestAkisi.Asama.NE && g1.etiket == null }
+    g.a.neYapiyordu(g.zaman(), Etiket.DAGILMA)
+    sina("kullanıcının sözü yönergenin yerine geçer") { g1.etiket == true && !g1.dagilma && g.s.veri().araliklar.any { it.etiketli && it.dagilma } }
+    g.kadar { g.a.asama == SerbestAkisi.Asama.GORDUN }; val g2 = g.a.blok!!; val eskiB = g2.b; g.a.gordu(g.zaman(), YonergeBlok.Gordu.GEC)
+    sina("geç gördüyse bölümün ilk yarısı sayılmaz") { g2.b == (eskiB + g2.s) / 2 }
+    g.kadar { g.a.asama == SerbestAkisi.Asama.GORDUN }; val g3 = g.a.blok!!; val n3 = g.s.n
+    repeat(20) { g.adim() }
+    sina("soru ekrandayken satır yazılmaz") { g.s.n <= n3 }
+    repeat(10) { g.adim() }
+    sina("yanıtsız kalan bölüm etiketlenmez, sonra sorulur") { g3.gordu == YonergeBlok.Gordu.YANITSIZ && g3.etiket == null && g3.sorulmali }
+    g.kadar { g.a.asama == SerbestAkisi.Asama.GORDUN }; val g4 = g.a.blok!!; g.a.gordu(g.zaman(), YonergeBlok.Gordu.GORMEDI); g.a.neYapiyordu(g.zaman(), Etiket.KISMEN)
+    sina("kısmen denen bölüm iki sınıfa da girmez, yeniden sorulmaz") { g4.etiket == null && !g4.sorulmali }
+    g.a.bitir(g.zaman(), g.resim); var bloklu = false; while (g.a.sorular.acik != null) { if (g.a.sorular.acik!!.blok === g3) bloklu = true; g.a.sorular.yanitla(g.zaman(), Etiket.ODAK) }
+    sina("bitince yanıtsız bölüm mutlaka sorulur") { bloklu && g3.etiket != null && g.s.bloklar.none { it.sorulmali } && g.a.sorular.tamam }
+
+    // Ekran kapanınca.
+    val e = Akan(tohum = 11); e.kadar { e.a.adim != null }; repeat(8) { e.adim() }; val once = e.s.bloklar.size; e.adim(false)
+    sina("ekran görünmezse tur bırakılır, yarım bölüm sayılmaz") { !e.a.turda && e.s.bloklar.size == once && e.a.adim == null }
+    repeat(300) { e.adim(false) }
+    sina("ekran görünmezken yönerge verilmez") { !e.a.turda }
+    sina("ekran açılınca sürer") { e.kadar { e.a.turda } }
+    e.a.bitir(e.zaman(), e.resim)
+    sina("tur ortasında bitirilebilir") { !e.a.turda && e.a.sorular.bitti }
+
+    // Aykırılar: uyulmayan bölümler uyulanlardan çok daha sık işaretlenir.
+    val o = kisiler(8) { no -> yonergeliOturum(Kisi(no), 45, gormez = 0.2f, yanitlar = false, bitir = false).also { q -> q.akis.s.bloklar.forEach { it.gordu = YonergeBlok.Gordu.SORULMADI }; q.akis.s.hesapla() } }
+    val l = o.flatMap { q -> q.akis.s.bloklar.map { z -> ((z.b until z.s).count { q.gercek[it] != z.dagilma } * 2 > z.s - z.b) to z.aykiri } }
+    val yak = l.filter { it.first }.let { q -> q.count { it.second }.toFloat() / q.size }; val bos = l.filter { !it.first }.let { q -> q.count { it.second }.toFloat() / q.size }
+    println("  uyulmayan bölümü yakalama %.2f, boşuna sorma %.2f".format(yak, bos))
+    sina("gruplama uyulmayanı yakalar") { yak > 0.5f && bos < 0.3f }
+    val t = yonergeliOturum(Kisi(4), 40)
+    sina("sorular bitince kararsız bölüm kalmaz") { t.akis.sorular.tamam && t.akis.s.bloklar.none { it.sorulmali } }
+    sina("etiketlerin en az %90'ı doğru") { var d = 0; var n = 0; for (q in t.akis.s.bloklar) q.etiket?.let { y -> for (i in q.b until q.s) { n++; if (t.gercek[i] == y) d++ } }; d > n * 0.9 }
+}

@@ -10,8 +10,11 @@ fun main(a: Array<String>) {
         "etiket" -> etiketOlc(n)
         "yanit" -> yanitOlc(n)
         "teshis" -> teshis(n)
+        "aykiri" -> aykiriOlc(n)
+        "bicim" -> bicimOlc(n, a.getOrNull(2)?.toInt() ?: 0)
+        "yonerge" -> yonergeOlc(n, a.getOrNull(2)?.toInt() ?: 60, a.getOrNull(3)?.toInt() ?: 0)
         "egitim" -> egitimOlc(n, a.getOrNull(2)?.toInt() ?: 10, a.getOrNull(3)?.toInt() ?: 0)
-        else -> { println("etiket | yanit | teshis | egitim"); exitProcess(2) }
+        else -> { println("etiket | yanit | teshis | egitim | aykiri | yonerge | bicim"); exitProcess(2) }
     }
     exitProcess(0)
 }

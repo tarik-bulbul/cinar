@@ -228,7 +228,7 @@ thead th { color: var(--kum-soluk); font-size: 15px; }
   font-size: clamp(18px, 2.6vw, 22px);
 }
 .odak-ad { color: var(--ay-soluk); }
-.odak-deger { font-weight: 700; font-feature-settings: "tnum"; }
+.odak-deger { white-space: nowrap; font-weight: 700; font-feature-settings: "tnum"; }
 .odak-cubuk { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: rgba(241, 243, 234, .18); overflow: hidden; }
 .odak-cubuk i { display: block; height: 100%; width: 0; border-radius: 3px; background: #F2CF86; transition: width .6s; }
 .odak.ogreniyor .odak-cubuk i { background: var(--ay-soluk); }
@@ -320,6 +320,7 @@ input[type="text"]::placeholder { color: var(--kum-soluk); }
 .ogretim[hidden] { display: none; }
 .ogretim strong { font-size: 44px; line-height: 1.05; }
 .ogretim strong.orta { font-size: 30px; line-height: 1.15; }
+#s-sure.dagil { color: var(--kehribar, #E0A458); }
 .ogretim small { font-size: 16px; color: var(--kum-soluk); }
 .ogretim .odak-cubuk { background: var(--toprak-cizgi); }
 .ogretim .odak-cubuk i { background: var(--yaprak); }
