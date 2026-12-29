@@ -699,7 +699,7 @@ function egitimCiz() {
   yaz('e-ogretim-bitir', suren && d.dikkat.ogretim.kotu ? 'Örneği bitir' : 'Eğitimi bitir');
   const son = oku('ileriListesi').isler.flatMap((i) => i.yerler.map((y) => ({ ...y, is: i.ad }))).sort((a, b) => b.tarih - a.tarih)[0];
   yaz('e-ileri-ozet', son ? `${son.is}, ${son.ad}: ${new Date(son.tarih).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}` : 'Yapılmadı');
-  yaz('e-serbest-ozet', { bekliyor: 'Bekliyor', kayit: 'Sürüyor', soru: `${(d.serbest?.bekleyen || 0) + (d.serbest?.soru ? 1 : 0)} soru bekliyor`, sonuc: 'Tamam' }[d.serbest?.asama] || '');
+  yaz('e-serbest-ozet', { konum: 'Konum optimizasyonu', bekliyor: 'Bekliyor', kayit: 'Sürüyor', soru: `${(d.serbest?.bekleyen || 0) + (d.serbest?.soru ? 1 : 0)} soru bekliyor`, sonuc: 'Tamam' }[d.serbest?.asama] || '');
   yaz('e-ag-ozet', agOzeti(oku('ag')));
   const f = oku('foto');
   yaz('e-foto-ozet', f.odak + f.dagilma ? `${f.odak} odak, ${f.dagilma} dağılma etiketi` : 'Etiket yok');
