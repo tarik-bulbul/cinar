@@ -9,6 +9,12 @@ import sinama.YapayKisi
 val onModel: SeyirModeli by lazy { SeyirModeli.oku(Saglama.al(Base64.getMimeDecoder().decode(File(System.getProperty("varliklar"), "seyir_on.txt").readText()))!!)!! }
 private const val GUN_MS = 86_400_000L
 
+/** Bilgisiz gösteri: dağılma bölümü bir önceki odak bölümünün kendisidir, yalnız belirgin bir işaret taşır (baş 12 derece aşağıda, el yüzde). Doğal dağılmada bu işaret yoktur. */
+fun gosteri(a: Akis): Akis { val y = Akis(); y.araliklar.addAll(a.araliklar); val dag = BooleanArray(a.n) { i -> a.araliklar.any { it.dagilma && i in it.b until it.s } }; var od = 0; var i = 0
+    while (i < a.n) { var s = i + 1; while (s < a.n && !a.kopuk[s]) s++; if (!dag[i]) od = i
+        for (q in i until s) y.ekle(if (!dag[i]) a.pencere(q, 1) else a.pencere(minOf(od + (q - i) % 150, a.n - 1), 1).also { it[Akis.BY] -= 12f; it[Akis.GY] -= 12f; it[Akis.BOYUN] += 0.3f }, q == i); i = s }
+    return y }
+
 /** Üç açıda birer saatlik yönergeli serbest eğitim ve sınama günleri. Her açının ışığı, oturuşu, kameranın yeri başkadır. */
 class UcAci(val no: Int, dk: Int = 60, aci: Int = 3, ters: String = "") {
     val k = Kisi(no); val z0 = 1_798_500_000_000L
@@ -16,13 +22,13 @@ class UcAci(val no: Int, dk: Int = 60, aci: Int = 3, ters: String = "") {
     /** Hiç görülmemiş üç koşul, otuzar dakika. Satırlar, gerçek durum. */
     val sina = List(3) { g -> serbestOturum(k.k.Gun(Random(no * 5000L + g)), Random(no * 70L + g), 30) }
 
-    val serbest: List<Akis> = oturumlar.mapIndexed { i, o -> o.akis.s.veri().also { a -> if (ters == "rastgele") { val r = Random(no * 91L + i); val l = a.kopya(); a.araliklar.clear()
+    val serbest: List<Akis> = oturumlar.mapIndexed { i, o -> o.akis.s.veri().let { if (ters == "gosteri") gosteri(it) else it }.also { a -> if (ters == "rastgele") { val r = Random(no * 91L + i); val l = a.kopya(); a.araliklar.clear()
         // Bölümlerin yeri aynı, etiketi yazı tura.
         var b = 0; while (b < l.n) { val s = l.kopuk.nextSetBit(b + 1).let { if (it < 0) l.n else it }; if (r.nextBoolean()) a.araliklar.add(Akis.Aralik(b, s, true, Ad.ADIM, false)); b = s } } } }
-    val yanit: List<Akis> = oturumlar.map { it.akis.s.yanitVerisi().also { a -> if (ters == "rastgele") a.araliklar.clear() } }
+    val yanit: List<Akis> = oturumlar.map { it.akis.s.yanitVerisi().also { a -> if (ters == "rastgele" || ters == "gosteri") a.araliklar.clear() } }
     private fun capalar(o: YonergeliOturum): List<Triple<Int, Int, Boolean>> { val v = o.akis.s.yanitVerisi(); return v.araliklar.map { Triple(it.b, it.s, it.dagilma) } }
     /** Derin ağın belleği: yanıtlar (seçili) ve dört dakikada bir etiketsiz an. Üç oturum aynı gündedir. */
-    val bellek: List<Ani> = if (ters == "rastgele") emptyList() else oturumlar.flatMapIndexed { i, o -> val b = Bellek(); val v = o.akis.s.yanitVerisi(); val zz = z0 + i * 4_000_000L
+    val bellek: List<Ani> = if (ters == "rastgele" || ters == "gosteri") emptyList() else oturumlar.flatMapIndexed { i, o -> val b = Bellek(); val v = o.akis.s.yanitVerisi(); val zz = z0 + i * 4_000_000L
         capalar(o).forEachIndexed { j, (x, s, d) -> b.ekle(zz + j * 60_000L, 1, i + 1, if (d) Etiket.DAGILMA else Etiket.ODAK, true, List(s - x) { v.pencere(x + it, 1) }) }
         o.akis.s.akis.baslar(1300).forEachIndexed { j, x -> b.ekle(Ani(zz + j * 240_000L + 7, 1, i + 1, Etiket.YOK, 0, false, Ani.sikistir(o.akis.s.akis.pencere(x)))) }; b.anilar }
 }
@@ -80,7 +86,7 @@ fun fark(ad: String, a: List<Map<String, Sonuc>>, b: List<Map<String, Sonuc>>) {
 
 /** Uçtan uca denetim: ağ gerçekten eğitiliyor mu, ne kadar söz alıyor. */
 fun ogrenmeOlc(n: Int, bas: Int, sec: Set<String>) {
-    val ters = sec.firstOrNull { it in setOf("uyumsuz", "rastgele") } ?: ""
+    val ters = sec.firstOrNull { it in setOf("uyumsuz", "rastgele", "gosteri") } ?: ""
     class S(val once: Map<String, Sonuc>, val sonra: Map<String, Sonuc>, val not: String)
     val s = kisiler(n) { i -> val u = UcAci(i + bas, ters = ters); val not = StringBuilder("kişi ${i + bas}: ")
         val bl = u.oturumlar.flatMap { it.akis.s.bloklar }; val et = bl.filter { it.etiket != null }

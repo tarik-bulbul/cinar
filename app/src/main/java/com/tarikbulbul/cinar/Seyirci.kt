@@ -17,6 +17,7 @@ import com.tarikbulbul.cinar.cekirdek.Hece
 import com.tarikbulbul.cinar.cekirdek.HeceKaydi
 import com.tarikbulbul.cinar.cekirdek.Istatistik
 import com.tarikbulbul.cinar.cekirdek.Kimlik
+import com.tarikbulbul.cinar.cekirdek.Kurul
 import com.tarikbulbul.cinar.cekirdek.Neden
 import com.tarikbulbul.cinar.cekirdek.OrtamImzasi
 import com.tarikbulbul.cinar.cekirdek.OrtamIzleyici
@@ -98,6 +99,7 @@ internal class Seyirci(
         if (motor.ayar.egitim) tampon.add(HeceKaydi(z, kaydedici.oturum, ortamNo, isi, yer, (motor.dalgin * 100).roundToInt(), k?.let { (it.p * 100).roundToInt() } ?: -1, h))
     }
 
+    val model: SeyirModeli? get() = akis.model
     val ortamNo: Int get() = izleyici.ortam?.id ?: 0
 
     /** Fotoğraf etiketleri değişince: hecelerin fotoğraflara benzerliği. */
@@ -241,7 +243,7 @@ internal class Seyirci(
                     if (son.seyir < 0) Float.NaN else (son.seyir / 100f).coerceIn(0.01f, 0.99f).let { v -> ln(v / (1 - v)) }, Arsiv.gunu(e.z) in ileriGun))
             }
         }
-        for ((i, y, _) in kayitlar) for (a in listOfNotNull(akislar.egitim(i, y), akislar.serbest(i, y))) l += SeyirEgitimi.ileriDizileri(a, foto)
+        for ((i, y, _) in kayitlar) { akislar.egitim(i, y)?.let { l += SeyirEgitimi.ileriDizileri(it, foto) }; akislar.serbest(i, y)?.let { l += SeyirEgitimi.ileriDizileri(it, foto, true) } }
         return l
     }
 
@@ -294,7 +296,7 @@ internal class Seyirci(
             .put("oruntuler", JSONArray().also { a -> Rapor.oruntuler(m).forEach { a.put(JSONObject().put("ad", it.ad).put("oran", it.oran).put("n", it.n.roundToInt())) } })
             .put("seyir", JSONObject().put("kisisel", s?.onEgitim == false).put("var", m != null).put("egitiyor", egitiyor)
                 .put("odak", JSONArray().put(s?.gunOdak?.dogru ?: 0).put(s?.gunOdak?.n ?: 0)).put("dagilma", JSONArray().put(s?.gunDagilma?.dogru ?: 0).put(s?.gunDagilma?.n ?: 0))
-                .put("gun", s?.gun ?: 0).put("donuk", s?.donuk ?: false).put("pay", if (motor.seyirPayi() > 0f) (motor.seyirPayi() * 100).roundToInt() else -1)
+                .put("gun", s?.gun ?: 0).put("donuk", s?.donuk ?: false).put("pay", if (motor.seyirPayi() > 0f) (motor.kararPayi(Kurul.SEYIR) * 100).roundToInt() else -1)
                 .put("yanit", JSONArray().put(e.count { it.etiket == Etiket.ODAK }).put(e.count { it.etiket == Etiket.DAGILMA }).put(e.count { it.etiket == Etiket.KISMEN }))
                 .put("arsivGun", agDepo.arsivGunleri().size).put("arsivKb", agDepo.arsivBoyu() / 1024)
                 .put("gunluk", JSONArray().also { a -> ayar.oku(GUNLUK)?.split('\n')?.filter { it.isNotBlank() }?.reversed()?.forEach { a.put(JSONArray(it.split(' ').map { x -> x.toLong() })) } }))

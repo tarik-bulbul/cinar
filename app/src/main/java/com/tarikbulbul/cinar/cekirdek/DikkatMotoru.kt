@@ -1214,11 +1214,11 @@ class DikkatMotoru(
             if (k.ad == Ad.DUSUNME) { val asim = (t - kararAdBasi) / 1000 - davranis!!.izin(k.ad); if (asim > 0) lh += (asim / 60f).coerceAtMost(3f) } }
         val wh = if (lh.isNaN()) 0f else hareketPayi(t); val wa = agPayi(t); val ws = seyirPayi(t)
         val l = uyeL; l[0] = eski; l[1] = lh; l[2] = agL; l[3] = seyir?.l ?: Float.NaN
-        val w = uyeW; Kurul.paylar(wh, wa, ws, w)
+        val w = uyeW; val ku = kurul; if (ku != null) ku.paylar(wh, wa, ws, w) else Kurul.paylar(wh, wa, ws, w)
         val a1 = if (wh > 0f) (1 - wh) * eski + wh * lh else eski
         gozSimdi = sonBakis?.takeIf { t - sonBakisAni <= 2000 }?.let { if (it.gozVar) 1f else 0f } ?: Float.NaN
         taniSimdi = agKarar?.takeIf { t - agAni < 5_000 }?.tanidik ?: seyir?.takeIf { t - it.kararAni <= 10_000 }?.karar?.tanidik ?: Float.NaN
-        val ku = kurul; val s = ku?.birlestir(l, w, ku.baglam(t, gozSimdi, taniSimdi)) ?: Kurul.oneri(l, w); val f = sonBelirtiler
+        val s = ku?.birlestir(l, w, ku.baglam(t, gozSimdi, taniSimdi)) ?: Kurul.oneri(l, w); val f = sonBelirtiler
         return (if ((f[7] > 1f || f[10] > 1f || f[5] > 1.2f) && s < a1) (s + 3 * a1) / 4 else s) + KAYDIRMA[ayar.duyarlilik]
     }
     /** Son birleştirmenin üyeleri: ham logitler ve önerinin payları. Göz görünüyor mu, davranış ne kadar tanıdık. */
@@ -1233,6 +1233,8 @@ class DikkatMotoru(
         yargilar.addLast(y); yargiAni = t; while (yargilar.size > 60) yargilar.removeFirst()
         if (yonerge == 0) serbest?.yargi(t, y, kurul?.ortam ?: -1)
     }
+    /** Üyenin son karardaki gerçek payı: Kurul'un dağılımı ve çarpanıyla, 0-1. */
+    fun kararPayi(i: Int): Float { val c = kurul?.carpanlar; var t = 0f; for (j in 0 until Kurul.UYE) t += uyeW[j] * (c?.get(j) ?: 1f); return if (t > 0f) uyeW[i] * (c?.get(i) ?: 1f) / t else 0f }
     fun seyirPayi(t: Long = sonKare): Float { val s = seyir ?: return 0f; val k = s.karar ?: return 0f
         return if (t - s.kararAni > 10_000 || s.l.isNaN()) 0f else k.pay.coerceIn(0f, 0.5f) }
 

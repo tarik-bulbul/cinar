@@ -33,3 +33,21 @@ fun serbestOlcum(n: Int, gunluk: Int) {
     }
     println("Hepsi birlikte"); for (i in adlar.indices) yaz(i) { g -> "%+4.2f ± %4.2f".format(top[i][g].average(), ortHata(top[i][g])) }
 }
+
+/** Eğitimden hemen sonra ve ilk ayda: eski pay kuralı (0,15) ile sınavdan gelen pay, aynı yanıtlarla. İki ağ (derin, seyir) yeni eğitilmiştir. */
+fun belgeOlcum(n: Int, gunluk: Int, sinavPay: Float = 0.42f, ilk: Int = 0) {
+    class S(val ad: String, val guc: FloatArray, val sinav: Float)
+    val l = listOf(S("sınav iyi, doğalda da iyi", floatArrayOf(0.5f, 0.6f, 1.2f, 1.3f), 0.95f), S("sınav iyi, doğalda orta", floatArrayOf(0.5f, 0.6f, 0.6f, 0.6f), 0.95f), S("sınav iyi, doğalda yazı tura (bilgisiz gösteri)", floatArrayOf(0.7f, 0.9f, 0f, 0f), 0.95f),
+        S("sınav iyi, doğalda ters", floatArrayOf(0.7f, 0.9f, -0.6f, -0.6f), 0.95f), S("sınav yazı tura (rastgele etiket)", floatArrayOf(0.7f, 0.9f, 0f, 0f), 0.5f))
+    val gunler = listOf(0, 1, 3, 7, 14, 30); println("$n tohum, günde $gunluk yanıt. Dengeli isabet: eski kural / sınavlı, fark ± hata. Yapay veridir.")
+    for (k in l) { val t = (ilk + 1..ilk + n).map { tohum -> listOf(false, true).map { yeni -> val pay = if (yeni) (if (k.sinav < 0.6f) 0.02f else sinavPay) else if (k.sinav < 0.6f) 0.02f else 0.15f
+            val kur = Kurgu(k.ad, k.guc, floatArrayOf(0.4f, pay, pay)); val y = YapayYanit(kur, tohum); val sinav = YapayYanit(kur, tohum + 1000).sinav(20, 60); val ku = Kurul()
+            if (yeni) { val o = com.tarikbulbul.cinar.cekirdek.AgModeli.Sayi((60 * k.sinav).toInt(), 60); val d = com.tarikbulbul.cinar.cekirdek.AgModeli.Sayi((50 * k.sinav).toInt(), 50); ku.belgele(2, T0 - 1, o, d); ku.belgele(3, T0 - 1, o, d) }
+            fun tart(x: Kurul.Not) = Kurul.Not(x.z, x.rastgele, x.etiket, x.l, FloatArray(4).also { w -> ku.paylar(kur.pay[0] * 0.85f, pay * 0.85f, pay * 0.85f, w) }, x.son, x.k, x.b, x.oturum)
+            val sv = sinav.map { (a, b) -> tart(a) to b }; var g = 0; var kac = -1
+            val r = gunler.map { son -> while (g < son) { y.gun(g, gunluk).forEach { ku.ekle(tart(it)); if (kac < 0 && yeni && Kurul.ogren(ku.notlar, T0 + g * GUN + GUN / 2, ku.belgeler).p.geri.let { it[2] + it[3] } < 1f) kac = ku.notlar.size }; g++ }
+                ku.durum = if (g == 0) null else Kurul.ogren(ku.notlar, T0 + g * GUN, ku.belgeler); dengeliKurul(ku, sv) * 100 }
+            r to kac } }
+        println(k.ad.padEnd(50) + " yarıya inene dek yanıt: " + t.map { it[1].second }.filter { it > 0 }.sorted().let { if (it.isEmpty()) "–" else "${it[it.size / 2]} (${it.size}/$n)" })
+        gunler.forEachIndexed { i, g -> val f = t.map { it[1].first[i] - it[0].first[i] }; println("   gün %2d  %.1f / %.1f   %+.1f ± %.1f".format(g, t.map { it[0].first[i] }.average(), t.map { it[1].first[i] }.average(), f.average(), ortHata(f))) } }
+}

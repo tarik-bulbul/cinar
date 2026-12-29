@@ -187,14 +187,14 @@ object Rapor {
 
     /** Yöntemlerin sorulardaki isabeti: kim ne zaman ne kadar dinleniyor. */
     fun kurulHtml(d: Kurul.Durum?, ortamAdi: (Int) -> String, isAdi: (Int) -> String): String {
-        if (d == null || d.uyeler.all { it.sayi.sum() == 0 }) return ""
+        if (d == null || d.uyeler.all { it.sayi.sum() == 0 && it.belge == null }) return ""
         fun o(x: Int, n: Int) = if (n == 0) "–" else "$x/$n"
         val b = StringBuilder("<h2>Yöntemlerin isabeti</h2><p class=\"k\">Sorulardaki yanıtlarına göre. Önerinin payı %").append(((1 - d.pay) * 100).roundToInt())
             .append(", deneyimin payı %").append((d.pay * 100).roundToInt()).append(if (d.kapi) "." else ". Öğrenilen birleşim görmediği günlerde öneriden iyi çıkmadı, kullanılmıyor.")
         d.sinama?.let { b.append(" Görmediği günlerde dengeli isabet: öneri %").append((it.oneri * 100).roundToInt()).append(", kurul %").append((it.kurul * 100).roundToInt()).append(" (").append(it.n).append(" yanıt).") }
         b.append("</p><table><tr><th>Yöntem</th><th>Odak doğru</th><th>Dağılma doğru</th><th>Güven</th><th>Pay çarpanı</th><th>Katkı, %90 aralık</th></tr>")
         d.uyeler.forEachIndexed { i, u -> b.append("<tr><td>").append(e(Kurul.UYE_ADI[i])).append("</td><td>").append(o(u.dogru[0], u.sayi[0])).append("</td><td>").append(o(u.dogru[1], u.sayi[1]))
-            .append("</td><td>%").append((u.guven * 100).roundToInt()).append("</td><td>").append(if (u.susturuldu) "susturuldu" else sayi(u.carpan.toDouble(), 2))
+            .append("</td><td>%").append((u.guven * 100).roundToInt()).append("</td><td>").append(if (u.susturuldu) "susturuldu" else sayi(u.carpan.toDouble(), 2)).append(u.kaynak?.let { " ($it)" } ?: "")
             .append("</td><td>").append(u.katki?.let { k -> sayi(k[0] * 100.0, 1) + " (" + sayi(k[1] * 100.0, 1) + " – " + sayi(k[2] * 100.0, 1) + ")" } ?: "–").append("</td></tr>") }
         b.append("</table>")
         if (d.oruntuler.isNotEmpty()) { b.append("<ul>"); for (x in d.oruntuler) b.append("<li>").append(e(Kurul.metin(x, ortamAdi, isAdi))).append("</li>"); b.append("</ul>") }

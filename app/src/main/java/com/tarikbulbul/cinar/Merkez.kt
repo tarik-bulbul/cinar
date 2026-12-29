@@ -31,6 +31,7 @@ import com.tarikbulbul.cinar.cekirdek.Rapor
 import com.tarikbulbul.cinar.cekirdek.Gruplar
 import com.tarikbulbul.cinar.cekirdek.Ileri
 import com.tarikbulbul.cinar.cekirdek.Senaryo
+import com.tarikbulbul.cinar.cekirdek.SeyirModeli
 import com.tarikbulbul.cinar.cekirdek.Serbest
 import com.tarikbulbul.cinar.cekirdek.SerbestAkisi
 import com.tarikbulbul.cinar.cekirdek.SerbestSorular
@@ -286,17 +287,30 @@ object Merkez {
         k.ekle(Kurul.not(z, rastgele, etiket, v, k.baglam(z, v[11], v[12], ortam, isi), oturum)); kurulOgren(true)
     }
     /** Öğrenme yazan iş parçacığında yapılır, sonuç kilit altında yerine konur. */
-    private fun kurulOgren(yaz: Boolean) { val k = kurul; val l = ArrayList(k.notlar); val m = if (yaz) k.yaz() else null; val no = agNo; val t = simdi()
+    private fun kurulOgren(yaz: Boolean) { val k = kurul; val l = ArrayList(k.notlar); val b = k.belgeler; val m = if (yaz) k.yaz() else null; val no = agNo; val t = simdi()
         yazan.execute { if (no != agNo) return@execute; m?.let { agDepo.kurulYaz(it) }
-            val d = try { Kurul.ogren(l, t) } catch (e: Exception) { Log.e("Cinar", "kurul", e); null }
+            val d = try { Kurul.ogren(l, t, b) } catch (e: Exception) { Log.e("Cinar", "kurul", e); null }
             synchronized(this) { if (no == agNo && kurul === k) { k.durum = d; karneIsle() } } } }
 
-    /** Kurul etkinse derin ağın payını o tartar: karnenin çarpanı ikinci kez uygulanmaz. */
-    private fun karneIsle() { val t = simdi(); motor.agCarpani = if (kurul.durum?.etkin == true) 1f else karne.derinCarpani(t); motor.denge = karne.denge(t) }
+    /** Kurul etkinse ya da ağ sözünü sınavıyla aldıysa derin ağın payını Kurul tartar: karnenin çarpanı ikinci kez uygulanmaz. */
+    private fun karneIsle() { val t = simdi(); motor.agCarpani = if (kurul.durum?.etkin == true || kurul.belgeler[Kurul.DERIN] != null) 1f else karne.derinCarpani(t); motor.denge = karne.denge(t) }
+
+    private var belgeAg: AgModeli? = null; private var belgeDavranis: Davranis? = null; private var belgeSeyir: SeyirModeli? = null; private var belgeKurul: Kurul? = null
+    /** Üyelerden birinin modeli değiştiyse sınavı kurula verilir: söz hakkı eğitim biter bitmez oradan gelir. */
+    private fun belgeBak(t: Long) {
+        val a = motor.ag; val d = motor.davranis; val s = seyirci.model; val k = kurul
+        if (a === belgeAg && d === belgeDavranis && s === belgeSeyir && k === belgeKurul) return
+        belgeAg = a; belgeDavranis = d; belgeSeyir = s; belgeKurul = k; var degisti = false
+        d?.sonuc?.let { if (k.belgele(Kurul.HAREKET, t, it.sinavOdak, it.sinavDagilma)) degisti = true }
+        a?.sonuc?.let { if (k.belgele(Kurul.DERIN, it.z, it.sinavOdak, it.sinavDagilma)) degisti = true }
+        s?.sonuc?.let { if (k.belgele(Kurul.SEYIR, it.z, it.oturumOdak, it.oturumDagilma)) degisti = true }
+        if (degisti) { karneIsle(); kurulOgren(true) }
+    }
 
     /** Saniyede bir: anları belleğe yazar, günde ve haftada bir eğitir. */
     private fun agBak(t: Long) {
         val b = bellek ?: return
+        belgeBak(t)
         val y = isler.secili.id to motor.yer
         motor.yanitlananAl()?.let { q -> val u = bekleyen ?: Bekleyen(t, false, null); bekleyen = null
             seyirci.yanit(u.z, q.etiket, !u.rastgele)
@@ -386,7 +400,7 @@ object Merkez {
             .put("odak", b?.sayi(Etiket.ODAK) ?: 0).put("dagilma", b?.sayi(Etiket.DAGILMA) ?: 0).put("ani", b?.anilar?.size ?: 0)
             .put("model", m?.let { fun q(x: AgModeli.Sayi) = JSONArray().put(x.dogru).put(x.n)
                 JSONObject().put("gunOdak", q(it.gunOdak)).put("gunDagilma", q(it.gunDagilma)).put("gun", it.gun).put("oturumOdak", q(it.oturumOdak)).put("oturumDagilma", q(it.oturumDagilma)).put("nadir", q(it.nadir)).put("aciOdak", q(it.aciOdak)).put("aciDagilma", q(it.aciDagilma)).put("yeter", it.gunYeter) } ?: JSONObject.NULL)
-            .put("pay", if (takip.durum == Durum.MASADA && motor.agKarar != null) (motor.agPayi() * 100).toInt() else -1).put("denge", motor.denge.toDouble())
+            .put("pay", if (takip.durum == Durum.MASADA && motor.agKarar != null) (motor.kararPayi(Kurul.DERIN) * 100).toInt() else -1).put("denge", motor.denge.toDouble())
             .put("karsi", karne.karsi(t).let { JSONObject().put("n", it.n).put("derin", it.derin).put("eski", it.eski).put("yeter", it.yeter).put("iyi", it.derinIyi) }).put("toplam", h(k)).put("haftalar", JSONArray().also { a -> karne.haftalar(t, 8).reversed().forEach { a.put(h(it)) } })
             .put("gunluk", JSONArray().also { a -> agGunlugu().takeLast(6).reversed().forEach { a.put(JSONArray().put(it.z).put(if (it.haftalik) 1 else 0).put(AgEgitimi.Neden.entries.getOrNull(it.neden)?.name ?: "").put(JSONArray().put(it.odak.dogru).put(it.odak.n)).put(JSONArray().put(it.dagilma.dogru).put(it.dagilma.n)).put(it.sure)) } }).toString()
     }
@@ -1895,7 +1909,7 @@ object Merkez {
         fun s(x: Float) = Math.round(x * 100) / 100.0
         return o.put("pay", s(d.pay)).put("kapi", d.kapi).put("sinama", d.sinama?.let { JSONObject().put("n", it.n).put("oneri", s(it.oneri)).put("kurul", s(it.kurul)) } ?: JSONObject.NULL)
             .put("uyeler", JSONArray().also { a -> d.uyeler.forEachIndexed { i, u -> a.put(JSONObject().put("ad", Kurul.UYE_ADI[i]).put("odak", JSONArray().put(u.dogru[0]).put(u.sayi[0])).put("dagilma", JSONArray().put(u.dogru[1]).put(u.sayi[1]))
-                .put("guven", s(u.guven)).put("carpan", s(if (u.susturuldu) 0f else u.carpan)).put("sustu", u.susturuldu).put("katki", u.katki?.let { k -> JSONArray().put(s(k[0])).put(s(k[1])).put(s(k[2])) } ?: JSONObject.NULL)) } })
+                .put("guven", s(u.guven)).put("carpan", s(if (u.susturuldu) 0f else u.carpan)).put("sustu", u.susturuldu).put("kaynak", u.kaynak ?: JSONObject.NULL).put("katki", u.katki?.let { k -> JSONArray().put(s(k[0])).put(s(k[1])).put(s(k[2])) } ?: JSONObject.NULL)) } })
             .put("oruntuler", JSONArray(d.oruntuler.map { Kurul.metin(it, seyirci::ortamAdi, isler::ad) }))
             .put("iliski", JSONArray(d.iliskiler.filter { it.phi > 0.8f }.map { Kurul.UYE_ADI[it.i] + " ile " + Kurul.UYE_ADI[it.j] + " çoğu kez birlikte yanılıyor" }))
     }

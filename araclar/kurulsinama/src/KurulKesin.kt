@@ -1,6 +1,7 @@
 package kurul
 
 import com.tarikbulbul.cinar.cekirdek.Etiket
+import com.tarikbulbul.cinar.cekirdek.AgModeli
 import com.tarikbulbul.cinar.cekirdek.Kurul
 import com.tarikbulbul.cinar.cekirdek.Rapor
 import com.tarikbulbul.cinar.cekirdek.Saglama
@@ -213,12 +214,47 @@ private fun serbest() {
     // Dosya: 4.4'ün satırları, elle yazılmış.
     val eski = "1798444800000 1 2 0.5 NaN -1.25 0.1 0.3 0.0 0.45 0.25 -0.4 -0.25 1 2 1 3 -1\n1798450200000 0 0 -0.5 0.75 NaN NaN 0.4 0.6 0.0 0.0 0.25 0.0 -1 -1 2 1 0"
     val e = Kurul().also { it.oku(eski) }
-    sina("serbest: 4.4'ün dosyası okunuyor, yazılınca satırlar aynı, başta sürüm") { e.notlar.size == 2 && e.notlar.all { it.oturum == 0L } && e.notlar[0].dagilma && e.notlar[0].b.contentEquals(intArrayOf(1, 2, 1, 3, -1)) && e.yaz() == "kurul 2\n$eski" }
+    sina("serbest: 4.4'ün dosyası okunuyor, yazılınca satırlar aynı, başta sürüm") { e.notlar.size == 2 && e.notlar.all { it.oturum == 0L } && e.notlar[0].dagilma && e.notlar[0].b.contentEquals(intArrayOf(1, 2, 1, 3, -1)) && e.yaz() == "kurul 3\n$eski" }
     sina("serbest: oturum yazılıp okunuyor, iş ve ortam değişince kalıyor") { val x = Kurul(); (ol.take(5) + so).forEach(x::ekle); val q = Kurul().also { it.oku(x.yaz()) }; q.degistir(Kurul.IS, 1, -1); q.degistir(Kurul.ORTAM, 2, 1)
         q.notlar.size == 45 && q.notlar.indices.all { q.notlar[it].oturum == x.notlar[it].oturum && q.notlar[it].l.contentEquals(x.notlar[it].l) } && q.notlar.count { it.oturum == z } == 40 }
 }
 
+// ---------- 9. Sınavdan söz hakkı ----------
+private fun say(d: Int, n: Int) = AgModeli.Sayi(d, n)
+private fun soz() {
+    val z = T0 + 10 * GUN; fun iyi(ku: Kurul, i: Int) = ku.belgele(i, z, say(57, 60), say(47, 50))
+    fun pay(ku: Kurul, h: Float, a: Float, s: Float) = FloatArray(4).also { ku.paylar(h, a, s, it) }
+    val zin = FloatArray(4).also { Kurul.paylar(0.5f, 0.3f, 0.2f, it) }
+    sina("söz: sınavı olan üye yoksa paylar zincirin kendisi") { pay(Kurul(), 0.5f, 0.3f, 0.2f).contentEquals(zin) }
+    val bir = Kurul().also { iyi(it, 2); iyi(it, 3); it.belgele(1, z, say(30, 40), say(22, 40)) }; val p = pay(bir, 0.5f, 0.3f, 0.3f)
+    sina("söz: payların toplamı 1, belirtilerinki zincirdeki kadar") { abs(p.sum() - 1) < 1e-5f && abs(p[0] - 0.5f * 0.7f * 0.7f) < 1e-5f }
+    sina("söz: aynı sınavı veren iki üyenin payı sıradan bağımsız eşit") { abs(p[2] - p[3]) < 1e-5f }
+    sina("söz: sınavda iyi olan, gücü daha büyük ama zayıf olandan çok pay alıyor") { p[2] > p[1] }
+    sina("söz: rastgele etiketle sınav yazı tura, söz yok") { Kurul.soz(say(0, 0), say(0, 0), 0f, say(31, 60), say(26, 50), say(31, 60), say(26, 50), 0.6f) == 0f }
+    fun s(n: Int, d: Float = 0.95f) = say((n * d).toInt(), n).let { Kurul.soz(say(0, 0), say(0, 0), 0f, it, it, it, it, 0.6f) }
+    sina("söz: bölüm sayısıyla büyüyor, basamak yok, tavanı aşmıyor") { val l = (1..120).map { s(it, 1f) }; l.zipWithNext().all { (a, b) -> b >= a && b - a < 0.08f } && l[1] == 0f && l[9] > 0.2f && l.last() > 0.42f && l.all { it <= Kurul.SINAV_PAY } && s(60) > 0.3f }
+    fun d(t: Float) = Kurul.soz(say(20, 30), say(10, 20), t, say(77, 90), say(57, 70), say(57, 60), say(47, 50), 0.6f)
+    sina("söz: doğal yanıtlar geldikçe sınavın yerini alıyor") { d(0f) > 0.3f && d(1f) < 0.1f && (0..20).map { d(it / 20f) }.zipWithNext().all { (a, b) -> b <= a && a - b < 0.05f } }
+
+    fun yanitlar(n: Int, dogru: Boolean, bas: Long = z + GUN) = List(n) { j -> val y = j % 2 == 0; val l = if (y == dogru) 1.5f else -1.5f; not(bas + j * 3_600_000L, y, floatArrayOf(if (y) 1f else -1f, NAN, l, NAN)) }
+    fun geri(ku: Kurul, l: List<Kurul.Not>) = Kurul.ogren(l, z + 20 * GUN, ku.belgeler).p.geri[2]
+    val ku = Kurul().also { iyi(it, 2) }
+    sina("söz: yanıtlar doğruladıkça duruyor") { geri(ku, yanitlar(12, true)) == 1f }
+    sina("söz: 6 ters yanıtta yarıdan aza, 12'de sıfıra iniyor") { geri(ku, yanitlar(6, false)) < 0.5f && geri(ku, yanitlar(12, false)) == 0f }
+    sina("söz: susan üye öneride de susuyor") { val q = Kurul().also { iyi(it, 2); it.durum = Kurul.ogren(yanitlar(12, false), z + 20 * GUN, it.belgeler) }; val l = floatArrayOf(-1f, NAN, 3f, NAN); val w = FloatArray(4); q.paylar(0f, 0.4f, 0f, w); val r = q.birlestir(l, w, BOS); r != null && r < -0.9f && q.carpanlar[2] < 0.1f }
+    sina("söz: eski sürümün kötü geçmişi yenisini susturmuyor") { val o = Kurul.ogren(yanitlar(16, false, T0), z + GUN, ku.belgeler).p; o.geri[2] > 0.8f && !o.sustur[2] && geri(ku, yanitlar(16, false, T0) + yanitlar(12, true)) > 0.9f }
+    sina("söz: eski sürümün iyi geçmişi kötü yenisini taşımıyor") { geri(ku, yanitlar(16, true, T0) + yanitlar(12, false)) < 0.3f }
+    sina("söz: günlük ince ayar sürümü değiştirmiyor, geniş sınav değiştiriyor") { val q = Kurul(); iyi(q, 3); q.belgele(3, z + GUN, say(56, 60), say(48, 50)); val a = q.belgeler[3]!!.surum; q.belgele(3, z + 2 * GUN, say(80, 90), say(70, 80)); a == z && q.belgeler[3]!!.surum == z + 2 * GUN }
+    sina("söz: açı değişince (dar sınav) sürüm değişmiyor, sınav silinince belge kalkıyor") { val q = Kurul(); iyi(q, 1); q.belgele(1, z + GUN, say(20, 22), say(15, 20)); q.belgele(1, z + 2 * GUN, say(57, 60), say(47, 50)); val a = q.belgeler[1]!!.surum == z; q.belgele(1, z, say(0, 0), say(0, 0)); a && q.belgeler[1] == null }
+    sina("söz: sınav yazılıp okunuyor, yanıtsız da") { val q = Kurul().also { it.oku(bir.yaz()) }; (1..3).all { q.belgeler[it]?.ayni == bir.belgeler[it]?.ayni } && q.notlar.isEmpty() }
+
+    val on = SeyirModeli.oku(Saglama.al(Base64.getMimeDecoder().decode(File("../../app/src/main/assets/seyir_on.txt").readText()))!!); val dv = motorModeli(1)
+    fun kos(q: Kurul?) = FloatArray(4).let { t -> var n = 0; motorKos(5, 8, dv, on, dortUye = true) { m -> m.kurul = q }.also { k -> for (y in k.yargi) { for (i in 0..3) t[i] += y[7 + i]; n++ } } to t.map { it / n } }
+    val (a, pa) = kos(null); val (b, pb) = kos(Kurul().also { iyi(it, 3); it.belgele(1, z, say(24, 40), say(24, 40)) })
+    sina("söz: motorda sınavı iyi olanın payı büyüyor, belirtilerinki aynı, karar değişiyor") { pb[3] > pa[3] * 1.3f && abs(pb[0] - pa[0]) < 1e-3f && a.sn.indices.maxOf { abs(a.sn[it][1] - b.sn[it][1]) } > 0.1f }
+}
+
 fun kesin(): Boolean {
-    for ((ad, f) in listOf("Öneri" to ::zincir, "Motor" to ::motor, "Paylar" to ::paylar, "Uçlar" to ::uclar, "Kapı" to ::kapi, "Dosya" to ::dosya, "Bağlam" to ::baglam, "Serbest eğitim" to ::serbest)) { println(ad); f() }
+    for ((ad, f) in listOf("Öneri" to ::zincir, "Motor" to ::motor, "Paylar" to ::paylar, "Uçlar" to ::uclar, "Kapı" to ::kapi, "Dosya" to ::dosya, "Bağlam" to ::baglam, "Serbest eğitim" to ::serbest, "Söz hakkı" to ::soz)) { println(ad); f() }
     println("\n$gecen geçti, $dusen düştü"); return dusen == 0
 }

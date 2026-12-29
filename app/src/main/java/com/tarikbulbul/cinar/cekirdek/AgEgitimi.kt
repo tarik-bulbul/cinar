@@ -49,6 +49,10 @@ class AgModeli internal constructor(
         val dagilma: Sayi get() = if (gunYeter) gunDagilma else Sayi(gunDagilma.dogru + oturumDagilma.dogru, gunDagilma.n + oturumDagilma.n)
         /** Karardaki en büyük payı, güven aralığının alt sınırından. Sınavla başlar, farklı günlerin yanıtları geldikçe onlara devreder. */
         val guc: Float get() = Kurul.soz(gunOdak, gunDagilma, min(gun.toFloat() / EN_AZ_GUN, min(gunOdak.n / 15f, gunDagilma.n / 10f)), Sayi(gunOdak.dogru + oturumOdak.dogru, gunOdak.n + oturumOdak.n), Sayi(gunDagilma.dogru + oturumDagilma.dogru, gunDagilma.n + oturumDagilma.n), oturumOdak, oturumDagilma, EN_COK_PAY)
+        /** Kullanıcının onayladığı, ağın görmediği bölümler. Açıyı dışarıda bırakan sınav varsa odur: başka günü o daha iyi anlatır. */
+        val sinavOdak: Sayi get() = if (aciSinavi) aciOdak else oturumOdak
+        val sinavDagilma: Sayi get() = if (aciSinavi) aciDagilma else oturumDagilma
+        private val aciSinavi get() = oturumOdak.n > 0 && aci >= 2 && aciOdak.n >= 15 && aciDagilma.n >= 10
         /** Hiç yanıt verilmemiş kamera açısındaki payı. Açıyı dışarıda bırakan sınama yapılamadıysa düşüktür. */
         val yeniAciGucu: Float get() = min(guc, if (aci >= 2 && aciOdak.n >= 15 && aciDagilma.n >= 10) Kurul.guvenPayi(aciOdak, aciDagilma) * EN_COK_PAY else Kurul.ILK_PAY)
     }

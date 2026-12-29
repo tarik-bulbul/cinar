@@ -50,6 +50,10 @@ class Davranis private constructor(
      * yakalama. Yüzde. adimlar: dağılma adımı başına yakalama. karisan: en çok karışan çalışma ile dağılma.
      */
     class Sonuc(val calisma: Int, val bilinen: Int, val yeni: Int, val adimlar: Map<Int, Int>, /** Davranış başına görülmemiş çalışmada doğru. */ val dogrular: Map<Int, Int>, /** Davranış başına toplam süre, saniye. */ val adlar: Map<Int, Int>, val pencere: Int, /** Dağılma bölümünün odak gibi göründüğü için ayıklanan yüzdesi. */ val ayik: Int) {
+        /** Görülmemiş bölümlerdeki sınav, yaklaşık bölüm sayısıyla: pencereler üst üste biner, bir bölümden sınıf başına yirmi kadar çıkar. */
+        val sinavOdak: AgModeli.Sayi get() = sinav(calisma)
+        val sinavDagilma: AgModeli.Sayi get() = sinav(bilinen)
+        private fun sinav(yuzde: Int): AgModeli.Sayi { val n = (pencere / 45).coerceAtLeast(1); return AgModeli.Sayi((n * yuzde / 100f).roundToInt().coerceIn(0, n), n) }
         /** Modelin karardaki en büyük payı. Ayırt edemeyen model söz sahibi olmaz. */
         val guc: Float get() = (((calisma + bilinen) / 200f - 0.62f) / 0.26f).coerceIn(0f, 1f) * EN_COK_PAY
     }

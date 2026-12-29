@@ -147,7 +147,7 @@ class SeyirModeli internal constructor(
                 val bl = HashMap<Long, Int>(); if (surum >= 2) repeat(say()) { val k = c.readLong(); bl[k] = c.readInt() }
                 val gm = HashMap<Long, Float>(); if (surum >= 2) repeat(say()) { val k = c.readLong(); gm[k] = c.readFloat().also { x -> require(x.isFinite()) } }
                 // Eski dosyanın sonucu üç kaynağın karışımıdır: tam pay vermez, sonraki eğitime kadar başlangıç payıyla sürer.
-                val bos = AgModeli.Sayi(0, 0); val s = if (surum >= 2) Sonuc(sz, so, od, dg, gun, sayi(), sayi(), sayi(), sayi(), orn, don, kay) else Sonuc(sz, so, bos, bos, 0, bos, bos, od, dg, orn, don, kay)
+                val bos = AgModeli.Sayi(0, 0); val s = if (surum >= 2) Sonuc(sz, so, od, dg, gun, sayi(), sayi(), sayi(), sayi(), orn, don, kay) else Sonuc(sz, so, bos, bos, 0, od, dg, bos, bos, orn, don, kay)
                 if (n == 0 || a.any { it.w.size != Seyir.BOY } || d.any { it.size != SeyirOzellik.BOY + 1 } || orta.size != SeyirOzellik.BOY || olcek.any { !(it > 0f) } || iz.isEmpty() || !(si > 0f)) null
                 else SeyirModeli(a, d, e, o, orta, olcek, eg, ka, iz, io, ic, si, bl, gm, s)
             }

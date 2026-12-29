@@ -24,12 +24,12 @@ fun anlar(u: UcAci, e: Egitilmis, iyi: Boolean, yer: Int = 4): List<An> = u.sina
 
 /** Son karar: birleşim ve dalgın süzgeci. Dönüş: [birleşimin dengesi, dalgının dengesi, yakalanan dağılma bölümü oranı, saatte boşuna uyarı] ve kararlar. */
 class KararSonucu(val o: DoubleArray, val isaret: List<Boolean>, val dalgin: List<Boolean>, val pay: DoubleArray)
-fun kararVer(l: List<An>, guc: FloatArray, zincir: Boolean, haric: Int = -1, bec: FloatArray? = null, us: Float = 0f): KararSonucu {
+fun kararVer(l: List<An>, guc: FloatArray, ku: Kurul?, haric: Int = -1): KararSonucu {
     val isa = ArrayList<Boolean>(); val dal = ArrayList<Boolean>(); val py = DoubleArray(4); var dg = 0.05f; var gun = -1; val b1 = ArrayList<Pair<Boolean, Float>>(); val b2 = ArrayList<Pair<Boolean, Float>>()
     var bolum = 0; var yaka = 0; var icinde = false; var yakalandi = false; var bosuna = 0; var uyari = false; var odakN = 0; var son = 99
     for (a in l) { if (a.gun != gun) { gun = a.gun; dg = 0.05f; if (icinde) { bolum++; if (yakalandi) yaka++ }; icinde = false; uyari = false }
         val p = FloatArray(4) { i -> if (i == 0 || i == haric || a.l[i].isNaN()) 0f else (guc[i] * a.c[i]).coerceIn(0f, floatArrayOf(0f, .85f, .85f, .5f)[i]) }
-        val w = FloatArray(4); if (zincir) { w[0] = (1 - p[1]) * (1 - p[2]) * (1 - p[3]); w[1] = p[1] * (1 - p[2]) * (1 - p[3]); w[2] = p[2] * (1 - p[3]); w[3] = p[3] } else if (bec != null) { w[0] = (1 - p[1]) * (1 - p[2]) * (1 - p[3]); val q = FloatArray(4) { i -> if (p[i] <= 0f) 0f else p[i] * Math.pow(bec[i].toDouble(), us.toDouble()).toFloat() }; val t = q.sum(); if (t > 0) for (i in 1..3) w[i] = (1 - w[0]) * q[i] / t else w[0] = 1f } else Kurul.paylar(p[1], p[2], p[3], w)
+        val w = FloatArray(4); ku?.paylar(p[1], p[2], p[3], w) ?: Kurul.paylar(p[1], p[2], p[3], w)
         for (i in 0..3) py[i] += w[i].toDouble() / l.size
         val z = Kurul.oneri(a.l, w); repeat(12) { val bek = dg * (1 - 1f / 45) + (1 - dg) / 480f; dg = OdakModeli.sigmoid(OdakModeli.logit(bek) + z * 0.14f) }
         isa.add(z > 0); dal.add(dg > 0.5f); val y = a.y; son = if (y == false) son + 1 else 0
@@ -44,14 +44,15 @@ fun kararVer(l: List<An>, guc: FloatArray, zincir: Boolean, haric: Int = -1, bec
 fun egitilmis(u: UcAci, ters: String, havuz: Boolean = false): Egitilmis { val h = if (!havuz) hareketKur(u) else Davranis.egit(u.serbest.map { Davranis.Kayit(disKoy(it.kopya())) } + u.yanit.filter { it.n > 0 }.map { Davranis.Kayit(disKoy(it.kopya()), 3) }, harita, 1)
     return Egitilmis(h, agAl(u, ters.ifEmpty { "olagan" }).model, seyirKur(seyirDizileri(u), u).model ?: onModel) }
 
-/** düzenler: "zincir|esit,tavan". İlk düzen bugünkü kuraldır (tavan 0.15). Seyir eğitimi burada hep yenidir. */
+fun belgeli(e: Egitilmis) = Kurul().also { k -> e.h?.sonuc?.let { k.belgele(1, 1, it.sinavOdak, it.sinavDagilma) }; e.a?.sonuc?.let { k.belgele(2, 1, it.sinavOdak, it.sinavDagilma) }; e.s?.sonuc?.let { k.belgele(3, 1, it.oturumOdak, it.oturumDagilma) } }
+/** düzenler: "zincir|kurul,tavan". İlk düzen bugünkü kuraldır (tavan 0.15). Seyir eğitimi burada hep yenidir. */
 fun kararOlc(n: Int, bas: Int, ters: String, duzen: List<String>) {
     val kosullar = listOf(false, true); val ad = listOf("belirtiler", "hareket", "derin", "seyir")
     val t = kisiler(n) { i -> val u = UcAci(i + bas, ters = ters); val e = egitilmis(u, ters, "havuz" in duzen); u to kosullar.map { anlar(u, e, it) }.let { it to e } }
     println("güçler (hareket, derin yeni açı, seyir): " + t.joinToString("  ") { (_, q) -> "%.2f/%.2f/%.2f".format(q.second.h?.sonuc?.guc ?: 0f, q.second.a?.sonuc?.yeniAciGucu ?: 0f, q.second.s?.sonuc?.guc ?: 0f) })
-    fun guc(e: Egitilmis, tavan: Float): FloatArray { Kurul.SINAV_PAY = tavan; return floatArrayOf(0f, e.h?.sonuc?.guc ?: 0f, e.a?.sonuc?.yeniAciGucu ?: 0f, if (e.s?.sonuc?.onEgitim == true) 0.12f else e.s?.sonuc?.guc ?: 0f) }
-    fun bec(e: Egitilmis) = floatArrayOf(0f, e.h?.sonuc?.let { ((it.calisma + it.bilinen) / 100f - 1).coerceAtLeast(0.01f) } ?: 0f, e.a?.sonuc?.let { (it.aciOdak.alt + it.aciDagilma.alt - 1).coerceAtLeast(0.01f) } ?: 0f, e.s?.sonuc?.let { (it.oturumOdak.alt + it.oturumDagilma.alt - 1).coerceAtLeast(0.01f) } ?: 0f)
-    fun ver(a: String, e: Egitilmis, l: List<An>, tavan: Float, haric: Int = -1) = kararVer(l, guc(e, tavan), a == "zincir", haric, if (a.startsWith("bec")) bec(e) else null, a.drop(3).toFloatOrNull() ?: 0f)
+    fun guc(e: Egitilmis, tavan: Float): FloatArray { val bos = AgModeli.Sayi(0, 0); fun g(o: AgModeli.Sayi, d: AgModeli.Sayi, enCok: Float) = Kurul.soz(bos, bos, 0f, o, d, o, d, enCok, tavan)
+        return floatArrayOf(0f, e.h?.sonuc?.guc ?: 0f, e.a?.sonuc?.let { minOf(g(it.oturumOdak, it.oturumDagilma, 0.75f), Kurul.guvenPayi(it.aciOdak, it.aciDagilma) * 0.75f) } ?: 0f, if (e.s?.sonuc?.onEgitim == true) 0.12f else e.s?.sonuc?.let { g(it.oturumOdak, it.oturumDagilma, 0.6f) } ?: 0f) }
+    fun ver(a: String, e: Egitilmis, l: List<An>, tavan: Float, haric: Int = -1) = kararVer(l, guc(e, tavan), if (a == "zincir") null else belgeli(e), haric)
     for ((k, iyi) in kosullar.withIndex()) { println("\n### belirtiler ${if (iyi) "orta güçte" else "zayıf"}"); var ilk: List<KararSonucu>? = null
         for (i in 1..3) { val q = t.map { (_, v) -> denge(v.first[k].filter { it.y != null && !it.l[i].isNaN() }.map { it.y!! to it.l[i] }) * 100 }.filter { !it.isNaN() }; println("  ${ad[i]} tek başına %.1f ±%.1f".format(q.average(), ortHata(q))) }
         for (d in duzen.filter { it != "havuz" }) { val (a, b) = d.split(","); val r = t.map { (_, v) -> ver(a, v.second, v.first[k], b.toFloat()) }; if (ilk == null) ilk = r
