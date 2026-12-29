@@ -29,7 +29,8 @@ fun main(args: Array<String>) {
         "denetle" -> { val l = ikiser(bildirim.readLines().filter { it.isNotBlank() }) { val f = File(Depo.yer, it.substringAfter("  ")); f.name to (f.exists() && sha(Depo.ac(f.readBytes())) == it.substringBefore("  ")) }
             val k = l.filter { !it.second }; println("${l.size - k.size}/${l.size} dosya tuttu, ${sure()}"); if (k.isNotEmpty()) { println("TUTMAYAN: " + k.joinToString { it.first }); kotlin.system.exitProcess(1) } }
         "ornek" -> ornek()
-        else -> error("kur | denetle | ornek")
+        "sinav" -> { sinav(Bolum.entries.filter { it.ad in args }.ifEmpty { Bolum.entries }); println("\n${sure()}") }
+        else -> error("kur | denetle | sinav | ornek")
     }
 }
 
