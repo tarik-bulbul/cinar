@@ -8,8 +8,8 @@ import sinama.YapayKisi
 class YonergeliOturum(val akis: SerbestAkisi, val gercek: List<Boolean>, val uydu: Map<YonergeBlok, Boolean>, val soru: Int, val gorduSorusu: Int)
 
 /** Yapay kişi yönergelere uyar. Bir payını görmez ve kendi hâlinde sürer, bir payını geç görür. yanitlar: sorulara karşılık verir mi. */
-fun yonergeliOturum(k: Kisi, dk: Int, gormez: Float = 0.12f, gec: Float = 0.12f, yanlis: Float = 0.04f, yanitlar: Boolean = true, tohum: Int = 0, bitir: Boolean = true): YonergeliOturum {
-    val r = Random(k.no * 101L + 17 + tohum); val gun = if (tohum == 0) k.gun else k.k.Gun(Random(k.no * 313L + tohum)); val m = YapayMotor(k.temel, k.fotolar); val s = Serbest(T0); val a = SerbestAkisi(s, setOf("Defter", "Tablet"), k.no * 7L + tohum)
+fun yonergeliOturum(k: Kisi, dk: Int, gormez: Float = 0.12f, gec: Float = 0.12f, yanlis: Float = 0.04f, yanitlar: Boolean = true, tohum: Int = 0, bitir: Boolean = true, temel: Davranis? = k.temel): YonergeliOturum {
+    val r = Random(k.no * 101L + 17 + tohum); val gun = if (tohum == 0) k.gun else k.k.Gun(Random(k.no * 313L + tohum)); val m = YapayMotor(temel, k.fotolar); val s = Serbest(T0); val a = SerbestAkisi(s, setOf("Defter", "Tablet"), k.no * 7L + tohum)
     val g = ArrayList<Boolean>(); val uydu = HashMap<YonergeBlok, Boolean>(); var dag = false; val tampon = ArrayDeque<FloatArray>(); var kalan = 0; var istek: Boolean? = null; var istekAni = 0L; var sira = 0; var soru = 0; var gs = 0
     var gorulmedi = false; var sonBlok: YonergeBlok? = null; var gecti = false; var kopuk = true; var acikAni = 0L
     val resim = { _: Int -> listOf(ByteArray(1)) }

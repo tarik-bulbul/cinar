@@ -13,3 +13,4 @@ sourceSets { main {
     java.setSrcDirs(listOf(kaynak)); java.include("libsvm/*.java")
 } }
 application { mainClass.set("serbest.SerbestAnaKt"); applicationDefaultJvmArgs = listOf("-Xmx6g", "-Dstdout.encoding=UTF-8") }
+tasks.named<JavaExec>("run") { systemProperty("varliklar", kaynak.resolve("../assets").canonicalPath) }
