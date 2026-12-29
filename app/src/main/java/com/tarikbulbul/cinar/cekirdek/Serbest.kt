@@ -81,6 +81,10 @@ class Serbest(val basi: Long) {
     fun soruKapandi(t: Long) { haric = t + SONRA }
     /** Kesintisiz son pencerenin ilk satırı. Yeni açılmış akışta, kopukluğun hemen ardında ve yönerge bölümüne değiyorsa -1. */
     fun sonPencere(): Int { val b = n - Akis.PENCERE; return if (b < 0 || bloklar.any { it.s > b } || (b + 1 until n).any { akis.kopuk[it] }) -1 else b }
+    /** Yönergesiz sürenin örtüşmeyen pencereleri: gösteriye ve kullanıcının yanıtladığı ana değmez. Yalnız etiketsiz öğrenme içindir. */
+    fun etiketsiz(): List<Int> = akis.baslar(Akis.PENCERE).filter { b -> bloklar.none { it.b - KENAR < b + Akis.PENCERE && it.s + KENAR > b } && capalar.none { it.b < b + Akis.PENCERE && it.s > b } }
+    /** Gösteriye geçiş ve ondan çıkış, satır: beş saniye. */
+    private val KENAR = 25
     private var ara = true
     fun kes() { ara = true }
 
