@@ -211,7 +211,7 @@ private class KesinKos(tohum: Int, dk: Int, val resim: (Int) -> List<ByteArray> 
         if (r != null) s.satir(t, r.v, false, r.y[0], r.y[1], r.y[2], r.y[3], r.y[4], r.y[5]) else kesinBesle(s, i)
         i++
         if (!tik || i % 5 != 0) return false
-        if (!q.tik(t, uygun, resim)) return false
+        if (!q.tik(t, uygun, resim = resim)) return false
         acilan.add(q.acik!!)
         return true
     }

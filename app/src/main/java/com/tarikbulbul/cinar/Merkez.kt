@@ -1173,8 +1173,8 @@ object Merkez {
     // ---- Serbest eğitim ----
 
     /** anlar: akışın sekiz saniyede bir görüntüsü, yalnız bellekte. */
-    private class SerbestOturum(val isi: Int, /** Eğitimin ait olduğu açı. */ val yer: Int, /** Bulunulan konum. */ val konum: Int, val s: Serbest, alanlar: Set<String>) {
-        val akis = SerbestAkisi(s, alanlar, s.basi); val sorular get() = akis.sorular; val anlar = java.util.TreeMap<Int, ByteArray>(); var sonYanit = 0
+    private class SerbestOturum(val isi: Int, /** Eğitimin ait olduğu açı. */ val yer: Int, /** Bulunulan konum. */ val konum: Int, val s: Serbest, alanlar: Set<String>, biliyor: Boolean) {
+        val akis = SerbestAkisi(s, alanlar, s.basi, biliyor); val sorular get() = akis.sorular; val anlar = java.util.TreeMap<Int, ByteArray>(); var sonYanit = 0
         /** Bu oturumdan önceki etiketli bölümler. Yalnız öğrenen iş parçacığı dokunur. */
         var eski: Akis? = null; var okundu = false
         /** Son yazılan bölüm sayısı ve yazılan etiketlerin izi. */
@@ -1221,7 +1221,7 @@ object Merkez {
             if (motor.yer == 0) haritalariSakla()
             if (motor.yer == 0) return
             serbestIstek = null
-            serbest = SerbestOturum(isler.secili.id, motor.yer, motor.konumNo, Serbest(t), isler.secili.alanlar.map { it.ad }.toSet()).also { motor.serbest = it.s }
+            serbest = SerbestOturum(isler.secili.id, motor.yer, motor.konumNo, Serbest(t), isler.secili.alanlar.map { it.ad }.toSet(), akislar.veriVar(isler.secili.id, motor.yer)).also { motor.serbest = it.s }
             soyle("Serbest eğitim başladı", 30); dinleyici?.dikkatCek(2); dinleyici?.degisti()
             return
         }
@@ -1378,7 +1378,7 @@ object Merkez {
     }).toString()
 
     /** Yönergeyi gösteren pencerelerin okuduğu. Her saniye çağrılır, dosyaya bakmaz. */
-    class SerbestGorunum(val no: Int, /** Yönerge, yoksa boş. */ val yonerge: String, val dagilma: Boolean, val kalan: Int, /** gordun, ne, an ya da boş. */ val soru: String, /** Sorulan bölümün yönergeleri. */ val sorulan: String, val saat: Long, val bekleyen: Int, val resimler: List<ByteArray>, val sure: Long)
+    class SerbestGorunum(val no: Int, /** Yönerge, yoksa boş. */ val yonerge: String, val dagilma: Boolean, val kalan: Int, /** gordun, ne, an ya da boş. */ val soru: String, /** Sorulan bölümün yönergeleri. */ val sorulan: String, val saat: Long, val bekleyen: Int, val resimler: List<ByteArray>, val sure: Long, /** Tanıma evresindeyse ilerleme. */ val tanima: String)
 
     @Synchronized
     fun serbestGorunum(): SerbestGorunum? {
@@ -1387,7 +1387,7 @@ object Merkez {
         val ad = a.adim; val an = q.acik
         val soru = when { a.asama == SerbestAkisi.Asama.GORDUN -> "gordun"; a.asama == SerbestAkisi.Asama.NE -> "ne"; an != null -> "an"; else -> "" }
         val blok = if (soru == "an") null else a.blok
-        return SerbestGorunum(if (soru == "an") an!!.b else a.sira, ad?.yonerge?.ad ?: "", ad?.yonerge?.dagilma == true, ((a.kalan(simdi()) + 999) / 1000).toInt(), soru, blok?.adimlar?.joinToString(", ") { it.yonerge.ad } ?: "", an?.z ?: 0L, q.bekleyen, an?.resimler ?: emptyList(), o.s.sureMs)
+        return SerbestGorunum(if (soru == "an") an!!.b else a.sira, ad?.yonerge?.ad ?: "", ad?.yonerge?.dagilma == true, ((a.kalan(simdi()) + 999) / 1000).toInt(), soru, blok?.adimlar?.joinToString(", ") { it.yonerge.ad } ?: "", an?.z ?: 0L, q.bekleyen, an?.resimler ?: emptyList(), o.s.sureMs, if (a.tanimada) "Tanıma ${a.tanimaBolum}/${a.tanimaHedef}" else "")
     }
 
     private fun serbestJson(): JSONObject? {
@@ -1395,7 +1395,7 @@ object Merkez {
         val o = serbest ?: return null; val q = o.sorular; val g = serbestGorunum()
         return JSONObject().put("asama", if (!q.bitti) "kayit" else if (!q.tamam) "soru" else "sonuc").put("is", isler.ad(o.isi)).put("sure", o.s.sureMs)
             .put("odak", q.ozet.odakSn).put("dagilma", q.ozet.dagilmaSn).put("belirsiz", q.ozet.belirsizSn).put("yanit", q.yanit).put("bekleyen", q.bekleyen)
-            .put("tur", o.akis.turNo + 1).put("yonerge", if (g == null || g.yonerge.isEmpty()) JSONObject.NULL else JSONObject().put("ad", g.yonerge).put("dagilma", g.dagilma).put("kalan", g.kalan))
+            .put("tanima", if (q.bitti || !o.akis.tanimada) JSONObject.NULL else "${o.akis.tanimaBolum}/${o.akis.tanimaHedef}").put("denetim", if (q.denetim == 0) JSONObject.NULL else "${q.denetimDogru}/${q.denetim}").put("yonerge", if (g == null || g.yonerge.isEmpty()) JSONObject.NULL else JSONObject().put("ad", g.yonerge).put("dagilma", g.dagilma).put("kalan", g.kalan))
             .put("etkilesim", if (g == null || g.soru != "gordun" && g.soru != "ne") JSONObject.NULL else JSONObject().put("tur", g.soru).put("no", g.no).put("yonergeler", g.sorulan))
             .put("soru", q.acik?.let { JSONObject().put("no", it.b).put("z", it.z) } ?: JSONObject.NULL)
     }
