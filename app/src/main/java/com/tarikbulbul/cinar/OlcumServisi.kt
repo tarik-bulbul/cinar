@@ -27,10 +27,20 @@ import com.tarikbulbul.cinar.cekirdek.Bakis
 import com.tarikbulbul.cinar.cekirdek.Bas
 import com.tarikbulbul.cinar.cekirdek.BasSuzgeci
 import com.tarikbulbul.cinar.cekirdek.Durum
+import com.tarikbulbul.cinar.cekirdek.Duyu
+import com.tarikbulbul.cinar.cekirdek.DuyuKurucu
+import com.tarikbulbul.cinar.cekirdek.DuyuTempo
+import com.tarikbulbul.cinar.cekirdek.El
+import com.tarikbulbul.cinar.cekirdek.ElOlcusu
+import com.tarikbulbul.cinar.cekirdek.GovdeEkseni
+import com.tarikbulbul.cinar.cekirdek.GovdeYeri
 import com.tarikbulbul.cinar.cekirdek.KisiSecici
 import com.tarikbulbul.cinar.cekirdek.Kimilti
 import com.tarikbulbul.cinar.cekirdek.Kutu
+import com.tarikbulbul.cinar.cekirdek.SabitKesit
 import com.tarikbulbul.cinar.cekirdek.Tempo
+import com.tarikbulbul.cinar.cekirdek.elKesiti
+import com.tarikbulbul.cinar.cekirdek.nesnePuani
 import java.io.ByteArrayOutputStream
 import kotlin.math.abs
 import kotlin.math.max
@@ -92,6 +102,18 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     private var hata = 0; private var kimseYok = 0
     private var bolge: FloatArray? = null            // yüz kesiti: merkez x, merkez y, kenar (piksel)
     @Volatile private var basladi = false
+    // Geniş algı (Duyu). Yalnız işçide kullanılır; alıcı yoksa ek ağlar hiç çalışmaz.
+    private val duyu = DuyuKurucu({ t -> System.currentTimeMillis() - (SystemClock.uptimeMillis() - t) }) { s -> try { duyuAlici?.duyu(s) } catch (e: Exception) { Log.e(ETIKET, "duyu", e) } }
+    private val tempo = DuyuTempo()
+    private val vucutKesidi = SabitKesit(0.1f, 0.2f, 3_000); private val elKesidi = SabitKesit(0.15f, 0.3f, 700)
+    private val elResmi: Bitmap by lazy { Bitmap.createBitmap(EL_KENAR, EL_KENAR, Bitmap.Config.ARGB_8888) }
+    private var yukari = GovdeEkseni.yukari(25f)     // yukarının kameraya göre yönü
+    private var govdeYeri: GovdeYeri? = null; private var govdeAni = -100_000L
+    private var sonEller: List<El> = emptyList(); private var elAni = -100_000L
+    private var vucutAni = -100_000L                 // vucutResmi'nin çekildiği an
+    private var yuzAgi = -100_000L                   // yüz ağının son çalıştığı an, ek kareler dahil
+    private var yogun = false                        // serbest ya da ileri eğitim kaydı sürüyor
+    private val duyuAcik get() = duyuAlici != null && Merkez.ayar.dikkat
     private var sayac = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -140,7 +162,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         when (intent?.action) {
             BASLAT, BASLAT_SON -> baslat(intent.action == BASLAT_SON)
             DURAKLAT -> { Merkez.duraklat(); isci.post { kamera.kapat() }; birakKilit() }
-            DEVAM -> { Merkez.devam(); kilitle(); isci.post { secici.sifirla(); sonInsan = SystemClock.uptimeMillis(); kamerayiAc() } }
+            DEVAM -> { Merkez.devam(); kilitle(); isci.post { secici.sifirla(); duyu.sifirla(); sonInsan = SystemClock.uptimeMillis(); kamerayiAc() } }
             DURDUR -> {
                 // Modeller yüklenirken durdurulursa ölçüm daha başlamamıştır, komut yine de geçerlidir.
                 if (basladi && Merkez.durum == Durum.BOSTA) { Merkez.derinBitir(); durduruldu() } else Merkez.durdur()
@@ -197,7 +219,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             }
             Merkez.hazirlik = false
             if (!basladi) return@post                 // modeller yüklenirken vazgeçildi
-            secici.sifirla(); sonInsan = SystemClock.uptimeMillis(); kimseYok = 0; bolge = null; bas = null; oyalayan = false
+            secici.sifirla(); duyu.sifirla(); govdeYeri = null; sonEller = emptyList(); sonInsan = SystemClock.uptimeMillis(); kimseYok = 0; bolge = null; bas = null; oyalayan = false
             Merkez.basla(sonOgrenilen)
             yonuDinle(Merkez.ayar.dikkat)
             kamerayiAc()
@@ -214,6 +236,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     @Volatile private var kameraYukari = 25f
     private val kimilti = Kimilti { egim, oynadi ->
         kameraYukari = (Math.toDegrees(kotlin.math.asin(egim[2].coerceIn(-1f, 1f).toDouble())) * if (Merkez.ayar.onKamera) 1 else -1).toFloat()
+        yukari = GovdeEkseni.yukari(egim, Merkez.ayar.onKamera)
         Merkez.tabletYeri(egim, oynadi)
     }
     private val yonDinleyici = object : SensorEventListener {
@@ -248,12 +271,21 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
                 if (sayac % 3600 == 3599 && Merkez.durum != Durum.DURAKLATILDI) kilitle()
                 if (sayac % 20 == 0) { sicak = guc.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE; Merkez.sicak = sicak }
                 if (sayac % (if (SystemClock.uptimeMillis() - sonInsan > 120_000) 60 else 15) == 0) bildirimYenile()
+                if (duyuAcik && Merkez.durum != Durum.DURAKLATILDI) duyuTik()
                 sayac++
             } catch (e: Exception) {
                 Log.e(ETIKET, "tik", e)
             }
             isci.postDelayed(this, 1000)
         }
+    }
+
+    private fun duyuTik() {
+        yogun = Merkez.serbestSuruyor || Merkez.ileriSuruyor
+        duyu.oyalayan = oyalayan; duyu.calisma = ekranIzinli
+        duyu.ilerle(SystemClock.uptimeMillis())
+        agSureleri = algi.sureler.toMap()
+        if (sayac % 60 == 0) Log.i(ETIKET, "ağ süreleri, ms: " + agSureleri.entries.joinToString { "${it.key} ${"%.1f".format(java.util.Locale.ROOT, it.value)}" })
     }
 
     /** Ekran açık ve üstünde yalnız Çınar ya da izinli uygulamalar var. */
@@ -322,6 +354,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
                 else if (t - sonYuz >= yuzAralik) { sonYuz = t; yuzeBak(g, donus, t) }
             }
             hata = 0
+            if (duyuAcik) duyuyaBak(g, donus, t)
         } catch (e: Exception) {
             Log.e(ETIKET, "kare", e)
             if (++hata >= 3) {          // model düştüyse yeniden kurulur
@@ -330,6 +363,45 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
                 runCatching { algi.kisiBulucuKur(); if (Merkez.ayar.dikkat) { algi.yuzBulucuKur(); algi.vucutBulucuKur() } }
             }
         }
+    }
+
+    /** Eski ölçümlerden artan sürede yeni ağlar: el, görüntü omurgası, kırpma için ek yüz kareleri. Hatası eski ölçümlere yansımaz. */
+    private fun duyuyaBak(g: Image, donus: Int, t: Long) {
+        try {
+            if (sicak || t - sonInsan >= Tempo.KISA_KAYIP || !Merkez.seriOturuyor || !Merkez.dikkatAcik) return
+            fun gecen() = (SystemClock.uptimeMillis() - t).toFloat()
+            algi.sureler["yuz"]?.let { tempo.sure(DuyuTempo.YUZ, it) }
+            if (yuzAgi != t && tempo.yuz(t, yuzAgi, yogun, gecen())) yuzeEk(g, donus, t)
+            val y = govdeYeri?.takeIf { t - govdeAni < 1_500 }
+            if (y != null && tempo.el(t, yogun, gecen())) { ellereBak(g, donus, t, y); algi.sureler["el"]?.let { tempo.sure(DuyuTempo.EL, it) } }
+            if (t - vucutAni < 700 && tempo.omurga(t, yogun, gecen())) { duyu.gomu(t, algi.ozet(vucutResmi)); algi.sureler["omurga"]?.let { tempo.sure(DuyuTempo.OMURGA, it) } }
+        } catch (e: Exception) { Log.e(ETIKET, "duyu karesi", e) }
+    }
+
+    /** Kırpma için ek yüz karesi. Yalnız geniş algıya gider: eski ölçümlerin kare hızı ve süzgeçleri değişmez. */
+    private fun yuzeEk(g: Image, donus: Int, t: Long) {
+        val b = bolge?.takeIf { t - sonYuzGorulme < 1_500 } ?: return
+        val yan = donus % 180 != 0
+        val en = (if (yan) g.height else g.width).toFloat(); val boy = (if (yan) g.width else g.height).toFloat()
+        val s = min(b[2], min(en, boy))
+        val x = (b[0] - s / 2).coerceIn(0f, en - s); val y = (b[1] - s / 2).coerceIn(0f, boy - s)
+        kesici.kes(g, donus, x / en, y / boy, s / en, s / boy, yuzResmi)
+        yuzAgi = t
+        val bakis = algi.yuz(yuzResmi, t, s / en); val q = algi.yuzKutusu; val k = kutu
+        val onun = q != null && (k == null || (q[2] - q[0]) * s >= k.en * en * 0.12f)
+        duyu.yuz(t, onun, algi.kapali, algi.ifadeler, bakis.takeIf { onun })
+    }
+
+    private fun ellereBak(g: Image, donus: Int, t: Long, y: GovdeYeri) {
+        val yan = donus % 180 != 0
+        val en = (if (yan) g.height else g.width).toFloat(); val boy = (if (yan) g.width else g.height).toFloat()
+        val i = elKesiti(y, boy / en)
+        val k = elKesidi.sec(t, i[0] * en, i[1] * en, i[2] * en, en)
+        kesici.kes(g, donus, k[0] / en, k[1] / boy, k[2] / en, k[2] / boy, elResmi)
+        val l = algi.eller(elResmi, t, k[0] / en, k[1] / en, k[2] / en, elKesidi.yeni) ?: return
+        val a = ElOlcusu.ayir(l, y)
+        sonEller = a.filterNotNull(); elAni = t
+        duyu.eller(t, a, y)
     }
 
     private fun resim(dikEn: Int, dikBoy: Int): Bitmap {
@@ -358,6 +430,10 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         val biri = kutu?.let { q -> n.kisiler.any { it !== k && it.puan >= 0.45f && it.alan > q.alan * 0.3f && it.ortusme(q) < 0.6f } } ?: false
         ortamSayac = if (biri) min(3, ortamSayac + 1) else max(0, ortamSayac - 1)
         Merkez.kisi(k != null || yuzVar, kutu, parlaklik)
+        if (duyuAcik) {
+            duyu.kisi(t, k != null || yuzVar)
+            kutu?.let { q -> duyu.nesneler(t, nesnePuani(n.esyalar, q, if (t - elAni < 2_500) sonEller else emptyList(), govdeYeri?.omuz ?: 0f, r.height.toFloat() / r.width)) }
+        }
         onizlemeHazirla(r, t)
 
         kimseYok = if (n.kisiler.isEmpty()) kimseYok + 1 else 0
@@ -398,6 +474,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         val x = (b[0] - s / 2).coerceIn(0f, en - s); val y = (b[1] - s / 2).coerceIn(0f, boy - s)
         kesici.kes(g, donus, x / en, y / boy, s / en, s / boy, yuzResmi)
         val once = SystemClock.elapsedRealtimeNanos()
+        yuzAgi = t
         var bakis = algi.yuz(yuzResmi, t, s / en)
         val q = algi.yuzKutusu
         // Cihaz yönü yanlış bildirirse görüntü baş aşağı gelir. Yüzden anlaşılır ve düzeltilir.
@@ -417,6 +494,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
                 else floatArrayOf(b[0], b[1], s)
             }
         }
+        if (duyuAcik) duyu.yuz(t, q != null && sonYuzGorulme == t, algi.kapali, algi.ifadeler, bakis)
         val taze = bas?.takeIf { t - sonBasGorulme < 1_300 }
         if (bakis != null) {
             val k = bolge!!
@@ -442,10 +520,16 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         algi.vucutBulucuKur()
         val yan = donus % 180 != 0
         val en = (if (yan) g.height else g.width).toFloat(); val boy = (if (yan) g.width else g.height).toFloat()
-        val s = max(k.en * en * 1.25f, k.boy * boy * 0.9f).coerceIn(min(240f, min(en, boy)), min(en, boy))
-        val x = ((k.x + k.en / 2) * en - s / 2).coerceIn(0f, en - s); val y = (k.y * boy - s * 0.06f).coerceIn(0f, boy - s)
-        kesici.kes(g, donus, x / en, y / boy, s / en, s / boy, vucutResmi)
-        val b = algi.bas(vucutResmi, x / en, y / en, s / en, kameraYukari)
+        val i = max(k.en * en * 1.25f, k.boy * boy * 0.9f).coerceIn(min(240f, min(en, boy)), min(en, boy))
+        // Kişi kutusu her saniye biraz oynar. Kesit yerinde tutulur, yoksa kareler arası izleme her seferinde baştan başlardı.
+        val (x, y, s) = vucutKesidi.sec(t, ((k.x + k.en / 2) * en - i / 2).coerceIn(0f, en - i), (k.y * boy - i * 0.06f).coerceIn(0f, boy - i), i, en)
+        kesici.kes(g, donus, x / en, y / boy, s / en, s / boy, vucutResmi); vucutAni = t
+        val b = algi.bas(vucutResmi, t, x / en, y / en, s / en, vucutKesidi.yeni, kameraYukari)
+        if (duyuAcik) {
+            val p = algi.poz
+            duyu.iskelet(t, p?.let { GovdeEkseni.kur(it.dunya, it.gorunur, yukari) })
+            p?.let { GovdeYeri.kur(it.dunya, it.kare, it.gorunur) }?.let { govdeYeri = it; govdeAni = t }
+        }
         algi.vucutDurusu?.let { Merkez.vucut(it) }
         algi.kimlikOlcusu?.let { Merkez.kimlik(it) }
         if (b != null) { bas = basSuzgeci.isle(b, t); sonBasGorulme = t }
@@ -564,6 +648,12 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         private const val KISI_KENAR = 480
         private const val YUZ_KENAR = 416
         private const val VUCUT_KENAR = 320
+        private const val EL_KENAR = 384
+
+        /** Geniş algının saniyelik satırlarını alan. Boşsa ek ağlar kurulmaz, pil harcanmaz. İşçi iş parçacığında çağrılır. */
+        @Volatile var duyuAlici: Duyu.Alici? = null
+        /** Her ağın bir çalışmasının süresi, ms: nesne, yuz, vucut, el, omurga. */
+        @Volatile var agSureleri: Map<String, Float> = emptyMap(); private set
 
         @Volatile var onizleme: String? = null
         @Volatile var onizlemeIstegi = 0L
