@@ -5,6 +5,7 @@ import android.util.Log
 import com.tarikbulbul.cinar.cekirdek.AgModeli
 import com.tarikbulbul.cinar.cekirdek.Bellek
 import com.tarikbulbul.cinar.cekirdek.Karne
+import com.tarikbulbul.cinar.cekirdek.Kurul
 import com.tarikbulbul.cinar.cekirdek.Arsiv
 import com.tarikbulbul.cinar.cekirdek.HeceKaydi
 import com.tarikbulbul.cinar.cekirdek.Saglama
@@ -40,6 +41,9 @@ class AgDeposu(private val kok: File) {
     @Synchronized fun modelYaz(m: AgModeli?) = yaz(MODEL, m?.yaz())
     @Synchronized fun karne(): Karne = Karne().also { k -> oku(KARNE)?.let { k.oku(String(it)) } }
     @Synchronized fun karneYaz(m: String) = yaz(KARNE, m.toByteArray())
+    /** Kurul: her soruda üyelerin yargısı ve yanıt. */
+    @Synchronized fun kurul(): Kurul = Kurul().also { k -> oku(KURUL)?.let { k.oku(String(it)) } }
+    @Synchronized fun kurulYaz(m: String) = yaz(KURUL, m.toByteArray())
     /** Yarıda kalan haftalık eğitim. Yedeğe girmez. */
     @Synchronized fun ara(): ByteArray? = oku(ARA)
     @Synchronized fun araYaz(m: ByteArray?) = yaz(ARA, m)
@@ -72,8 +76,8 @@ class AgDeposu(private val kok: File) {
     @Synchronized fun yukle(j: JSONObject?) {
         if (j == null || j.length() == 0) return
         sil(false)
-        for (ad in j.keys()) if (ad == MODEL || ad == KARNE || ad == SEYIR || ad == ETIKET || ad == ORTAM || Regex("b_\\d+").matches(ad)) runCatching { GZIPInputStream(ByteArrayInputStream(Base64.decode(j.getString(ad), Base64.NO_WRAP))).use { it.readBytes() } }.getOrNull()?.let { yaz(ad, it) }
+        for (ad in j.keys()) if (ad == MODEL || ad == KARNE || ad == KURUL || ad == SEYIR || ad == ETIKET || ad == ORTAM || Regex("b_\\d+").matches(ad)) runCatching { GZIPInputStream(ByteArrayInputStream(Base64.decode(j.getString(ad), Base64.NO_WRAP))).use { it.readBytes() } }.getOrNull()?.let { yaz(ad, it) }
     }
 
-    private companion object { const val MODEL = "model"; const val KARNE = "karne"; const val ARA = "ara"; const val SEYIR = "seyir"; const val ETIKET = "etiket"; const val ORTAM = "ortam"; const val ARSIV_GUN = 365 }
+    private companion object { const val MODEL = "model"; const val KARNE = "karne"; const val ARA = "ara"; const val SEYIR = "seyir"; const val ETIKET = "etiket"; const val ORTAM = "ortam"; const val KURUL = "kurul"; const val ARSIV_GUN = 365 }
 }

@@ -2,6 +2,7 @@ package serbest
 
 import com.tarikbulbul.cinar.cekirdek.*
 import kotlin.random.Random
+import sinama.YapayKisi
 
 /** Yönerge akışının saat gibi sınanması: satırlar rastgele, zaman saniye saniye. */
 private class Akan(alanlar: Set<String> = setOf("Defter", "Tablet"), tohum: Long = 5) {
@@ -71,4 +72,27 @@ fun yonergeSinama() {
     val t = yonergeliOturum(Kisi(4), 40)
     sina("sorular bitince kararsız bölüm kalmaz") { t.akis.sorular.tamam && t.akis.s.bloklar.none { it.sorulmali } }
     sina("etiketlerin en az %90'ı doğru") { var d = 0; var n = 0; for (q in t.akis.s.bloklar) q.etiket?.let { y -> for (i in q.b until q.s) { n++; if (t.gercek[i] == y) d++ } }; d > n * 0.9 }
+}
+
+/** Satırlarla birlikte saniyelik yargı: yargının ilk alanı saniyenin sırasıdır, ortalamadan hangi saniyelerin girdiği okunur. */
+private fun yargiYaz(s: Serbest, bas: Int, son: Int, gun: YapayKisi.Gun, yargili: Boolean = true) {
+    for (sn in bas until son) { for ((i, v) in gun.satirlar(false, 5).withIndex()) s.satir(T0 + sn * 1000L + i * 200L, v, false, -1f, -1f, -1f, Float.NaN, Float.NaN, Float.NaN)
+        if (yargili) s.yargi(T0 + sn * 1000L + 800, FloatArray(Kurul.YARGI) { if (it == 0) sn.toFloat() else 0.5f }, 3) }
+}
+
+fun yargiSinama() {
+    println("Kurul için saklanan yargı"); val gun = Kisi(5).gun
+    val s = Serbest(T0); yargiYaz(s, 0, 300, gun); val b = 900; val y = s.yargi(b)!!
+    // [900, 1020) penceresi ve önceki 180 satır: 144-203. saniyeler.
+    sina("anın yargısı kendi dakikasınındır") { y.v[0] == (144..203).average().toFloat() && y.v[3] == 0.5f && y.ortam == 3 }
+    s.soruAcildi(); s.yargi(T0 + 300_500, FloatArray(Kurul.YARGI) { 999f }, 3); s.soruKapandi(T0 + 320_000); s.yargi(T0 + 324_000, FloatArray(Kurul.YARGI) { 999f }, 3); yargiYaz(s, 325, 400, gun)
+    val c = (0 until s.n).last { s.akis.kopuk[it] }
+    sina("soru ekrandayken ve silinen son üç saniyede yargı da yok") { s.yargi(c - Akis.PENCERE)!!.v[0].let { it < 297f && it > 230f } && s.yargi(c + 30)!!.v[0].let { it > 325f && it < 400f } && s.z(c) == T0 + 325_000 }
+    sina("kopukluktan öncesi başka andır, yargıya girmez") { s.yargi(c)!!.v[0] == (325..348).average().toFloat() }
+    sina("eski anın yargısı yeni satırlardan etkilenmiyor") { s.yargi(b)!!.v.contentEquals(y.v) }
+    s.ortamDegistir(3, 8)
+    sina("birleşen ortamın numarası değişiyor") { s.yargi(b)!!.ortam == 8 }
+    val a = Serbest(T0); val k = Serbest(T0); yargiYaz(a, 0, 400, Kisi(6).gun, true); yargiYaz(k, 0, 400, Kisi(6).gun, false); for (q in listOf(a, k)) { q.yanit(600, 720, false); q.hesapla() }
+    sina("saklanan yargı etiketleri değiştirmiyor") { a.p.contentEquals(k.p) && a.etiketler().map { it.durum } == k.etiketler().map { it.durum } }
+    sina("yargısız anda ve modeller sıfırlanınca yargı yok") { k.yargi(600) == null && a.yargi(600) != null && a.also { it.yargiSil() }.yargi(600) == null && a.yargi(a.n - 10) == null }
 }

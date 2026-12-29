@@ -44,6 +44,23 @@ class Serbest(val basi: Long) {
     internal var ayrilik = AYRILIK; internal var uzaklik = UZAKLIK
     private var haric = 0L
 
+    /** Motorun saniyelik yargıları, DikkatMotoru.yargi sırasıyla. Yönerge sırasındakiler gösteridir, burada durmaz. */
+    private class Yargi(val t: Long, val v: FloatArray, val ortam: Int)
+    private val yargilar = ArrayList<Yargi>()
+    /** Bir anın kendi zamanındaki yargısı ve ortamı. */
+    class AnYargisi(val v: FloatArray, val ortam: Int)
+    fun yargi(t: Long, v: FloatArray, ortam: Int) { if (t >= haric && n < EN_COK) yargilar.add(Yargi(t, v, ortam)) }
+    /**
+     * [b, b + PENCERE) anına verilen yanıtın kapsadığı bir dakikada yöntemlerin ne dediği. An çok sonra yanıtlansa da yargı o zamankidir:
+     * arada eğitilen modelin yargısı karışmaz. O dakikada yargı azsa null.
+     */
+    fun yargi(b: Int): AnYargisi? { val (x, s) = yanitAraligi(b); if (s <= x || s > n) return null
+        val l = yargilar.filter { it.t in zaman[x]..zaman[s - 1] }; return Kurul.ortala(l.map { it.v })?.let { AnYargisi(it, l.last().ortam) } }
+    /** Ortam birleşti, numarası değişti. */
+    fun ortamDegistir(eski: Int, yeni: Int) { for (i in yargilar.indices) yargilar[i].let { if (it.ortam == eski) yargilar[i] = Yargi(it.t, it.v, yeni) } }
+    /** Modeller baştan kuruluyor: eskilerin yargısı yenilerin isabeti sayılmasın. */
+    fun yargiSil() { yargilar.clear() }
+
     /** Son hesap. p: dağılma olasılığı. */
     var p = FloatArray(0); private set
     private var pTek = Array(Yontem.ADET) { FloatArray(0) }
@@ -56,6 +73,7 @@ class Serbest(val basi: Long) {
 
     /** Soru ekrandayken yapılanlar davranış değildir: sorudan önceki üç saniye ve kapandıktan sonraki beş saniye alınmaz. */
     fun soruAcildi() { if (haric == Long.MAX_VALUE) return; haric = Long.MAX_VALUE; val k = min(ONCE, n - max(capalar.maxOfOrNull { it.s } ?: 0, geriSinir)); if (k > 0) akis.geriAl(k); geriSinir = n; ara = true
+        if (n > 0) while (yargilar.isNotEmpty() && yargilar[yargilar.size - 1].t > zaman[n - 1]) yargilar.removeAt(yargilar.size - 1)
         for (q in bloklar) if (q.s > n) q.s = n
         olcu.keys.removeAll { it + Akis.PENCERE > n } }
     /** Arka arkaya gelen sorular aynı satırları yeniden silmesin. */

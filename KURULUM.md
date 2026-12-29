@@ -153,6 +153,18 @@ Aşırı ve eksik öğrenmeye karşı: günler ve ileri eğitimin blokları üç
 
 **Başlangıç modelini yeniden üretmek**: `araclar/onegitim` klasöründe `gradle run` (JDK 17+). APK'ya girmez, yalnız `seyir_on.txt` dosyasını yazar.
 
+### Kurul: hangi yöntem ne kadar dinlenir
+
+Karar dört yöntemden çıkar: belirtiler, hareket modeli, derin ağ ve seyir. Her soruda dördünün ne dediği ve senin yanıtın kaydedilir. Bu kayıtlar soru anındadır, yöntemler o yanıtı daha öğrenmemiştir. İsabet bu yüzden ezberle yükselmez.
+
+Başta söz elle kurulmuş sıralamanındır (öneri). Yanıtlar biriktikçe her yöntemin "odaktaydım" ve "dalmıştım" yanıtlarındaki isabeti ayrı ayrı izlenir. Az isabetli yöntemin payı küçülür, çok isabetlininki büyür. Belirli durumlardaki yanılgı da izlenir: göz görünmüyorken, belli bir ortamda, saatte ya da işte, alışılmadık davranışta. Örnek: "Derin ağ, göz görünmüyorken 2/9 doğru (genelde %78)".
+
+Deneyimin payı yanıt sayısıyla büyür: 20 yanıtta yarı yarıya. Öğrenilen birleşim her gün yalnız önceki günlerle, rastgele sorularda sınanır. Öneriden belirgin biçimde iyi çıkmazsa kullanılmaz. Sınama yetene kadar (20 rastgele yanıt, her iki yanıttan en az 5) deneyimin payı en çok %30'dur. Çıkarılınca isabet belirgin biçimde artan yöntem susturulur. Hep birlikte yanılan iki yöntemden katkısı belirsiz olan susar. Elde telefon, kapalı göz ve oyalayan uygulama her durumda kanıttır.
+
+Geçmiş penceresinde **Yöntemlerin isabeti** tablosu ve bulunan örüntüler görünür. Aynı bölüm dışa aktarılan rapora da girer. Kayıtlar `files/ag/kurul` dosyasındadır, yedeğe girer, tabletten çıkmaz.
+
+Serbest eğitimde sorulan anların yanıtları da buraya girer, o anın kendi yargısıyla. Bir serbest eğitim en çok 5 yanıt sayılır. Yönerge bölümleri girmez. Kurul'un susturduğu yöntem serbest eğitimin karşılaştırmasında da oy kullanmaz.
+
 ### İleri eğitim
 
 Eğitim > **İleri eğitim**. Sıra: önce Defter (yazma ve defterle çalışma), sonra Genel (tablet), en son Ders (ikisi birlikte). Ders, o kamera açısında ilk ikisi yapılmadan başlamaz ve onların üstüne kurulur.

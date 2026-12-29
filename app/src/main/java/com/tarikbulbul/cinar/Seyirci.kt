@@ -98,7 +98,7 @@ internal class Seyirci(
         if (motor.ayar.egitim) tampon.add(HeceKaydi(z, kaydedici.oturum, ortamNo, isi, yer, (motor.dalgin * 100).roundToInt(), k?.let { (it.p * 100).roundToInt() } ?: -1, h))
     }
 
-    private val ortamNo: Int get() = izleyici.ortam?.id ?: 0
+    val ortamNo: Int get() = izleyici.ortam?.id ?: 0
 
     /** Fotoğraf etiketleri değişince: hecelerin fotoğraflara benzerliği. */
     fun fotoKoy(bloklar: List<Blok>) {
@@ -124,8 +124,9 @@ internal class Seyirci(
 
     private fun kisiFarkli(): Boolean = kaydedici.kimlikOrta()?.let { profil?.farkli(it) } ?: false
 
-    fun bitir(s: Long, dilimler: List<Dilim>, odaklar: List<Dilim>, derinMs: Long) {
-        if (!kaydedici.suruyor) return
+    /** Dönüş: birleşen ortamlar, (kalan, silinen) çiftleri. */
+    fun bitir(s: Long, dilimler: List<Dilim>, odaklar: List<Dilim>, derinMs: Long): List<Pair<Int, Int>> {
+        if (!kaydedici.suruyor) return emptyList()
         val orta = kaydedici.kimlikOrta(); val farkli = kisiFarkli()
         if (orta != null && !farkli) profil = (profil?.ekle(orta) ?: Kimlik.Profil(orta, 1)).also { ayar.sakla(KIMLIK, it.yaz()) }
         kaydedici.bitir(s, isi, yer, ortamNo, dilimler, odaklar, derinMs, farkli, izleyici.degisim)?.let { o -> if (o.masadaMs >= 60_000) depo.oturumYaz(o) }
@@ -133,6 +134,7 @@ internal class Seyirci(
         if (b.isNotEmpty()) { for ((kalan, silinen) in b) { esler[silinen] = kalan; for (e in esler.keys.toList()) if (esler[e] == silinen) esler[e] = kalan }
             ayar.sakla(ESLER, esler.entries.joinToString(" ") { it.key.toString() + ":" + it.value }) }
         ortamSakla(); yaz(s, true); izleyici.sifirla(); akis.kes()
+        return b
     }
 
     // ---- Etiketler ve eğitim ----
@@ -300,7 +302,7 @@ internal class Seyirci(
             .toString()
     }
 
-    fun html(t: Long, isAdi: (Int) -> String): String = Rapor.html("Çınar odak raporu", depo.oturumlar(t - 365 * GUN), isAdi, ::ortamAdi, akis.model, ::ortamFarki) { Metin.neden(Neden.entries[it]) }
+    fun html(t: Long, isAdi: (Int) -> String, ek: String = ""): String = Rapor.html("Çınar odak raporu", depo.oturumlar(t - 365 * GUN), isAdi, ::ortamAdi, akis.model, ::ortamFarki, ek) { Metin.neden(Neden.entries[it]) }
     fun oturumCsv(t: Long, isAdi: (Int) -> String): String = Rapor.csvOturumlar(depo.oturumlar(t - 365 * GUN), isAdi, ::ortamAdi)
     fun dakikaCsv(t: Long, isAdi: (Int) -> String): String = Rapor.csvDakikalar(depo.oturumDakikalari(t - 90 * GUN), isAdi, ::ortamAdi)
 

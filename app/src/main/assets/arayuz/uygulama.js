@@ -1183,6 +1183,17 @@ function raporCiz() {
   yaz('g-egilim', `${e.yon > 0 ? 'Odak puanı artıyor' : e.yon < 0 ? 'Odak puanı azalıyor' : 'Belirgin bir eğilim yok'}: ${e.gun} gün, günde ${sayi(e.egim, 2)} puan${e.ilk !== null ? `, ilk günler ${sayi(e.ilk)}, son günler ${sayi(e.son)}` : ''}.`);
   $('g-oruntu-bolum').hidden = !r.oruntuler.length;
   $('g-oruntu').replaceChildren(...r.oruntuler.map((o) => satir([o.ad, `%${o.oran}`, String(o.n)])));
+  // Yöntemlerin sorulardaki isabeti: kim ne kadar dinleniyor, nerede yanılıyor.
+  const k = r.kurul || { yanit: 0 };
+  $('g-kurul-bolum').hidden = !k.uyeler || !k.yanit;
+  if (k.uyeler) {
+    const pay = Math.round(k.pay * 100);
+    const dn = ([d, n]) => (n ? `${d}/${n}` : '–');
+    yaz('g-kurul-pay', `${k.yanit} yanıt, öneri %${100 - pay}, deneyim %${pay}${k.sinama ? `. Görmediği günlerde öneri %${Math.round(k.sinama.oneri * 100)}, kurul %${Math.round(k.sinama.kurul * 100)} (${k.sinama.n})` : ''}`);
+    $('g-kurul').replaceChildren(...k.uyeler.map((u) => satir([u.ad, dn(u.odak), dn(u.dagilma), `%${Math.round(u.guven * 100)}`, u.sustu ? 'susturuldu' : sayi(u.carpan, 2),
+      u.katki ? `${sayi(u.katki[0] * 100, 1)} (${sayi(u.katki[1] * 100, 1)} – ${sayi(u.katki[2] * 100, 1)})` : '–'])));
+    $('g-kurul-oruntu').replaceChildren(...[...k.oruntuler, ...k.iliski].map((m) => { const li = document.createElement('li'); li.textContent = m; return li; }));
+  }
   const s = r.seyir;
   const oran = ([d, n]) => (n ? `%${Math.round((d * 100) / n)} (${n})` : '–');
   const NEDEN = ['kabul edildi', 'az örnek', 'eskisi daha iyi', 'yarıda kaldı', 'veri yetmedi'];
