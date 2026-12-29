@@ -61,7 +61,7 @@ class AgDeposu(private val kok: File) {
 
     // ---- Öğrenci ----
     @Synchronized fun ogrenci(): OgrenciModeli? = oku(OGRENCI)?.let(OgrenciModeli::oku)
-    @Synchronized fun ogrenciYaz(m: OgrenciModeli) = yaz(OGRENCI, m.yaz())
+    @Synchronized fun ogrenciYaz(m: OgrenciModeli?) = yaz(OGRENCI, m?.yaz())
     @Synchronized fun ogrenciAra(): ByteArray? = oku(OGRENCI_ARA)
     @Synchronized fun ogrenciAraYaz(m: ByteArray?) = yaz(OGRENCI_ARA, m)
     @Synchronized fun ogrenciOlaylari(): List<String> = oku(OLAYLAR, ogrenciKok)?.let { String(it).split('\n') } ?: emptyList()
@@ -75,7 +75,8 @@ class AgDeposu(private val kok: File) {
         for (p in synchronized(this) { kayitlar('k') }) { val k = synchronized(this) { oku(p.joinToString("_"), ogrenciKok) }?.let(OgrenciKaydi::oku) ?: continue; if (k.n == 0) continue; t += k.n; if (l.isNotEmpty() && t > enCok) break; l.add(k) }
         return l }
     fun ogrenciYanitlari(): List<OgrenciKaydi> = synchronized(this) { kayitlar('y') }.mapNotNull { p -> synchronized(this) { oku(p.joinToString("_"), ogrenciKok) }?.let(OgrenciKaydi::oku)?.takeIf { it.n > 0 } }
-    @Synchronized fun ogrenciKayitSil(isi: Int?, yer: Int?, yanit: Boolean) { for (tur in if (yanit) "ky" else "k") for (p in kayitlar(tur)) if ((isi == null || p[2] == "$isi") && (yer == null || p[3] == "$yer")) File(ogrenciKok, p.joinToString("_")).delete() }
+    /** turler: k serbest eğitim, y yanıt. */
+    @Synchronized fun ogrenciKayitSil(isi: Int?, yer: Int?, turler: String) { for (tur in turler) for (p in kayitlar(tur)) if ((isi == null || p[2] == "$isi") && (yer == null || p[3] == "$yer")) File(ogrenciKok, p.joinToString("_")).delete() }
 
     /** Yarıda kalan haftalık eğitim. Yedeğe girmez. */
     @Synchronized fun ara(): ByteArray? = oku(ARA)

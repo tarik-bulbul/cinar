@@ -24,6 +24,9 @@ internal class Etiketleyici(private val depo: AgDeposu, private val ogrenen: Exe
     @Volatile var model = EtiketModeli(); private set
     @Volatile var arsiv = OyArsivi(); private set
     private var havuz = UcHavuzu()
+    /** Kullanıcının yanıtladığı bir uca benzeyen uçlar. Öğrencinin eğitimi okur. */
+    @Volatile var benzerler: List<UcHavuzu.Uc> = emptyList(); private set
+    private fun havuzYaz() { benzerler = havuz.uclar.filter { it.durum == UcHavuzu.Durum.KATILDI && it.kaynak != 0L }; depo.uclarYaz(havuz) }
     /** Kayıtlar silindi ya da yedekten geldi: sıradaki eski işler sonucunu yazmaz. */
     @Volatile private var no = 0
 
@@ -31,7 +34,7 @@ internal class Etiketleyici(private val depo: AgDeposu, private val ogrenen: Exe
     inner class Masa(val s: Serbest, private val isi: Int, private val yer: Int) {
         val oturum = EtiketOturumu(model, s.basi, isi, yer)
         private val tampon = DuyuTamponu(); private val benim = no
-        private var sonHesap = s.basi; @Volatile private var hesapta = false; /** Hesaplar arası en az süre: hesap uzadıkça açılır, zamanın onda birini geçmez. */ @Volatile private var ara = HESAP_ARASI; private var kapandi = false
+        private var sonHesap = s.basi; @Volatile private var hesapta = false; /** Hesaplar arası en az süre: hesap uzadıkça açılır, zamanın onda birini geçmez. */ @Volatile private var ara = HESAP_ARASI; private var kapandi = false; private var yanitli = false
 
         fun duyu(q: Duyu.Satir) = tampon.ekle(q)
 
@@ -48,7 +51,7 @@ internal class Etiketleyici(private val depo: AgDeposu, private val ogrenen: Exe
         }
 
         /** Kullanıcının bir ana yanıtı. b: pencerenin ilk satırı. */
-        fun yanit(b: Int, etiket: Int, tur: EtiketCapasi.Tur) { oturum.yanit(b, etiket, tur) }
+        fun yanit(b: Int, etiket: Int, tur: EtiketCapasi.Tur) { oturum.yanit(b, etiket, tur); yanitli = true }
 
         /** Kayıt bitti: uç anlar eski oturumlardakilerle birlikte karşılaştırılır. sonra: yineleyenlerin soruları, kilit altında çağrılır. */
         fun bitti(resim: (Int) -> List<ByteArray>, sonra: (List<SerbestSorular.Soru>) -> Unit) {
@@ -56,17 +59,17 @@ internal class Etiketleyici(private val depo: AgDeposu, private val ogrenen: Exe
             ogrenen.execute {
                 h()
                 val uc = dene { if (benim != no) null else { val uygun: (UcHavuzu.Uc) -> Boolean = { u -> u.oturum == s.basi && synchronized(kilit) { s.satir(u.z).let { it >= 0 && resim(it).isNotEmpty() } } }
-                    havuz.oturumSonu(oturum.uclar(), model.hafiza, uygun).also { depo.uclarYaz(havuz) }.sorulacak.take(UC_SORU) } }.orEmpty()
+                    havuz.oturumSonu(oturum.uclar(), model.hafiza, uygun).also { havuzYaz() }.sorulacak.take(UC_SORU) } }.orEmpty()
                 synchronized(kilit) { sonra(uc.mapNotNull { u -> val b = s.satir(u.z); if (b < 0 || b + Akis.PENCERE > s.n) null else SerbestSorular.Soru(b, s.z(b + Akis.PENCERE - 1), resim(b), uc = u) }) }
             }
         }
-        fun ucYanit(u: UcHavuzu.Uc, etiket: Int) { ogrenen.execute { dene { if (benim == no) { havuz.yanitla(u, etiket); depo.uclarYaz(havuz) } } } }
+        fun ucYanit(u: UcHavuzu.Uc, etiket: Int) { ogrenen.execute { dene { if (benim == no) { havuz.yanitla(u, etiket); havuzYaz() } } } }
 
         /** Sorular da bitti: öğrenilenler modele geçer. etiketli: kullanıcıdan bir etiket geldi. */
         fun kapat(etiketli: Boolean) {
             if (kapandi) return
-            kapandi = true; val h = hesap()
-            ogrenen.execute { h(); dene { if (benim == no) { if (etiketli) { oturum.kapat(); depo.etiketciYaz(model) }; oturum.oylar()?.let { arsiv.ekle(it) }; depo.oylarYaz(arsiv) } } }
+            kapandi = true; val h = hesap(); val yaz = etiketli || yanitli
+            ogrenen.execute { h(); dene { if (benim == no) { if (yaz) { oturum.kapat(); depo.etiketciYaz(model) }; oturum.oylar()?.let { arsiv.ekle(it) }; depo.oylarYaz(arsiv) } } }
         }
     }
 
@@ -77,11 +80,11 @@ internal class Etiketleyici(private val depo: AgDeposu, private val ogrenen: Exe
     fun eksik(alanlar: Set<String>): List<Int> = model.eksikDavranis(alanlar, 12).map { it.no }
 
     fun yukle() { val n = ++no
-        ogrenen.execute { val m = depo.etiketci(); val h = depo.uclar(); val a = depo.oylar(); synchronized(kilit) { if (n == no) { model = m; havuz = h; arsiv = a } } } }
+        ogrenen.execute { val m = depo.etiketci(); val h = depo.uclar(); val a = depo.oylar(); synchronized(kilit) { if (n == no) { model = m; havuz = h; arsiv = a; benzerler = h.uclar.filter { it.durum == UcHavuzu.Durum.KATILDI && it.kaynak != 0L } } } } }
     /** null: hepsi. İş ya da açı silindi. */
-    fun cikar(isi: Int?, yer: Int?) { val n = no; ogrenen.execute { dene { if (n == no) { model.sil(isi, yer); arsiv.sil(isi, yer); havuz.sil(isi, yer); depo.etiketciYaz(model); depo.oylarYaz(arsiv); depo.uclarYaz(havuz) } } } }
+    fun cikar(isi: Int?, yer: Int?) { val n = no; ogrenen.execute { dene { if (n == no) { model.sil(isi, yer); arsiv.sil(isi, yer); havuz.sil(isi, yer); depo.etiketciYaz(model); depo.oylarYaz(arsiv); havuzYaz() } } } }
     /** Her şey baştan. Dosyaları AgDeposu siler. */
-    fun sil() { no++; model = EtiketModeli(); arsiv = OyArsivi(); ogrenen.execute { havuz = UcHavuzu() } }
+    fun sil() { no++; model = EtiketModeli(); arsiv = OyArsivi(); benzerler = emptyList(); ogrenen.execute { havuz = UcHavuzu() } }
 
     private fun <T> dene(f: () -> T): T? = try { f() } catch (e: Exception) { Log.e("Cinar", "etiketçi", e); null }
 

@@ -477,7 +477,7 @@ class EtiketOturumu(val model: EtiketModeli, private val basi: Long, private val
     @Synchronized fun yanit(b: Int, etiket: Int, tur: EtiketCapasi.Tur) {
         if (etiket == Etiket.YOK) return
         val d = durum; val i = d?.yeri(b)
-        if (tur == EtiketCapasi.Tur.DENETIM) denetlenen.remove(b)?.let { model.denetim.ekle(basi + b * Akis.ADIM, it, etiket) }
+        if (tur == EtiketCapasi.Tur.DENETIM) denetlenen.remove(b)?.let { model.denetim.ekle(if (i != null) d.anlar[i].z else basi + b * Akis.ADIM, it, etiket) }
         if (etiket != Etiket.KISMEN) {
             val dagilma = etiket == Etiket.DAGILMA
             if (tur == EtiketCapasi.Tur.RASTGELE) model.rastgeleYanit(dagilma)
@@ -635,9 +635,11 @@ class EtiketOturumu(val model: EtiketModeli, private val basi: Long, private val
         return d.anlar[i].b
     }
 
-    /** Son hesaptaki anların kural oyları. Olağan, yanıtlardan değil bütün oturumdan çıkar: yanıtın izi kalmaz. */
+    /** Son hesaptaki anların kural oyları. Hiçbir gruba oturmayan an yazılmaz, havuzda bekler. Olağan, yanıtlardan değil bütün oturumdan çıkar: yanıtın izi kalmaz. */
     fun oylar(): OyArsivi.Oturum? { val d = durum ?: return null; val o = Olagan(d.anlar.map { it.iz })
-        return OyArsivi.Oturum(basi, isi, aci, d.anlar.map { a -> OyArsivi.An(a.z, a.bagli, FloatArray(Etiketci.ADET) { Etiketci.HEPSI[it].oy(a.iz, o) }) }) }
+        var bag = true; val l = ArrayList<OyArsivi.An>()
+        for ((i, a) in d.anlar.withIndex()) { bag = bag && a.bagli; if (d.komsuluk.uc[i]) continue; l.add(OyArsivi.An(a.z, bag, FloatArray(Etiketci.ADET) { Etiketci.HEPSI[it].oy(a.iz, o) })); bag = true }
+        return OyArsivi.Oturum(basi, isi, aci, l) }
 
     /** Hiçbir gruba oturmayan anlar: [UcHavuzu]'nda bekler. Kullanıcının yanıtladığı an uç değildir. */
     fun uclar(): List<UcHavuzu.Uc> {

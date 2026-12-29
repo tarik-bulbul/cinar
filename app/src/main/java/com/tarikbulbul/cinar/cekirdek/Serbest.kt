@@ -186,8 +186,8 @@ class Serbest(val basi: Long) {
     /** Bütün pencereler, yarı yarıya örtüşen. Son pencere, sonrası daha görülmediyse alınmaz. */
     fun etiketler(bekle: Int = GECIKME): List<Etiketli> = if (p.size < n) emptyList() else akis.baslar(Akis.PENCERE / 2, 0, n - bekle).map { etiket(it) }
 
-    /** Yanıtın eğitime giden satırları: sorulan an ve hemen öncesi, bir dakika. Kopukluğun öncesi başka bir andır, alınmaz. */
-    fun yanitAraligi(b: Int): Pair<Int, Int> { var x = b; while (x > 0 && x > b - ONCESI && !akis.kopuk[x]) x--; return x to b + Akis.PENCERE }
+    /** Yanıtın eğitime giden satırları: sorulan an ve hemen öncesi, bir dakika. Kopukluğun öncesi başka bir andır, yönerge bölümü gösteridir: alınmaz. */
+    fun yanitAraligi(b: Int): Pair<Int, Int> { val sinir = max(b - ONCESI, bloklar.maxOfOrNull { if (it.s in 1..b) it.s else 0 } ?: 0); var x = b; while (x > 0 && x > sinir && !akis.kopuk[x]) x--; return x to b + Akis.PENCERE }
 
     /**
      * Sorulacak anlar, en öğreticisi başta. Yöntemlerin ayrıldığı, fotoğrafla çelişen ve kararsız kalınan anlar öne geçer. Birbirine

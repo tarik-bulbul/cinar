@@ -244,7 +244,7 @@ class OgrenciModeli internal constructor(internal val uyeler: List<OgrenciUyesi>
     /** SOZ: kapıdan geçti. AYIRAMADI: yazı turadan iyi olduğu belli değil. KOTU: bugünkü yöntemden belirgin kötü. */
     enum class Neden { SOZ, AZ_ORNEK, AYIRAMADI, KOTU, BOZUK }
     /** Kullanıcının yanıtladığı, modelin görmediği olaylardaki sınav: Kurul.belgele'nin istediği sayılar. */
-    class Sinav(val odak: AgModeli.Sayi, val dagilma: AgModeli.Sayi, /** Dengeli çapraz düzensizlik. */ val kayip: Float, val neden: Neden) { val sozu: Boolean get() = neden == Neden.SOZ }
+    class Sinav(val odak: AgModeli.Sayi, val dagilma: AgModeli.Sayi, /** Dengeli çapraz düzensizlik. */ val kayip: Float, val neden: Neden) { val sozu: Boolean get() = neden == Neden.SOZ; val sayi: Int get() = odak.n + dagilma.n }
     /** gun: sınav olaylarının geldiği gün sayısı. agOnde: ağ aynı olaylarda baştan belirgin iyi, söz onun. */
     class Sonuc(val z: Long, val gun: Int, val bas: Sinav, val ag: Sinav?, val agOnde: Boolean)
 

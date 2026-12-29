@@ -12,7 +12,7 @@ import kotlin.math.roundToInt
 class OyArsivi {
     class An(val z: Long, val bagli: Boolean, val oylar: FloatArray)
     class Oturum(val basi: Long, val isi: Int, val aci: Int, val anlar: List<An>)
-    /** Kullanıcının yanıtladığı an. */
+    /** Kullanıcının yanıtladığı an. z: son satırının saati. */
     class Yanit(val z: Long, val dagilma: Boolean)
     /** Bir anın yumuşak etiketi. z: ilk satırının saati. */
     class Etiketi(val oturum: Oturum, val z: Long, val p: Float, val agirlik: Float)
@@ -31,7 +31,7 @@ class OyArsivi {
     fun yumusak(yanitlar: List<Yanit>, denetim: EtiketDenetimi, oncelik: Float): List<Etiketi> {
         val m = EtiketModeli(oncelik); val capalar = ArrayList<EtiketModeli.CapaOyu>(); val liste = oturumlar
         val bilinen = liste.map { o -> val s = HashMap<Int, Boolean>()
-            for (y in yanitlar) for ((i, a) in o.anlar.withIndex()) if (y.z in a.z..a.z + SURE) { s[i] = y.dagilma; capalar.add(EtiketModeli.CapaOyu(a.oylar, y.dagilma, 0.5f)) }
+            for (y in yanitlar) for ((i, a) in o.anlar.withIndex()) if (abs(a.z + SURE - y.z) < SURE / 2) { s[i] = y.dagilma; capalar.add(EtiketModeli.CapaOyu(a.oylar, y.dagilma, 0.5f)) }
             s }
         if (listOf(true, false).any { c -> capalar.none { it.dagilma == c } }) return emptyList()
         val d = EtiketDenetimi().also { q -> q.notlar = denetim.notlar.filter { n -> yanitlar.any { abs(it.z - n.z) <= SURE } } }

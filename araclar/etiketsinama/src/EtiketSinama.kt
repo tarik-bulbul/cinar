@@ -35,13 +35,15 @@ private fun satir(dagilma: Boolean, i: Int) = FloatArray(Akis.KANAL) { k ->
 private fun ucSatir() = FloatArray(Akis.KANAL) { if (it < Akis.DISARI) (if (r.nextBoolean()) 25f else -25f) else 0f }
 
 /** 2 dakikalık dört yönerge bölümü, sonra 24 dakika doğal süre: her 8 dakikanın son ikisi dağılma. */
-private class Kurgu(uc: Boolean = false) {
+private class Kurgu(uc: Boolean = false, belirsiz: Boolean = false) {
     val akis = Akis(); val gercek = ArrayList<Boolean>(); val bloklar = ArrayList<YonergeBlok>()
     fun ekle(d: Boolean, n: Int, kopuk: Boolean = false) = repeat(n) { akis.ekle(satir(d, akis.n), kopuk && it == 0); gercek.add(d) }
     init {
         for (k in 0 until 6) { val d = k % 2 == 1; val b = akis.n; ekle(d, 2 * DK, true)
             bloklar.add(YonergeBlok(listOf(YonergeAdimi(Yonerge.HEPSI.first { it.dagilma == d }, 120_000L))).also { it.b = b; it.s = akis.n; it.gordu = YonergeBlok.Gordu.GORDU }) }
         for (k in 0 until 3) { ekle(false, 6 * DK, k == 0); ekle(true, 2 * DK) }
+        // İki davranışın tam ortası: programın bilemeyeceği an.
+        if (belirsiz) for (k in 0 until 6) { repeat(DK) { i -> val x = satir(false, akis.n); val y = satir(true, akis.n); akis.ekle(FloatArray(Akis.KANAL) { j -> (x[j] + y[j]) / 2 }, i == 0); gercek.add(false) }; ekle(k % 2 == 1, DK, true) }
         if (uc) { repeat(Akis.PENCERE) { akis.ekle(ucSatir(), it == 0); gercek.add(false) }; ekle(false, 2 * DK, true) }
     }
     fun zaman(i: Int) = T0 + i * Akis.ADIM
@@ -110,9 +112,10 @@ private fun oturum() {
     sina("oturum: çok ayrı iki davranış doğru yöne düşer") { b.filter { e -> (e.b until e.s).all { k.gercek[it] == k.gercek[e.b] } }.let { l -> l.count { (it.p > 0.5f) == k.gercek[it.b] } > l.size * 0.85f } }
     sina("oturum: hiçbirine benzemeyen an uçlarda, etiketlerde değil") { val z = k.zaman(k.gercek.size - 2 * DK - Akis.PENCERE); o.uclar().any { it.z == z } && b.none { k.zaman(it.b) == z } }
     sina("kapı: denetim yokken öğrenciye etiket verilmez") { !o.kullanilabilir && o.ogrenciye(false).isEmpty() }
-    val sor = o.sorulacak(4)
-    sina("soru: birbirinden uzak, yönergesiz anlar") { sor.isNotEmpty() && sor.all { x -> k.bloklar.none { it.b < x + Akis.PENCERE && it.s > x } } && sor.sorted().zipWithNext().all { (x, y) -> y - x >= DK } }
-    val x = sor[0]; o.yanit(x, Etiket.DAGILMA, EtiketCapasi.Tur.SECILI); o.hesapla(k.akis, k::zaman, null)
+    sina("soru: her anından emin olunan oturumda öğretici soru aranmaz") { o.sorulacak(4).isEmpty() }
+    val kb = Kurgu(belirsiz = true); val sor = kb.oturum().sorulacak(4)
+    sina("soru: belirsiz anlar varsa sorulur; birbirinden uzak, yönergesiz anlar") { sor.isNotEmpty() && sor.all { x -> kb.bloklar.none { it.b < x + Akis.PENCERE && it.s > x } } && sor.sorted().zipWithNext().all { (x, y) -> y - x >= DK } }
+    val x = b.first { e -> (e.b until e.s).all { k.gercek[it] } }.b; o.yanit(x, Etiket.DAGILMA, EtiketCapasi.Tur.SECILI); o.hesapla(k.akis, k::zaman, null)
     sina("yanıt: söylenen an kullanıcınındır, yeniden sorulmaz") { o.durum!!.etiketler.any { it.b == x && it.p > 0.9f && it.agirlik == 1f && "yanıt" in it.adlar() } && x !in o.sorulacak(20) }
     sina("yanıt: seçilmiş soru dağılmanın sıklığını değiştirmez, rastgele soru değiştirir") { val e = m.oncelik; o.yanit(x, Etiket.DAGILMA, EtiketCapasi.Tur.SECILI); val a = m.oncelik == e; EtiketModeli().let { q -> q.rastgeleYanit(true); a && q.oncelik > e } }
     val n = o.denetimSec()
@@ -129,9 +132,16 @@ private fun oturum() {
     sina("yaz/oku: bozuk dosya null") { EtiketModeli.oku(m.yaz().also { it[40] = (it[40] + 1).toByte() }) == null && UcHavuzu.oku(ByteArray(3)) == null }
     sina("ikinci oturum: eski onaylar yeni oturumda da çalışır, yönergesiz") { val y = EtiketOturumu(oku!!, T0 + 1, 1, 1); y.hesapla(k.akis, k::zaman, null); val e = y.durum!!; val saf = e.anlar.indices.filter { i -> (e.anlar[i].b until e.anlar[i].s).all { k.gercek[it] == k.gercek[e.anlar[i].b] } }
         saf.count { (e.p[it] > 0.5f) == k.gercek[e.anlar[it].b] } > saf.size * 0.85f }
-    sina("isabet: denetimde yalanlanan sınıfın olasılığı, görülen isabeti aşmaz") { m.denetim.guven(true).let { g -> g < 0.6f && o.also { it.hesapla(k.akis, k::zaman, null) }.durum!!.etiketler.filter { it.kaynaklar and (YumusakEtiket.YANIT or YumusakEtiket.YONERGE) == 0 }.all { it.p <= g + 1e-5f } } }
+    sina("isabet: denetimde yalanlanan sınıfın olasılığı, görülen isabeti aşmaz; isabet yarıdan azsa belirsizde kalır") { m.denetim.guven(true).let { g -> g < 0.6f && o.also { it.hesapla(k.akis, k::zaman, null) }.durum!!.etiketler.filter { it.kaynaklar and (YumusakEtiket.YANIT or YumusakEtiket.YONERGE) == 0 }.all { it.p <= maxOf(0.5f, g) + 1e-5f } } }
     sina("eksik davranış: yapılmamış yönerge önce, tablet yönergesi defterde istenmez") { val l = m.eksikDavranis(setOf("Defter"), 30); l.first().no !in m.yonergeSayisi && l.none { it.alan == "Tablet" } && l.last().no in m.yonergeSayisi }
     m.sil(null, 1); sina("silme: açının onayları gider") { m.hafiza.isEmpty() }
+}
+
+private fun aralik() {
+    val s = Serbest(T0); val n = Float.NaN
+    repeat(1_200) { s.satir(T0 + it * Akis.ADIM, satir(false, it), it == 0, n, n, n, n, n, n) }
+    s.bloklar.add(YonergeBlok(listOf(YonergeAdimi(Yonerge.HEPSI.first { it.dagilma }, 60_000L))).also { it.b = 300; it.s = 600 })
+    sina("yanıt aralığı: yönerge bölümüne taşmaz, uzağında bir dakikadır") { s.yanitAraligi(640) == 640 - 40 to 640 + Akis.PENCERE && s.yanitAraligi(1_000).let { (x, y) -> y - x == 300 } }
 }
 
 private fun derin() {
@@ -154,6 +164,7 @@ private fun havuz() {
     sina("havuz: görüntüsü kalmayan an sorulmaz") { h.oturumSonu(emptyList(), onayli) { false }.sorulacak.isEmpty() }
     val ek = h.yanitla(s.sorulacak[0], Etiket.DAGILMA)
     sina("havuz: yanıt kümeyi adlandırır, yalnız sorulan an onaylıdır") { ek.size == 1 && ek[0].dagilma && yeni.drop(2).count { it.durum == UcHavuzu.Durum.ONAYLI } == 1 && yeni.drop(2).count { it.durum == UcHavuzu.Durum.KATILDI } == 2 && yeni[1].durum == UcHavuzu.Durum.BEKLIYOR }
+    sina("havuz: yanıta benzeyen, hangi yanıttan geldiğini taşır; yakınlıktan katılan taşımaz") { val q = UcHavuzu.oku(h.yaz())!!.uclar; q.filter { it.kaynak != 0L }.let { l -> l.size == 3 && l.all { it.kaynak == s.sorulacak[0].z } } && q.first { it.z == yeni[0].z }.kaynak == 0L }
     sina("havuz: yaz/oku aynı döner") { UcHavuzu.oku(h.yaz())!!.let { it.yaz().contentEquals(h.yaz()) && it.uclar.size == h.uclar.size } }
     val dolu = UcHavuzu(); val tek = uc(9_999, 6)
     dolu.oturumSonu(List(UcHavuzu.EN_COK + 30) { uc(it.toLong(), it % 5) } + tek, onayli)
@@ -164,7 +175,7 @@ private fun havuz() {
 
 fun main() {
     val t0 = System.nanoTime()
-    etiketciler(); aile(); em(); bolum(); oturum(); derin(); havuz()
+    etiketciler(); aile(); em(); bolum(); oturum(); aralik(); derin(); havuz()
     println("$gecen geçti, $dusen düştü, %.1f sn".format((System.nanoTime() - t0) / 1e9))
     exitProcess(if (dusen == 0) 0 else 1)
 }

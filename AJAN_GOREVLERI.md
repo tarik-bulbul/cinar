@@ -824,9 +824,9 @@ Açılması için: öz etiket sınamaya, kapıya, Karne'ye, kurula ve haftalık 
 
 Kaynaklar: SelfHAR (arXiv 2102.06073), ActiveSelfHAR (arXiv 2303.15107), Debiased Self-Training (arXiv 2202.07136), stres algılamada tutarlılık (arXiv 2202.12935), sınıf sıklığı değişiminde kalibrasyon ve EM (arXiv 1901.06852). Makalelerin kendileri açılamadı, yalnız arama özetleri okundu.
 
-### A18. Etiketçiler, öğrenci, tek kayma düzeltmesi (4.6)
+### A18. Etiketçiler, öğrenci, tek kayma düzeltmesi (4.6, 4.6.1)
 
-**Kod yapıldı ve derlendi. Başarısı ölçülmedi, tablette çalıştırılmadı.** Bağlandıktan sonra sınama koşulmadı (kullanıcının isteği). Neden yapıldığı ve ertelenenler: `IS_AKISI.md`.
+**Kod yapıldı, derlendi, kesin sınamalardan geçti (4.6.1). Sınamalar yalnız mantığı denetler: başarısı ölçülmedi, tablette çalıştırılmadı.** Neden yapıldığı ve ertelenenler: `IS_AKISI.md`.
 
 **Akış.** `Merkez.duyu` saniyede bir algının satırını alır.
 
@@ -846,6 +846,26 @@ Kaynaklar: SelfHAR (arXiv 2102.06073), ActiveSelfHAR (arXiv 2303.15107), Debiase
 **Tek kayma düzeltmesi.** İyimserlik ve katılık hem Karne'nin dengesiyle hem Kurul'un öğrendiği kaymayla düzeltiliyordu. Şimdi Kurul karara ne kadar katılıyorsa denge o kadar çekilir. Kurul kaymayı dengesiz öğrenir, ileriye doğru sınamada denge yalnız önerinindir. Kurul dosyası sürüm 4; eski satırlarda denge kaydırmanın içinde kalır.
 
 **Dosyalar** (`files/ag`): `etiketci`, `oylar`, `uclar`, `ogrenci` yedeğe girer. `o/` saniyelik kayıtlar (son 16 serbest eğitim, 600 yanıt) yedeğe girmez. İş, açı ya da kayıtlar silinince hepsi temizlenir. Kayıtta görüntü yoktur, görüntü omurgasının 96 sayılık özeti vardır.
+
+**4.6.1: mantık değerlendirmesinde bulunup düzeltilenler**
+
+| Yer | Hata | Şimdi |
+|---|---|---|
+| `Serbest.yanitAraligi` | Yönergeden hemen sonraki yanıt, yönergedeki gösteriyi de etiketliyordu (4.5'te de vardı) | Yönerge bölümünde durur |
+| `OgrenciKati.yanit` | Öğrenci, serbest eğitim yanıtını kopukluğun ve yönergenin öncesine de yayıyordu | Öteki modellerle aynı süreyi alır |
+| `OgrenciKati.satir` | Serbest eğitim sırasında açı değişince öğrencinin bütün oturum kaydı kayboluyordu | Biten kayıt tutulur |
+| `OgrenciKati.bak` | Eğitim sürerken uygulama kapanırsa eğitim isteği unutuluyordu | İstek eğitim bitince silinir. Üç yarım denemeden sonra ağsız kurulur; beş hatadan sonra yeni yanıt beklenir |
+| `OgrenciKati.cikar` | Silinen veriyle eğitilmiş model konuşmayı sürdürebiliyordu | Onsuz yeniden kurulur, kurulamazsa silinir |
+| `OgrenciKati.sil` | "Baştan başlat" öğrencinin eski yanıtlarını bırakıyordu | Yanıtlar da gider, serbest eğitim kayıtları kalır |
+| Yeni model | Yedekten gelen iyi modelin yerine az veriyle kurulan geçebiliyordu | Sözü yoksa en az eskisi kadar yanıtla sınanmış olmalı |
+| `Merkez.belgeBak` | Ağ bozulunca söz başa geçiyor, Kurul'daki belge ağınki kalıyordu | Belge de değişir |
+| Karne | Öğrencinin yargısı eski derin ağın isabeti sayılıyordu | Öğrenci konuşurken o sütun boş |
+| `OyArsivi` | Yanıt, yalnız ucu değen anı da etiketliyordu; uç anlar da arşive giriyordu | En az yarısı örtüşmeli; uç anlar yalnız havuzda |
+| Denetim saati | Kopukluktan sonraki denetimin saati kayıyordu, yanıtıyla eşleşmiyordu | Anın gerçek saati |
+| `Etiketleyici.Masa` | Serbest eğitim sırasında gelen olağan sorunun yanıtı oturum sonunda modele geçmeyebiliyordu | Geçer |
+| Uç havuzu | Yanıtlanan uca benzeyen anlar öğrenciye hiç gitmiyordu | Yanıt o üyenin eğitimindeyse yarım ağırlıkla gider. Dosya sürüm 2, eskisi okunur. Etkisi ölçülmedi |
+
+Düşen dört kontrolün nedeni koddaki hata değil, eskimiş beklentiydi: Kurul dosyasının sürüm numarası, dengenin ayrı alana geçmesi, her anından emin olunan oturumda soru aranması, belirsizde duran olasılık. Beklentiler düzeltildi, silinen kontrol yok.
 
 **Bilinenler**
 - Etiketçilerin denetimi sınıf başına 5 yanıt ister; ilk oturumlarda yumuşak etiket kullanılmaz.

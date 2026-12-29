@@ -23,6 +23,8 @@ class UcHavuzu {
         var agirlik = 0f; internal set
         /** Havuz dolunca çıkan benzerleriyle birlikte kaç kez görüldü. */
         var kez = 1; internal set
+        /** Kullanıcının yanıtladığı benzerinin saati. 0: yanıttan değil, gruba yakınlıktan. */
+        var kaynak = 0L; internal set
     }
 
     val uclar = ArrayList<Uc>()
@@ -59,7 +61,7 @@ class UcHavuzu {
             q.dagilma = etiket == Etiket.DAGILMA
             // Yalnız sorulan an kullanıcının kendi sözüdür, benzeri ona katılır.
             q.durum = if (q === u) Durum.ONAYLI else Durum.KATILDI
-            q.agirlik = if (q === u) 1f else BENZER_AGIRLIK
+            q.agirlik = if (q === u) 1f else BENZER_AGIRLIK; q.kaynak = u.z
         }
         return if (etiket == Etiket.KISMEN) emptyList() else listOf(EtiketModeli.Hafiza(u.z, u.isi, u.aci, u.z, etiket == Etiket.DAGILMA, true, u.iz, u.gomu))
     }
@@ -139,13 +141,13 @@ class UcHavuzu {
         c.writeInt(uclar.size)
         for (u in uclar) {
             c.writeLong(u.z); c.writeInt(u.isi); c.writeInt(u.aci); c.writeLong(u.oturum)
-            c.writeInt(u.durum.ordinal); c.writeInt(when (u.dagilma) { null -> -1; false -> 0; true -> 1 }); c.writeFloat(u.agirlik); c.writeInt(u.kez)
+            c.writeInt(u.durum.ordinal); c.writeInt(when (u.dagilma) { null -> -1; false -> 0; true -> 1 }); c.writeFloat(u.agirlik); c.writeInt(u.kez); c.writeLong(u.kaynak)
             IzDosyasi.dizi(c, u.iz); IzDosyasi.dizi(c, u.gomu)
         }
     }
 
     companion object {
-        const val SURUM = 1; private const val IM = 0x5543_4831
+        /** Sürüm 2: kaynak. */ const val SURUM = 2; private const val IM = 0x5543_4831
         /** Yaklaşık 220 KB. */
         const val EN_COK = 400
         /** Onaysız katılan uç ve sorulan uca benzeyen. */
@@ -157,12 +159,13 @@ class UcHavuzu {
         private const val EN_AZ_KEZ = 3; private const val AYRI_MS = 5 * 60_000L
 
         /** Bozuk ya da başka sürümse null. */
-        fun oku(m: ByteArray): UcHavuzu? = IzDosyasi.oku(m, IM, SURUM) { c ->
+        fun oku(m: ByteArray): UcHavuzu? = oku(m, SURUM) ?: oku(m, 1)
+        private fun oku(m: ByteArray, surum: Int): UcHavuzu? = IzDosyasi.oku(m, IM, surum) { c ->
             UcHavuzu().also { h ->
                 repeat(c.readInt()) {
                     val z = c.readLong(); val isi = c.readInt(); val aci = c.readInt(); val oturum = c.readLong()
-                    val durum = Durum.entries[c.readInt()]; val sinif = c.readInt(); val agirlik = c.readFloat(); val kez = c.readInt()
-                    h.uclar.add(Uc(z, isi, aci, oturum, IzDosyasi.dizi(c, AnIzi.BOY)!!, IzDosyasi.dizi(c, Duyu.GOMU)).also { it.durum = durum; it.dagilma = if (sinif < 0) null else sinif == 1; it.agirlik = agirlik; it.kez = kez })
+                    val durum = Durum.entries[c.readInt()]; val sinif = c.readInt(); val agirlik = c.readFloat(); val kez = c.readInt(); val kaynak = if (surum > 1) c.readLong() else 0L
+                    h.uclar.add(Uc(z, isi, aci, oturum, IzDosyasi.dizi(c, AnIzi.BOY)!!, IzDosyasi.dizi(c, Duyu.GOMU)).also { it.durum = durum; it.dagilma = if (sinif < 0) null else sinif == 1; it.agirlik = agirlik; it.kez = kez; it.kaynak = kaynak })
                 }
             }
         }

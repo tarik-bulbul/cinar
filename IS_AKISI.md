@@ -44,10 +44,11 @@ Her ajan yalnız kendi dosyalarını değiştirir. Ortak sözleşme: `cekirdek/D
 | P4 | **Öğrenci:** donuk omurga üstünde düzenli baş; yanında TensorFlow'da kurulan, eğitim imzaları LiteRT ile cihazda çalışan küçük dikkat ağı; öz denetim, açı artırması, türev sınaması | güçlü, yüksek | `Ogrenci.kt`, `OgrenciAgi.kt`, `araclar/ogrenciagi`, `araclar/ogrencisinama` | bitti, bağlandı; ölçülmedi |
 | P5 | Merkez'e bağlama, serbest eğitimin sürekli etiketlemesi, özel yönerge, arayüz | ana oturum | `Merkez.kt`, `Etiketleyici.kt`, `OgrenciKati.kt`, `OyArsivi.kt`, `Yonerge.kt`, `Serbest.kt`, arayüz | bitti, derlendi (A18) |
 | P6 | Sadeleştirme: kayma yalnız bir yerde düzeltilir; öğrenci yeni üye olmadı, derin ağın yerini paylaşır. Katkısı olmayan üyeyi Kurul zaten susturuyor | ana oturum | `Kurul.kt`, `DikkatMotoru.kt` | bitti, derlendi (A18) |
+| P6b | Var olan kesin sınamalar ve son mantık değerlendirmesi | ana oturum | `OgrenciKati.kt`, `Merkez.kt`, `Etiketleyici.kt`, çekirdek | bitti: 4.6.1, bulgular A18'de |
 | P7 | Var olan yapay veriyle hızlandırılmış kullanım sınaması, hata raporu | hafif, düşük | kod değiştirmez | ertelendi (kullanıcının isteği), yarıda durduruldu |
 | P8 | Raporu değerlendirme, hata çözüm planı ve düzeltmeler | güçlü, yüksek | rapora göre | P7 ile birlikte ertelendi |
 
-Yapay veride görüntü yoktur: P2'nin gerçek başarısı ancak tablette görülür. Uç havuzunun etkisi yapay veriyle ölçülmez (kullanıcının isteği). Kodun son mantık değerlendirmesi kullanıcı söyleyince yapılır.
+Yapay veride görüntü yoktur: P2'nin gerçek başarısı ancak tablette görülür. Uç havuzunun etkisi yapay veriyle ölçülmez (kullanıcının isteği).
 
 ### Tablette bakılacaklar (P2)
 
@@ -60,16 +61,14 @@ Yapay veride görüntü yoktur: P2'nin gerçek başarısı ancak tablette görü
 
 Kullanıcının isteği: şimdilik en az sınama, öncelik kodda.
 
-- Şimdi: yalnız derleme. Parçalar bağlandıktan sonra var olan sınamalar koşulmadı (kullanıcının isteği); değişen `araclar/etiketsinama` ve `araclar/ogrencisinama` yeniden derlenmedi.
+- Kesin sınamalar (altı grup) 4.6.1'de koşuldu, hepsi geçti: etiket 46, öğrenci 32, algı 27, kurul 77, serbest 114, seyir 34 kontrol. Yalnız mantığı denetlerler.
 - Ertelendi: yapay veriyle ölçümler, hızlandırılmış kullanım sınaması (P7), uzun eğitim koşuları, ayar taraması.
 - Ertelenen ölçülmeden hiçbir yeni parça "daha iyi" diye yazılmaz.
 
 ## 5. Bitince
 
-P2-P6 bağlanıp derlendikten ve gönderildikten sonra kullanıcıya yazılır ve hangilerinin yapılacağı sorulur. Kendiliğinden başlatılmaz:
+Kesin sınamalar ve mantık değerlendirmesi yapıldı. Kalanlar kullanıcı söyleyince yapılır, kendiliğinden başlatılmaz:
 
-- Var olan kesin sınamaların bağlı kodda bir kez koşulması
 - P7 ve P8: hızlandırılmış kullanım sınaması, hataların değerlendirilmesi
 - Ertelenen ölçümler: etiketçi, öğrenci, A16'nın ayrı doğrulama kişileri
-- Kodun son mantık değerlendirmesi
 - Yapay veri deposunun tamamlanması

@@ -67,8 +67,8 @@ private fun motor() {
         for (i in 0 until n) if (ortak[i] in kararlar) dolu++
         sina("motor: Serbest'e giden birleşik yargı, son kararın kendisi ($ad)") { dolu > n * 0.99 }
     }
-    sina("motor: yargının kaydırma alanı duyarlılık ve denge toplamı, karar onu içeriyor") { yalin.yargi.all { y -> abs(y[13] - 0.2f) < 1e-4f && abs(y[3] - Kurul.oneri(floatArrayOf(y[0], y[6], y[2], y[5]), floatArrayOf(y[7], y[8], y[9], y[10])) - y[13]) < 0.35f } }
-    sina("motor: yargı alanlarının boyu ve sonluluğu") { yalin.yargi.isNotEmpty() && yalin.yargi.all { y -> y.size == Kurul.YARGI && (listOf(0, 3, 4, 13) + (7..10)).all { y[it].isFinite() } } }
+    sina("motor: yargıda duyarlılık kaydırması ve denge ayrı alanlarda, karar ikisini de içeriyor") { yalin.yargi.all { y -> y[13] == 0f && abs(y[14] - 0.2f) < 1e-4f && abs(y[3] - Kurul.oneri(floatArrayOf(y[0], y[6], y[2], y[5]), floatArrayOf(y[7], y[8], y[9], y[10])) - y[13] - y[14]) < 0.35f } }
+    sina("motor: yargı alanlarının boyu ve sonluluğu") { yalin.yargi.isNotEmpty() && yalin.yargi.all { y -> y.size == Kurul.YARGI && (listOf(0, 3, 4, 13, 14) + (7..10)).all { y[it].isFinite() } } }
 }
 
 // ---------- 3. Paylar ----------
@@ -214,7 +214,7 @@ private fun serbest() {
     // Dosya: 4.4'ün satırları, elle yazılmış.
     val eski = "1798444800000 1 2 0.5 NaN -1.25 0.1 0.3 0.0 0.45 0.25 -0.4 -0.25 1 2 1 3 -1\n1798450200000 0 0 -0.5 0.75 NaN NaN 0.4 0.6 0.0 0.0 0.25 0.0 -1 -1 2 1 0"
     val e = Kurul().also { it.oku(eski) }
-    sina("serbest: 4.4'ün dosyası okunuyor, yazılınca satırlar aynı, başta sürüm") { e.notlar.size == 2 && e.notlar.all { it.oturum == 0L } && e.notlar[0].dagilma && e.notlar[0].b.contentEquals(intArrayOf(1, 2, 1, 3, -1)) && e.yaz() == "kurul 3\n$eski" }
+    sina("serbest: 4.4'ün dosyası okunuyor, yazılınca satırlar aynı, başta sürüm") { e.notlar.size == 2 && e.notlar.all { it.oturum == 0L } && e.notlar[0].dagilma && e.notlar[0].b.contentEquals(intArrayOf(1, 2, 1, 3, -1)) && e.yaz() == "kurul ${Kurul.SURUM}\n$eski" }
     sina("serbest: oturum yazılıp okunuyor, iş ve ortam değişince kalıyor") { val x = Kurul(); (ol.take(5) + so).forEach(x::ekle); val q = Kurul().also { it.oku(x.yaz()) }; q.degistir(Kurul.IS, 1, -1); q.degistir(Kurul.ORTAM, 2, 1)
         q.notlar.size == 45 && q.notlar.indices.all { q.notlar[it].oturum == x.notlar[it].oturum && q.notlar[it].l.contentEquals(x.notlar[it].l) } && q.notlar.count { it.oturum == z } == 40 }
 }
