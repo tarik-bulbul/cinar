@@ -13,8 +13,8 @@ android {
         applicationId = "com.tarikbulbul.cinar"
         minSdk = 30
         targetSdk = 36
-        versionCode = 20
-        versionName = "4.7"
+        versionCode = 21
+        versionName = "4.8"
         ndk { abiFilters += providers.gradleProperty("abi").getOrElse("arm64-v8a") }
     }
 

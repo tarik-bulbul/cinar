@@ -14,6 +14,10 @@ const val T0 = 1_798_444_800_000L
  * Yapay kişi: dört yöntemin logitleri doğrudan üretilir, kamera ve ağlar yoktur. guc: yöntemin logitindeki işaret (0: yazı tura, eksi: ters).
  * pay: zincirdeki payları (hareket, derin, seyir). gozGuc: göz görünmüyorken derin ağın gücü. ortak: yöntemlerin aynı yanılgıyı paylaşması.
  */
+/** Öğrencisiz dört üyenin sayıları, beşinci üyeyle tamamlanmış. */
+fun gorus(vararg l: Float) = FloatArray(Kurul.UYE) { l.getOrElse(it) { Float.NaN } }
+fun pay(vararg w: Float) = FloatArray(Kurul.UYE) { w.getOrElse(it) { 0f } }
+
 class Kurgu(val ad: String, val guc: FloatArray, val pay: FloatArray = floatArrayOf(0.5f, 0.4f, 0.25f), val gozGuc: Float? = null, val ortak: Float = 0.5f, val rastgeleYanit: Boolean = false, val dagilmaOrani: Float = 0.25f, val kayma: FloatArray = FloatArray(4))
 
 val KURGULAR = listOf(
@@ -46,9 +50,9 @@ class YapayYanit(val k: Kurgu, tohum: Int) {
         var en: Kurul.Not? = null
         for (deneme in 0 until if (secili) 4 else 1) {
             val d = durum ?: (r.nextFloat() < k.dagilmaOrani); val goz = r.nextFloat() < 0.75f; val y = if (d) 1f else -1f; val o = g() * k.ortak
-            val l = FloatArray(4) { i -> val s = if (i == Kurul.DERIN && !goz && k.gozGuc != null) k.gozGuc else k.guc[i]; s * y + k.kayma[i] + gunKayma[i] + oturumKayma[i] + o + 0.9f * g() }
+            val l = FloatArray(Kurul.UYE) { i -> if (i == Kurul.OGRENCI) Float.NaN else { val s = if (i == Kurul.DERIN && !goz && k.gozGuc != null) k.gozGuc else k.guc[i]; s * y + k.kayma[i] + gunKayma[i] + oturumKayma[i] + o + 0.9f * g() } }
             val h = k.pay[0] * (0.7f + 0.3f * r.nextFloat()); val a = k.pay[1] * (0.7f + 0.3f * r.nextFloat()); val s = k.pay[2] * (0.7f + 0.3f * r.nextFloat())
-            val w = FloatArray(4); Kurul.paylar(h, a, s, w)
+            val w = FloatArray(Kurul.UYE); Kurul.paylar(h, a, s, w)
             val soz = if (k.rastgeleYanit) r.nextBoolean() else d != (r.nextFloat() < 0.05f)
             val n = Kurul.Not(z, !secili, if (soz) Etiket.DAGILMA else Etiket.ODAK, l, w, Kurul.oneri(l, w), 0f, intArrayOf(if (goz) 1 else 0, 1 + r.nextInt(2), Kurul.saatDilimi(z), 1 + r.nextInt(3), if (r.nextFloat() < 0.8f) 1 else 0))
             if (en == null || kotlin.math.abs(n.son) < kotlin.math.abs(en.son)) en = n

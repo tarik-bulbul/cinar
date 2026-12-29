@@ -8,6 +8,7 @@ import com.tarikbulbul.cinar.cekirdek.Duyu
 import com.tarikbulbul.cinar.cekirdek.Etiket
 import com.tarikbulbul.cinar.cekirdek.Kurul
 import com.tarikbulbul.cinar.cekirdek.OgrenciEgitimi
+import com.tarikbulbul.cinar.cekirdek.OgrenciGecmisi
 import com.tarikbulbul.cinar.cekirdek.OgrenciGirisi
 import com.tarikbulbul.cinar.cekirdek.OgrenciKaydi
 import com.tarikbulbul.cinar.cekirdek.OgrenciModeli
@@ -100,8 +101,21 @@ private fun ag() {
     val basi = OgrenciYargici(m, { null }).karar(k)
     sina("yargı: ağ öndeyse üç ağ konuşuyor") { val y = yargici { TaklitAg().also(acilan::add) }; y.agKonusuyor && acilan.size == 3 && y.karar(k)!!.let { it.l.isFinite() && it.l != basi!!.l && it.pay in 0f..AgModeli.EN_COK_PAY } }
     sina("yargı: ağ NaN verince baş konuşuyor, ağlar kapanıyor") { acilan.clear(); val y = yargici { TaklitAg().also(acilan::add) }; acilan[1].nan = true; ayni(y.karar(k), basi) && !y.agKonusuyor && acilan.all { it.kapali } && y.belge === onde.sonuc.bas }
-    sina("yargı: ağ açılamazsa baş, onun da sözü yoksa susuyor") { val sus = OgrenciModeli(m.uyeler, OgrenciModeli.Sonuc(s.z, s.gun, OgrenciModeli.Sinav(s.bas.odak, s.bas.dagilma, 1f, Neden.KOTU), null, false)); ayni(yargici { null }.karar(k), basi) && OgrenciYargici(sus) { TaklitAg() }.let { it.karar(k) == null && it.belge == null } }
+    sina("yargı: ağ açılamazsa baş, onun da sözü yoksa payı sıfır") { val sus = OgrenciModeli(m.uyeler, OgrenciModeli.Sonuc(s.z, s.gun, OgrenciModeli.Sinav(s.bas.odak, s.bas.dagilma, 1f, Neden.KOTU), null, false)); ayni(yargici { null }.karar(k), basi) && OgrenciYargici(sus) { TaklitAg() }.let { it.karar(k)!!.let { q -> q.pay == 0f && q.l.isFinite() } && it.belge == null } }
     sina("yargı: 24 kesintisiz saniye yoksa susuyor") { val q = OgrenciKaydi(1, 1); repeat(23) { q.ekle(T0 + it * 1000L, duyu(Random(1), false), null, null) }; OgrenciYargici(m, { null }).karar(q) == null }
+}
+
+/** Uzun bellek ve baş ile ağın ortalaması. */
+private fun uzunBellek() {
+    val r = Random(7); fun kayit(n: Int, dagilma: (Int) -> Boolean) = OgrenciKaydi(1, 1).also { k -> repeat(n) { i -> val a = FloatArray(OgrenciGirisi.AKIS) { 0.1f * r.nextFloat() }; if (dagilma(i)) { a[Akis.KANAL] = 2f; a[Akis.KANAL + 2] = 2f; a[Akis.DISARI] = 1f }; k.ekle(T0 + i * 1000L, duyu(r, false), null, a) } }
+    fun sure(k: OgrenciKaydi, b: Int) = k.uzun(b)[OgrenciGecmisi.OZET - 2] * OgrenciGecmisi.KOVA * 30
+    val k = kayit(900) { it >= 600 }
+    sina("uzun bellek: davranışın ne zamandır sürdüğü") { sure(k, 610) == 0f && sure(k, 720) in 90f..150f && sure(k, 876) in 240f..300f && k.uzun(610)[0] > 2f && abs(k.uzun(400)[0]) < 0.3f }
+    sina("uzun bellek: kesilen kayıt öncesini taşıyor, dosyadan da aynı") { val q = k.kesit(840, 900); val o = OgrenciKaydi.oku(q.yaz())!!; fun yakin(a: FloatArray, b: FloatArray) = a.indices.all { abs(a[it] - b[it]) < 0.06f }
+        yakin(q.uzun(0), k.uzun(840)) && yakin(q.uzun(30), k.uzun(870)) && yakin(o.uzun(30), q.uzun(30)) && q.uzun(0).last() == 1f && kayit(60) { false }.uzun(0).let { u -> u.all { it == 0f } } }
+    val v = veri(4); val s = egit(v).model!!.sonuc; val m = egit(v, TaklitAg()).model!!
+    val iki = OgrenciModeli(m.uyeler, OgrenciModeli.Sonuc(s.z, s.gun, s.bas, s.bas, false, s.bas, true)); val kk = v.kayitlar[1]; val bas = OgrenciYargici(m, { null }).karar(kk)!!; val ag = OgrenciYargici(OgrenciModeli(m.uyeler, OgrenciModeli.Sonuc(s.z, s.gun, s.bas, s.bas, true)), { TaklitAg() }).karar(kk)!!
+    sina("ortalama: ayrı sınavı var, öne geçince ikisinin ortasını söylüyor, dosyadan da öyle") { m.sonuc.orta!!.sayi == v.yanitlar.size && listOf(iki, OgrenciModeli.oku(iki.yaz())!!).all { q -> OgrenciYargici(q, { TaklitAg() }).let { y -> y.ikisi && y.karar(kk)!!.l.let { l -> l > minOf(bas.l, ag.l) + 0.1f && l < maxOf(bas.l, ag.l) - 0.1f } } } }
 }
 
 /** Elle yazılmış eski ağın (Ag.kt) türevi, sayısal türevle. Tek duyarlıkta olduğu için ağırlık parçasının kendi türevi yönünde bakılır. */
@@ -118,4 +132,4 @@ private fun eskiAg() {
     g.fill(0f); Ag(w).tamamla(x, tam, maske, g, s); bak("kapatılan adımlar", g) { Ag(it).tamamla(x, tam, maske, null, s).toDouble() }
 }
 
-fun main() { val b = System.nanoTime(); giris(); bolme(); basVeKapi(); ag(); eskiAg(); println("$gecen geçti, $dusen düştü, ${(System.nanoTime() - b) / 1_000_000} ms"); exitProcess(if (dusen == 0) 0 else 1) }
+fun main() { val b = System.nanoTime(); giris(); bolme(); basVeKapi(); ag(); uzunBellek(); eskiAg(); println("$gecen geçti, $dusen düştü, ${(System.nanoTime() - b) / 1_000_000} ms"); exitProcess(if (dusen == 0) 0 else 1) }

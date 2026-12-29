@@ -157,11 +157,12 @@ function kartCiz() {
     const nokta = (m) => (m && !/[.!?]$/.test(m) ? `${m}.` : m);
     k = {
       anahtar: `u${u.z}`, baslik: u.baslik, metin: [u.metin, u.oneri].filter(Boolean).map(nokta).join(' '), kapat: () => komut('yanit', 2),
-      esit: u.tur === 'soru' || u.tur === 'yer' || !!d.derin,
+      esit: u.tur === 'soru' || u.tur === 'sure' || u.tur === 'yer' || !!d.derin,
       dugmeler: {
         dikkat: [...(d.derin ? [] : [['Mola ver', () => komut('mola')]]), ['Dalmıştım', () => komut('yanit', 1)], ['Çalışıyordum', () => komut('yanit', 0)]],
         mola: [['Mola ver', () => komut('mola')], ['Sonra', () => komut('yanit', 2)]],
         soru: [['Odaktaydım', () => komut('yanit', 0)], ['Kısmen', () => komut('yanit', 3)], ['Dalmıştım', () => komut('yanit', 1)]],
+        sure: [['Az önce', () => komut('yanit', 0)], ['5 dk', () => komut('yanit', 1)], ['15 dk', () => komut('yanit', 3)]],
         yer: [['Evet', () => komut('yanit', 0)], ['Hayır', () => komut('yanit', 1)]],
       }[u.tur],
     };
@@ -793,7 +794,7 @@ function agCiz() {
       ...(g.model.aciOdak[1] ? [['Yeni kamera açısında odak', kesir(g.model.aciOdak)], ['Yeni kamera açısında dağılma', kesir(g.model.aciDagilma)]] : []),
       ['En az tanınan seyrek tür', kesir(g.model.nadir)], ['Şu an karardaki payı', yuzde(g.pay)],
     ] : []),
-    ...(g.ogrenci ? [['Öğrenci, odak', kesir(g.ogrenci.odak)], ['Öğrenci, dağılma', kesir(g.ogrenci.dagilma)], ['Öğrencinin sözü', OGRENCI_SOZU[g.ogrenci.neden] || (g.ogrenci.ag ? 'Var, ağ' : 'Var')]] : []),
+    ...(g.ogrenci ? [['Öğrenci, odak', kesir(g.ogrenci.odak)], ['Öğrenci, dağılma', kesir(g.ogrenci.dagilma)], ['Öğrencinin sözü', OGRENCI_SOZU[g.ogrenci.neden] || ['Var', 'Var, ağ', 'Var, ikisi'][g.ogrenci.ag]], ['Öğrencinin karardaki payı', yuzde(g.ogrenci.pay)]] : []),
     ['Sorularda aynı sonuç, 28 gün', t.yanit ? `${t.dogru}/${t.yanit}` : '–'],
     ...(g.karsi.n ? [['Aynı sorularda derin ağ', `${g.karsi.derin}/${g.karsi.n}`], ['Aynı sorularda eski yöntem', `${g.karsi.eski}/${g.karsi.n}`]] : []),
     ...(g.karsi.yeter && !g.karsi.iyi ? [['Karşılaştırma', 'Derin ağ daha iyi değil']] : []),

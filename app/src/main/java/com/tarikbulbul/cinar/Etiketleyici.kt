@@ -16,7 +16,7 @@ import com.tarikbulbul.cinar.cekirdek.UcHavuzu
 import java.util.concurrent.ExecutorService
 
 /**
- * Etiketçilerin uygulama tarafı: serbest eğitim sürerken etiketsiz süreyi dakikada bir yeniden etiketler, sorulacak anları seçer,
+ * Etiketçilerin uygulama tarafı: serbest eğitim sürerken etiketsiz süreyi yarım dakikada bir ve her yanıttan sonra yeniden etiketler, sorulacak anları seçer,
  * hiçbir gruba oturmayan anları havuzda bekletir. Olağan ölçümü saat saat, tablet serinken etiketler; oradaki her yanıt da etiketçilere
  * öğretir. Etiketleri yalnız öğrenciye gider.
  *
@@ -36,20 +36,21 @@ internal class Etiketleyici(private val depo: AgDeposu, private val ogrenen: Exe
     inner class Masa(val s: Serbest, private val isi: Int, private val yer: Int) {
         val oturum = EtiketOturumu(model, s.basi, isi, yer)
         private val tampon = DuyuTamponu(); private val benim = no
-        private var sonHesap = s.basi; @Volatile private var hesapta = false; /** Hesaplar arası en az süre: hesap uzadıkça açılır, zamanın onda birini geçmez. */ @Volatile private var ara = HESAP_ARASI; private var kapandi = false; private var yanitli = false
+        private var sonHesap = s.basi; @Volatile private var hesapta = false; /** Hesaplar arası en az süre: hesap uzadıkça açılır, zamanın onda birini geçmez. */ @Volatile private var ara = HESAP_ARASI; private var kapandi = false; private var yanitli = false; /** Yanıt geldi, etiketler daha onunla hesaplanmadı. */ private var bekleyen = false
 
         fun duyu(q: Duyu.Satir) = tampon.ekle(q)
 
         /** Saniyede bir ve yanıttan sonra. */
         fun tik(t: Long, hemen: Boolean = false) {
-            if (hesapta || kapandi || s.n < Akis.PENCERE || sicak() || t - sonHesap < if (hemen) ara / 10 else ara) return
-            sonHesap = t; hesapta = true
+            if (hemen) bekleyen = true
+            if (hesapta || kapandi || s.n < Akis.PENCERE || sicak() || t - sonHesap < if (bekleyen) ara / 10 else ara) return
+            sonHesap = t; hesapta = true; bekleyen = false
             val h = hesap(); ogrenen.execute { val b = System.nanoTime(); try { h() } finally { ara = maxOf(HESAP_ARASI, (System.nanoTime() - b) / 100_000); hesapta = false } }
         }
         /** Hesabın girdisi kilit altında kopyalanır, kendisi arkada koşar. */
         private fun hesap(): () -> Unit {
-            val a = s.akis.kopya(); val z = LongArray(a.n) { s.z(it) }; oturum.yonergeler(s.bloklar)
-            return { dene { oturum.hesapla(a, z::get, tampon) } }
+            val a = s.akis.kopya(); val z = LongArray(a.n) { s.z(it) }; val g = s.agGorusu(); oturum.yonergeler(s.bloklar)
+            return { dene { oturum.hesapla(a, z::get, tampon, g) } }
         }
 
         /** Kullanıcının bir ana yanıtı. b: pencerenin ilk satırı. */
@@ -87,6 +88,9 @@ internal class Etiketleyici(private val depo: AgDeposu, private val ogrenen: Exe
         p.satir(t, v, kopuk)
     }
     fun gunlukDuyu(q: Duyu.Satir) { parca?.duyu(q) }
+    fun gunlukYargi(t: Long, y: FloatArray) { parca?.yargi(t, y) }
+    /** z saatindeki yanıt bu kadar süreyi kapsar, ms. Parça bu arada bittiyse sıradadır. */
+    fun gunlukUzat(z: Long, sure: Long) { parca?.uzat(z, sure); siradaki.forEach { it.uzat(z, sure) } }
     /** Ölçümün sorusuna ya da uyarısına yanıt. z: sorunun saati. */
     fun gunlukYanit(z: Long, etiket: Int, rastgele: Boolean) { parca?.yanit(z, etiket, rastgele) }
     /** Süren parça biter, sıraya girer. */
@@ -126,5 +130,5 @@ internal class Etiketleyici(private val depo: AgDeposu, private val ogrenen: Exe
 
     private fun <T> dene(f: () -> T): T? = try { f() } catch (e: Exception) { Log.e("Cinar", "etiketçi", e); null }
 
-    private companion object { const val HESAP_ARASI = 60_000L; const val EN_COK_SIRA = 3; /** Bir oturumun sonunda uç anlardan en çok bu kadarı sorulur. */ const val UC_SORU = 4 }
+    private companion object { const val HESAP_ARASI = 30_000L; const val EN_COK_SIRA = 3; /** Bir oturumun sonunda uç anlardan en çok bu kadarı sorulur. */ const val UC_SORU = 4 }
 }

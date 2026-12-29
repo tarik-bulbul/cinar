@@ -21,9 +21,10 @@ import kotlin.math.sqrt
  * Öğrenci: hazır eğitilmiş ağların çıktısı üstünde öğrenen iki model.
  *
  *   Baş  onlarca yanıtta. Anın özeti üstünde güçlü düzenli lojistik bağlanım.
+ *        Son on dakikanın kısa özetini de görür (OgrenciGecmisi).
  *   Ağ   yanıt ve yumuşak etiket çoğalınca. 24 saniyelik diziye bakan dikkat ağı (ogrenci.tflite, araclar/ogrenciagi).
  *
- * Hangisinin konuşacağını sabit bir eşik değil, kullanıcının yanıtladığı ve ikisinin de görmediği olaylardaki sınav söyler.
+ * Hangisinin, ya da ikisinin ortalamasının mı konuşacağını sabit bir eşik değil, kullanıcının yanıtladığı ve ikisinin de görmediği olaylardaki sınav söyler.
  * Etiketçilerin yumuşak etiketi yalnız eğitim kaybına girer; erken durdurmaya, sınava ve kapıya girmez. Öğrencinin kendi tahmini
  * hiçbir yerde etiket olmaz.
  */
@@ -58,11 +59,43 @@ object OgrenciGirisi {
 }
 
 /**
+ * Uzun bellek: bir andan önceki on dakika, otuz saniyelik kovalarda. Davranışın ne zamandır sürdüğünü ve hareketin artıp azaldığını söyler.
+ * Kovalar anın kaydından çıkar; kesilmiş kayıt öncesini kendi kovalarında taşır.
+ */
+internal object OgrenciGecmisi {
+    const val KOVA = 20; const val KOVA_MS = 30_000L
+    /** Bakış ve baş oynaması, göz kapağı, dışarı bakış, görünmeme. */
+    private val ALAN = intArrayOf(Akis.KANAL, Akis.KANAL + 2, Akis.KAPAK, Akis.DISARI, Akis.YOK); private val OLCEK = floatArrayOf(0.5f, 0.3f, 0.2f, 0.3f, 0.3f)
+    val G = ALAN.size; val BOY = KOVA * G
+    /** Alan başına son iki buçuk dakikadan ve daha eskisinden fark, sonra sürme süresi ve bilinen kovaların payı. */
+    val OZET = 2 * G + 2
+    private const val YAKIN = 5
+
+    fun kovalar(b: Int, z: (Int) -> Long, v: (Int, Int) -> Float, eski: FloatArray?): FloatArray { val t = FloatArray(BOY); val n = IntArray(BOY); var i = b - 1
+        while (i >= 0) { val k = ((z(b) - z(i) - 1) / KOVA_MS).toInt(); if (k >= KOVA) break; if (k >= 0) for (q in 0 until G) v(i, OgrenciGirisi.AKIS_YERI + ALAN[q]).let { if (!it.isNaN()) { t[k * G + q] += it; n[k * G + q]++ } }; i-- }
+        val kay = if (b == 0) 0 else ((z(b) - z(0) + KOVA_MS / 2) / KOVA_MS).coerceAtMost(KOVA.toLong()).toInt()
+        return FloatArray(BOY) { k -> if (n[k] > 0) t[k] / n[k] else eski?.getOrNull(k - kay * G) ?: Float.NaN } }
+
+    /** p: ham pencere. Bilinmeyen fark 0'dır: olağan sayılır. */
+    fun ozet(p: FloatArray, kova: FloatArray): FloatArray { val f = FloatArray(OZET)
+        fun orta(l: List<Float>): Float { val q = l.filter { !it.isNaN() }; return if (q.isEmpty()) Float.NaN else q.average().toFloat() }
+        val simdi = FloatArray(G) { q -> orta(List(OgrenciGirisi.T) { p[it * OgrenciGirisi.CIK + OgrenciGirisi.AKIS_YERI + ALAN[q]] }) }
+        for (q in 0 until G) { val y = orta(List(YAKIN) { kova[it * G + q] }); val e = orta(List(KOVA - YAKIN) { kova[(YAKIN + it) * G + q] })
+            fun fark(a: Float, b: Float) = ((a - b) / OLCEK[q]).let { if (it.isNaN()) 0f else it.coerceIn(-4f, 4f) }
+            f[2 * q] = fark(simdi[q], y); f[2 * q + 1] = fark(y, e) }
+        // Şimdiki hâle benzeyen kovalar geriye doğru sayılır. Araya giren tek kova saymayı bitirmez.
+        var sure = 0; var ters = 0
+        for (k in 0 until KOVA) { val l = (0 until G).map { q -> abs(kova[k * G + q] - simdi[q]) / OLCEK[q] }.filter { !it.isNaN() }; if (l.isEmpty()) break; if (l.average() < 0.7) { sure = k + 1; ters = 0 } else if (++ters == 2) break }
+        f[2 * G] = sure / KOVA.toFloat(); f[2 * G + 1] = (0 until KOVA).count { k -> (0 until G).any { !kova[k * G + it].isNaN() } } / KOVA.toFloat(); return f }
+}
+
+/**
  * Öğrencinin gördüğü sürekli kayıt: saniyede bir satır. Duyu, gömü ve akış özetinin her biri eksik olabilir. Görüntü içermez;
  * gömü bir baytlık sayılara yuvarlanır, istenirse dosyaya hiç yazılmaz.
  */
 class OgrenciKaydi(val isi: Int, val yer: Int) {
     var n = 0; private set
+    /** İlk satırdan önceki on dakika, [OgrenciGecmisi]. Bilinmiyorsa null. */ private var gecmis: FloatArray? = null
     private var v = FloatArray(OgrenciGirisi.SAYI * 64); private var g = ByteArray(Duyu.GOMU * 64); private var z = LongArray(64)
     private val gomulu = BitSet(); /** Bu satırla önceki arasında boşluk var. */ private val kopuk = BitSet()
 
@@ -81,9 +114,13 @@ class OgrenciKaydi(val isi: Int, val yer: Int) {
     }
     fun ekle(s: Duyu.Satir, akisSatirlari: List<FloatArray>) = ekle(s.z, s.v, s.gomu, OgrenciGirisi.akisOzeti(akisSatirlari))
 
+    /** b. satırdan önceki on dakikanın kovaları ve penceresiyle birlikte özeti. */
+    private fun kovalar(b: Int) = OgrenciGecmisi.kovalar(b, { z[it] }, { i, k -> v[i * OgrenciGirisi.SAYI + k] }, gecmis)
+    internal fun uzun(b: Int, p: FloatArray = pencere(b)) = OgrenciGecmisi.ozet(p, kovalar(b))
+
     /** [b, s) satırlarının kopyası. */
     fun kesit(b: Int, s: Int) = OgrenciKaydi(isi, yer).also { k -> val m = s - b; val o = OgrenciGirisi.SAYI
-        k.v = v.copyOfRange(b * o, maxOf(s, b + 1) * o); k.g = g.copyOfRange(b * Duyu.GOMU, maxOf(s, b + 1) * Duyu.GOMU); k.z = z.copyOfRange(b, maxOf(s, b + 1)); k.n = m
+        k.v = v.copyOfRange(b * o, maxOf(s, b + 1) * o); k.g = g.copyOfRange(b * Duyu.GOMU, maxOf(s, b + 1) * Duyu.GOMU); k.z = z.copyOfRange(b, maxOf(s, b + 1)); k.n = m; if (b < n) k.gecmis = kovalar(b)
         for (i in 0 until m) { if (gomulu[b + i]) k.gomulu.set(i); if (i == 0 || kopuk[b + i]) k.kopuk.set(i) } }
 
     /** b'den başlayan 24 saniye kesintisiz mi. */
@@ -101,14 +138,16 @@ class OgrenciKaydi(val isi: Int, val yer: Int) {
     /** gomuDe: görüntü özeti de yazılsın mı. */
     fun yaz(gomuDe: Boolean = true): ByteArray = Saglama.koy(ByteArrayOutputStream().also { b -> val c = DataOutputStream(b)
         c.writeInt(SURUM); c.writeInt(Duyu.SURUM); c.writeInt(OgrenciGirisi.SAYI); c.writeInt(isi); c.writeInt(yer); c.writeInt(n)
+        c.writeBoolean(gecmis != null); gecmis?.forEach(c::writeFloat)
         for (i in 0 until n) { c.writeLong(z[i]); c.writeByte((if (gomuDe && gomulu[i]) 1 else 0) or (if (kopuk[i]) 2 else 0)); for (k in i * OgrenciGirisi.SAYI until (i + 1) * OgrenciGirisi.SAYI) c.writeShort(if (v[k].isNaN()) Short.MIN_VALUE.toInt() else (v[k] * carpan(k - i * OgrenciGirisi.SAYI)).roundToInt().coerceIn(-32_767, 32_767)); if (gomuDe && gomulu[i]) c.write(g, i * Duyu.GOMU, Duyu.GOMU) } }.toByteArray())
 
     companion object {
         /** Derece ve kare sayısı yüzde bir, ötekiler binde bir duyarlıkla yazılır. */
         private fun carpan(k: Int) = if (k in Duyu.KARE..Duyu.BAS_OYNAMA || k in Duyu.GOVDE until Duyu.YOK) 100f else 1000f
-        private const val SURUM = 1; /** Birim boydaki 96 sayının tek tek büyüklüğü 0,1 kadardır, 0,4'ü geçen kırpılır. */ private const val GOMU_OLCEK = 320f
-        fun oku(m: ByteArray): OgrenciKaydi? = saglam(m) { c, boy -> require(c.readInt() == SURUM && c.readInt() == Duyu.SURUM && c.readInt() == OgrenciGirisi.SAYI)
+        /** 2: önceki on dakika. */ private const val SURUM = 2; /** Birim boydaki 96 sayının tek tek büyüklüğü 0,1 kadardır, 0,4'ü geçen kırpılır. */ private const val GOMU_OLCEK = 320f
+        fun oku(m: ByteArray): OgrenciKaydi? = saglam(m) { c, boy -> val surum = c.readInt(); require(surum in 1..SURUM && c.readInt() == Duyu.SURUM && c.readInt() == OgrenciGirisi.SAYI)
             val k = OgrenciKaydi(c.readInt(), c.readInt()); val adet = c.readInt(); require(adet in 0..boy / OgrenciGirisi.SAYI); val v = FloatArray(OgrenciGirisi.SAYI); val q = ByteArray(Duyu.GOMU)
+            if (surum > 1 && c.readBoolean()) k.gecmis = FloatArray(OgrenciGecmisi.BOY) { c.readFloat().also { require(!it.isInfinite()) } }
             repeat(adet) { val z = c.readLong(); val im = c.readByte().toInt(); for (i in v.indices) v[i] = c.readShort().let { if (it == Short.MIN_VALUE) Float.NaN else it / carpan(i) }
                 k.ekle(z, v.copyOf(Duyu.BOY), if (im and 1 == 0) null else { c.readFully(q); FloatArray(q.size) { q[it] / GOMU_OLCEK } }, v.copyOfRange(Duyu.BOY, v.size), im and 2 != 0) }; k }
 
@@ -175,22 +214,22 @@ internal class OgrenciOlcegi(val orta: FloatArray, val yay: FloatArray, val yerl
  * önselle başlar: 96 sayılık gömü, sayıca çok olduğu için ötekileri bastırmaz.
  */
 class OgrenciBasi internal constructor(internal val w: FloatArray, internal val orta: FloatArray, internal val olcek: FloatArray, /** Eğitimde görülen anların olağandan uzaklığı. */ internal val sinir: Float) {
-    /** x: ağın girişi. Dönüş: dağılma lehine ham logit. */
-    fun puan(x: FloatArray) = ozettenPuan(ozellik(x))
+    /** x: ağın girişi. u: son on dakikanın özeti. Dönüş: dağılma lehine ham logit. */
+    fun puan(x: FloatArray, u: FloatArray) = ozettenPuan(ozellik(x, u))
     private fun ozettenPuan(q: FloatArray): Float { var t = w[BOY]; for (k in 0 until BOY) t += w[k] * olc(q, k); return t }
     private fun olc(q: FloatArray, k: Int) = ((q[k] - orta[k]) / olcek[k]).coerceIn(-4f, 4f) * onsel(k)
     private fun uzaklik(q: FloatArray): Float { var t = 0f; for (k in 0 until BOY) { val d = ((q[k] - orta[k]) / olcek[k]).coerceIn(-4f, 4f); t += d * d }; return t / BOY }
     /** 1: eğitimde görülene benziyor, 0: çok uzak. */
-    fun tanidik(x: FloatArray) = (2f - sqrt(uzaklik(ozellik(x)) / sinir)).coerceIn(0f, 1f)
+    fun tanidik(x: FloatArray, u: FloatArray) = (2f - sqrt(uzaklik(ozellik(x, u)) / sinir)).coerceIn(0f, 1f)
 
     internal fun yaz(c: DataOutputStream) { c.dizi(w); c.dizi(orta); c.dizi(olcek); c.writeFloat(sinir) }
 
     companion object {
         private const val S = OgrenciGirisi.SAYI
-        internal val BOY = 2 * S + Duyu.GOMU + OgrenciGirisi.OBEKLER
-        private fun onsel(k: Int) = 1f / sqrt((if (k < 2 * S) S else if (k < 2 * S + Duyu.GOMU) Duyu.GOMU else OgrenciGirisi.OBEKLER).toFloat())
+        private val ESKI = 2 * S + Duyu.GOMU + OgrenciGirisi.OBEKLER; internal val BOY = ESKI + OgrenciGecmisi.OZET
+        private fun onsel(k: Int) = 1f / sqrt((if (k < 2 * S) S else if (k < 2 * S + Duyu.GOMU) Duyu.GOMU else if (k < ESKI) OgrenciGirisi.OBEKLER else OgrenciGecmisi.OZET).toFloat())
 
-        internal fun ozellik(x: FloatArray): FloatArray { val f = FloatArray(BOY); val g = OgrenciGirisi.GIR; val t = OgrenciGirisi.T
+        internal fun ozellik(x: FloatArray, u: FloatArray): FloatArray { val f = FloatArray(BOY); u.copyInto(f, ESKI); val g = OgrenciGirisi.GIR; val t = OgrenciGirisi.T
             for (k in 0 until S) { var n = 0; var m = 0f; for (i in 0 until t) if (x[i * g + S + k] > 0.5f) { n++; m += x[i * g + k] }
                 if (n > 0) { m /= n; var v = 0f; for (i in 0 until t) if (x[i * g + S + k] > 0.5f) { val d = x[i * g + k] - m; v += d * d }; f[k] = m; f[S + k] = sqrt(v / n) } }
             var n = 0; for (i in 0 until t) if (x[i * g + g - 1] > 0.5f) { n++; for (k in 0 until Duyu.GOMU) f[2 * S + k] += x[i * g + 2 * S + k] }; if (n > 0) for (k in 0 until Duyu.GOMU) f[2 * S + k] /= n
@@ -218,7 +257,9 @@ class OgrenciBasi internal constructor(internal val w: FloatArray, internal val 
             for (k in 0 until n) { var t = g[k]; for (m in 0 until k) t -= h[k][m] * g[m]; g[k] = t / h[k][k] }
             for (k in n - 1 downTo 0) { var t = g[k]; for (m in k + 1 until n) t -= h[m][k] * g[m]; g[k] = t / h[k][k] } }
 
-        internal fun oku(c: DataInputStream): OgrenciBasi { val w = c.dizi(BOY + 1); val o = c.dizi(BOY); val s = c.dizi(BOY); val u = c.readFloat(); require(s.all { it > 0f } && u > 0f); return OgrenciBasi(w, o, s, u) }
+        /** uzun: uzun belleği olan sürüm. Eski başta o alanların ağırlığı sıfırdır, tanıdıklığa da katılmazlar. */
+        internal fun oku(c: DataInputStream, uzun: Boolean): OgrenciBasi { val n = if (uzun) BOY else ESKI; val a = c.dizi(n + 1); val w = if (uzun) a else FloatArray(BOY + 1) { if (it < n) a[it] else if (it == BOY) a[n] else 0f }
+            val o = c.dizi(n).copyOf(BOY); val s = c.dizi(n).let { q -> FloatArray(BOY) { k -> if (k < n) q[k] else 1e6f } }; val u = c.readFloat(); require(s.all { it > 0f } && u > 0f); return OgrenciBasi(w, o, s, u) }
     }
 }
 
@@ -245,31 +286,33 @@ class OgrenciModeli internal constructor(internal val uyeler: List<OgrenciUyesi>
     enum class Neden { SOZ, AZ_ORNEK, AYIRAMADI, KOTU, BOZUK }
     /** Kullanıcının yanıtladığı, modelin görmediği olaylardaki sınav: Kurul.belgele'nin istediği sayılar. */
     class Sinav(val odak: AgModeli.Sayi, val dagilma: AgModeli.Sayi, /** Dengeli çapraz düzensizlik. */ val kayip: Float, val neden: Neden) { val sozu: Boolean get() = neden == Neden.SOZ; val sayi: Int get() = odak.n + dagilma.n }
-    /** gun: sınav olaylarının geldiği gün sayısı. agOnde: ağ aynı olaylarda baştan belirgin iyi, söz onun. */
-    class Sonuc(val z: Long, val gun: Int, val bas: Sinav, val ag: Sinav?, val agOnde: Boolean)
+    /** gun: sınav olaylarının geldiği gün sayısı. agOnde: ağ aynı olaylarda baştan belirgin iyi, söz onun. orta: ikisinin ortalaması; ortaOnde: o da öndekinden belirgin iyi. */
+    class Sonuc(val z: Long, val gun: Int, val bas: Sinav, val ag: Sinav?, val agOnde: Boolean, val orta: Sinav? = null, val ortaOnde: Boolean = false)
+    /** Baş ile ağın ortalaması konuşur. */
+    val ikisi: Boolean get() = sonuc.ortaOnde && sonuc.orta?.sozu == true && uyeler.all { it.w != null }
 
-    /** Ağ hem önde hem kapıdan geçti, ağırlıkları da var. */
-    val agli: Boolean get() = sonuc.agOnde && sonuc.ag?.sozu == true && uyeler.all { it.w != null }
+    /** Ağ, tek başına ya da başla birlikte, hem önde hem kapıdan geçti, ağırlıkları da var. */
+    val agli: Boolean get() = ikisi || sonuc.agOnde && sonuc.ag?.sozu == true && uyeler.all { it.w != null }
 
     fun yaz(): ByteArray = Saglama.koy(ByteArrayOutputStream().also { b -> val c = DataOutputStream(b)
         fun sinav(s: Sinav) { for (q in listOf(s.odak, s.dagilma)) { c.writeInt(q.dogru); c.writeInt(q.n) }; c.writeFloat(s.kayip); c.writeInt(s.neden.ordinal) }
-        c.writeInt(SURUM); c.writeInt(Duyu.SURUM); c.writeLong(sonuc.z); c.writeInt(sonuc.gun); sinav(sonuc.bas); c.writeBoolean(sonuc.ag != null); sonuc.ag?.let(::sinav); c.writeBoolean(sonuc.agOnde)
+        c.writeInt(SURUM); c.writeInt(Duyu.SURUM); c.writeLong(sonuc.z); c.writeInt(sonuc.gun); sinav(sonuc.bas); c.writeBoolean(sonuc.ag != null); sonuc.ag?.let(::sinav); c.writeBoolean(sonuc.agOnde); c.writeBoolean(sonuc.orta != null); sonuc.orta?.let(::sinav); c.writeBoolean(sonuc.ortaOnde)
         c.writeInt(uyeler.size); for (u in uyeler) { u.olcek.yaz(c); u.bas.yaz(c); c.writeFloat(u.basEgimi); c.writeFloat(u.agEgimi); c.writeInt(u.w?.size ?: 0); u.w?.let(c::dizi) } }.toByteArray())
 
     companion object {
-        /** Girişin düzeni ya da ağın yerleşimi değişince artar. */
-        const val SURUM = 1
-        fun oku(m: ByteArray): OgrenciModeli? = saglam(m) { c, boy -> require(c.readInt() == SURUM && c.readInt() == Duyu.SURUM)
+        /** Girişin düzeni ya da ağın yerleşimi değişince artar. 2: başın uzun belleği, baş ile ağın ortalaması. */
+        const val SURUM = 2
+        fun oku(m: ByteArray): OgrenciModeli? = saglam(m) { c, boy -> val surum = c.readInt(); require(surum in 1..SURUM && c.readInt() == Duyu.SURUM); val yeni = surum > 1
             fun sayi() = AgModeli.Sayi(c.readInt(), c.readInt()).also { require(it.dogru in 0..it.n) }
             fun sinav() = Sinav(sayi(), sayi(), c.readFloat(), Neden.entries[c.readInt()])
-            val s = Sonuc(c.readLong(), c.readInt(), sinav(), if (c.readBoolean()) sinav() else null, c.readBoolean()); val n = c.readInt(); require(n in 1..9)
-            OgrenciModeli(List(n) { val o = OgrenciOlcegi.oku(c); val b = OgrenciBasi.oku(c); val be = c.readFloat(); val ae = c.readFloat(); require(be > 0f && ae > 0f); val k = c.readInt(); require(k in 0..boy / 4); OgrenciUyesi(o, b, be, if (k == 0) null else c.dizi(k), ae) }, s) }
+            val s = Sonuc(c.readLong(), c.readInt(), sinav(), if (c.readBoolean()) sinav() else null, c.readBoolean(), if (yeni && c.readBoolean()) sinav() else null, yeni && c.readBoolean()); val n = c.readInt(); require(n in 1..9)
+            OgrenciModeli(List(n) { val o = OgrenciOlcegi.oku(c); val b = OgrenciBasi.oku(c, yeni); val be = c.readFloat(); val ae = c.readFloat(); require(be > 0f && ae > 0f); val k = c.readInt(); require(k in 0..boy / 4); OgrenciUyesi(o, b, be, if (k == 0) null else c.dizi(k), ae) }, s) }
     }
 }
 
 /**
  * Canlı karar. Ağ öndeyse üç ağ, değilse üç baş konuşur. Ağ açılamazsa, sayı bozulursa ya da ağın sınavı geçersizse baş konuşur;
- * onun da sözü yoksa susar. ac: yeni bir çalıştırıcı açar, açamazsa null. Açılan çalıştırıcılar burada kapanır.
+ * onun da sözü yoksa payı sıfırdır: ne dediği yine söylenir ki yanıtlarla karşılaştırılsın. Ortalama öndeyse ağ ve baş birlikte konuşur. ac: yeni bir çalıştırıcı açar, açamazsa null. Açılan çalıştırıcılar burada kapanır.
  */
 class OgrenciYargici(val model: OgrenciModeli, ac: () -> OgrenciCalistirici?) : AutoCloseable {
     private var aglar: List<OgrenciCalistirici> = emptyList()
@@ -278,23 +321,25 @@ class OgrenciYargici(val model: OgrenciModeli, ac: () -> OgrenciCalistirici?) : 
         if (l.size == model.uyeler.size) aglar = l else l.forEach { it.close() } } }
 
     /** Şimdi konuşanın sınavı. Söz hakkı yoksa null: Kurul.belgele(i, z, Sayi(0, 0), Sayi(0, 0)) belgeyi kaldırır. */
-    val belge: OgrenciModeli.Sinav? get() = (if (aglar.isNotEmpty()) model.sonuc.ag else model.sonuc.bas)?.takeIf { it.sozu }
+    val belge: OgrenciModeli.Sinav? get() = (if (ikisi) model.sonuc.orta else if (aglar.isNotEmpty()) model.sonuc.ag else model.sonuc.bas)?.takeIf { it.sozu }
     val agKonusuyor: Boolean get() = aglar.isNotEmpty()
+    /** Baş ile ağın ortalaması konuşuyor. */
+    val ikisi: Boolean get() = aglar.isNotEmpty() && model.ikisi
 
-    /** Kaydın son 24 saniyesi. Yeterli kesintisiz satır yoksa ya da söz hakkı yoksa null. */
+    /** Kaydın son 24 saniyesi. Yeterli kesintisiz satır yoksa null. Söz hakkı yoksa pay sıfırdır. */
     @Synchronized fun karar(k: OgrenciKaydi): AgModeli.Karar? {
-        val b = k.n - OgrenciGirisi.T; if (belge == null || !k.tam(b)) return null
-        val p = k.pencere(b); val x = model.uyeler.map { it.olcek.giris(p, k.yer) }; var l: FloatArray? = null
+        val b = k.n - OgrenciGirisi.T; if (!k.tam(b)) return null
+        val p = k.pencere(b); val u = k.uzun(b, p); val x = model.uyeler.map { it.olcek.giris(p, k.yer) }; var l: FloatArray? = null
         if (aglar.isNotEmpty()) { l = try { FloatArray(aglar.size) { aglar[it].yargila(x[it]) * model.uyeler[it].agEgimi } } catch (e: Exception) { null }
             // Bozuk ağ bir daha denenmez: söz başındır, belge de onunkine döner.
             if (l == null || l.any { !it.isFinite() }) { close(); l = null } }
-        val s = belge ?: return null
-        val q = l ?: FloatArray(x.size) { model.uyeler[it].bas.puan(x[it]) * model.uyeler[it].basEgimi }
+        val s = belge; val a = l; val bas = if (a != null && !ikisi) a else FloatArray(x.size) { model.uyeler[it].bas.puan(x[it], u) * model.uyeler[it].basEgimi }
+        val q = if (a == null) bas else FloatArray(x.size) { (a[it] + bas[it]) / 2 }
         val m = q.average().toFloat(); if (!m.isFinite()) return null
-        var v = 0f; for (a in q) v += (a - m) * (a - m); v /= q.size
+        var v = 0f; for (e in q) v += (e - m) * (e - m); v /= q.size
         val g = OgrenciGirisi.GIR; val gorunen = (0 until OgrenciGirisi.T).count { i -> x[0][i * g + OgrenciGirisi.SAYI + Duyu.IFADE] > 0f || x[0][i * g + OgrenciGirisi.SAYI + OgrenciGirisi.AKIS_YERI + Akis.KAPAK] > 0f || x[0][i * g + OgrenciGirisi.SAYI + OgrenciGirisi.AKIS_YERI] > 0f } * 2f / OgrenciGirisi.T
-        val tanidik = model.uyeler.indices.map { model.uyeler[it].bas.tanidik(x[it]) }.average().toFloat() * min(1f, gorunen); val uyum = 1f / (1f + v / 1.5f)
-        return AgModeli.Karar(m.coerceIn(-4f, 4f), guc(s) * tanidik * uyum, tanidik, uyum)
+        val tanidik = model.uyeler.indices.map { model.uyeler[it].bas.tanidik(x[it], u) }.average().toFloat() * min(1f, gorunen); val uyum = 1f / (1f + v / 1.5f)
+        return AgModeli.Karar(m.coerceIn(-4f, 4f), (if (s == null) 0f else guc(s)) * tanidik * uyum, tanidik, uyum)
     }
     /** En çok pay: tek iki günün sınavı gösteriye yakındır, tavanı düşüktür. */
     private fun guc(s: OgrenciModeli.Sinav) = Kurul.guvenPayi(s.odak, s.dagilma) * (if (model.sonuc.gun >= 5) AgModeli.EN_COK_PAY else Kurul.SINAV_PAY)
@@ -321,7 +366,7 @@ object OgrenciEgitimi {
 
     const val UYE = 3
     private const val GUN = 86_400_000L; private const val BLOK = 600_000L; private const val TAMPON = 60_000L
-    private const val EN_AZ_ODAK = 10; private const val EN_AZ_DAGILMA = 6
+    private const val EN_AZ_ODAK = 10; const val EN_AZ_DAGILMA = 6
     /** Yumuşak etiketin yanıta göre ağırlığı ve toplamının yanıtların kaç katını geçemeyeceği. */
     private const val YUMUSAK_PAY = 0.3f; private const val YUMUSAK_KAT = 3f; private const val YUMUSAK_EN_COK = 400; /** Saniye. */ private const val BOLUM_EN_COK = 300
     private const val EN_COK_TEK = 0.06f; private const val DUZLE = 0.03f
@@ -434,7 +479,7 @@ object OgrenciEgitimi {
             val serbest = pencereler.filter { (k, b) -> !bol.yasak(i, k.zaman(b), k.zaman(b + OgrenciGirisi.T - 1)) }
             val olcek = OgrenciOlcegi.kur(serbest + egitim.flatMap { o -> o.baslar.map { o.kayit to it } })
             val ic = Bolme(egitim.filter { it.kesin }, UYE); val (bas, be) = basKur(egitim, yumusak, olcek, ic, simdi)
-            for (o in bol.bolumu(i)) basL[o.id] = bas.puan(son(o, olcek)) * be
+            for (o in bol.bolumu(i)) basL[o.id] = bas.puan(son(o, olcek), uzun(o)) * be
             var w: FloatArray? = null; var ae = 1f
             if (!bozuk) { val s = agKur(ag!!, i, egitim, yumusak, serbest, olcek, ic, simdi, ara, dur)
                 if (s == null) { ara.yaz(ag.boy); return Cevap(null, true) }
@@ -443,21 +488,24 @@ object OgrenciEgitimi {
         }
         val gun = kesin.map { Math.floorDiv(it.son, GUN) }.distinct().size; val sb = sinav(kesin, basL)
         val sa = if (bozuk || agL.values.any { !it.isFinite() }) null else sinav(kesin, agL)
-        return Cevap(OgrenciModeli(if (sa == null) uyeler.map { OgrenciUyesi(it.olcek, it.bas, it.basEgimi, null, 1f) } else uyeler, OgrenciModeli.Sonuc(simdi, gun, sb, sa, sa != null && agOnde(kesin, basL, agL))), false)
+        // Üçüncü aday: ikisinin ortalaması. Söz ancak öndekinden belirgin iyiyse onundur.
+        val onde = sa != null && agOnde(kesin, basL, agL); val ortaL = if (sa == null) emptyMap() else basL.filterKeys { it in agL }.mapValues { (k, l) -> (l + agL[k]!!) / 2 }; val so = if (sa == null) null else sinav(kesin, ortaL)
+        return Cevap(OgrenciModeli(if (sa == null) uyeler.map { OgrenciUyesi(it.olcek, it.bas, it.basEgimi, null, 1f) } else uyeler, OgrenciModeli.Sonuc(simdi, gun, sb, sa, onde, so, so != null && agOnde(kesin, if (onde) agL else basL, ortaL))), false)
     }
 
     private fun son(o: OgrenciOlayi, olcek: OgrenciOlcegi) = olcek.giris(o.kayit.pencere(o.baslar[0]), o.kayit.yer)
+    private fun uzun(o: OgrenciOlayi) = o.kayit.uzun(o.baslar[0])
 
     /** Baş, düzenini iç bölmede seçer. İkinci değer: iç bölmede görülmemiş logitlerden çıkan eğim. */
     private fun basKur(yanit: List<OgrenciOlayi>, yumusak: List<OgrenciOlayi>, olcek: OgrenciOlcegi, ic: Bolme, simdi: Long): Pair<OgrenciBasi, Float> {
         val oz = HashMap<OgrenciOlayi, FloatArray>()
         // Olayın pencereleri tek örnekte birleşir: uzun bölüm, kısa bölümden çok sayılmaz.
-        fun ozellik(o: OgrenciOlayi) = oz.getOrPut(o) { val l = o.baslar.map { OgrenciBasi.ozellik(olcek.giris(o.kayit.pencere(it), o.kayit.yer)) }; FloatArray(OgrenciBasi.BOY) { k -> var t = 0f; for (q in l) t += q[k]; t / l.size } }
+        fun ozellik(o: OgrenciOlayi) = oz.getOrPut(o) { val l = o.baslar.map { OgrenciBasi.ozellik(olcek.giris(o.kayit.pencere(it), o.kayit.yer), o.kayit.uzun(it)) }; FloatArray(OgrenciBasi.BOY) { k -> var t = 0f; for (q in l) t += q[k]; t / l.size } }
         fun kur(a: List<OgrenciOlayi>, y: List<OgrenciOlayi>, d: Float): OgrenciBasi { val s = paylastir(a, y, simdi); return OgrenciBasi.kur(s.map { ozellik(it.olay) }, FloatArray(s.size) { s[it].hedef }, FloatArray(s.size) { s[it].pay }, d) }
         val ayrik = (0 until UYE).map { i -> Triple(ic.bolumu(i), yanit.filter { !ic.yasak(i, it) }, yumusak.filter { !ic.yasak(i, it) }) }.filter { (s, a, _) -> s.isNotEmpty() && a.any { it.kesin && it.dagilma } && a.any { it.kesin && !it.dagilma } }
         val sinif = ayrik.flatMap { it.first }.groupBy { it.dagilma }; if (sinif.size < 2 || sinif.values.any { it.size < 3 }) return kur(yanit, yumusak, OLAGAN_DUZEN) to 1f
         var en = Float.MAX_VALUE; var d = OLAGAN_DUZEN; var logit = emptyList<Pair<Float, Boolean>>()
-        for (q in DUZENLER) { val l = ayrik.flatMap { (s, a, y) -> val b = kur(a, y, q); s.map { o -> b.puan(son(o, olcek)) to o.dagilma } }; val e = egim(l); val k = dengeli(l.map { kayip(it.first * e, it.second) to it.second }); if (k < en - 1e-3f) { en = k; d = q; logit = l } }
+        for (q in DUZENLER) { val l = ayrik.flatMap { (s, a, y) -> val b = kur(a, y, q); s.map { o -> b.puan(son(o, olcek), uzun(o)) to o.dagilma } }; val e = egim(l); val k = dengeli(l.map { kayip(it.first * e, it.second) to it.second }); if (k < en - 1e-3f) { en = k; d = q; logit = l } }
         return kur(yanit, yumusak, d) to egim(logit)
     }
 

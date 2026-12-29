@@ -101,15 +101,17 @@ class DikkatMotoru(
     /** Şimdiki işin bu açıdaki olağan hâli. Yalnız verildiği iş ve açıda geçerlidir: açı değişince eskisi kendiliğinden düşer. */
     fun agBaglamKoy(isi: Int, y: Int, b: Baglam?, gecici: Boolean) { agIsi = isi; agYeri = isi to y; agBaglam = b; agGecici = gecici }
     /** İş, açı ya da oturum değişti. */
-    private fun agBaglamSil() { agBaglam = null; agKarar = null; agL = Float.NaN }
+    private fun agBaglamSil() { agBaglam = null; agKarar = null; agL = Float.NaN; ogrenciSil() }
     var agKarar: AgModeli.Karar? = null
         private set
     private var agL = Float.NaN; private var agAni = 0L
-    /** Öğrenci derin ağın yerinde konuşuyor. */
-    var ogrenciKonusur = false
-        set(v) { if (field != v) { field = v; agKarar = null; agL = Float.NaN } }
+    /** Öğrencinin son yargısı. Payı sıfırsa daha sınavını geçmemiştir: ne dediği yazılır, karara katılmaz. */
+    var ogrenciKarar: AgModeli.Karar? = null
+        private set
+    private var ogrenciL = Float.NaN; private var ogrenciAni = 0L
+    private fun ogrenciSil() { ogrenciKarar = null; ogrenciL = Float.NaN }
     /** Öğrencinin saniyelik yargısı. Kendi 24 saniyesine bakar, yargısı derin ağınki gibi yumuşatılır. */
-    fun ogrenciKarari(t: Long, k: AgModeli.Karar) { if (!ogrenciKonusur || satirlar.isEmpty() || ogretim || fotoModu) return; agL = if (agL.isNaN()) k.l else agL + (k.l - agL) * 0.4f; agKarar = k; agAni = t }
+    fun ogrenciKarari(t: Long, k: AgModeli.Karar) { if (satirlar.isEmpty() || ogretim || fotoModu) return; ogrenciL = if (ogrenciL.isNaN() || t - ogrenciAni > 5_000) k.l else ogrenciL + (k.l - ogrenciL) * 0.4f; ogrenciKarar = k; ogrenciAni = t }
     /** Akışın son saniyesi. */
     fun sonSaniye(t: Long): List<FloatArray> = if (t - satirAni > 1_500) emptyList() else satirlar.toList().takeLast((1_000 / Akis.ADIM).toInt())
     /** Karneden gelen iki sayı: ağın payını çarpan ve iyimserlik ile katılık arasındaki denge. */
@@ -165,7 +167,7 @@ class DikkatMotoru(
         set(v) { if (field == v) return
             if (field == 0) { odagiBitir(sonKare); blokSil() }
             // Tur bitti: gösteri son pencerede, belirtilerin geçmişinde ve modellerin yumuşatılmış yargısında kalmasın, olağan karara sızar.
-            if (v == 0) { belirtiler?.temizle(); karar = null; kararL = Float.NaN; agKarar = null; agL = Float.NaN; satirlar.clear(); yargilar.clear(); sonKapak.clear(); sonDurus.clear(); yukselisAni = -1; esikUstu = 0; kotuler.clear(); hareketBelirsizSn = 0; agBelirsizSn = 0 }
+            if (v == 0) { belirtiler?.temizle(); karar = null; kararL = Float.NaN; agKarar = null; agL = Float.NaN; ogrenciSil(); satirlar.clear(); yargilar.clear(); sonKapak.clear(); sonDurus.clear(); yukselisAni = -1; esikUstu = 0; kotuler.clear(); hareketBelirsizSn = 0; agBelirsizSn = 0 }
             field = v }
 
     /** Fotoğraflı eğitim açık: yargılanmaz, hiçbir şey kendiliğinden öğrenilmez. */
@@ -1158,8 +1160,10 @@ class DikkatMotoru(
 
     /** Olağan ölçümün hareket satırlarını alan: saat, satır, kopuk mu. Eğitimde ve gösteride çağrılmaz. */
     var gunluk: ((Long, FloatArray, Boolean) -> Unit)? = null
+    /** Olağan ölçümün saniyelik yargısı, [yargi] sırasıyla. */
+    var gunlukYargi: ((Long, FloatArray) -> Unit)? = null
 
-    private fun akisKes() { suzgec.kes(); serbest?.kes(); satirlar.clear(); yargilar.clear(); karar = null; kararL = Float.NaN; agKarar = null; agL = Float.NaN; seyir?.kes() }
+    private fun akisKes() { suzgec.kes(); serbest?.kes(); satirlar.clear(); yargilar.clear(); karar = null; kararL = Float.NaN; agKarar = null; agL = Float.NaN; ogrenciSil(); seyir?.kes() }
 
     /** Bakış izinli ekranın içinde mi. Ekran ölçülmediyse "Tablet" adlı alan kullanılır. */
     private fun ekraniGoruyor(b: Bakis): Boolean {
@@ -1181,7 +1185,7 @@ class DikkatMotoru(
     }
 
     private fun satir(v: FloatArray, kopuk: Boolean) {
-        if (kopuk) { satirlar.clear(); karar = null; kararL = Float.NaN; agKarar = null; agL = Float.NaN }
+        if (kopuk) { satirlar.clear(); karar = null; kararL = Float.NaN; agKarar = null; agL = Float.NaN; ogrenciSil() }
         satirlar.addLast(v); while (satirlar.size > SATIR_EN_COK) satirlar.removeFirst()
         if (ogretim && !ileriKoptu) ileri?.satir(satirAni, v, kopuk)
         // Eğitim ve fotoğraf anları bilerek yapılan davranıştır: seyir ve arşiv onları ölçüm sanmasın.
@@ -1190,7 +1194,7 @@ class DikkatMotoru(
         if (!ogretim && !fotoModu && yonerge == 0 && serbest == null) gunluk?.invoke(satirAni, v, kopuk)
         if (davranis == null && ag == null || ++satirSayi % KARAR_ARASI != 0 || satirlar.size < Akis.PENCERE || ogretim || fotoModu) return
         val p = Bellek.duz(satirlar, satirlar.size - Akis.PENCERE)
-        if (!ogrenciKonusur) ag?.let { a -> val k = a.karar(p, agIsi, yer, agBaglam.takeIf { agYeri == agIsi to yer }, agGecici); agL = if (agL.isNaN()) k.l else agL + (k.l - agL) * 0.4f; agKarar = k; agAni = satirAni }
+        ag?.let { a -> val k = a.karar(p, agIsi, yer, agBaglam.takeIf { agYeri == agIsi to yer }, agGecici); agL = if (agL.isNaN()) k.l else agL + (k.l - agL) * 0.4f; agKarar = k; agAni = satirAni }
         val m = davranis ?: return
         val k = m.karar(p)
         // Tek pencere titreyebilir. Yargı, ardışık pencerelerin üstüne kurulur.
@@ -1216,7 +1220,7 @@ class DikkatMotoru(
 
     /**
      * Kararın üyeleri ve önerinin payları. Öneri elle kurulmuş zincirdir: hareket modeli eski yöntemin, derin ağ ikisinin, seyir
-     * üçünün üstüne katılır. Paylar; sınamadaki başarı, şimdiki davranışın tanıdıklığı ve kullanıcının yanıtlarıyla değişir.
+     * üçünün, öğrenci hepsinin üstüne katılır. Paylar; sınamadaki başarı, şimdiki davranışın tanıdıklığı ve kullanıcının yanıtlarıyla değişir.
      * Kurul deneyim kazandıkça bu payları yanıtlardaki isabete göre yeniden tartar. Elde telefon, kapanan göz ve oyalayan
      * uygulama açık kanıttır: hiçbir üye onları görmezden gelemez. Sonuç kaydırmalıdır.
      */
@@ -1225,12 +1229,12 @@ class DikkatMotoru(
         if (k != null && t - kararAni <= 5_000) { lh = kararL
             // Uzun düşünme odaktır. Eğitimde yaşanan en uzun süre belirgin biçimde aşılınca olağan sayılmaktan çıkar.
             if (k.ad == Ad.DUSUNME) { val asim = (t - kararAdBasi) / 1000 - davranis!!.izin(k.ad); if (asim > 0) lh += (asim / 60f).coerceAtMost(3f) } }
-        val wh = if (lh.isNaN()) 0f else hareketPayi(t); val wa = agPayi(t); val ws = seyirPayi(t)
-        val l = uyeL; l[0] = eski; l[1] = lh; l[2] = agL; l[3] = seyir?.l ?: Float.NaN
-        val w = uyeW; val ku = kurul; if (ku != null) ku.paylar(wh, wa, ws, w) else Kurul.paylar(wh, wa, ws, w)
+        val wh = if (lh.isNaN()) 0f else hareketPayi(t); val wa = agPayi(t); val ws = seyirPayi(t); val wo = ogrenciPayi(t)
+        val l = uyeL; l[0] = eski; l[1] = lh; l[2] = agL; l[3] = seyir?.l ?: Float.NaN; l[Kurul.OGRENCI] = ogrenciL
+        val w = uyeW; val ku = kurul; if (ku != null) ku.paylar(wh, wa, ws, w, wo) else Kurul.paylar(wh, wa, ws, w, wo)
         val a1 = if (wh > 0f) (1 - wh) * eski + wh * lh else eski
         gozSimdi = sonBakis?.takeIf { t - sonBakisAni <= 2000 }?.let { if (it.gozVar) 1f else 0f } ?: Float.NaN
-        taniSimdi = agKarar?.takeIf { t - agAni < 5_000 }?.tanidik ?: seyir?.takeIf { t - it.kararAni <= 10_000 }?.karar?.tanidik ?: Float.NaN
+        taniSimdi = agKarar?.takeIf { t - agAni < 5_000 }?.tanidik ?: ogrenciKarar?.takeIf { wo > 0f }?.tanidik ?: seyir?.takeIf { t - it.kararAni <= 10_000 }?.karar?.tanidik ?: Float.NaN
         val s = ku?.birlestir(l, w, ku.baglam(t, gozSimdi, taniSimdi)) ?: Kurul.oneri(l, w); val f = sonBelirtiler
         return (if ((f[7] > 1f || f[10] > 1f || f[5] > 1.2f) && s < a1) (s + 3 * a1) / 4 else s) + KAYDIRMA[ayar.duyarlilik]
     }
@@ -1242,21 +1246,25 @@ class DikkatMotoru(
     private fun yargiYaz(t: Long, eski: Float, l: Float) {
         val sy = seyir?.takeIf { it.karar != null && t - it.kararAni <= 10_000 && !it.l.isNaN() }
         val y = floatArrayOf(eski, if (karar != null && t - kararAni < 5_000) kararL else Float.NaN, if (agKarar != null && t - agAni < 5_000) agL else Float.NaN, l, dalgin,
-            sy?.l ?: Float.NaN, uyeL[1], uyeW[0], uyeW[1], uyeW[2], uyeW[3], gozSimdi, taniSimdi, KAYDIRMA[ayar.duyarlilik], denge)
+            sy?.l ?: Float.NaN, uyeL[1], uyeW[0], uyeW[1], uyeW[2], uyeW[3], gozSimdi, taniSimdi, KAYDIRMA[ayar.duyarlilik], denge, if (ogrenciKarar != null && t - ogrenciAni < 5_000) ogrenciL else Float.NaN, uyeW[Kurul.OGRENCI])
         yargilar.addLast(y); yargiAni = t; while (yargilar.size > 60) yargilar.removeFirst()
         if (yonerge == 0) serbest?.yargi(t, y, kurul?.ortam ?: -1)
+        if (!ogretim && !fotoModu && yonerge == 0 && serbest == null) gunlukYargi?.invoke(t, y)
     }
     /** Üyenin son karardaki gerçek payı: Kurul'un dağılımı ve çarpanıyla, 0-1. */
     fun kararPayi(i: Int): Float { val c = kurul?.carpanlar; var t = 0f; for (j in 0 until Kurul.UYE) t += uyeW[j] * (c?.get(j) ?: 1f); return if (t > 0f) uyeW[i] * (c?.get(i) ?: 1f) / t else 0f }
     fun seyirPayi(t: Long = sonKare): Float { val s = seyir ?: return 0f; val k = s.karar ?: return 0f
         return if (t - s.kararAni > 10_000 || s.l.isNaN()) 0f else k.pay.coerceIn(0f, 0.5f) }
 
+    /** Öğrencinin bu andaki payı, sınavını geçmediyse 0. */
+    fun ogrenciPayi(t: Long = sonKare): Float { val k = ogrenciKarar; return if (k == null || t - ogrenciAni > 5_000) 0f else k.pay.coerceIn(0f, 0.85f) }
+
     /** Derin ağın bu andaki payı. */
     fun agPayi(t: Long = sonKare): Float { val k = agKarar; return if (k == null || t - agAni > 5_000) 0f else (k.pay * agCarpani).coerceAtMost(0.85f) }
 
     /**
      * Son bir dakikada her yöntemin ne dediği. Soru ekrana gelmeden hemen önce alınır, karneye ve kurula yazılır. Sıra: eski,
-     * hareket, derin, son, dalgın, seyir, düşünme ayarlı hareket, önerinin dört payı, göz görünüyor mu, tanıdıklık, kaydırma, denge.
+     * hareket, derin, son, dalgın, seyir, düşünme ayarlı hareket, önerinin dört payı, göz görünüyor mu, tanıdıklık, kaydırma, denge, öğrenci, öğrencinin payı.
      * Bir dakikadır yargı yoksa (izinli ekrana bakılıyordu, yanında biri vardı) null: eski yargı bu anın yanıtıyla eşleşmesin.
      */
     fun yargi(): FloatArray? { return if (sonKare - yargiAni > 60_000) null else Kurul.ortala(yargilar.toList()) }
@@ -1791,12 +1799,13 @@ class DikkatMotoru(
         val eski = model.puan(f) + olasilik.katki()
         val l = birlestir(eski, t) + dengePayi
         hareketBelirsizSn = karar?.let { k -> if (t - kararAni < 5_000 && (k.pay < davranis!!.sonuc.guc * 0.4f || abs(kararL) < 0.6f)) hareketBelirsizSn + 1 else 0 } ?: 0
-        // Ağın tanımadığı ya da üç ağın ayrı düştüğü an en öğretici sorudur.
-        agBelirsizSn = agKarar?.let { k -> if (t - agAni < 5_000 && (k.tanidik < 0.35f || k.uyum < 0.5f)) agBelirsizSn + 1 else 0 } ?: 0
+        // Ağın tanımadığı ya da üç ağın ayrı düştüğü an en öğretici sorudur. Sözü olan öğrencide de öyledir; onun açıkça tersini söylediği karar da sorulur.
+        fun belirsiz(k: AgModeli.Karar) = k.tanidik < 0.35f || k.uyum < 0.5f
+        agBelirsizSn = if (agKarar?.let { t - agAni < 5_000 && belirsiz(it) } == true || ogrenciKarar?.let { ogrenciPayi(t) > 0f && (belirsiz(it) || abs(ogrenciL) > 1f && (ogrenciL > 0f) != (l > 0f)) } == true) agBelirsizSn + 1 else 0
         // Çalışır gibi yapıp dağılmada bakış işin üstündedir. Hareket modeli dağılma diyorsa bakışın yeri tek başına bağışlatmaz.
         // Kurulun az dinlediği üye bakışı tek başına geçersiz kılamaz.
         val c = kurul?.carpanlar
-        val hareketKotu = hareketPayi(t) * (c?.get(1) ?: 1f) > 0.3f && kararL > 0.5f || agPayi(t) * (c?.get(2) ?: 1f) > 0.3f && agL > 0.8f || seyirPayi(t) * (c?.get(3) ?: 1f) > 0.3f && seyir!!.l > 0.8f
+        val hareketKotu = hareketPayi(t) * (c?.get(1) ?: 1f) > 0.3f && kararL > 0.5f || agPayi(t) * (c?.get(2) ?: 1f) > 0.3f && agL > 0.8f || seyirPayi(t) * (c?.get(3) ?: 1f) > 0.3f && seyir!!.l > 0.8f || ogrenciPayi(t) * (c?.get(Kurul.OGRENCI) ?: 1f) > 0.3f && ogrenciL > 0.8f
 
         // Gizli Markov süzgeci: önce olağan geçiş, sonra belirtinin ağırlığı.
         val beklenen = dalgin * (1 - DONUS) + (1 - dalgin) * DALMA

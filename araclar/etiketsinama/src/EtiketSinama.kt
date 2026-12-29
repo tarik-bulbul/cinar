@@ -183,6 +183,50 @@ private fun gunluk() {
         q.oturumlar.any { it.basi == 1L } && q.oturumlar.count { it.gunluk } == OyArsivi.EN_COK && q.oturumlar.sumOf { x -> x.anlar.count { it.iz != null } } in 3_000..OyArsivi.EN_COK_IZ && q.oturumlar.last().anlar[0].iz != null }
 }
 
+/** Ağların etiketçi olarak oyu, sorulan anlar, uzun yanıt ve denetimden önceki pay. */
+private fun aglar() {
+    val y = FloatArray(17) { Float.NaN }.also { it[6] = 1f; it[2] = -1f; it[5] = 0.1f; it[8] = 0.3f; it[9] = 0.3f; it[10] = 0.3f; it[15] = 2f }
+    val g = AgGorusu(); for (i in 0 until 24) g.ekle(T0 + i * 1_000L, y); for (i in 24 until 48) g.ekle(T0 + i * 1_000L, y.copyOf().also { it[9] = 0f })
+    sina("ağlar: üç ağ oy verir, kararsızı çekimserdir; öğrenci oy vermez") { val o = oylar(); val w = g.pencere(T0, T0 + 24_000)!!; AgGorusu.oyla(w, o); o[Etiketci.AG] == 1f && o[Etiketci.AG + 1] == -1f && o[Etiketci.AG + 2] == 0f && o.count { !it.isNaN() } == 3 && w[AgGorusu.OGRENCI] == 2f }
+    sina("ağlar: davranışa yabancı kalan ağın oyu yok, görüşsüz sürede hiçbirinin yok") { g.pencere(T0 + 24_000, T0 + 48_000)!![1].isNaN() && g.pencere(T0 + 100_000, T0 + 124_000) == null }
+    val pay = EtiketciPaylari.kur(EtiketciPaylari.bosSayim())
+    sina("ağlar: üçü birlikte tek ailedir, tek başına kararı veremez") { pay.topla(oylar(Etiketci.AG to 1f, Etiketci.AG + 1 to 1f, Etiketci.AG + 2 to 1f)).let { it.dagilma == 1 && it.kanit <= EtiketciPaylari.AILE_SINIR } }
+
+    // Yönergesiz kırk dakika: bir ağ hep doğru, öteki hep ters söyler.
+    val akis = Akis(); val gercek = ArrayList<Boolean>(); repeat(5) { repeat(6 * DK) { akis.ekle(satir(false, akis.n)); gercek.add(false) }; repeat(2 * DK) { akis.ekle(satir(true, akis.n)); gercek.add(true) } }
+    fun z(i: Int) = T0 + i * Akis.ADIM
+    fun gorus(ogr: (Int) -> Float = { Float.NaN }) = AgGorusu().also { a -> for (i in 0 until akis.n step 5) { val l = if (gercek[i]) 1.5f else -1.5f; a.ekle(z(i), y.copyOf().also { it[6] = l; it[2] = -l; it[5] = Float.NaN; it[15] = ogr(i) }) } }
+    val sorular = (0 until 5).flatMap { k -> listOf(k * 8 * DK + 3 * DK, k * 8 * DK + 7 * DK) }.map { it - Akis.PENCERE + 1 }
+    fun kos(m: EtiketModeli, ag: AgGorusu?, l: List<Int> = sorular) = EtiketOturumu(m, T0, 1, 1).also { o -> for (b in l) o.yanit(b, if (gercek[b]) Etiket.DAGILMA else Etiket.ODAK, EtiketCapasi.Tur.SECILI); o.hesapla(akis, ::z, null, ag) }
+    val m = EtiketModeli(); val o = kos(m, gorus()); o.kapat()
+    println("    güven: doğru ağ ${m.guven(Etiketci.AG)}, yanılan ağ ${m.guven(Etiketci.AG + 1)}, başta ${EtiketModeli().guven(Etiketci.AG)}")
+    sina("ağlar: yanıtlar doğru ağın güvenini yükseltir, yanılanınkini düşürür") { m.guven(Etiketci.AG) > EtiketModeli().guven(Etiketci.AG) + 0.05f && m.guven(Etiketci.AG + 1) < EtiketModeli().guven(Etiketci.AG + 1) - 0.05f }
+    sina("ağlar: denetimin tahmini ağların oyu olmadan çıkar") { o.durum!!.saf.contentEquals(kos(EtiketModeli(), null).durum!!.p) && !o.durum!!.saf.contentEquals(o.durum!!.p) }
+    val d = o.durum!!; val emin = d.anlar.indices.filter { i -> (d.anlar[i].b until d.anlar[i].s).all { !gercek[it] } && d.p[i] < 0.1f }[20]; val yer = d.anlar[emin].b
+    sina("soru: öğrencinin etiketle ayrı düştüğü an, emin olunsa da sorulur") { val q = kos(EtiketModeli(), gorus { i -> if (i in yer until yer + Akis.PENCERE) 3f else -3f }); q.durum!!.p[emin] < 0.5f && q.sorulacak(20).any { abs(it - yer) <= Akis.PENCERE } && kos(EtiketModeli(), gorus()).sorulacak(20).none { abs(it - yer) <= Akis.PENCERE } }
+
+    val a = OyArsivi().also { it.ekle(o.oylar(true)!!) }; val izsiz = OyArsivi().also { q -> q.ekle(OyArsivi.Oturum(T0, 1, 1, o.oylar(true)!!.anlar.map { OyArsivi.An(it.z, it.bagli, AgGorusu.agsiz(it.oylar), it.iz, it.gomu) }, true)) }
+    fun yan(l: List<Int>) = l.map { OyArsivi.Yanit(z(it + Akis.PENCERE - 1), gercek[it]) }
+    val not = EtiketDenetimi().also { q -> repeat(5) { for (b in sorular) q.ekle(z(b + Akis.PENCERE - 1), gercek[b], if (gercek[b]) Etiket.DAGILMA else Etiket.ODAK) } }
+    fun iz(q: OyArsivi, gizli: Long) = q.yumusak(yan(sorular), not, 0.25f, m.hafiza, gizli).map { Triple(it.z, it.p, it.agirlik) }
+    sina("arşiv: üyeden saklanan yanıttan sonra ağlar susar, önce konuşur") { val orta = z(akis.n / 2); val ortak = OyArsivi().also { q -> q.ekle(OyArsivi.Oturum(T0, 1, 1, o.oylar(true)!!.anlar.map { OyArsivi.An(it.z, it.bagli, if (it.z + 24_000 < orta) it.oylar else AgGorusu.agsiz(it.oylar), it.iz, it.gomu) }, true)) }
+        iz(a, T0) == iz(izsiz, Long.MAX_VALUE) && iz(a, Long.MAX_VALUE) != iz(izsiz, Long.MAX_VALUE) && iz(a, orta) == iz(ortak, Long.MAX_VALUE) }
+    sina("arşiv: 2. sürüm okunur, ağların oyu bilinmez") { val v = IzDosyasi.yaz(0x4f59_4c31, 2) { c -> c.writeInt(Etiketci.AG); c.writeInt(1); c.writeLong(T0); c.writeInt(1); c.writeInt(1); c.writeBoolean(true); c.writeInt(1); c.writeLong(T0); c.writeBoolean(true); repeat(Etiketci.AG) { c.writeByte(10) }; c.writeInt(0); c.writeInt(0) }
+        OyArsivi.oku(v)!!.oturumlar.single().anlar.single().oylar.let { q -> q.size == Etiketci.ADET && q.take(Etiketci.AG).all { it == 1f } && !AgGorusu.konusur(q) } }
+    sina("model: 1. sürüm okunur, ağlar başlangıç inancında") { val v = IzDosyasi.yaz(0x4554_4b31, 1) { c -> c.writeInt(Etiketci.AG); repeat(Etiketci.AG * 6) { c.writeFloat(2f) }; repeat(6) { c.writeInt(it) }; repeat(3) { c.writeInt(0) } }
+        EtiketModeli.oku(v)!!.let { it.sayim[3][1][2] == 2f && it.dogalYanit == 5 && it.guven(Etiketci.AG) == EtiketModeli().guven(Etiketci.AG) } }
+
+    // Ne zamandır.
+    fun uzun(sure: Long): EtiketModeli { val q = EtiketModeli(); val p = GunlukParca(T0, 1, 1); for (i in 0 until akis.n) p.satir(z(i), akis.pencere(i, 1), i == 2 * DK); val s = 5 * DK; p.yanit(z(s), Etiket.ODAK, false); p.uzat(z(s), sure); p.isle(q); return q }
+    fun top(q: EtiketModeli) = q.sayim[Etiketci.YONELIM][0].sum()
+    sina("ne zamandır: yanıt geriye uzar, kopuklukta durur, yine tek yanıt sayılır") { val k = uzun(0); val u = uzun(120_000); val c = uzun(900_000); u.hafiza.size > k.hafiza.size && u.hafiza.map { it.olay }.distinct().size == 1 && u.dogalYanit == 1 && c.hafiza.all { it.z >= z(2 * DK) } && abs(top(u) - top(k)) < 0.01f }
+    sina("ne zamandır: önceki yanıtta durur") { val q = kos(EtiketModeli(), null, listOf(DK)); q.yanit(4 * DK, Etiket.ODAK, EtiketCapasi.Tur.SECILI, 0); q.hesapla(akis, ::z, null); q.durum!!.capaAnlari.map { it.olay }.distinct().size == 2 && q.durum!!.capaAnlari.filter { it.olay != T0 + DK }.all { it.z >= z(DK + Akis.PENCERE) } }
+
+    fun pay(vararg n: Pair<Boolean, Boolean>) = EtiketDenetimi().also { q -> n.forEachIndexed { i, (dag, dogru) -> q.ekle(i.toLong(), dag, if (dag == dogru) Etiket.DAGILMA else Etiket.ODAK) } }.pay(0.25f)
+    sina("erken etiket: denetim yetene dek yarım, yalanlanınca yok, yetince tam") { pay() == EtiketDenetimi.ERKEN && pay(true to false, true to false) == EtiketDenetimi.ERKEN && pay(true to false, true to false, true to true) == 0f && pay(*Array(12) { (it % 2 == 0) to true }) == 1f }
+    sina("denetim: eksik sınıf öne alınır") { val q = EtiketModeli(); val k = Kurgu(); val e = k.oturum(q); repeat(3) { q.denetim.ekle(it.toLong(), false, Etiket.ODAK) }; (0 until 8).all { val n = e.denetimSec()!!; e.durum!!.saf[e.durum!!.yeri(n)!!] > 0.5f } }
+}
+
 private fun derin() {
     sina("derin küme: kapalı başlar, az karşılaştırmayla açılmaz") { EtiketModeli().let { m -> repeat(EtiketModeli.DERIN_YANIT - 1) { m.golgeYaz(true, false) }; val a = m.derinAcik; m.golgeYaz(true, false); !a && m.derinAcik && !EtiketModeli().derinDenenir } }
     fun gomu(d: Boolean) = AnIzi.gomu(listOf(FloatArray(Duyu.GOMU) { (if ((it % 2 == 0) == d) 0.3f else 0f) + g(0.2f) }))!!
@@ -214,7 +258,7 @@ private fun havuz() {
 
 fun main() {
     val t0 = System.nanoTime()
-    etiketciler(); aile(); em(); bolum(); oturum(); aralik(); gunluk(); derin(); havuz()
+    etiketciler(); aile(); em(); bolum(); oturum(); aralik(); gunluk(); aglar(); derin(); havuz()
     println("$gecen geçti, $dusen düştü, %.1f sn".format((System.nanoTime() - t0) / 1e9))
     exitProcess(if (dusen == 0) 0 else 1)
 }

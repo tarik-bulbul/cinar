@@ -17,8 +17,8 @@ class OyArsivi {
     class An(val z: Long, val bagli: Boolean, val oylar: FloatArray, val iz: FloatArray? = null, val gomu: FloatArray? = null)
     /** gunluk: serbest eğitim değil, olağan ölçüm. */
     class Oturum(val basi: Long, val isi: Int, val aci: Int, val anlar: List<An>, val gunluk: Boolean = false)
-    /** Kullanıcının yanıtladığı an. z: son satırının saati. */
-    class Yanit(val z: Long, val dagilma: Boolean)
+    /** Kullanıcının yanıtladığı an. z: son satırının saati. z0: ne zamandır öyle olduğunu söylediyse başı. */
+    class Yanit(val z: Long, val dagilma: Boolean, val z0: Long = z)
     /** Bir anın yumuşak etiketi. z: ilk satırının saati. */
     class Etiketi(val oturum: Oturum, val z: Long, val p: Float, val agirlik: Float)
 
@@ -41,17 +41,20 @@ class OyArsivi {
      * Verilen yanıtlarla ayarlanmış yumuşak etiketler. Kuralların güveni, benzerlik ve yanıtın kendi bölümüne yayılması yalnız bu yanıtlardan
      * çıkar; denetimlerin de yalnız bunlara denk gelenleri sayılır. oncelik: dağılmanın olağan sıklığı. hafiza: [EtiketModeli.hafiza]; doğal
      * anlarından yalnız bu yanıtlarınki, bir de kullanıcının onayladığı gösteriler kullanılır.
+     *
+     * gizli: üyeden saklanan ilk yanıtın saati. Ağların oyu yalnız ondan önceki anlarda sayılır: sonrakinde ağ o yanıtı öğrenmiş olabilir,
+     * oyu onu üyeye taşırdı. Verilmezse ağlar hiç konuşmaz.
      */
-    fun yumusak(yanitlar: List<Yanit>, denetim: EtiketDenetimi, oncelik: Float, hafiza: List<EtiketModeli.Hafiza> = emptyList()): List<Etiketi> {
+    fun yumusak(yanitlar: List<Yanit>, denetim: EtiketDenetimi, oncelik: Float, hafiza: List<EtiketModeli.Hafiza> = emptyList(), gizli: Long = Long.MIN_VALUE): List<Etiketi> {
         if (listOf(true, false).any { c -> yanitlar.none { it.dagilma == c } }) return emptyList()
-        fun yaniti(z: Long) = yanitlar.indexOfFirst { abs(z + SURE - it.z) < SURE / 2 }
+        fun yaniti(z: Long): Int { val i = yanitlar.indexOfFirst { abs(z + SURE - it.z) < SURE / 2 }; return if (i >= 0) i else yanitlar.indexOfFirst { z >= it.z0 && z + SURE <= it.z } }
         val m = EtiketModeli(oncelik); val capalar = ArrayList<EtiketModeli.CapaOyu>()
         val onaylilar = onaylilar(yanitlar, hafiza, ::yaniti)
         class Is(val o: Oturum, val anlar: List<EtiketAni>, val oylar: List<FloatArray>, val yanit: List<Int>, val ek: FloatArray)
         val isler = oturumlar.map { o ->
             val izli = o.anlar.all { it.iz != null }
             val anlar = o.anlar.map { EtiketAni(sira(it.z, o), it.z, it.iz ?: BOS, it.gomu, it.bagli) }; val yanit = o.anlar.map { yaniti(it.z) }
-            val oylar = o.anlar.map { it.oylar.copyOf() }; val capa = oylar.map { it.copyOf() }; var ek = FloatArray(anlar.size)
+            val oylar = o.anlar.map { if (it.z + SURE < gizli) it.oylar.copyOf() else AgGorusu.agsiz(it.oylar) }; val capa = oylar.map { it.copyOf() }; var ek = FloatArray(anlar.size)
             if (izli) {
                 val k = Komsuluk(onaylilar.map { q -> OnayliAn(q.iz, q.gomu, q.olay, q.dagilma, q.agirlik * if (q.oturum == o.basi) 1f else EtiketOturumu.ESKI_PAY * if (q.isi == o.isi && q.aci == o.aci) 1f else EtiketOturumu.BASKA_YER) }, anlar, oncelik)
                 val b = BenzerlikOylari(k, oncelik, yanitlar.size >= EtiketModeli.KISISEL_YANIT)
@@ -59,10 +62,11 @@ class OyArsivi {
                 val yeri = o.anlar.withIndex().associate { it.value.z to it.index }
                 for ((j, q) in onaylilar.withIndex()) if (q.oturum == o.basi) yeri[q.z]?.let { b.onayli(j, capa[it]) }
                 val olcek = IzOlcegi(anlar.map { it.iz }); val z = anlar.map { olcek.uygula(it.iz) }
-                ek = EtiketBolumu.yay(anlar, z, EtiketBolumu.degisimler(anlar, z), yanit.filter { it >= 0 }.distinct().map { y -> val s = sira(yanitlar[y].z, o) + 1; EtiketCapasi(s - Akis.PENCERE, s, yanitlar[y].dagilma, EtiketCapasi.Tur.SECILI) })
+                ek = EtiketBolumu.yay(anlar, z, EtiketBolumu.degisimler(anlar, z), yanit.filter { it >= 0 }.distinct().map { y -> val s = sira(yanitlar[y].z, o) + 1; EtiketCapasi(minOf(s - Akis.PENCERE, sira(yanitlar[y].z0, o)), s, yanitlar[y].dagilma, EtiketCapasi.Tur.SECILI) })
             }
             // Yanıtlanan anın kendi yanıtı, benzerliğin oyuna girmez: etiketçinin isabeti ondan ölçülür.
-            for (i in capa.indices) if (yanit[i] >= 0) capalar.add(EtiketModeli.CapaOyu(capa[i], yanitlar[yanit[i]].dagilma, 0.5f))
+            // Uzun yanıt da en çok iki an sayılır.
+            for (i in capa.indices) if (yanit[i] >= 0) capalar.add(EtiketModeli.CapaOyu(capa[i], yanitlar[yanit[i]].dagilma, minOf(0.5f, 1f / yanit.count { it == yanit[i] })))
             Is(o, anlar, oylar, yanit, ek)
         }
         if (listOf(true, false).any { c -> capalar.none { it.dagilma == c } }) return emptyList()
@@ -93,8 +97,8 @@ class OyArsivi {
     }
 
     companion object {
-        /** 2: günlük kayıtlar ve izler. */
-        const val SURUM = 2; private const val IM = 0x4f59_4c31
+        /** 2: günlük kayıtlar ve izler. 3: ağların oyları. */
+        const val SURUM = 3; private const val IM = 0x4f59_4c31
         /** Serbest eğitim ve günlük kayıt, ayrı ayrı. */
         const val EN_COK = 60
         /** İzi duran an: yaklaşık 13 saat, 2 MB. */
@@ -104,11 +108,11 @@ class OyArsivi {
         private fun sira(z: Long, o: Oturum) = ((z - o.basi) / Akis.ADIM).toInt()
 
         /** Bozuk ya da tanınmayan sürümse null. */
-        fun oku(m: ByteArray): OyArsivi? = IzDosyasi.oku(m, IM, SURUM) { oku(it, true) } ?: IzDosyasi.oku(m, IM, 1) { oku(it, false) }
+        fun oku(m: ByteArray): OyArsivi? = IzDosyasi.oku(m, IM, SURUM) { oku(it, true) } ?: IzDosyasi.oku(m, IM, 2) { oku(it, true) } ?: IzDosyasi.oku(m, IM, 1) { oku(it, false) }
         private fun oku(c: DataInputStream, yeni: Boolean): OyArsivi {
-            require(c.readInt() == Etiketci.ADET)
+            val adet = c.readInt(); require(adet == Etiketci.AG || adet == Etiketci.ADET)
             return OyArsivi().also { a -> a.oturumlar = List(c.readInt()) { val b = c.readLong(); val i = c.readInt(); val y = c.readInt(); val g = yeni && c.readBoolean()
-                Oturum(b, i, y, List(c.readInt()) { An(c.readLong(), c.readBoolean(), FloatArray(Etiketci.ADET) { c.readByte().toInt().let { v -> if (v == YOK) Float.NaN else v / 10f } }, if (yeni) IzDosyasi.dizi(c, AnIzi.BOY) else null, if (yeni) IzDosyasi.dizi(c, Duyu.GOMU) else null) }, g) } }
+                Oturum(b, i, y, List(c.readInt()) { An(c.readLong(), c.readBoolean(), FloatArray(Etiketci.ADET) { if (it >= adet) Float.NaN else c.readByte().toInt().let { v -> if (v == YOK) Float.NaN else v / 10f } }, if (yeni) IzDosyasi.dizi(c, AnIzi.BOY) else null, if (yeni) IzDosyasi.dizi(c, Duyu.GOMU) else null) }, g) } }
         }
     }
 }

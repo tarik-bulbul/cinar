@@ -9,15 +9,17 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
- * Kurul: kararı veren dört yöntemin (üyenin) her soruda ne dediği ve kullanıcının yanıtı.
+ * Kurul: kararı veren beş yöntemin (üyenin) her soruda ne dediği ve kullanıcının yanıtı.
  *
- * Başta söz, elle kurulmuş zincirindir (öneri): belirtiler, hareket modeli, derin ağ ve seyir sırayla birbirinin üstüne katılır.
+ * Başta söz, elle kurulmuş zincirindir (öneri): belirtiler, hareket modeli, derin ağ, seyir ve öğrenci sırayla birbirinin üstüne katılır.
  * Yanıtlar biriktikçe her üyenin iki yanıtta ne kadar isabetli olduğu, hangi durumda (göz görünüyor mu, ortam, saat, iş,
  * davranış tanıdık mı) daha çok yanıldığı öğrenilir. Az isabetli üyenin payı küçülür, çok isabetlininki büyür. Öğrenilen
  * birleşim, görmediği günlerde öneriden belirgin biçimde iyi çıkmazsa kullanılmaz.
  *
  * Eğitilen üye söz hakkını sınavından alır (Belge): kullanıcının onayladığı, üyenin görmediği bölümlerdeki isabeti. Önerinin
  * payları ona göre dağılır, yanıtlar da ona göre tartılır. Yanıtlar üyeyi yalanlarsa sözü birkaç yanıtta geri alınır.
+ *
+ * Öğrenci sınavını geçene dek sessizdir: ne dediği yazılır, payı sıfırdır. Sözü alınca yanıtlarda bir geçmişi hazır olur.
  *
  * Kayıtlar soru sorulduğu andaki yargılardır. Üyeler o yanıtı daha öğrenmemiştir: buradaki isabet ezberle yükselmez.
  */
@@ -116,9 +118,9 @@ class Kurul {
      * Önerinin payları. Sınavı olan üye yoksa zincirdir. Varsa: belirtilerin payı zincirdeki kadardır, geri kalanı üyelere güçleriyle
      * ve sınavdaki becerilerinin karesiyle orantılı dağılır. Zincirdeki sıra pay vermez, sınavda iyi olan verir.
      */
-    fun paylar(wh: Float, wa: Float, ws: Float, w: FloatArray) { Kurul.paylar(wh, wa, ws, w)
+    fun paylar(wh: Float, wa: Float, ws: Float, w: FloatArray, wo: Float = 0f) { Kurul.paylar(wh, wa, ws, w, wo)
         val b = belgeler; if (b.all { it == null }) return
-        val q = floatArrayOf(0f, wh, wa, ws); var t = 0f
+        val q = floatArrayOf(0f, wh, wa, ws, wo); var t = 0f
         for (i in 1 until UYE) { val k = 2 * (b[i]?.guven ?: PI) - 1; q[i] *= max(k, 0.02f).let { it * it }; t += q[i] }
         if (t > 0f) { val s = 1 - w[ESKI]; for (i in 1 until UYE) w[i] = s * q[i] / t } }
 
@@ -142,29 +144,31 @@ class Kurul {
         return (1 - e) * d.p.oneri(l, w0) + e * k
     }
 
-    /** İlk satır sürümdür. Sürüm 1 (4.4) sürüm satırı taşımaz. Olağan yanıtın satırı iki sürümde aynıdır, serbest eğitimin yanıtında sona oturum eklenir. Sürüm 3: sınavlar, 'b' ile başlayan satırlarda. Sürüm 4: oturumdan sonra denge; ondan önce kaydırmanın içindeydi. */
+    /** İlk satır sürümdür. Sürüm 1 (4.4) sürüm satırı taşımaz. Olağan yanıtın satırı iki sürümde aynıdır, serbest eğitimin yanıtında sona oturum eklenir. Sürüm 3: sınavlar, 'b' ile başlayan satırlarda. Sürüm 4: oturumdan sonra denge; ondan önce kaydırmanın içindeydi. Sürüm 5: öğrenci beşinci üyedir; eski satırlarda görüşü bilinmez, payı sıfırdır. */
     fun yaz(): String = if (notlar.isEmpty() && belgeler.all { it == null }) "" else (listOf("kurul $SURUM") + belgeler.withIndex().mapNotNull { (i, b) -> b?.let { "b $i ${it.ayni}" } } + notlar.map { n -> (listOf(n.z, if (n.rastgele) 1 else 0, n.etiket) + n.l.toList() + n.w0.toList() + listOf(n.son, n.k) + n.b.toList() + (if (n.denge != 0f) listOf(n.oturum, n.denge) else if (n.oturum == 0L) emptyList() else listOf(n.oturum))).joinToString(" ") }).joinToString("\n")
-    fun oku(m: String) { notlar.clear(); belgeler = arrayOfNulls(UYE); for (s in m.split('\n')) { val p = s.split(' ')
+    fun oku(m: String) { notlar.clear(); belgeler = arrayOfNulls(UYE)
+        val u = if ((m.substringBefore('\n').removePrefix("kurul ").toIntOrNull() ?: 1) >= 5) UYE else OGRENCI; val alan = alan(u)
+        for (s in m.split('\n')) { val p = s.split(' ')
         if (p[0] == "b") { val q = p.drop(1).mapNotNull { it.toLongOrNull() }; if (q.size == 7 && q[0] in 1L until UYE && q[2] in 0..q[3] && q[4] in 0..q[5] && q[3] > 0 && q[5] > 0) belgeler[q[0].toInt()] = Belge(q[1], AgModeli.Sayi(q[2].toInt(), q[3].toInt()), AgModeli.Sayi(q[4].toInt(), q[5].toInt()), q[6].toInt()); continue }
-        if (p.size !in ALAN..ALAN + 2) continue
-        val f = p.subList(3, 5 + 2 * UYE).map { it.toFloatOrNull() ?: Float.NaN }
-        val n = Not(p[0].toLongOrNull() ?: continue, p[1] == "1", p[2].toIntOrNull() ?: continue, f.subList(0, UYE).toFloatArray(), f.subList(UYE, 2 * UYE).toFloatArray(), f[2 * UYE], f[2 * UYE + 1], IntArray(BOYUT) { p[5 + 2 * UYE + it].toIntOrNull() ?: -1 }, if (p.size == ALAN) 0L else p[ALAN].toLongOrNull()?.takeIf { it > 0 || it == 0L && p.size == ALAN + 2 } ?: continue, if (p.size < ALAN + 2) 0f else p[ALAN + 1].toFloatOrNull()?.takeIf { it.isFinite() } ?: continue)
+        if (p.size !in alan..alan + 2) continue
+        val f = p.subList(3, 5 + 2 * u).map { it.toFloatOrNull() ?: Float.NaN }
+        val n = Not(p[0].toLongOrNull() ?: continue, p[1] == "1", p[2].toIntOrNull() ?: continue, FloatArray(UYE) { if (it < u) f[it] else Float.NaN }, FloatArray(UYE) { if (it < u) f[u + it] else 0f }, f[2 * u], f[2 * u + 1], IntArray(BOYUT) { p[5 + 2 * u + it].toIntOrNull() ?: -1 }, if (p.size == alan) 0L else p[alan].toLongOrNull()?.takeIf { it > 0 || it == 0L && p.size == alan + 2 } ?: continue, if (p.size < alan + 2) 0f else p[alan + 1].toFloatOrNull()?.takeIf { it.isFinite() } ?: continue)
         if (n.z > 0 && n.etiket in Etiket.ODAK..Etiket.DAGILMA && n.l.none { it.isInfinite() } && n.w0.all { it in 0f..1f } && n.k.isFinite() && !n.son.isInfinite()) notlar.add(n) } }
 
     companion object {
         /** DikkatMotoru.yargi dizisinin boyu. */
-        const val YARGI = 15
-        const val SURUM = 4
+        const val YARGI = 17
+        const val SURUM = 5
         /** Yargıların alan alan ortalaması. Ondan az saniyeden yargı çıkmaz, beşten az saniyede bilinen alan bilinmiyor sayılır. */
         fun ortala(l: List<FloatArray>): FloatArray? = if (l.size < 10) null else FloatArray(YARGI) { i -> l.map { it[i] }.filter { !it.isNaN() }.let { if (it.size < 5) Float.NaN else it.average().toFloat() } }
         /** Bir anın kaydı. v: [ortala]nın sonucu, DikkatMotoru.yargi sırasıyla. */
-        fun not(z: Long, rastgele: Boolean, etiket: Int, v: FloatArray, b: IntArray, oturum: Long = 0L) = Not(z, rastgele, etiket, floatArrayOf(v[0], v[6], v[2], v[5]), floatArrayOf(v[7], v[8], v[9], v[10]), v[3], v[13], b, oturum, v[14])
-        const val UYE = 4; const val ESKI = 0; const val HAREKET = 1; const val DERIN = 2; const val SEYIR = 3
-        val UYE_ADI = arrayOf("Belirtiler", "Hareket modeli", "Derin ağ", "Seyir", "Son karar")
+        fun not(z: Long, rastgele: Boolean, etiket: Int, v: FloatArray, b: IntArray, oturum: Long = 0L) = Not(z, rastgele, etiket, floatArrayOf(v[0], v[6], v[2], v[5], v[15]), floatArrayOf(v[7], v[8], v[9], v[10], v[16]), v[3], v[13], b, oturum, v[14])
+        const val UYE = 5; const val ESKI = 0; const val HAREKET = 1; const val DERIN = 2; const val SEYIR = 3; const val OGRENCI = 4
+        val UYE_ADI = arrayOf("Belirtiler", "Hareket modeli", "Derin ağ", "Seyir", "Öğrenci", "Son karar")
         /** Bağlam boyutları: göz görünüyor mu, ortam, saat dilimi, iş, davranış tanıdık mı. */
         const val BOYUT = 5; const val GOZ = 0; const val ORTAM = 1; const val SAAT = 2; const val IS = 3; const val TANI = 4
         /** Dosyada bir olağan yanıtın alan sayısı. */
-        private const val ALAN = 5 + 2 * UYE + BOYUT
+        private fun alan(uye: Int) = 5 + 2 * uye + BOYUT
         const val PI = 0.7f; const val KAPPA = 6f; const val KAPPA_B = 6f
         const val YARI_OMUR = 30 * 86_400_000f
         const val TANIDIK = 0.35f
@@ -199,8 +203,8 @@ class Kurul {
             return (1 - t) * guvenPayi(hepO, hepD) * (ILK_PAY + (tavan - ILK_PAY) * n / (n + 5f)) + t * guvenPayi(dogalO, dogalD) * enCok
         }
 
-        /** Zincirin açılımı: hareket modeli belirtilerin, derin ağ ikisinin, seyir üçünün üstüne katılır. Toplam 1'dir. */
-        fun paylar(wh: Float, wa: Float, ws: Float, w: FloatArray) { w[ESKI] = (1 - wh) * (1 - wa) * (1 - ws); w[HAREKET] = wh * (1 - wa) * (1 - ws); w[DERIN] = wa * (1 - ws); w[SEYIR] = ws }
+        /** Zincirin açılımı: hareket modeli belirtilerin, derin ağ ikisinin, seyir üçünün, öğrenci (wo) hepsinin üstüne katılır. Toplam 1'dir. */
+        fun paylar(wh: Float, wa: Float, ws: Float, w: FloatArray, wo: Float = 0f) { w[ESKI] = (1 - wh) * (1 - wa) * (1 - ws) * (1 - wo); w[HAREKET] = wh * (1 - wa) * (1 - ws) * (1 - wo); w[DERIN] = wa * (1 - ws) * (1 - wo); w[SEYIR] = ws * (1 - wo); w[OGRENCI] = wo }
 
         /** Önerinin kararı, kaydırmasız: payların ağırlıklı ortalaması. */
         fun oneri(l: FloatArray, w0: FloatArray): Float { var s = 0f; var w = 0f
@@ -300,7 +304,8 @@ class Kurul {
             // Yanılgıları hep birlikte olan iki üye aynı şeyi iki kez söyler. Katkısı belirsiz olan zayıfı susar.
             val iliski = ArrayList<Iliski>()
             for (i in 0 until UYE) for (j in i + 1 until UYE) {
-                val c = son.filter { it.gorus(i) && it.gorus(j) && !eski(i, it) && !eski(j, it) }; if (c.size < 15) continue
+                // Sessiz öğrenci kimseyi susturmaz: yerine konuşamaz.
+                val c = son.filter { it.gorus(i) && it.gorus(j) && (j != OGRENCI || it.w0[j] > 0f) && !eski(i, it) && !eski(j, it) }; if (c.size < 15) continue
                 var a11 = 0; var a10 = 0; var a01 = 0; var a00 = 0
                 for (n in c) { val x = !n.dogru(i); val z = !n.dogru(j); if (x && z) a11++ else if (x) a10++ else if (z) a01++ else a00++ }
                 val pay = sqrt((a11 + a10).toDouble() * (a01 + a00) * (a11 + a01) * (a10 + a00)); if (pay == 0.0) continue

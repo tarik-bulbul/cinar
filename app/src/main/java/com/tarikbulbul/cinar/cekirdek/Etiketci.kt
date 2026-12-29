@@ -205,7 +205,37 @@ class DuyuTamponu {
 }
 
 /** Etiketlenen an. b: akıştaki ilk satırı. bagli: önceki anla arasında kopukluk ya da yönerge sınırı yok. */
-class EtiketAni(val b: Int, val z: Long, val iz: FloatArray, val gomu: FloatArray?, val bagli: Boolean) { val s: Int get() = b + Akis.PENCERE }
+class EtiketAni(val b: Int, val z: Long, val iz: FloatArray, val gomu: FloatArray?, val bagli: Boolean, /** [AgGorusu.pencere]. */ val ag: FloatArray? = null) { val s: Int get() = b + Akis.PENCERE }
+
+/**
+ * Karar veren ağların saniyelik görüşü, o andaki hâliyle. Hareket modeli, derin ağ ve seyir etiketçi olarak oy verir, güvenlerini yanıtlar
+ * ayarlar. Öğrenci oy vermez, çünkü etiketler ona gider: yalnız etiketle ayrı düştüğü an sorulsun diye durur. Tek iş parçacığı ekler.
+ */
+class AgGorusu {
+    private var z = LongArray(256); private var v = FloatArray(256 * BOY); private var n = 0
+    /** y: DikkatMotoru.yargi sırasıyla. Bu davranışa yabancı kalan ağın payı sıfırdır, görüşü alınmaz. */
+    fun ekle(t: Long, y: FloatArray) {
+        if (n > 0 && t < z[n - 1]) return
+        if (n == z.size) { z = z.copyOf(n * 2); v = v.copyOf(v.size * 2) }
+        z[n] = t; v[n * BOY] = if (y[8] > 0f) y[6] else Float.NaN; v[n * BOY + 1] = if (y[9] > 0f) y[2] else Float.NaN; v[n * BOY + 2] = if (y[10] > 0f) y[5] else Float.NaN
+        v[n * BOY + OGRENCI] = if (y.size > 15) y[15] else Float.NaN; n++
+    }
+    /** [b, s) süresindeki ortalamalar; beş saniyeden az görüşü olan NaN. Hiçbiri yoksa null. */
+    fun pencere(b: Long, s: Long): FloatArray? {
+        var i = 0; var j = n; while (i < j) { val o = (i + j) / 2; if (z[o] < b) i = o + 1 else j = o }
+        val t = FloatArray(BOY); val k = IntArray(BOY)
+        while (i < n && z[i] < s) { for (q in 0 until BOY) v[i * BOY + q].let { if (it.isFinite()) { t[q] += it; k[q]++ } }; i++ }
+        return if (k.all { it < 5 }) null else FloatArray(BOY) { if (k[it] < 5) Float.NaN else t[it] / k[it] }
+    }
+    companion object { const val BOY = 4; const val OGRENCI = 3
+        private const val ESIK = 0.4f
+        /** Ağların oyları ilgili etiketçilerin yerine yazılır. */
+        fun oyla(ag: FloatArray?, oylar: FloatArray) { for (q in 0 until OGRENCI) { val l = ag?.get(q) ?: Float.NaN; oylar[Etiketci.AG + q] = if (l.isNaN()) l else if (l > ESIK) 1f else if (l < -ESIK) -1f else Etiketci.CEKIMSER } }
+        /** Ağlar susturulmuş oylar. */
+        fun agsiz(oylar: FloatArray) = oylar.copyOf().also { it.fill(Float.NaN, Etiketci.AG, Etiketci.AG + OGRENCI) }
+        fun konusur(oylar: FloatArray) = (Etiketci.AG until Etiketci.AG + OGRENCI).any { !oylar[it].isNaN() }
+    }
+}
 
 /** Kişinin olağan çalışması: ölçü başına ortanca ve yayılma. Odak yönergelerinden ve yanıtlarından, onlar azsa bütün oturumdan. */
 class Olagan(l: List<FloatArray>) {
@@ -235,7 +265,7 @@ class Etiketci(
     private val kural: ((FloatArray, Olagan) -> Float)?,
 ) {
     /** Aynı aileden etiketçiler aynı şeyi görür, kanıtları toplanırken söndürülür. */
-    enum class Aile { GOZ, BAS, EL, NESNE, EKRAN, KUME, GOMU }
+    enum class Aile { GOZ, BAS, EL, NESNE, EKRAN, KUME, GOMU, AG }
 
     fun oy(iz: FloatArray, o: Olagan): Float = kural?.invoke(iz, o) ?: Float.NaN
 
@@ -248,6 +278,8 @@ class Etiketci(
         const val KUME = 12; const val YAYMA = 13; const val OGRETMEN = 14; const val GOMU = 15
         /** Derin kümeleme. Kapalıdır, [EtiketModeli.derinAcik]. */
         const val DERIN = 16
+        /** Karar veren ağlar: hareket modeli, derin ağ, seyir. [AgGorusu]. */
+        const val AG = 17
 
         /** Sapma eşiği aşınca konuşulur; ne kadar aşıldıysa o kadar güçlü, en çok 3. */
         private fun dagilma(sapma: Float, esik: Float) = if (sapma.isNaN()) Float.NaN else if (sapma < esik) CEKIMSER else (sapma - esik + 1).coerceAtMost(3f)
@@ -265,6 +297,7 @@ class Etiketci(
         private val ODAK_O = floatArrayOf(0.45f, 0.03f); private val ODAK_D = floatArrayOf(0.18f, 0.03f)
         private val IKI_O = floatArrayOf(0.60f, 0.10f); private val IKI_D = floatArrayOf(0.18f, 0.50f)
         private val ACIK_O = floatArrayOf(0.02f, 0.01f); private val ACIK_D = floatArrayOf(0.02f, 0.20f)
+        private val AG_O = floatArrayOf(0.50f, 0.15f); private val AG_D = floatArrayOf(0.25f, 0.40f)
 
         val HEPSI: List<Etiketci> = listOf(
             Etiketci(DONUK, "donuk bakış", Aile.GOZ, listOf(24, 25), onOdak = TEK_O, onDagilma = TEK_D) { iz, o ->
@@ -329,6 +362,9 @@ class Etiketci(
             Etiketci(OGRETMEN, "doğrusal öğretmen", Aile.KUME, emptyList(), onOdak = IKI_O, onDagilma = IKI_D, kural = null),
             Etiketci(GOMU, "görüntü komşuluğu", Aile.GOMU, emptyList(), onOdak = IKI_O, onDagilma = IKI_D, kural = null),
             Etiketci(DERIN, "derin küme", Aile.GOMU, emptyList(), onOdak = IKI_O, onDagilma = IKI_D, kural = null),
+            Etiketci(AG, "hareket modeli", Aile.AG, emptyList(), onOdak = AG_O, onDagilma = AG_D, kural = null),
+            Etiketci(AG + 1, "derin ağ", Aile.AG, emptyList(), onOdak = AG_O, onDagilma = AG_D, kural = null),
+            Etiketci(AG + 2, "seyir", Aile.AG, emptyList(), onOdak = AG_O, onDagilma = AG_D, kural = null),
         )
         val ADET = HEPSI.size
     }

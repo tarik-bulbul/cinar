@@ -993,3 +993,34 @@ Uygulama bunu zaten ölçüyor: "Aynı sorularda derin ağ" ve "Aynı sorularda 
 "Kendini eğitme" kapalıyken ve kaydedilmemiş açıda hiçbir şey tutulmaz. Soru ekrandayken ve kapandıktan sonraki 5 saniyede satır alınmaz. Görüntü yoktur. `oylar` dosyası sürüm 2; sürüm 1 okunur, yedeğe izsiz yazılır.
 
 **Bilinen sınır.** Sınav bölümü sızıntısızdır. Üyenin içindeki ayar seçimi, yumuşak etiketleri o üyenin bütün eğitim yanıtlarıyla görür (4.6'da da böyleydi).
+
+### A20. Etiket motoru, ağlar ve öğrenci birlikte (4.8)
+
+**Kod yapıldı, derlendi, kesin sınamalardan geçti. Kazancı ölçülmedi, tablette çalıştırılmadı.**
+
+| Konu | Şimdi |
+|---|---|
+| Ağlar etiketçidir | Hareket modeli, derin ağ ve seyir `AgGorusu` ile oy verir, üçü tek ailedir. Güvenleri kullanıcının yanıtlarıyla artar ya da azalır |
+| Öğrenci oy vermez | Etiketler ona gider, kendini onaylamasın. Etiketle ayrı düştüğü anın soru değeri artar |
+| Denetim | Ağların oyu olmadan çıkan olasılıkla yapılır (`Durum.saf`) |
+| Serbest eğitimde soru | Sık 45, seyrek 120 saniye; ilk soru 2. dakikada; her üç sorudan biri denetim. Etiketler 30 saniyede bir ve her yanıttan sonra yenilenir, hesap zamanın onda birini geçmez |
+| "Ne zamandır böyleydin?" | Olağan sorudan sonra 20 saniye görünür. Yalnız etiketin boyunu uzatır, yeni yanıt sayılmaz; söylenen sürenin beşte dördü alınır, öğrencide en çok 5 dakika |
+| Eksik sınıf | Öğrencinin 6 dağılma yanıtı yokken dağılmaya benzeyen an sorulur, günlük sınır (4) ortaktır. Denetimde az denetlenen sınıf öne alınır |
+| Erken etiket | Denetim yetene dek yumuşak etiket yarım ağırlıkla gider; denetlenenlerin yarısından çoğu yanlışsa gitmez |
+
+`EtiketModeli` dosyası sürüm 2, `OyArsivi` sürüm 3; eskileri okunur.
+
+**Bilinen sınır.** Ağların oyu öğrenciye yalnız, o üyeden saklanan ilk yanıttan önceki anlarda ulaşır: sonrasında ağ o yanıtı öğrenmiş olabilir, oyu sınavı sızdırırdı. Saklanan yanıtlar bütün günlere yayıldığı için bu pay zamanla küçülür. Ağların oyu canlı etiketlerde, soru seçiminde ve uç anlarda tam çalışır.
+
+### A21. Öğrenci Kurul'un beşinci üyesi (4.8)
+
+**Kod yapıldı, derlendi, kesin sınamalardan geçti. Kazancı ölçülmedi, tablette çalıştırılmadı.**
+
+- Öğrenci artık derin ağın yerini almaz. Sınavını geçene dek sessizdir: dediği yazılır, payı sıfırdır, kimseyi susturmaz. Geçince payını Kurul tartar, yanıtlar yalanlarsa sözü geri alınır.
+- Uzun bellek (`OgrenciGecmisi`): baş son on dakikanın özetini görür. Ağın girişi değişmedi. Eski yanıt kayıtlarında geçmiş bilinmez.
+- Baş ile ağın ortalaması aynı sınavda üçüncü adaydır. Öndekinden bir standart hatadan çok iyiyse konuşur.
+- `kurul` dosyası sürüm 5, öğrenci modeli ve kaydı sürüm 2; eskileri okunur.
+
+### Eğitim ile Kurul'un uyumu, 4.8 kod incelemesi
+
+Yalnız kod okundu, ölçülmedi. Yanıt her modele kendi yolundan gider; Kurul'a o yanıt daha öğrenilmeden söylenen görüş yazılır. Her üyenin sözü kendi sınavından başlar ve yanıtlarla değişir. İncelemede bulunup düzeltilen: sessiz öğrenci, benzer yanılan derin ağı susturabiliyordu. Kalan sınırlar: serbest eğitimin bütün yanıtları Kurul'da en çok 5 yanıt sayılır (tek oturum kararı ele geçirmesin diye); öğrencinin eğitimi serbest eğitim bitince başlar, süren oturumda öğrenci değişmez.

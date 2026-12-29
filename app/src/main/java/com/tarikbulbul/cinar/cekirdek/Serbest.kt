@@ -56,6 +56,8 @@ class Serbest(val basi: Long) {
      */
     fun yargi(b: Int): AnYargisi? { val (x, s) = yanitAraligi(b); if (s <= x || s > n) return null
         val l = yargilar.filter { it.t in zaman[x]..zaman[s - 1] }; return Kurul.ortala(l.map { it.v })?.let { AnYargisi(it, l.last().ortam) } }
+    /** Ağların bu oturumdaki görüşleri. Kilit altında kopyalanır, etiketçiler arkada okur. */
+    fun agGorusu() = AgGorusu().also { g -> for (y in yargilar) g.ekle(y.t, y.v) }
     /** Ortam birleşti, numarası değişti. */
     fun ortamDegistir(eski: Int, yeni: Int) { for (i in yargilar.indices) yargilar[i].let { if (it.ortam == eski) yargilar[i] = Yargi(it.t, it.v, yeni) } }
     /** Modeller baştan kuruluyor: eskilerin yargısı yenilerin isabeti sayılmasın. */
@@ -466,8 +468,8 @@ class SerbestSorular(val s: Serbest, private val secici: SoruSecici? = null) {
         const val SURE = 45_000L
         /** Kayıt bittikten sonraki süre. Kullanıcı soruları arka arkaya yanıtlıyordur, daha uzundur. */
         const val SON_SURE = 180_000L
-        /** Programın isabetine göre iki sorunun arası. Her dört sorudan biri denetimdir. */
-        const val SORU_SIK = 90_000L; const val SORU_SEYREK = 240_000L; const val DENETIM = 4; const val ILK = 240_000L
+        /** Programın isabetine göre iki sorunun arası. Her üç sorudan biri denetimdir. */
+        const val SORU_SIK = 45_000L; const val SORU_SEYREK = 120_000L; const val DENETIM = 3; const val ILK = 120_000L
         private const val HESAP_ARASI = 20_000L
         /** Kayıt bitince bir seferde hazırlanan soru. Bunlar bitince kararsız kalanlardan yenileri hazırlanır. */
         const val TOPLU = 12

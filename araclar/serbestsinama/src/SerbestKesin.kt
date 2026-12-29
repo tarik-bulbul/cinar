@@ -222,17 +222,17 @@ private class KesinKos(tohum: Int, dk: Int, val resim: (Int) -> List<ByteArray> 
 }
 
 private fun soruAkisi() {
-    // (a) ilk 4 dakikada soru yok
+    // (a) ilk 2 dakikada soru yok
     val a = KesinKos(1, 30)
-    sina("(a) ilk 4 dakikada soru yok") { a.sn(239, true) == 0 && a.q.acik == null }
+    sina("(a) ilk 2 dakikada soru yok") { a.sn(119, true) == 0 && a.q.acik == null }
 
     // (b) uygunken kararsız an: tik true, açık dolu
     val b = KesinKos(2, 30)
     val bAc = b.kadarAc(600, true)
     val bZaman = b.zaman()
     sina("(b) uygunken kararsız an: tik true, acik dolu") { bAc && b.q.acik != null }
-    sina("(b) açılan an kararsız ve 4 dk'dan sonra") {
-        b.q.acik?.let { b.s.etiket(it.b).durum == Serbest.Durum.BELIRSIZ && bZaman >= T0 + 240_000L } == true
+    sina("(b) açılan an kararsız ve 2 dk'dan sonra") {
+        b.q.acik?.let { b.s.etiket(it.b).durum == Serbest.Durum.BELIRSIZ && bZaman >= T0 + SerbestSorular.ILK } == true
     }
 
     // (c) uygun değilken açılmaz, bekleyen artar

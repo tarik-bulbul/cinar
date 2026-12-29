@@ -8,11 +8,11 @@ package com.tarikbulbul.cinar.cekirdek
  */
 class GunlukParca(val basi: Long, val isi: Int, val aci: Int) {
     /** z: sorunun saati. */
-    private class Yanit(val z: Long, val etiket: Int, val rastgele: Boolean)
+    private class Yanit(val z: Long, val etiket: Int, val rastgele: Boolean, /** Ne zamandır öyleydi, ms. */ var sure: Long = 0L)
     /** oylar: arşive. uclar: havuza. ogrendi: etiketçilerin güveni ya da denetimi değişti. */
     class Sonuc(val oylar: OyArsivi.Oturum?, val uclar: List<UcHavuzu.Uc>, val ogrendi: Boolean)
 
-    private val akis = Akis(); private var zaman = LongArray(4096); private val duyu = DuyuTamponu(); private val yanitlar = ArrayList<Yanit>()
+    private val akis = Akis(); private var zaman = LongArray(4096); private val duyu = DuyuTamponu(); private val ag = AgGorusu(); private val yanitlar = ArrayList<Yanit>()
     val n: Int get() = akis.n
     val dolu: Boolean get() = n >= EN_COK
     /** Hesaplanmaya değer: bir yanıt ya da birkaç dakika var. */
@@ -26,6 +26,10 @@ class GunlukParca(val basi: Long, val isi: Int, val aci: Int) {
         zaman[n] = t; akis.ekle(v, kopuk || ara)
     }
     fun duyu(s: Duyu.Satir) = duyu.ekle(s)
+    /** Ağların o saniyedeki görüşü, DikkatMotoru.yargi sırasıyla. */
+    fun yargi(t: Long, y: FloatArray) = ag.ekle(t, y)
+    /** z saatindeki yanıt bu kadar süreyi kapsar. */
+    fun uzat(z: Long, sure: Long) { yanitlar.lastOrNull { it.z == z }?.sure = sure }
     fun yanit(z: Long, etiket: Int, rastgele: Boolean) { if (etiket != Etiket.YOK && n > 0 && z >= basi) yanitlar.add(Yanit(z, etiket, rastgele)) }
 
     /** Sorudan önceki son pencerenin ilk satırı. Soru anında kayıt yoksa -1. */
@@ -35,16 +39,19 @@ class GunlukParca(val basi: Long, val isi: Int, val aci: Int) {
         return if (b < 0 || y.z - zaman[i] > BOSLUK || akis.kopuk.nextSetBit(b + 1) in b + 1..i) -1 else b
     }
 
+    /** Yanıtın kapsadığı ilk satır: kopuklukta durur. */
+    private fun ilki(y: Yanit, b: Int): Int { var i = b; while (i > 0 && !akis.kopuk[i] && zaman[i - 1] >= y.z - y.sure) i--; return i }
+
     /** Etiketler, yanıtlardan etiketçilerin güvenini ayarlar. Saniyeler sürebilir. */
     fun isle(model: EtiketModeli): Sonuc {
         if (n < Akis.PENCERE) return Sonuc(null, emptyList(), false)
         val o = EtiketOturumu(model, basi, isi, aci); val l = yanitlar.map { it to penceresi(it) }.filter { it.second >= 0 }
-        fun hesapla() = o.hesapla(akis, { zaman[it] }, duyu)
+        fun hesapla() = o.hesapla(akis, { zaman[it] }, duyu, ag)
         hesapla()
         if (l.isNotEmpty()) {
             // Rastgele sorunun yanıtı önce denetler, sonra öğretir. Dağılmanın sıklığı yanıt gelir gelmez yazılmıştır, burada ikinci kez sayılmaz.
             for ((y, b) in l) if (y.rastgele) o.denetle(b, zaman[b], y.etiket)
-            for ((y, b) in l) o.yanit(b, y.etiket, EtiketCapasi.Tur.SECILI)
+            for ((y, b) in l) o.yanit(b, y.etiket, EtiketCapasi.Tur.SECILI, ilki(y, b))
             hesapla(); o.kapat(gunluk = true)
         }
         return Sonuc(o.oylar(gunluk = true), o.uclar(), l.isNotEmpty())

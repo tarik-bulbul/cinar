@@ -161,7 +161,7 @@ Aşırı ve eksik öğrenmeye karşı: günler ve ileri eğitimin blokları üç
 
 ### Kurul: hangi yöntem ne kadar dinlenir
 
-Karar dört yöntemden çıkar: belirtiler, hareket modeli, derin ağ ve seyir. Her soruda dördünün ne dediği ve senin yanıtın kaydedilir. Bu kayıtlar soru anındadır, yöntemler o yanıtı daha öğrenmemiştir. İsabet bu yüzden ezberle yükselmez.
+Karar beş yöntemden çıkar: belirtiler, hareket modeli, derin ağ, seyir ve öğrenci. Öğrenci sınavını geçene dek yalnız dinler. Her soruda beşinin ne dediği ve senin yanıtın kaydedilir. Bu kayıtlar soru anındadır, yöntemler o yanıtı daha öğrenmemiştir. İsabet bu yüzden ezberle yükselmez.
 
 Başta söz elle kurulmuş sıralamanındır (öneri). Yanıtlar biriktikçe her yöntemin "odaktaydım" ve "dalmıştım" yanıtlarındaki isabeti ayrı ayrı izlenir. Az isabetli yöntemin payı küçülür, çok isabetlininki büyür. Belirli durumlardaki yanılgı da izlenir: göz görünmüyorken, belli bir ortamda, saatte ya da işte, alışılmadık davranışta. Örnek: "Derin ağ, göz görünmüyorken 2/9 doğru (genelde %78)".
 
