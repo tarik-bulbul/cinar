@@ -82,7 +82,7 @@ function odakCiz() {
   } else if (d.serbest && SERBEST_AD[d.serbest.asama] && k.evre === 'olcuyor') {
     const y = d.serbest.yonerge;
     // Dağılırken yüz kaçabilir, yönerge yerinde kalır.
-    if (y) ad = y.ad; else if (!yuzYok) ad = SERBEST_AD[d.serbest.asama];
+    if (y) ad = y.ad; else if (!yuzYok) ad = d.serbest.tanima ? `Tanıma ${d.serbest.tanima}` : SERBEST_AD[d.serbest.asama];
     deger = y ? `${y.kalan} sn` : d.serbest.asama === 'kayit' ? sureYaz(d.serbest.sure) : '';
     dolu = 1;
   } else if (k.ogretim) {
@@ -1057,14 +1057,15 @@ function serbestCiz() {
   if (a === 'konum') { yaz('s-konum-ad', s.is); return; }
   const y = s.yonerge;
   const kayit = a === 'kayit' || a === 'bekliyor';
-  yaz('s-ad', s.is);
-  yaz('s-yap', y ? y.ad : { bekliyor: 'Bekliyor', kayit: 'Serbest', soru: 'Sorular', sonuc: 'Tamam' }[a]);
+  yaz('s-ad', s.tanima && a === 'kayit' && y ? `${s.is}, tanıma ${s.tanima}` : s.is);
+  yaz('s-yap', y ? y.ad : { bekliyor: 'Bekliyor', kayit: s.tanima ? 'Tanıma' : 'Serbest', soru: 'Sorular', sonuc: 'Tamam' }[a]);
   yaz('s-sure', y ? `${y.kalan} sn` : a === 'bekliyor' ? 'Konum tanınınca başlar' : sureYaz(s.sure));
   $('s-sure').classList.toggle('dagil', !!y?.dagilma);
   yaz('s-etiket-odak', sureYaz((s.odak || 0) * 1000));
   yaz('s-dagilma', sureYaz((s.dagilma || 0) * 1000));
   yaz('s-belirsiz', sureYaz((s.belirsiz || 0) * 1000));
   yaz('s-yanit', String(s.yanit || 0));
+  yaz('s-denetim', s.denetim ? `${s.denetim} doğru` : '–');
   yaz('s-bekleyen', String((s.bekleyen || 0) + (s.soru ? 1 : 0)));
   $('serbest').querySelector('.ozet').hidden = a === 'bekliyor';
   $('s-sor').hidden = !s.bekleyen || !!s.soru;

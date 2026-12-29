@@ -76,7 +76,7 @@ class YonergePencere(private val c: Context) {
 
         fun goster(g: Merkez.SerbestGorunum) {
             val a = "${g.soru}|${g.no}|${g.yonerge}|${g.bekleyen}"
-            val sayac = if (g.yonerge.isNotEmpty() && g.soru.isEmpty()) "${g.kalan}" else if (g.soru.isEmpty()) "Serbest ${g.sure / 60_000} dk" else ""
+            val sayac = if (g.yonerge.isNotEmpty() && g.soru.isEmpty()) "${g.kalan}" else if (g.soru.isEmpty()) g.tanima.ifEmpty { "Serbest ${g.sure / 60_000} dk" } else ""
             if (a == anahtar) { sayi?.let { if (it.text != sayac) it.text = sayac }; return }
             anahtar = a; removeAllViews(); sayi = null
             val ust = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }

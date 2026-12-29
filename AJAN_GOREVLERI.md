@@ -648,9 +648,12 @@ Kalan riskler:
 
 **Yapıldı (4.5).** Kullanıcının isteği: serbest eğitim kalibrasyonla başlasın; ekranda ve başka uygulamaların üstünde "odaklan", "kitaba bak", "dağıl" gibi kısa uyarılar çıksın; uygulama o süreyi kendisi etiketlesin; uyarının görülüp görülmediği sorulsun; veriler kendi aralarında gruplansın, çok ayrılan ve kararsız kalınanlar mutlaka sorulsun. Serbest eğitim bir etiketleme kipidir, amacı veri sağlamaktır. İleri eğitimin amacı model eğitmektir.
 
-- **Kalibrasyon:** konum optimizasyonu istenir (`Istek`, ileri eğitimle ortak). Aynı konumda bir saat içinde yapıldıysa yinelenmez. İlk tur da ayardır: yöntemlerin o günkü eğimi ve kayması yönerge bölümlerinden de düzeltilir.
-- **Yönerge (`Yonerge.kt`):** 10 odak, 10 dağılma. İşin alanına uymayan verilmez. 15-45 saniye. Aynı sınıftan bir ikisi arka arkaya gelir ve tek bölüm olur (30-75 saniye), çünkü modellerin penceresi 24 saniyedir. Dört bölüm bir tur, arada 2-3 dakika serbest süre. İlk 3 saniye etiketlenmez.
-- **Etkileşim:** "Uyarıyı gördün mü?" ilk turda her bölümden sonra; sonra aykırı bölümde, yeni yönergede ve rastgele dörtte birinde. Görülmediyse ne yapıldığı sorulur. Geç görüldüyse ikinci yarı sayılır. Yanıtsız bölüm etiketlenmez, kuyruğa girer.
+- **Kalibrasyon:** konum optimizasyonu istenir (`Istek`, ileri eğitimle ortak). Aynı konumda bir saat içinde yapıldıysa yinelenmez.
+- **Tanıma evresi (`SerbestAkisi.tanimada`):** kullanıcının isteği: program sıfırdan kendi başına bırakılmasın, önce yönergeyle öğrensin, sonra kullanıcıyı salıversin ve danışsın. Dörder bölümlük turlar arka arkaya, her bölümden sonra "gördün mü". `Serbest.taniyor`: her sınıftan en az üç kesin bölüm ve bölümlerin beşte dördü, kendisi dışarıda bırakılınca doğru sınıfa benziyor. En az iki, en çok üç tur; bu iş ve açıda eski eğitim varsa bir tur. Yöntemlerin o günkü eğimi ve kayması da bu bölümlerden düzeltilir.
+- **Salıverme:** iki bölümlük kısa turlar, az örnek toplanan yönergelerden. Aradaki süre 3 dakikadan 1,5 kat artarak 15 dakikaya çıkar. `SerbestSorular.guven` (son 8 yanıtta programın tahmini tuttu mu) 0,6'nın altına inerse başa döner. Soru arası da güvene bağlıdır, 90-240 saniye.
+- **Denetim sorusu:** dört sorudan biri, programın emin olduğu rastgele bir andır. Kararsız anlardan seçilmediği için öz etiketin doğruluğunu yansız gösterir ("Kendi etiketi" satırı).
+- **Yönerge (`Yonerge.kt`):** 10 odak, 10 dağılma. İşin alanına uymayan verilmez. 15-45 saniye. Aynı sınıftan bir ikisi arka arkaya gelir ve tek bölüm olur (30-75 saniye), çünkü modellerin penceresi 24 saniyedir. İlk 3 saniye etiketlenmez.
+- **Etkileşim:** "Uyarıyı gördün mü?" tanımada her bölümden sonra; sonra aykırı bölümde, yeni yönergede ve rastgele dörtte birinde. Görülmediyse ne yapıldığı sorulur. Geç görüldüyse ikinci yarı sayılır. Yanıtsız bölüm etiketlenmez, kuyruğa girer.
 - **Gruplama (`Serbest.grupla`):** bölümler `Hareket.anlam` ölçüleriyle birbirine bakar. Karşı sınıfa yakın ya da kendi sınıfının ortancasından 1,6 kat uzak bölüm aykırıdır. Aynı benzerlik, yönergesiz anlar için altıncı yöntem olarak oy verir.
 - **Kesin soru:** soru artık düşmez (4.4'te üçüncü kapatmada düşüyordu). Kalanları yalnız kullanıcı bırakabilir.
 - **Gösteri ölçüm değildir:** motorda `yonerge` açıkken yöntemler yargılarını söyler, karar durur. Harita, arşiv, uyarı, duruş olasılığı ve odak dilimleri beslenmez.
@@ -675,7 +678,19 @@ Hareket modelinin görülmemiş üç gündeki ayırma gücü (50 yazı tura, 100
 
 Son dört yolun arası hata payı kadardır. Yanıtlar kullanıcı istediği ve doğal davranışı taşıdığı için katılır.
 
-Aykırı bulma (20 kişi, hiç soru yanıtlanmasa): uyulmayan bölümlerin %87'si yakalanır, uyulanların %18'i boşuna sorulur. Yanlış etiket %10,1'den %1,8'e iner.
+Yukarıdaki tablo dörder bölümlük turların 2-3 dakikada bir yinelendiği ilk akışındır. Tanıma ve salıverme akışıyla, aynı 24 kişi ve bir saatte:
+
+| | İlk akış | Tanıma ve salıverme |
+|---|---|---|
+| Yönergeyle etiketlenen / yanıtlardan | 31 dk / 6 dk | 18 dk / 12 dk |
+| Görüntülü soru | 8,5 | 15,8 |
+| İleri eğitim, yönergeler ve yanıtlar | 89,7 | 90,4 |
+| Yalnız serbest eğitim (fark ± 4) | 81,4 | 77,4 |
+| Aykırı: yakalama / boşuna sorma | %87 / %18 | %81 / %26 |
+
+Yönerge yarıya indi, sonuç değişmedi. Yalnız serbest eğitimle ilk akış önde görünür, kesin değildir. Karşılaştırılacak bölüm azaldığı için aykırı bulma zayıfladı; tanımada her bölüm zaten sorulduğu için etkisi küçüktür.
+
+İlk akışta Aykırı bulma (20 kişi, hiç soru yanıtlanmasa): uyulmayan bölümlerin %87'si yakalanır, uyulanların %18'i boşuna sorulur. Yanlış etiket %10,1'den %1,8'e iner.
 
 Denenip bırakılan: yönergenin davranış adını (okuma, yazma) veriye yazmak. 20 kişide adsız +15,5 ± 3,3, adlı +10,4 ± 4,4. Yapay kişide ad ile davranış ilgisizdir, sonuç gerçekte böyle olmayabilir; yine de adsız olan güvenlidir.
 
