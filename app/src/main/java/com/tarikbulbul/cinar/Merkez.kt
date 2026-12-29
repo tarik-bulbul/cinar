@@ -581,6 +581,7 @@ object Merkez {
         if (u != null) dinleyici?.uyariKapandi()
         if (u == null && y != 2) bekleyen = Bekleyen(t, false, motor.yargi())
         if (y == 2 || u?.tur == Tur.YER || u?.tur == Tur.MOLA) bekleyen = null
+        if (u?.tur == Tur.SORU) serbest?.sorular?.olaganKapandi(t, when (y) { 0 -> Etiket.ODAK; 1 -> Etiket.DAGILMA; 3 -> Etiket.KISMEN; else -> Etiket.YOK })
         // Kullanıcı soruları yanıtlıyor: serbest eğitimde birikenler arkasından gelir.
         if (y != 2 && u != null && ekran && AnaEkran.gorunur) serbest?.sorular?.uygunAn(t)
         if (y == 3) {
@@ -1227,7 +1228,12 @@ object Merkez {
         val o = serbest ?: return
         if (!o.sorular.bitti && (motor.yer != o.yer || isler.secili.id != o.isi)) { serbestDur(); soyle("Kamera açısı değişti, serbest eğitim bitti", 60); return }
         if (o.s.n >= Serbest.EN_COK) { serbestDur(); return }
-        if (o.sorular.bitti) { serbestTamam(o); return }
+        if (uyari?.tur != Tur.SORU) o.sorular.olaganKapandi(t)
+        if (o.sorular.bitti) {
+            // Yanıtsız kalan soru birikenlere döner, olağan soruları engellemez.
+            if (o.sorular.acik != null) { o.sorular.tik(t, false) { emptyList() }; if (o.sorular.acik == null) dinleyici?.degisti() }
+            serbestTamam(o); return
+        }
         val gorur = ekran && (AnaEkran.gorunur || ustIzni) && durum == Durum.MASADA && molaBitis == 0L && gozNoktalari == null && !motor.uyumda
         val yeni = o.akis.tik(t, gorur && (uyari == null || o.akis.turda), gorur && uyari == null) { serbestAnlari(o, it) }
         serbestYonerge(o)
@@ -1247,13 +1253,17 @@ object Merkez {
     private fun serbestVeri(o: SerbestOturum) {
         val iz = o.s.bloklar.fold(7) { h, q -> h * 31 + (when (q.etiket) { null -> 1; true -> 2; false -> 3 }) * 5 + q.b }
         if (iz == o.yazilan || o.s.bloklar.isEmpty()) return
-        if (isler.liste.none { it.id == o.isi } || isler.yerler.none { it.id == o.yer }) return
+        if (!yeriVar(o)) return
         o.yazilan = iz; val y = o.s.veri()
         ogrenen.execute {
             if (!o.okundu) { o.eski = akislar.serbest(o.isi, o.yer); o.okundu = true }
-            akislar.serbestYaz(o.isi, o.yer, o.eski?.kopya()?.also { it.ekle(y) } ?: y)
+            val a = o.eski?.kopya()?.also { it.ekle(y) } ?: y
+            synchronized(this) { if (yeriVar(o)) akislar.serbestYaz(o.isi, o.yer, a) }
         }
     }
+
+    /** İş ve açı duruyor: silinmişse kaydı yeniden yazılmaz. */
+    private fun yeriVar(o: SerbestOturum) = isler.liste.any { it.id == o.isi } && isler.yerler.any { it.id == o.yer }
 
     /** "Uyarıyı gördün mü?" 0: gördüm, 1: geç gördüm, 2: görmedim, -1: geç. */
     @Synchronized
@@ -1293,14 +1303,14 @@ object Merkez {
      */
     private fun serbestYaz(o: SerbestOturum, q: SerbestSorular.Soru, etiket: Int) {
         // Oturum bittikten sonra yanıtlanıyorsa iş ya da açı bu arada silinmiş olabilir.
-        if (isler.liste.none { it.id == o.isi } || isler.yerler.none { it.id == o.yer }) return
+        if (!yeriVar(o)) return
         val dagilma = etiket == Etiket.DAGILMA; val (b, s) = o.s.yanitAraligi(q.b); val satirlar = List(s - b) { o.s.akis.pencere(b + it, 1) }
         val (si, sy) = seyirci.isi to seyirci.yer; seyirci.isi = o.isi; seyirci.yer = o.konum; seyirci.yanit(q.z, etiket, true); seyirci.isi = si; seyirci.yer = sy
         bellek?.let { m -> m.ekle(q.z, o.isi, o.yer, etiket, true, satirlar); bellekSakla(simdi()) }
         if (etiket == Etiket.KISMEN) return
         val a = Akis(); for ((i, v) in satirlar.withIndex()) a.ekle(v, i == 0)
         a.araliklar.add(Akis.Aralik(0, a.n, dagilma, if (dagilma) Ad.DAGILMA else Ad.ADSIZ, true))
-        ogrenen.execute { akislar.yanitEkle(o.isi, o.yer, a) }; o.sonYanit++
+        ogrenen.execute { synchronized(this) { if (yeriVar(o)) akislar.yanitEkle(o.isi, o.yer, a) } }; o.sonYanit++
         // Yönerge bölümleri kurula girmez: gösterideki isabet doğal davranıştaki isabet değildir (A14).
         o.s.yargi(q.b)?.let { kurulEkle(q.z, false, etiket, it.v, it.ortam, o.isi, o.s.basi) }
     }
@@ -1350,6 +1360,8 @@ object Merkez {
         if (serbestSuruyor || serbest?.sorular?.tamam == false) return "Önce serbest eğitimi bitir"
         if (davraniyor) return "Önceki eğitim hesaplanıyor"
         serbest = null; akislar.serbestYaz(isi, yer, null); akislar.modelSil(isi, yer)
+        // Sırada bekleyen son yazma, silineni geri getirmesin.
+        ogrenen.execute { akislar.serbestYaz(isi, yer, null) }
         agIste(true); seyirci.unut(simdi())
         if (davranisYeri == isi to yer) { motor.davranis = null; davranisEski = akislar.veriVar(isi, yer) }
         dinleyici?.degisti()
@@ -1674,6 +1686,7 @@ object Merkez {
         motor.soruSoruldu(t)
         val u = Uyari(t, Tur.SORU, Neden.SABIT, tipik(sonlar.takeLast(60)), "Şu an odakta mıydın?", "", "")
         uyari = u
+        serbest?.sorular?.olaganAcildi()
         dinleyici?.uyar(u)
     }
 

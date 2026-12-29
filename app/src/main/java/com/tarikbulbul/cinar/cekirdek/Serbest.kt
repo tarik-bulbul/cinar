@@ -79,6 +79,8 @@ class Serbest(val basi: Long) {
     /** Arka arkaya gelen sorular aynı satırları yeniden silmesin. */
     private var geriSinir = 0
     fun soruKapandi(t: Long) { haric = t + SONRA }
+    /** Kesintisiz son pencerenin ilk satırı. Yeni açılmış akışta, kopukluğun hemen ardında ve yönerge bölümüne değiyorsa -1. */
+    fun sonPencere(): Int { val b = n - Akis.PENCERE; return if (b < 0 || bloklar.any { it.s > b } || (b + 1 until n).any { akis.kopuk[it] }) -1 else b }
     private var ara = true
     fun kes() { ara = true }
 
@@ -338,6 +340,18 @@ class SerbestSorular(val s: Serbest) {
     /** Kayıt da sorular da bitti. */
     val tamam: Boolean get() = bitti && acik == null && kuyruk.isEmpty()
 
+    /** Ölçümün olağan sorusu ekranda. pencere: sorulan an. */
+    private var olagan = false; private var pencere = -1
+    /** Olağan soru açıldı: ekrana bakılan süre bu akışa da girmez. */
+    fun olaganAcildi() { if (bitti || olagan || acik != null) return; s.soruAcildi(); olagan = true; pencere = s.sonPencere() }
+    /** Olağan soru kapandı ya da süresi doldu. etiket: kullanıcının yanıtı, bu oturumda da o anın etiketidir. */
+    fun olaganKapandi(t: Long, etiket: Int = Etiket.YOK) {
+        if (!olagan) return
+        olagan = false; s.soruKapandi(t)
+        if (pencere < 0 || etiket == Etiket.YOK) return
+        if (etiket == Etiket.KISMEN) s.kismen(pencere) else s.yanit(pencere, pencere + Akis.PENCERE, etiket == Etiket.DAGILMA)
+    }
+
     internal fun tazele() { ozet = s.ozet() }
     private fun ac(q: Soru, t: Long) { acik = q; acikAni = t; s.soruAcildi() }
     private fun kapat(t: Long) { acik = null; s.soruKapandi(t) }
@@ -355,9 +369,9 @@ class SerbestSorular(val s: Serbest) {
         return l
     }
 
-    /** Saniyede bir. uygun: kullanıcı ekranı görüyor ve başka soru yok. true: yeni soru açıldı. */
+    /** Saniyede bir, kayıt bittikten sonra da. uygun: kullanıcı ekranı görüyor ve başka soru yok. true: yeni soru açıldı. */
     fun tik(t: Long, uygun: Boolean, resim: (Int) -> List<ByteArray>): Boolean {
-        acik?.let { q -> if (!bitti && t - acikAni > SURE) { kuyruk.add(q); kapat(t) }; return false }
+        acik?.let { q -> if (t - acikAni > if (bitti) SON_SURE else SURE) { kuyruk.add(q); kapat(t) }; return false }
         if (bitti) return false
         if (t - sonHesap >= HESAP_ARASI) { sonHesap = t; s.hesapla(); ozet = s.ozet() }
         if (s.sureMs < ILK || t - sonSoru < SORU_ARASI) return false
@@ -397,6 +411,8 @@ class SerbestSorular(val s: Serbest) {
     companion object {
         /** Soru bu kadar süre yanıt bekler, sonra birikenlere katılır. */
         const val SURE = 45_000L
+        /** Kayıt bittikten sonraki süre. Kullanıcı soruları arka arkaya yanıtlıyordur, daha uzundur. */
+        const val SON_SURE = 180_000L
         const val SORU_ARASI = 150_000L; const val ILK = 240_000L
         private const val HESAP_ARASI = 20_000L
         /** Kayıt bitince bir seferde hazırlanan soru. Bunlar bitince kararsız kalanlardan yenileri hazırlanır. */

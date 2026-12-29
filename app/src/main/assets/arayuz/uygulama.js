@@ -1189,7 +1189,7 @@ function raporCiz() {
   if (k.uyeler) {
     const pay = Math.round(k.pay * 100);
     const dn = ([d, n]) => (n ? `${d}/${n}` : '–');
-    yaz('g-kurul-pay', `${k.yanit} yanıt, öneri %${100 - pay}, deneyim %${pay}${k.sinama ? `. Görmediği günlerde öneri %${Math.round(k.sinama.oneri * 100)}, kurul %${Math.round(k.sinama.kurul * 100)} (${k.sinama.n})` : ''}`);
+    yaz('g-kurul-pay', `${k.yanit} yanıt, öneri %${100 - pay}, deneyim ${k.kapi ? `%${pay}` : 'kapalı'}${k.sinama ? `. Görmediği günlerde öneri %${Math.round(k.sinama.oneri * 100)}, kurul %${Math.round(k.sinama.kurul * 100)} (${k.sinama.n})` : ''}`);
     $('g-kurul').replaceChildren(...k.uyeler.map((u) => satir([u.ad, dn(u.odak), dn(u.dagilma), `%${Math.round(u.guven * 100)}`, u.sustu ? 'susturuldu' : sayi(u.carpan, 2),
       u.katki ? `${sayi(u.katki[0] * 100, 1)} (${sayi(u.katki[1] * 100, 1)} – ${sayi(u.katki[2] * 100, 1)})` : '–'])));
     $('g-kurul-oruntu').replaceChildren(...[...k.oruntuler, ...k.iliski].map((m) => { const li = document.createElement('li'); li.textContent = m; return li; }));
