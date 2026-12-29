@@ -839,7 +839,7 @@ Kaynaklar: SelfHAR (arXiv 2102.06073), ActiveSelfHAR (arXiv 2303.15107), Debiase
 | Öğrenci | `OgrenciKati.kt`, `cekirdek/Ogrenci.kt`, `OgrenciAgi.kt` | Baş ve LiteRT'de eğitilen dikkat ağı. Serbest eğitimden sonra ya da üç yeni yanıtta bir (en çok günde bir) baştan eğitilir |
 | Karar | `belgeBak`, `DikkatMotoru.ogrenciKarari` | Kurul'a yeni üye eklenmedi. Derin ağın yerinde, sınavı iyi olan konuşur: öğrenci ya da eski derin ağ |
 
-**Sızıntıya karşı.** Öğrencinin her üyesi için yumuşak etiketler baştan çıkarılır ve yalnız o üyenin eğitimde gördüğü yanıtlarla (`OyArsivi.yumusak`). Arşivde yalnız kural etiketçilerinin oyu durur; benzerlik etiketçilerinin oyunda bütün yanıtların izi olduğu için yazılmaz. Yönergeler eğitime girer, sınava girmez.
+**Sızıntıya karşı.** Öğrencinin her üyesi için yumuşak etiketler baştan çıkarılır ve yalnız o üyenin eğitimde gördüğü yanıtlarla (`OyArsivi.yumusak`). Arşivde yalnız kural etiketçilerinin oyu durur; benzerlik etiketçilerinin oyunda bütün yanıtların izi olduğu için yazılmaz. (4.7: benzerlik, izlerden her üye için yeniden hesaplanır, A19.) Yönergeler eğitime girer, sınava girmez.
 
 **Öğrencinin kapısı.** Kullanıcının yanıtladığı, üyenin görmediği anlardaki sınav. Etiketçilerin denetimi yetmiyorsa öğrenci yumuşak etiketsiz eğitilir; sınavı yine de girer. En az 10 odak, 6 dağılma yanıtı.
 
@@ -978,3 +978,18 @@ Koşul bozulunca yeni ağ 10 puan kaybediyor. Bu tablodan sonra A8 yapıldı, ka
 ### Gerçek başarı nasıl görülür
 
 Uygulama bunu zaten ölçüyor: "Aynı sorularda derin ağ" ve "Aynı sorularda eski yöntem" satırları, iki yöntemin rastgele sorulardaki doğru sayısını yan yana verir. Tek güvenilir ölçü odur. En az üç hafta ve yirmi rastgele soru yanıtından sonra bakılmalı. "Derin ağ daha iyi değil" yazıyorsa ağ o kişide işe yaramıyor demektir.
+
+### A19. Günlük kullanımdan öğrenme (4.7)
+
+**Kod yapıldı, derlendi, kesin sınamalardan geçti. Kazancı ölçülmedi, tablette çalıştırılmadı.** Android tarafı (`Etiketleyici`, `OgrenciKati`, `AgDeposu`, `Merkez`) sınamalarda yoktur, yalnız derlendi ve okundu.
+
+| Eksik | Şimdi |
+|---|---|
+| Etiketçiler yalnız serbest eğitimde çalışıyordu | `GunlukParca`: olağan ölçüm en çok birer saatlik parçalarla tutulur, bitince etiketlenir. Hesap en düşük öncelikli iş parçacığındadır, tablet sıcakken başlamaz; en çok 3 parça bekler. Öğrencinin `g_` kayıtları: en çok 24 dosya, yaklaşık 25 MB, yedeğe girmez |
+| Günlük yanıt etiketçilere öğretmiyordu | Her soru ve uyarı yanıtı etiketçilerin güvenine ve `EtiketModeli.hafiza`ya girer. Parça bitince yazılır: uygulama aniden kapanırsa süren parçanınki kaybolur |
+| Denetim yalnız serbest eğitimdeydi | Rastgele sorunun yanıtı, program o andan emin idiyse denetim de sayılır. Tahmin, o parçanın yanıtları verilmeden hesaplanır. Seçilmiş sorular denetim sayılmaz |
+| Öğrenciye yalnız kural oyları gidiyordu | `OyArsivi` anın sayı izini de tutar (en yeni 4000 an). Benzerlik ve yanıtın bölümüne yayılması her üye için yalnız onun gördüğü yanıtlarla yeniden hesaplanır |
+
+"Kendini eğitme" kapalıyken ve kaydedilmemiş açıda hiçbir şey tutulmaz. Soru ekrandayken ve kapandıktan sonraki 5 saniyede satır alınmaz. Görüntü yoktur. `oylar` dosyası sürüm 2; sürüm 1 okunur, yedeğe izsiz yazılır.
+
+**Bilinen sınır.** Sınav bölümü sızıntısızdır. Üyenin içindeki ayar seçimi, yumuşak etiketleri o üyenin bütün eğitim yanıtlarıyla görür (4.6'da da böyleydi).

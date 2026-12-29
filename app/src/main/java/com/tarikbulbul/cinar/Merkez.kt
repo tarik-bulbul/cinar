@@ -144,6 +144,7 @@ object Merkez {
         takip = Takip(ayar.tolerans, ::takipOlayi)
         motor = DikkatMotoru(model, ayar.dikkatAyari(), ::dikkatOlayi)
         seyirci = Seyirci(c, ayar, depo, agDepo, akislar, motor, yazan, agci, this) { sicak }
+        motor.gunluk = ::gunlukSatir
         etiketleyici = Etiketleyici(agDepo, ogrenen, this) { sicak }
         ogrenci = OgrenciKati(c, ayar, agDepo, etiketleyici, yazan, agci, this) { sicak }
         motor.seyir = seyirci.akis
@@ -327,6 +328,8 @@ object Merkez {
         val y = isler.secili.id to motor.yer
         motor.yanitlananAl()?.let { q -> val u = bekleyen ?: Bekleyen(t, false, null); bekleyen = null
             seyirci.yanit(u.z, q.etiket, !u.rastgele)
+            // Süren serbest eğitimde aynı yanıt onun masasına yazılmıştır.
+            if (motor.ayar.egitim && motor.serbest == null) etiketleyici.gunlukYanit(u.z, q.etiket, u.rastgele)
             // Karnenin derin ağ sütunu eski ağındır: öğrencinin sözü onun isabeti sayılmaz.
             u.yargi?.let { v -> karne.ekle(Karne.Not(u.z, u.rastgele, q.etiket, v[0], v[1], if (motor.ogrenciKonusur) Float.NaN else v[2], v[3], v[4])); karneIsle(); val m = karne.yaz(); yazan.execute { agDepo.karneYaz(m) }; kurulEkle(u.z, u.rastgele, q.etiket, v, u.ortam, u.isi) }
             if (motor.ayar.egitim) ogrenci.yanit(u.z - 59_000, u.z, q.etiket, u.yargi?.get(3) ?: Float.NaN, y.first, y.second)
@@ -571,6 +574,7 @@ object Merkez {
         if (motor.alanlar.isNotEmpty()) alanlariSakla()
         takip.durdur(simdi())
         motor.kapat(simdi())
+        ogrenci.kes(); etiketleyici.gunlukKes()
         bellekSakla(simdi())
         odaklariYaz()
         oturumBitir(simdi())
@@ -608,7 +612,7 @@ object Merkez {
         val t = simdi()
         val isi = isler.secili.id
         uyari = null
-        if (u != null) dinleyici?.uyariKapandi()
+        if (u != null) { gunlukHaric = t + SORU_SONRASI; dinleyici?.uyariKapandi() }
         if (u == null && y != 2) bekleyen = Bekleyen(t, false, motor.yargi())
         if (y == 2 || u?.tur == Tur.YER || u?.tur == Tur.MOLA) bekleyen = null
         if (u?.tur == Tur.SORU) { val e = when (y) { 0 -> Etiket.ODAK; 1 -> Etiket.DAGILMA; 3 -> Etiket.KISMEN; else -> Etiket.YOK }; val rastgele = bekleyen?.rastgele == true
@@ -1642,13 +1646,18 @@ object Merkez {
         val k = ogrenci.karar() ?: return
         synchronized(this) { motor.ogrenciKarari(simdi(), k) }
     }
+    /** Bu saate dek olağan ölçümün etiketlenecek kaydına satır girmez: kullanıcı az önce soruya bakıyordu. */
+    private var gunlukHaric = 0L
+    /** Motorun olağan ölçüm satırı. Kaydedilmemiş açıda ve "Kendini eğitme" kapalıyken tutulmaz. Kilit altında çağrılır. */
+    private fun gunlukSatir(t: Long, v: FloatArray, kopuk: Boolean) { if (uyari == null && motor.ayar.egitim && motor.yer != 0 && (t >= gunlukHaric || gunlukHaric - t > SORU_SONRASI)) etiketleyici.gunlukSatir(t, v, kopuk, isler.secili.id, motor.yer) }
     @Synchronized
     private fun duyuAl(s: Duyu.Satir): Boolean {
         if (takip.durum != Durum.MASADA || molaBitis > 0 || motor.evre != Evre.OLCUYOR || motor.fotoModu || motor.ogretim) return false
         // Akışın saati ölçüm boyunca elle değiştirilemez, duvar saati değişebilir.
         val fark = simdi() - System.currentTimeMillis(); val q = if (kotlin.math.abs(fark) < 500) s else Duyu.Satir(s.z + fark, s.v, s.gomu)
         serbest?.takeIf { motor.serbest === it.s }?.masa?.duyu(q)
-        ogrenci.satir(q, motor.sonSaniye(simdi()), isler.secili.id, motor.yer, motor.serbest != null)
+        if (motor.serbest == null && uyari == null) etiketleyici.gunlukDuyu(q)
+        ogrenci.satir(q, motor.sonSaniye(simdi()), isler.secili.id, motor.yer, motor.serbest != null, motor.ayar.egitim)
         return true
     }
 
@@ -1703,7 +1712,7 @@ object Merkez {
             puanlar.addLast(o.puan); while (puanlar.size > 60) puanlar.removeFirst()
         }
         odaklariYaz()
-        fotoIlerle(t); kareEgit(); davranisBak(); agBak(t); ileriIlerle(t, an.durum); serbestIlerle(t, an.durum)
+        fotoIlerle(t); kareEgit(); davranisBak(); agBak(t); etiketleyici.gunlukBak(); ileriIlerle(t, an.durum); serbestIlerle(t, an.durum)
         seyirci.yaz(t)
         seyirci.bak(t, motor.ayar.egitim && motor.ileri == null && ileriIstek == null && !motor.ogretim && !motor.fotoModu && !agEgitiyor && !davraniyor) { isler.liste.flatMap { i -> isler.yerler.filter { akislar.veriVar(i.id, it.id) }.map { Triple(i.id, it.id, isler.ileriOzet(i.id, it.id)?.get(0) ?: akislar.serbestAni(i.id, it.id)) } } }
         // Yüz bulunamadıysa 10 dakika sonra yeniden denenir.
@@ -2054,6 +2063,7 @@ object Merkez {
     private const val EN_COK_KAYIT = 27_000          // 90 dakikalık akış
     private const val AN_ARASI = 40                  // görüntüler arası, satır: 8 saniye
     private const val ILERI_AN = 560
+    private const val SORU_SONRASI = 5_000L          // soru kapandıktan sonra olağan ölçümün etiketlenmeyen süresi
     private const val KONUM_TAZE = 60 * 60_000L      // bu kadar önce yapılan konum optimizasyonu serbest eğitimde yinelenmez
     private const val SINIR_SAYISI = 8               // sonda her bölümden sorulan sınırdaki an
     private const val ILERI_RESIM = 300              // bellekte en çok bu kadar küçük görüntü

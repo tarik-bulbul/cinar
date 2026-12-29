@@ -9,6 +9,7 @@ import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.sqrt
 import kotlin.random.Random
 
@@ -351,11 +352,14 @@ class EtiketModeli(/** Verildiyse dağılmanın sıklığı yanıtlardan değil 
 
     // ---- Oturumlar arası ----
 
-    /** Oturum bitti: onaylı anları ve oyları saklanır. Eski sayımlar biraz söner, etiketçinin güveni bugüne uysun. */
-    @Synchronized fun oturumEkle(capalar: List<CapaOyu>, anlar: List<Hafiza>, yanitlar: List<EtiketCapasi>) {
+    /**
+     * Oturum bitti: onaylı anları ve oyları saklanır. Eski sayımlar biraz söner, etiketçinin güveni bugüne uysun. gunluk: olağan ölçümün
+     * parçası; az yanıtlıdır, eskiyi de yanıtı kadar söndürür.
+     */
+    @Synchronized fun oturumEkle(capalar: List<CapaOyu>, anlar: List<Hafiza>, yanitlar: List<EtiketCapasi>, gunluk: Boolean = false) {
         val y = EtiketciPaylari.bosSayim()
         for (c in capalar) EtiketciPaylari.say(y, c.oylar, if (c.dagilma) 1f else 0f, c.agirlik)
-        sayim = EtiketciPaylari.topla(y, sayim, ESKIME)
+        sayim = EtiketciPaylari.topla(y, sayim, if (gunluk) ESKIME.pow(min(1f, yanitlar.size / ESKITEN)) else ESKIME)
         hafizaEkle(anlar)
         for (c in yanitlar) if (c.dagilma != null) {
             for (k in c.yonergeler) yonergeSayisi.merge(k, 1, Int::plus)
@@ -401,7 +405,7 @@ class EtiketModeli(/** Verildiyse dağılmanın sıklığı yanıtlardan değil 
         /** Anlar yarı yarıya örtüşür: her birinin kanıtı yarım sayılır. */
         const val ORTUSME = 0.5f
         private const val EM_TUR = 40; private const val EM_EN_AZ = 20; private const val CAPA_PAYI = 0.1f
-        private const val ESKIME = 0.9f; private const val EN_COK_HAFIZA = 240
+        private const val ESKIME = 0.9f; /** Bir serbest eğitim kadar eskiten yanıt sayısı. */ private const val ESKITEN = 10f; private const val EN_COK_HAFIZA = 240
         const val KISISEL_YANIT = 6; const val DERIN_DENE = 20; const val DERIN_YANIT = 30
 
         /** Bozuk ya da başka sürümse null. */
@@ -487,6 +491,13 @@ class EtiketOturumu(val model: EtiketModeli, private val basi: Long, private val
         yanitlar.add(EtiketCapasi(b, b + Akis.PENCERE, if (etiket == Etiket.KISMEN) null else etiket == Etiket.DAGILMA, tur))
     }
 
+    /**
+     * Olağan ölçümün rastgele sorusu: program bu andan emin idiyse yanıt onu denetler. An rastgele seçilmiştir ve [hesapla] bu yanıtı daha
+     * görmemiştir. [yanit]tan önce çağrılır. z: sorulan pencerenin ilk satırının saati.
+     */
+    @Synchronized fun denetle(b: Int, z: Long, etiket: Int) { val d = durum ?: return; val i = d.yeri(b) ?: return
+        if (emin(d.p[i]) && !d.komsuluk.uc[i]) model.denetim.ekle(z, d.p[i] > 0.5f, etiket) }
+
     /** akis: oturumun kaydı ya da kopyası. zaman: satırın saati. duyu: algının geniş kaydı, yoksa null. */
     fun hesapla(akis: Akis, zaman: (Int) -> Long, duyu: DuyuTamponu?) {
         val (yon, yan) = synchronized(this) { yonergeler to ArrayList(yanitlar) }
@@ -536,42 +547,18 @@ class EtiketOturumu(val model: EtiketModeli, private val basi: Long, private val
     /** Eski oturumların onaylı anları: daha az, başka açıdaysa daha da az sayılır. */
     private fun eskiOnaylilar(ilkOlay: Int): List<OnayliAn> {
         val no = HashMap<Long, Int>()
-        return model.hafiza.map { h -> OnayliAn(h.iz, h.gomu, ilkOlay + no.getOrPut(h.olay) { no.size }, h.dagilma, (if (h.dogal) 1f else EtiketCapasi.Tur.YONERGE.agirlik) * ESKI_PAY * if (h.aci == aci && h.isi == isi) 1f else 0.6f) }
+        return model.hafiza.map { h -> OnayliAn(h.iz, h.gomu, ilkOlay + no.getOrPut(h.olay) { no.size }, h.dagilma, (if (h.dogal) 1f else EtiketCapasi.Tur.YONERGE.agirlik) * ESKI_PAY * if (h.aci == aci && h.isi == isi) 1f else BASKA_YER) }
     }
 
     /** Kişinin olağan çalışması: bu oturumun onaylı odak anları. En az iki bölüm ve sekiz an yoksa bütün oturum. */
     private fun olagan(odak: List<List<FloatArray>>, anlar: List<EtiketAni>): Olagan { val l = odak.flatten(); return Olagan(if (odak.size >= 2 && l.size >= 8) l else l + anlar.map { it.iz }) }
 
-    /** Benzerlikle çalışan etiketçilerin sayıları oya çevrilir. */
-    private inner class Oylar(private val k: Komsuluk, private val olagan: Olagan, private val derin: FloatArray?, yanit: Int) {
-        /** Sınır, dağılmanın olağan sıklığından gelir: gösteriyle öğrenen yöntemin puanı doğal çalışmada kayar (A17). */
-        private inner class Sinir(p: FloatArray, private val notr: Float) {
-            private val alt: Float; private val ust: Float
-            init {
-                val l = p.indices.filter { !p[it].isNaN() && !k.uc[it] }.map { p[it] }.sorted()
-                if (l.size < 20) { alt = notr; ust = notr } else { alt = l[(l.size * SOYLEYEN * (1 - model.oncelik)).toInt()]; ust = l[(l.size * (1 - SOYLEYEN * model.oncelik)).toInt().coerceAtMost(l.size - 1)] }
-            }
-            fun oy(x: Float) = if (x.isNaN()) Float.NaN else if (x >= ust && x > notr) 1f else if (x <= alt && x < notr) -1f else Etiketci.CEKIMSER
-        }
-        private val yayma = Sinir(k.pYayma, model.oncelik); private val ogretmen = Sinir(k.ogretmen, 0f); private val gomu = Sinir(k.gomuPuani, 0f)
-        private val kumeKonusur = model.kademe(yanit) == EtiketModeli.Kademe.KISISEL
-        /** Kümedeki onaylı anlar, olağan sıklığı en az üç katına çıkarıyor ya da üçte birine indiriyorsa. */
-        private fun kumeOyu(p: Float): Float { val u = OdakModeli.logit(p) - OdakModeli.logit(model.oncelik); return if (p.isNaN()) Float.NaN else if (u > UC_KAT) 1f else if (u < -UC_KAT) -1f else Etiketci.CEKIMSER }
-
-        private fun kur(iz: FloatArray, kume: Float, y: Float, o: Float, g: Float, d: Float) = FloatArray(Etiketci.ADET) { j ->
-            when (j) {
-                Etiketci.KUME -> if (kumeKonusur) kumeOyu(kume) else Float.NaN
-                Etiketci.YAYMA -> yayma.oy(y)
-                Etiketci.OGRETMEN -> ogretmen.oy(o)
-                Etiketci.GOMU -> gomu.oy(g)
-                Etiketci.DERIN -> if (model.derinAcik) kumeOyu(d) else Float.NaN
-                else -> Etiketci.HEPSI[j].oy(iz, olagan)
-            }
-        }
-        /** Hiçbir gruba oturmayan uçta benzerlik konuşmaz. */
-        fun serbest(i: Int, iz: FloatArray) = if (k.uc[i]) kur(iz, Float.NaN, Float.NaN, Float.NaN, Float.NaN, Float.NaN) else kur(iz, k.pKume[i], k.pYayma[i], k.ogretmen[i], k.gomuPuani[i], derin?.get(i) ?: Float.NaN)
-        /** Derin küme onaylı anda sayılmaz: isabeti ayrıca, yanıtlardan önceki yargısıyla izlenir. */
-        fun onayli(i: Int, iz: FloatArray) = kur(iz, k.onKume[i], k.onYayma[i], k.onOgretmen[i], k.onGomu[i], Float.NaN)
+    /** Kural etiketçilerinin ve benzerlikle çalışanların oyları bir arada. */
+    private inner class Oylar(k: Komsuluk, private val olagan: Olagan, derin: FloatArray?, yanit: Int) {
+        private val benzerlik = BenzerlikOylari(k, model.oncelik, model.kademe(yanit) == EtiketModeli.Kademe.KISISEL, derin.takeIf { model.derinAcik })
+        private fun kurallar(iz: FloatArray) = FloatArray(Etiketci.ADET) { Etiketci.HEPSI[it].oy(iz, olagan) }
+        fun serbest(i: Int, iz: FloatArray) = kurallar(iz).also { benzerlik.serbest(i, it) }
+        fun onayli(i: Int, iz: FloatArray) = kurallar(iz).also { benzerlik.onayli(i, it) }
     }
 
     // ---- Etiket ----
@@ -635,11 +622,11 @@ class EtiketOturumu(val model: EtiketModeli, private val basi: Long, private val
         return d.anlar[i].b
     }
 
-    /** Son hesaptaki anların kural oyları. Hiçbir gruba oturmayan an yazılmaz, havuzda bekler. Olağan, yanıtlardan değil bütün oturumdan çıkar: yanıtın izi kalmaz. */
-    fun oylar(): OyArsivi.Oturum? { val d = durum ?: return null; val o = Olagan(d.anlar.map { it.iz })
+    /** Son hesaptaki anların kural oyları ve izleri. Hiçbir gruba oturmayan an yazılmaz, havuzda bekler. Olağan, yanıtlardan değil bütün oturumdan çıkar: yanıtın izi kalmaz. */
+    fun oylar(gunluk: Boolean = false): OyArsivi.Oturum? { val d = durum ?: return null; val o = Olagan(d.anlar.map { it.iz })
         var bag = true; val l = ArrayList<OyArsivi.An>()
-        for ((i, a) in d.anlar.withIndex()) { bag = bag && a.bagli; if (d.komsuluk.uc[i]) continue; l.add(OyArsivi.An(a.z, bag, FloatArray(Etiketci.ADET) { Etiketci.HEPSI[it].oy(a.iz, o) })); bag = true }
-        return OyArsivi.Oturum(basi, isi, aci, l) }
+        for ((i, a) in d.anlar.withIndex()) { bag = bag && a.bagli; if (d.komsuluk.uc[i]) continue; l.add(OyArsivi.An(a.z, bag, FloatArray(Etiketci.ADET) { Etiketci.HEPSI[it].oy(a.iz, o) }, a.iz, a.gomu)); bag = true }
+        return OyArsivi.Oturum(basi, isi, aci, l, gunluk) }
 
     /** Hiçbir gruba oturmayan anlar: [UcHavuzu]'nda bekler. Kullanıcının yanıtladığı an uç değildir. */
     fun uclar(): List<UcHavuzu.Uc> {
@@ -657,19 +644,17 @@ class EtiketOturumu(val model: EtiketModeli, private val basi: Long, private val
     }
 
     /** Oturum bitti: öğrenilenler modele geçer. Son yanıttan sonra bir kez [hesapla], sonra bu. İkinci çağrı bir şey yapmaz. */
-    @Synchronized fun kapat() {
+    @Synchronized fun kapat(gunluk: Boolean = false) {
         val d = durum
         if (kapandi || d == null) return
         kapandi = true
-        model.oturumEkle(d.capaOylari, d.capaAnlari, yonergeler + yanitlar)
+        model.oturumEkle(d.capaOylari, d.capaAnlari, yonergeler + yanitlar, gunluk)
     }
 
     companion object {
         /** Anların arası, satır: 12 saniye, yarı yarıya örtüşür. */
         const val ADIM = 60
-        private const val KENAR = 25; private const val SOZ = 6f; private const val ESKI_PAY = 0.5f
-        /** Benzerlik etiketçisi, her sınıfın en emin bu kadarında konuşur. */
-        private const val SOYLEYEN = 0.6f; private const val UC_KAT = 1.1f
+        private const val KENAR = 25; internal const val SOZ = 6f; internal const val ESKI_PAY = 0.5f; /** Başka iş ya da açıdaki onaylı anın payı. */ internal const val BASKA_YER = 0.6f
         /** Kullanıcı da yanılır: sözü kesin sayılmaz. */
         private const val YANIT_P = 0.95f; private const val YONERGE_P = 0.92f; private const val HAVUZ_P = 0.8f
         /** Belirsiz an atılmaz, bu ağırlıkla durur. */
@@ -692,6 +677,34 @@ class EtiketOturumu(val model: EtiketModeli, private val basi: Long, private val
         /** Etiketi yanıttan gelen an denetime girmez. */
         private const val BILINEN = YumusakEtiket.YANIT or YumusakEtiket.BOLUM
     }
+}
+
+/** Benzerlikle çalışan etiketçilerin sayılarını oya çevirir. kumeKonusur: [EtiketModeli.Kademe.KISISEL]. derin: derin küme açıksa olasılıkları. */
+internal class BenzerlikOylari(private val k: Komsuluk, private val oncelik: Float, private val kumeKonusur: Boolean, private val derin: FloatArray? = null) {
+    /** Sınır, dağılmanın olağan sıklığından gelir: gösteriyle öğrenen yöntemin puanı doğal çalışmada kayar (A17). */
+    private inner class Sinir(p: FloatArray, private val notr: Float) {
+        private val alt: Float; private val ust: Float
+        init {
+            val l = p.indices.filter { !p[it].isNaN() && !k.uc[it] }.map { p[it] }.sorted()
+            if (l.size < 20) { alt = notr; ust = notr } else { alt = l[(l.size * SOYLEYEN * (1 - oncelik)).toInt()]; ust = l[(l.size * (1 - SOYLEYEN * oncelik)).toInt().coerceAtMost(l.size - 1)] }
+        }
+        fun oy(x: Float) = if (x.isNaN()) Float.NaN else if (x >= ust && x > notr) 1f else if (x <= alt && x < notr) -1f else Etiketci.CEKIMSER
+    }
+    private val yayma = Sinir(k.pYayma, oncelik); private val ogretmen = Sinir(k.ogretmen, 0f); private val gomu = Sinir(k.gomuPuani, 0f)
+    /** Kümedeki onaylı anlar, olağan sıklığı en az üç katına çıkarıyor ya da üçte birine indiriyorsa. */
+    private fun kumeOyu(p: Float): Float { val u = OdakModeli.logit(p) - OdakModeli.logit(oncelik); return if (p.isNaN()) Float.NaN else if (u > UC_KAT) 1f else if (u < -UC_KAT) -1f else Etiketci.CEKIMSER }
+
+    private fun koy(oylar: FloatArray, kume: Float, y: Float, o: Float, g: Float, d: Float) {
+        oylar[Etiketci.KUME] = if (kumeKonusur) kumeOyu(kume) else Float.NaN
+        oylar[Etiketci.YAYMA] = yayma.oy(y); oylar[Etiketci.OGRETMEN] = ogretmen.oy(o); oylar[Etiketci.GOMU] = gomu.oy(g)
+        oylar[Etiketci.DERIN] = kumeOyu(d)
+    }
+    /** i. serbest anın oylarına yazar. Hiçbir gruba oturmayan uçta benzerlik konuşmaz. */
+    fun serbest(i: Int, oylar: FloatArray) = if (k.uc[i]) koy(oylar, Float.NaN, Float.NaN, Float.NaN, Float.NaN, Float.NaN) else koy(oylar, k.pKume[i], k.pYayma[i], k.ogretmen[i], k.gomuPuani[i], derin?.get(i) ?: Float.NaN)
+    /** i. onaylı anın, kendi olayı dışarıdayken. Derin küme onaylı anda sayılmaz: isabeti ayrıca, yanıtlardan önceki yargısıyla izlenir. */
+    fun onayli(i: Int, oylar: FloatArray) = koy(oylar, k.onKume[i], k.onYayma[i], k.onOgretmen[i], k.onGomu[i], Float.NaN)
+
+    private companion object { /** Benzerlik etiketçisi, her sınıfın en emin bu kadarında konuşur. */ const val SOYLEYEN = 0.6f; const val UC_KAT = 1.1f }
 }
 
 /**

@@ -1156,6 +1156,9 @@ class DikkatMotoru(
 
     // ---- Hareket akışı ----
 
+    /** Olağan ölçümün hareket satırlarını alan: saat, satır, kopuk mu. Eğitimde ve gösteride çağrılmaz. */
+    var gunluk: ((Long, FloatArray, Boolean) -> Unit)? = null
+
     private fun akisKes() { suzgec.kes(); serbest?.kes(); satirlar.clear(); yargilar.clear(); karar = null; kararL = Float.NaN; agKarar = null; agL = Float.NaN; seyir?.kes() }
 
     /** Bakış izinli ekranın içinde mi. Ekran ölçülmediyse "Tablet" adlı alan kullanılır. */
@@ -1184,6 +1187,7 @@ class DikkatMotoru(
         // Eğitim ve fotoğraf anları bilerek yapılan davranıştır: seyir ve arşiv onları ölçüm sanmasın.
         if (ogretim || fotoModu || yonerge != 0) seyir?.kes() else seyir?.satir(satirAni, v, kopuk, ekranda)
         serbestSatir(v, kopuk)
+        if (!ogretim && !fotoModu && yonerge == 0 && serbest == null) gunluk?.invoke(satirAni, v, kopuk)
         if (davranis == null && ag == null || ++satirSayi % KARAR_ARASI != 0 || satirlar.size < Akis.PENCERE || ogretim || fotoModu) return
         val p = Bellek.duz(satirlar, satirlar.size - Akis.PENCERE)
         if (!ogrenciKonusur) ag?.let { a -> val k = a.karar(p, agIsi, yer, agBaglam.takeIf { agYeri == agIsi to yer }, agGecici); agL = if (agL.isNaN()) k.l else agL + (k.l - agL) * 0.4f; agKarar = k; agAni = satirAni }

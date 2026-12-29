@@ -144,6 +144,45 @@ private fun aralik() {
     sina("yanıt aralığı: yönerge bölümüne taşmaz, uzağında bir dakikadır") { s.yanitAraligi(640) == 640 - 40 to 640 + Akis.PENCERE && s.yanitAraligi(1_000).let { (x, y) -> y - x == 300 } }
 }
 
+private fun gunluk() {
+    // Yönergesiz bir saatten az ölçüm: her 8 dakikanın son ikisi dağılma. Soru, sorulduğu pencerenin son satırındadır.
+    val akis = Akis(); val gercek = ArrayList<Boolean>(); repeat(5) { repeat(6 * DK) { akis.ekle(satir(false, akis.n)); gercek.add(false) }; repeat(2 * DK) { akis.ekle(satir(true, akis.n)); gercek.add(true) } }
+    fun z(i: Int) = T0 + i * Akis.ADIM
+    val sorular = (0 until 5).flatMap { k -> listOf(k * 8 * DK + 3 * DK, k * 8 * DK + 7 * DK) }
+    fun kur(m: EtiketModeli, rastgele: Boolean, l: List<Int> = sorular): GunlukParca.Sonuc { val p = GunlukParca(T0, 1, 1); for (i in 0 until akis.n) p.satir(z(i), akis.pencere(i, 1), false)
+        for (i in l) p.yanit(z(i), if (gercek[i]) Etiket.DAGILMA else Etiket.ODAK, rastgele); return p.isle(m) }
+    val m = EtiketModeli(); val s = kur(m, false)
+    sina("günlük: her yanıt örnek belleğine ve etiketçilerin güvenine girer") { s.ogrendi && m.hafiza.size == 10 && m.hafiza.count { it.dagilma } == 5 && m.hafiza.all { it.dogal } && m.dogalYanit == 10 && m.sayim.any { e -> e.any { c -> c.sum() > 1f } } }
+    sina("günlük: seçilmiş sorunun yanıtı denetim sayılmaz") { m.denetim.notlar.isEmpty() && m.oncelik == EtiketModeli().oncelik }
+    kur(m, true).let { sina("günlük: rastgele yanıt, programın emin olduğu anı denetler; sıklığı ikinci kez saymaz") { m.denetim.notlar.isNotEmpty() && m.denetim.notlar.all { it.dogru == 1f } && m.oncelik == EtiketModeli().oncelik } }
+    sina("günlük: yanıtsız ölçüm öğretmez ama etiketlenir") { val q = EtiketModeli(); val x = kur(q, true, emptyList()); !x.ogrendi && q.hafiza.isEmpty() && x.oylar!!.let { it.gunluk && it.anlar.size > 150 && it.anlar.all { a -> a.iz != null } } }
+    sina("günlük: kopukluğun ardındaki ve kaydı olmayan anın yanıtı alınmaz") { val p = GunlukParca(T0, 1, 1); repeat(300) { p.satir(z(it), akis.pencere(it, 1), false) }; repeat(60) { p.satir(z(it + 1_000), akis.pencere(it, 1), false) }
+        p.yanit(z(1_059), Etiket.DAGILMA, false); p.yanit(z(700), Etiket.DAGILMA, false); val q = EtiketModeli(); !p.isle(q).ogrendi && q.hafiza.isEmpty() }
+
+    // Arşiv: öğrencinin bir üyesine giden etiketler.
+    val a = OyArsivi().also { it.ekle(s.oylar!!) }
+    fun yanit(l: List<Int>) = l.map { OyArsivi.Yanit(z(it), gercek[it]) }
+    val uye = sorular.take(8)
+    fun iz(l: List<OyArsivi.Etiketi>) = l.map { Triple(it.z, it.p, it.agirlik) }
+    val e = a.yumusak(yanit(uye), m.denetim, 0.25f, m.hafiza)
+    sina("arşiv: üyenin görmediği yanıt, hafızada ve denetimde dursa da etiketleri değiştirmez") {
+        val q = EtiketModeli(); q.hafizaEkle(m.hafiza.map { h -> val gizli = uye.none { kotlin.math.abs(z(it) - h.z - 24_000) < 12_000 }; EtiketModeli.Hafiza(h.z, h.isi, h.aci, h.olay, if (gizli) !h.dagilma else h.dagilma, true, h.iz, h.gomu) })
+        val d = EtiketDenetimi(); for (n in m.denetim.notlar) d.ekle(n.z, n.dagilma, if (uye.none { kotlin.math.abs(z(it) - n.z) <= 24_000 }) Etiket.KISMEN else if (n.dagilma) Etiket.DAGILMA else Etiket.ODAK)
+        q.hafiza.map { it.dagilma } != m.hafiza.map { it.dagilma } && iz(a.yumusak(yanit(uye), d, 0.25f, q.hafiza)) == iz(e) }
+    sina("arşiv: benzerlik de konuşur, saf anların etiketi doğru yönde ve yalnız kurallardan güçlüdür") {
+        val izsiz = OyArsivi().also { it.ekle(OyArsivi.Oturum(T0, 1, 1, s.oylar!!.anlar.map { x -> OyArsivi.An(x.z, x.bagli, x.oylar) })) }.yumusak(yanit(uye), m.denetim, 0.25f)
+        fun saf(l: List<OyArsivi.Etiketi>) = l.filter { t -> val b = ((t.z - T0) / Akis.ADIM).toInt(); (b until b + Akis.PENCERE).all { gercek[it] == gercek[b] } }
+        fun guc(l: List<OyArsivi.Etiketi>) = saf(l).sumOf { t -> val g = gercek[((t.z - T0) / Akis.ADIM).toInt()]; (if ((t.p > 0.5f) == g) t.agirlik else -t.agirlik).toDouble() } / saf(l).size
+        println("    güç: kurallar ${guc(izsiz)}, benzerlikle ${guc(e)}"); saf(e).count { t -> (t.p > 0.5f) == gercek[((t.z - T0) / Akis.ADIM).toInt()] } > saf(e).size * 0.9 && guc(e) > guc(izsiz) }
+    sina("arşiv: yanıtlanan an etiketlenmez") { e.none { t -> uye.any { kotlin.math.abs(z(it) - t.z - 24_000) < 12_000 } } }
+    val oku = OyArsivi.oku(a.yaz())!!
+    sina("arşiv: yaz/oku aynı döner, izsiz yazılan yedekte oylar kalır") { oku.yaz().contentEquals(a.yaz()) && OyArsivi.oku(a.yaz(izli = false))!!.oturumlar[0].let { it.gunluk && it.anlar.size == s.oylar!!.anlar.size && it.anlar.all { x -> x.iz == null } } }
+    sina("arşiv: 1. sürüm okunur") { val o = s.oylar!!; val v1 = IzDosyasi.yaz(0x4f59_4c31, 1) { c -> c.writeInt(Etiketci.ADET); c.writeInt(1); c.writeLong(o.basi); c.writeInt(1); c.writeInt(1); c.writeInt(2); repeat(2) { c.writeLong(o.anlar[it].z); c.writeBoolean(true); repeat(Etiketci.ADET) { c.writeByte(10) } } }
+        OyArsivi.oku(v1)!!.oturumlar.single().let { !it.gunluk && it.anlar.size == 2 && it.anlar.all { x -> x.oylar.all { v -> v == 1f } && x.iz == null } } }
+    sina("arşiv: günlük kayıt serbest eğitimi çıkarmaz, izler sınırlıdır") { val q = OyArsivi(); val o = s.oylar!!; q.ekle(OyArsivi.Oturum(1, 1, 1, o.anlar)); for (i in 2..100) q.ekle(OyArsivi.Oturum(i.toLong(), 1, 1, o.anlar, true))
+        q.oturumlar.any { it.basi == 1L } && q.oturumlar.count { it.gunluk } == OyArsivi.EN_COK && q.oturumlar.sumOf { x -> x.anlar.count { it.iz != null } } in 3_000..OyArsivi.EN_COK_IZ && q.oturumlar.last().anlar[0].iz != null }
+}
+
 private fun derin() {
     sina("derin küme: kapalı başlar, az karşılaştırmayla açılmaz") { EtiketModeli().let { m -> repeat(EtiketModeli.DERIN_YANIT - 1) { m.golgeYaz(true, false) }; val a = m.derinAcik; m.golgeYaz(true, false); !a && m.derinAcik && !EtiketModeli().derinDenenir } }
     fun gomu(d: Boolean) = AnIzi.gomu(listOf(FloatArray(Duyu.GOMU) { (if ((it % 2 == 0) == d) 0.3f else 0f) + g(0.2f) }))!!
@@ -175,7 +214,7 @@ private fun havuz() {
 
 fun main() {
     val t0 = System.nanoTime()
-    etiketciler(); aile(); em(); bolum(); oturum(); aralik(); derin(); havuz()
+    etiketciler(); aile(); em(); bolum(); oturum(); aralik(); gunluk(); derin(); havuz()
     println("$gecen geçti, $dusen düştü, %.1f sn".format((System.nanoTime() - t0) / 1e9))
     exitProcess(if (dusen == 0) 0 else 1)
 }

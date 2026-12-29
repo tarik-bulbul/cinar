@@ -45,6 +45,9 @@ Her ajan yalnız kendi dosyalarını değiştirir. Ortak sözleşme: `cekirdek/D
 | P5 | Merkez'e bağlama, serbest eğitimin sürekli etiketlemesi, özel yönerge, arayüz | ana oturum | `Merkez.kt`, `Etiketleyici.kt`, `OgrenciKati.kt`, `OyArsivi.kt`, `Yonerge.kt`, `Serbest.kt`, arayüz | bitti, derlendi (A18) |
 | P6 | Sadeleştirme: kayma yalnız bir yerde düzeltilir; öğrenci yeni üye olmadı, derin ağın yerini paylaşır. Katkısı olmayan üyeyi Kurul zaten susturuyor | ana oturum | `Kurul.kt`, `DikkatMotoru.kt` | bitti, derlendi (A18) |
 | P6b | Var olan kesin sınamalar ve son mantık değerlendirmesi | ana oturum | `OgrenciKati.kt`, `Merkez.kt`, `Etiketleyici.kt`, çekirdek | bitti: 4.6.1, bulgular A18'de |
+| P9 | Olağan ölçümü etiketleme, her yanıttan öğrenme, öğrenciye sızıntısız benzerlik etiketi | ana oturum | `Gunluk.kt`, `OyArsivi.kt`, `Etiketleyici.kt`, `OgrenciKati.kt` | bitti: 4.7, A19 |
+| P10 | "Ne zamandır böyleydin?", eksik sınıfa yönelen sorular, erken yumuşak etiket | ana oturum | | sırada |
+| P11 | Öğrenciye Kurul'da ayrı üyelik | ana oturum | | sırada |
 | P7 | Var olan yapay veriyle hızlandırılmış kullanım sınaması, hata raporu | hafif, düşük | kod değiştirmez | ertelendi (kullanıcının isteği), yarıda durduruldu |
 | P8 | Raporu değerlendirme, hata çözüm planı ve düzeltmeler | güçlü, yüksek | rapora göre | P7 ile birlikte ertelendi |
 
