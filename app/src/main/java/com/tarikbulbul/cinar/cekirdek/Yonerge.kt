@@ -57,12 +57,18 @@ class YonergeBlok(val adimlar: List<YonergeAdimi>) {
 }
 
 /**
- * Serbest eğitimin akışı: kısa yönerge turu, ardından kullanıcının kendi hâlinde olduğu süre, sonra yeni tur. İlk tur alıştırmadır,
- * her bölümden sonra yönergenin görülüp görülmediği sorulur. Sonra bu yalnız gerektiğinde ve arada bir sorulur.
+ * Serbest eğitimin akışı, iki evre.
+ *
+ * Tanıma: yönerge turları arka arkaya gelir, her bölümden sonra kullanıcıya danışılır. Program odağı ve dağılmayı görmediği
+ * bölümlerde ayırabilene kadar sürer ([Serbest.taniyor]); en az iki, en çok üç tur. Bu iş ve açıda eski eğitim varsa bir tur yeter:
+ * o günün ayarıdır.
+ *
+ * Salıverme: kullanıcı kendi hâlindedir. Arada iki bölümlük kısa bir tur, az örnek toplanan davranışlardan. Serbest süre her seferinde
+ * uzar; kullanıcının yanıtları programı yalanlıyorsa yeniden kısalır ve daha sık danışılır ([SerbestSorular.guven]).
  *
  * Yönergeler dengelidir: az veri toplanan önce gelir, uygulanamayan yinelenir. Süreler her seferinde değişir, kullanıcı ezberlemez.
  */
-class SerbestAkisi(val s: Serbest, alanlar: Set<String>, tohum: Long) {
+class SerbestAkisi(val s: Serbest, alanlar: Set<String>, tohum: Long, /** Bu iş ve açıda daha önce eğitim yapılmış. */ private val biliyor: Boolean = false) {
     enum class Asama { SERBEST, YONERGE, GORDUN, NE }
 
     val sorular = SerbestSorular(s)
@@ -74,6 +80,12 @@ class SerbestAkisi(val s: Serbest, alanlar: Set<String>, tohum: Long) {
     private var adimNo = 0; private var ani = 0L; private var serbestBitis = 0L
     private val tur = ArrayDeque<YonergeBlok>(); var turNo = 0; private set
     private var yanitlandi = false
+    /** Tanıma evresi: program kullanıcıyı yönergelerle öğreniyor. */
+    var tanimada = true; private set
+    /** Tanımada biten ve planlanan bölüm sayısı. */
+    val tanimaBolum: Int get() = minOf(turNo * TANIMA_BLOK + (if (turda) TANIMA_BLOK - tur.size - 1 else 0), tanimaHedef)
+    val tanimaHedef: Int get() = TANIMA_BLOK * maxOf(if (biliyor) 1 else TANIMA_EN_AZ, turNo + if (turda) 1 else 0)
+    private var salma = 0
     /** Yönerge başına toplanan satır, kaç kez verildiği, görüldüğü söylenenler. */
     private val toplanan = HashMap<Int, Int>(); private val verildi = HashMap<Int, Int>(); private val dogrulandi = HashSet<Int>()
 
@@ -90,7 +102,9 @@ class SerbestAkisi(val s: Serbest, alanlar: Set<String>, tohum: Long) {
 
     private fun turKur() {
         val haric = HashSet<Int>()
-        for (k in 0 until BLOK_SAYISI) { val d = k % 2 == 1
+        // Kısa turda sıra rastgeledir, kullanıcı hangisinin geleceğini bilmez.
+        val ters = !tanimada && r.nextBoolean()
+        for (k in 0 until if (tanimada) TANIMA_BLOK else SALMA_BLOK) { val d = (k % 2 == 1) != ters
             var top = 0L; val l = ArrayList<YonergeAdimi>(); val hedef = (if (d) 30 + r.nextInt(31) else 30 + r.nextInt(46)) * 1000L
             while (top < hedef) { val sure = (15 + r.nextInt(4) * 5) * 1000L
                 val y = if (l.isEmpty() && turNo == 0 && k < 2) liste.first { it.dagilma == d } else sec(d, haric)
@@ -102,19 +116,25 @@ class SerbestAkisi(val s: Serbest, alanlar: Set<String>, tohum: Long) {
     private fun siradakiBlok(t: Long): Boolean {
         sorular.tazele()
         val q = tur.removeFirstOrNull()
-        if (q == null) { asama = Asama.SERBEST; blok = null; turNo++; serbestBitis = t + SERBEST_SURE + r.nextInt(60) * 1000L
+        if (q == null) { asama = Asama.SERBEST; blok = null; turNo++
+            if (tanimada && (turNo >= TANIMA_EN_COK || turNo >= (if (biliyor) 1 else TANIMA_EN_AZ) && (biliyor || s.taniyor()))) tanimada = false
+            serbestBitis = t + if (tanimada) TANIMA_ARASI else serbestSure()
             // Kullanıcı tur içinde soru yanıtladı: birikenler tur bitince arkasından gelir.
             if (yanitlandi) { yanitlandi = false; return sorular.uygunAn(t) }
             return false }
         blok = q; adimNo = 0; ver(t); return true
     }
 
+    /** Sonraki kısa tura kadar serbest süre. Program isabetliyse her seferinde uzar, yanılıyorsa başa döner. */
+    private fun serbestSure(): Long { if (sorular.guven < 0.6f) salma = 0
+        val k = (SERBEST_ILK * Math.pow(1.5, salma.toDouble())).toLong().coerceAtMost(SERBEST_EN_COK); salma++; return k + r.nextInt(60) * 1000L }
+
     private fun bolumBitti(t: Long): Boolean {
         val q = blok!!; q.s = s.n
         if (q.b < 0 || q.s - q.b < Akis.PENCERE) return siradakiBlok(t)      // yüz görünmedi ya da satır yetmedi
         s.bloklar.add(q); s.hesapla()
         val yeni = q.adimlar.any { it.yonerge.no !in dogrulandi }
-        if (turNo == 0 || q.aykiri || yeni && r.nextFloat() < 0.6f || r.nextFloat() < SORU_PAY) { asama = Asama.GORDUN; ani = t; s.soruAcildi(); return true }
+        if (tanimada || q.aykiri || yeni && r.nextFloat() < 0.6f || r.nextFloat() < SORU_PAY) { asama = Asama.GORDUN; ani = t; s.soruAcildi(); return true }
         say(q); return siradakiBlok(t)
     }
     private fun say(q: YonergeBlok) { if (q.etiket == q.dagilma) for (a in q.adimlar) toplanan.merge(a.yonerge.no, (minOf(a.s, q.s) - maxOf(a.b, q.b)).coerceAtLeast(0), Int::plus) }
@@ -141,7 +161,7 @@ class SerbestAkisi(val s: Serbest, alanlar: Set<String>, tohum: Long) {
             Asama.SERBEST -> {
                 if (sorular.acik != null) serbestBitis = maxOf(serbestBitis, t + SORU_SONRASI)
                 if (uygun && sorular.acik == null && t >= serbestBitis) { turKur(); return siradakiBlok(t) }
-                return sorular.tik(t, soruUygun, resim) }
+                return sorular.tik(t, soruUygun, !tanimada, resim) }
         }
     }
 
@@ -175,7 +195,11 @@ class SerbestAkisi(val s: Serbest, alanlar: Set<String>, tohum: Long) {
     companion object {
         /** Yönergeyi görüp uygulamaya kadar geçen süre etiketlenmez. */
         const val TEPKI = 3_000L
-        const val BLOK_SAYISI = 4; const val SERBEST_SURE = 120_000L; const val SORU_SURE = 25_000L
+        const val SORU_SURE = 25_000L
+        /** Tanıma: turdaki bölüm, en az ve en çok tur, turların arası. */
+        const val TANIMA_BLOK = 4; const val TANIMA_EN_AZ = 2; const val TANIMA_EN_COK = 3; private const val TANIMA_ARASI = 15_000L
+        /** Salıverme: kısa turdaki bölüm, ilk ve en uzun serbest süre. */
+        const val SALMA_BLOK = 2; const val SERBEST_ILK = 180_000L; const val SERBEST_EN_COK = 900_000L
         private const val ILK_BEKLEME = 6_000L; private const val SORU_SONRASI = 40_000L; private const val SORU_PAY = 0.25f
     }
 }

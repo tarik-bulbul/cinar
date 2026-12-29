@@ -5,8 +5,8 @@ import kotlin.random.Random
 import sinama.YapayKisi
 
 /** Yönerge akışının saat gibi sınanması: satırlar rastgele, zaman saniye saniye. */
-private class Akan(alanlar: Set<String> = setOf("Defter", "Tablet"), tohum: Long = 5) {
-    val s = Serbest(T0); val a = SerbestAkisi(s, alanlar, tohum); var sn = 0; val r = Random(tohum); val resim = { _: Int -> listOf(ByteArray(1)) }
+private class Akan(alanlar: Set<String> = setOf("Defter", "Tablet"), tohum: Long = 5, biliyor: Boolean = false) {
+    val s = Serbest(T0); val a = SerbestAkisi(s, alanlar, tohum, biliyor); var sn = 0; val r = Random(tohum); val resim = { _: Int -> listOf(ByteArray(1)) }
     val gun = Kisi(3).gun; val tampon = ArrayDeque<FloatArray>(); val verilen = ArrayList<YonergeAdimi>(); private var sira = 0
     fun zaman() = T0 + sn * 1000L
     /** Bir saniye. */
@@ -23,7 +23,7 @@ fun yonergeSinama() {
     val x = Akan(); val sureler = ArrayList<Long>()
     val turlar = x.kadar(3600) { if (x.a.asama == SerbestAkisi.Asama.GORDUN) x.a.gordu(x.zaman(), YonergeBlok.Gordu.GORDU); x.a.sorular.acik?.let { x.a.sorular.yanitla(x.zaman(), Etiket.ODAK) }; x.a.turNo >= 5 }
     x.verilen.forEach { sureler.add(it.sure) }; val b = x.s.bloklar
-    sina("turlar sürer") { turlar && b.size >= 16 }
+    sina("turlar sürer") { turlar && b.size in 12..20 }
     sina("yönerge 15-45 saniye, süreler değişir") { sureler.all { it in 15_000..45_000 } && sureler.distinct().size >= 3 }
     sina("ilk iki bölüm Odaklan ve Dağıl ile başlar") { x.verilen[0].yonerge.ad == "Odaklan" && b[1].adimlar[0].yonerge.ad == "Dağıl" }
     sina("odak ve dağılma bölümleri dengeli") { kotlin.math.abs(b.count { it.dagilma } - b.count { !it.dagilma }) <= 1 }
@@ -34,6 +34,25 @@ fun yonergeSinama() {
     sina("verideki satır ve aralıklar bölümlerle aynı") { v.n == b.filter { it.etiket != null }.sumOf { it.s - it.b } && dag.sumOf { it.s - it.b } == b.filter { it.etiket == true }.sumOf { it.s - it.b } }
     sina("dağılma bölümünün hiçbir penceresi odak sayılmaz") { dag.all { d -> v.baslar(5, d.b, d.s).all { v.aralik(it)?.dagilma == true } } }
     sina("veri yazılıp okununca aynı") { Akis.oku(v.yaz())!!.let { o -> o.n == v.n && o.araliklar.size == v.araliklar.size } }
+
+    // İki evre.
+    fun gez(q: Akan, enCok: Int, y: (Serbest, Int) -> Int = { _, _ -> Etiket.ODAK }): List<Triple<Int, Boolean, Int>> { val l = ArrayList<Triple<Int, Boolean, Int>>(); var e = false
+        repeat(enCok) { if (q.a.asama == SerbestAkisi.Asama.GORDUN) q.a.gordu(q.zaman(), YonergeBlok.Gordu.GORDU); q.a.sorular.acik?.let { o -> q.a.sorular.yanitla(q.zaman(), y(q.s, o.b)) }
+            if (q.a.turda != e) { e = q.a.turda; l.add(Triple(q.sn, e, q.s.bloklar.size)) }; q.adim() }; return l }
+    val k = Akan(tohum = 21); k.kadar(2000) { if (k.a.asama == SerbestAkisi.Asama.GORDUN) k.a.gordu(k.zaman(), YonergeBlok.Gordu.GORDU); !k.a.tanimada }
+    sina("tanıma iki ya da üç turdur, 8-12 bölüm") { !k.a.tanimada && k.s.bloklar.size in 8..12 && k.a.turNo in 2..3 }
+    sina("tanımada her bölümden sonra danışılır, görüntülü soru gelmez") { k.s.bloklar.all { it.gordu == YonergeBlok.Gordu.GORDU } && k.a.sorular.yanit == k.s.bloklar.size }
+    sina("tanıma on beş dakikayı geçmez") { k.sn < 900 }
+    val k2 = Akan(tohum = 22, biliyor = true); k2.kadar(2000) { if (k2.a.asama == SerbestAkisi.Asama.GORDUN) k2.a.gordu(k2.zaman(), YonergeBlok.Gordu.GORDU); !k2.a.tanimada }
+    sina("eski eğitim varsa tanıma tek turdur") { k2.s.bloklar.size == 4 && k2.a.turNo == 1 }
+    // Program hep haklı çıkıyor, sonra hep yanılıyor.
+    val dogru = { z: Serbest, w: Int -> var o = 0f; for (i in w until w + Akis.PENCERE) o += z.p[i]; if (o > Akis.PENCERE / 2) Etiket.DAGILMA else Etiket.ODAK }
+    fun aralar(l: List<Triple<Int, Boolean, Int>>, ilk: Int) = l.zipWithNext().filter { (p, q) -> !p.second && q.second && p.first >= ilk }.map { (p, q) -> q.first - p.first }
+    val h1 = Akan(tohum = 23, biliyor = true); val a1 = aralar(gez(h1, 5400, dogru), 200); val h2 = Akan(tohum = 23, biliyor = true); val a2 = aralar(gez(h2, 5400) { z, w -> if (dogru(z, w) == Etiket.ODAK) Etiket.DAGILMA else Etiket.ODAK }, 200)
+    println("  serbest süreler, sn. haklıyken $a1, yanılırken $a2; soru ${h1.a.sorular.yanit} / ${h2.a.sorular.yanit}, güven %.2f / %.2f".format(h1.a.sorular.guven, h2.a.sorular.guven))
+    sina("salıverince serbest süre uzar, kullanıcı çoğunlukla kendi hâlindedir") { a1.last() > a1.first() * 2 && a1.sum() > 5400 * 0.7 }
+    sina("program yanılıyorsa serbest süre kısa kalır, daha sık danışır") { a2.average() < a1.average() * 0.7 && h2.a.sorular.guven < h1.a.sorular.guven }
+    sina("denetim soruları programın kendi etiketini ölçer") { h1.a.sorular.denetim > 0 && h1.a.sorular.denetimDogru == h1.a.sorular.denetim && h2.a.sorular.denetim > 0 && h2.a.sorular.denetimDogru == 0 }
 
     // Görülmeyen, geç görülen ve yanıtsız kalan.
     val g = Akan(tohum = 9); g.kadar { g.a.asama == SerbestAkisi.Asama.GORDUN }; val g1 = g.a.blok!!
@@ -64,7 +83,7 @@ fun yonergeSinama() {
     sina("tur ortasında bitirilebilir") { !e.a.turda && e.a.sorular.bitti }
 
     // Aykırılar: uyulmayan bölümler uyulanlardan çok daha sık işaretlenir.
-    val o = kisiler(8) { no -> yonergeliOturum(Kisi(no), 45, gormez = 0.2f, yanitlar = false, bitir = false).also { q -> q.akis.s.bloklar.forEach { it.gordu = YonergeBlok.Gordu.SORULMADI }; q.akis.s.hesapla() } }
+    val o = kisiler(8) { no -> yonergeliOturum(Kisi(no), 60, gormez = 0.2f, yanitlar = false, bitir = false).also { q -> q.akis.s.bloklar.forEach { it.gordu = YonergeBlok.Gordu.SORULMADI }; q.akis.s.hesapla() } }
     val l = o.flatMap { q -> q.akis.s.bloklar.map { z -> ((z.b until z.s).count { q.gercek[it] != z.dagilma } * 2 > z.s - z.b) to z.aykiri } }
     val yak = l.filter { it.first }.let { q -> q.count { it.second }.toFloat() / q.size }; val bos = l.filter { !it.first }.let { q -> q.count { it.second }.toFloat() / q.size }
     println("  uyulmayan bölümü yakalama %.2f, boşuna sorma %.2f".format(yak, bos))
@@ -105,9 +124,9 @@ fun acikSoruSinama() {
     println("Açık kalan soru"); val resim = { _: Int -> listOf(ByteArray(1)) }; val gun = Kisi(7).gun
     val s = Serbest(T0); val q = SerbestSorular(s); kararsiz(s, 0, 900, gun); val t = T0 + 900_000L; q.bitir(t, resim)
     val ilk = q.acik!!; val once = q.bekleyen
-    sina("kayıt bitince açılan soru bir süre bekler") { q.tik(t + 60_000, false, resim); q.tik(t + SerbestSorular.SON_SURE, false, resim); q.acik === ilk }
-    sina("yanıtsız kalırsa birikenlere döner, düşmez") { q.tik(t + SerbestSorular.SON_SURE + 1000, false, resim); q.acik == null && q.bekleyen == once + 1 && !q.tamam }
-    sina("kendiliğinden yeniden açılmaz, olağan soruyu engellemez") { (5..600).all { q.tik(t + it * 60_000L, true, resim); q.acik == null } }
+    sina("kayıt bitince açılan soru bir süre bekler") { q.tik(t + 60_000, false, resim = resim); q.tik(t + SerbestSorular.SON_SURE, false, resim = resim); q.acik === ilk }
+    sina("yanıtsız kalırsa birikenlere döner, düşmez") { q.tik(t + SerbestSorular.SON_SURE + 1000, false, resim = resim); q.acik == null && q.bekleyen == once + 1 && !q.tamam }
+    sina("kendiliğinden yeniden açılmaz, olağan soruyu engellemez") { (5..600).all { q.tik(t + it * 60_000L, true, resim = resim); q.acik == null } }
     sina("istenince hepsi yine gelir") { q.uygunAn(t + 40_000_000L); var n = 0; val gelen = HashSet<Int>(); while (q.acik != null && n++ < 200) { gelen.add(q.acik!!.b); q.yanitla(t + 40_000_000L + n, Etiket.ODAK) }; q.tamam && (ilk.b in gelen || s.etiket(ilk.b).durum != Serbest.Durum.BELIRSIZ) }
 
     println("Kayıt sırasında olağan soru")
