@@ -813,6 +813,8 @@ onayli($('n-sil'), () => { komut('agSil'); setTimeout(agCiz, 200); });
 // Görüntüler yalnız bellektedir. Etiketlenince, silinince ya da pencere kapanınca yok olur.
 
 let fotoAnahtar = '';
+let fotoBekleyen = 0;
+let fotoCikis = 0;
 
 function fotoCiz() {
   if (!$('foto').open) return;
@@ -822,14 +824,22 @@ function fotoCiz() {
   $('f-kur').hidden = cekiyor;
   if (cekiyor) {
     yaz('f-sayac', f.kalan > 0 ? String(Math.ceil(f.kalan / 1000)) : 'Çekiliyor');
-    yaz('f-sira', f.adet > 1 ? `${f.adet} kare kaldı` : 'Son kare');
+    yaz('f-sira', f.adet < 0 ? `${f.seri.eklenen + f.seri.celisen} kare` : f.adet > 1 ? `${f.adet} kare kaldı` : 'Son kare');
   }
+  $('f-seri').hidden = !f.seri;
+  if (f.seri) {
+    yaz('f-seri-ozet', [`${f.seri.dagilma ? 'Dağılma' : 'Odak'}: ${f.seri.eklenen} kaydedildi`, f.seri.celisen && `${f.seri.celisen} çelişkili`, f.seri.atlanan && `${f.seri.atlanan} atlandı`].filter(Boolean).join(', '));
+    $('f-celisen').hidden = f.cekiyor || !f.seri.celisen;
+  }
+  $('f-ayrilan-satir').hidden = !f.ayrilan;
+  yaz('f-ayrilan', String(f.ayrilan));
   $('f-hata').hidden = !f.hata;
   yaz('f-hata', f.hata);
   yaz('f-odak', String(f.odak));
   yaz('f-dagilma', String(f.dagilma));
   yaz('f-sinama', f.ogreniyor ? 'Öğreniyor' : modelYazisi(d.dikkat));
   $('f-sil-bolum').hidden = !(f.odak + f.dagilma);
+  fotoBekleyen = f.liste.length;
   const anahtar = f.liste.map((x) => `${x.id}${x.dagilma}`).join();
   if (anahtar === fotoAnahtar) return;
   fotoAnahtar = anahtar;
@@ -845,6 +855,7 @@ function fotoKarti(x) {
   const resim = document.createElement('img');
   resim.src = `data:image/jpeg;base64,${Cinar.fotoResim(x.id)}`;
   resim.alt = '';
+  resim.loading = 'lazy';
   const goruntu = kutuOlustur('div', `goruntu${ayarlar.yon === 'user' ? ' ayna' : ''}`, resim);
   // Gözbebeklerinin bulunduğu yer. Yanlış yerdeyse kare etiketlenmeden silinir.
   if (x.goz) for (const i of [0, 2]) {
@@ -862,6 +873,7 @@ function fotoKarti(x) {
       secim.replaceWith(g); g.before(u);
       return;
     }
+    if (s === '!') { bilgi('Bu fotoğraf başka bir konuma ait'); return; }
     if (s) bilgi(Number(s) ? `Kaydedildi, ${s} benzer kareyle eşleşti` : 'Kaydedildi');
     fotoCiz();
   };
@@ -874,9 +886,19 @@ $('e-foto').addEventListener('click', () => { fotoAnahtar = ''; $('f-liste').rep
 $('f-kur').addEventListener('submit', (e) => {
   e.preventDefault();
   const g = e.target.elements;
-  const m = Cinar.fotoBasla(Number(g.adet.value), Number(g.sure.value));
+  const adet = Number(g.adet.value);
+  const m = g.etiket.value ? Cinar.fotoSeri(g.etiket.value === 'dagilma', adet, Number(g.sure.value), Number(g.ara.value)) : Cinar.fotoBasla(adet, Number(g.sure.value));
   if (m) bilgi(m); else fotoCiz();
 });
+$('f-kur').elements.etiket.addEventListener('change', (e) => { $('f-ara').hidden = !e.target.value; });
+for (const [id, k] of [['f-dur', 'fotoDur'], ['f-ekle', 'seriEkle'], ['f-cikar', 'seriCikar'], ['f-son', 'seriSonGeriAl']]) $(id).addEventListener('click', () => { komut(k); setTimeout(fotoCiz, 150); });
+// Etiketsiz fotoğraf varken pencere tek dokunuşla kapanmaz.
+$('foto').addEventListener('click', (e) => {
+  if (e.target !== $('foto') && !e.target.closest('.kapat') || !fotoBekleyen || Date.now() - fotoCikis < 4000) return;
+  fotoCikis = Date.now();
+  e.stopImmediatePropagation();
+  bilgi(`${fotoBekleyen} fotoğraf etiketsiz. Silmek için tekrar dokun`);
+}, true);
 $('foto').addEventListener('close', () => { Cinar.fotoKapat(); $('f-liste').replaceChildren(); setTimeout(() => { if ($('egitim').open) egitimCiz(); }, 200); });
 // Uygulama arkaya alınınca fotoğraflar silinir, pencere de kapanır.
 document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible' && $('foto').open) $('foto').close(); });

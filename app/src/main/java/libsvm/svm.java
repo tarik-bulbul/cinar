@@ -314,6 +314,7 @@ class Solver {
 	double[] QD;
 	double eps;
 	double Cp,Cn;
+	double[] W;		// Cinar: example weights, null = all 1
 	double[] p;
 	int[] active_set;
 	double[] G_bar;		// gradient, if we treat free variables as 0
@@ -324,7 +325,8 @@ class Solver {
 
 	double get_C(int i)
 	{
-		return (y[i] > 0)? Cp : Cn;
+		double c = (y[i] > 0)? Cp : Cn;
+		return W == null ? c : c*W[i];
 	}
 	void update_alpha_status(int i)
 	{
@@ -358,6 +360,7 @@ class Solver {
 		do {double tmp=p[i]; p[i]=p[j]; p[j]=tmp;} while(false);
 		do {int tmp=active_set[i]; active_set[i]=active_set[j]; active_set[j]=tmp;} while(false);
 		do {double tmp=G_bar[i]; G_bar[i]=G_bar[j]; G_bar[j]=tmp;} while(false);
+		if(W != null) {double tmp=W[i]; W[i]=W[j]; W[j]=tmp;}
 	}
 
 	void reconstruct_gradient()
@@ -1332,6 +1335,7 @@ public class svm {
 		}
 
 		Solver s = new Solver();
+		if(prob.W != null) s.W = (double[])prob.W.clone();
 		s.Solve(l, new SVC_Q(prob,param,y), minus_ones, y,
 			alpha, Cp, Cn, param.eps, si, param.shrinking);
 
@@ -2129,14 +2133,17 @@ public class svm {
 					sub_prob.l = ci+cj;
 					sub_prob.x = new svm_node[sub_prob.l][];
 					sub_prob.y = new double[sub_prob.l];
+					if(prob.W != null) sub_prob.W = new double[sub_prob.l];
 					int k;
 					for(k=0;k<ci;k++)
 					{
+						if(prob.W != null) sub_prob.W[k] = prob.W[perm[si+k]];
 						sub_prob.x[k] = x[si+k];
 						sub_prob.y[k] = +1;
 					}
 					for(k=0;k<cj;k++)
 					{
+						if(prob.W != null) sub_prob.W[ci+k] = prob.W[perm[sj+k]];
 						sub_prob.x[ci+k] = x[sj+k];
 						sub_prob.y[ci+k] = -1;
 					}

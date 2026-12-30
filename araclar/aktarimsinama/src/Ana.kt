@@ -16,6 +16,7 @@ fun main() {
     println("\nGeri yükleme"); geriYuklemeSinamalari()
     println("\nÜstüne ekleme"); birlesimSinamalari()
     println("\nİlk açılış kopyası"); kopyaSinamalari()
+    println("\nFotoğraflar"); fotoSinamalari()
     println("\nİş ve açılar"); isSinamalari()
     println("\n$gecen geçti, $dusen düştü")
     exitProcess(if (dusen == 0) 0 else 1)

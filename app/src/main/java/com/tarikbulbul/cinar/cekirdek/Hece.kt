@@ -121,7 +121,7 @@ class Baz(val orta: FloatArray, val olcek: FloatArray, val n: Int) {
  * sürdüğünü dizi modeli ve örüntüler okur.
  */
 class FotoIzi(dagilma: List<FloatArray>, odak: List<FloatArray>) {
-    private val d = dagilma.mapNotNull(::kareden); private val o = odak.mapNotNull(::kareden)
+    private val d = sec(dagilma.mapNotNull(::kareden)); private val o = sec(odak.mapNotNull(::kareden))
     val bos: Boolean get() = d.isEmpty() && o.isEmpty()
 
     fun benzerlik(h: FloatArray, baz: Baz?): Pair<Float, Float> = en(d, h, baz) to en(o, h, baz)
@@ -136,6 +136,18 @@ class FotoIzi(dagilma: List<FloatArray>, odak: List<FloatArray>) {
 
     companion object {
         private val KANAL = intArrayOf(Hece.GX, Hece.GY, Hece.BX, Hece.BY, Hece.BOYUN, Hece.ONE, Hece.YANA, Hece.EL, Hece.KAPAK, Hece.GOVDE)
+        /** Tür başına bakılan en çok örnek. */
+        const val EN_COK = 400
+
+        /** Fotoğraf çoksa birbirinden en farklı olanlar: hep eldekilere en uzak örnek eklenir, seyrek duruş kaybolmaz. */
+        private fun sec(l: List<FloatArray>): List<FloatArray> {
+            if (l.size <= EN_COK) return l
+            fun uzak(a: FloatArray, b: FloatArray): Float { var t = 0f; for (k in KANAL) { val x = a[k]; val y = b[k]; t += if (x.isNaN() != y.isNaN()) 1f else if (x.isNaN()) 0f else ((x - y) / Hece.VARSAYILAN_OLCEK[k]).let { it * it } }; return t }
+            val s = ArrayList<FloatArray>(EN_COK); s.add(l[0]); val d = FloatArray(l.size) { uzak(l[it], l[0]) }
+            while (s.size < EN_COK) { var i = 0; for (k in d.indices) if (d[k] > d[i]) i = k; if (d[i] <= 0f) break
+                s.add(l[i]); for (k in d.indices) if (d[k] > 0f) d[k] = min(d[k], uzak(l[k], l[i])) }
+            return s
+        }
 
         /** Kare.kur birimlerinden hecenin (akışın) birimlerine. Kare.kt ve AkisSuzgeci.kur birimleri. */
         fun kareden(z: FloatArray): FloatArray? {

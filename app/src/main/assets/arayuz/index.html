@@ -216,17 +216,25 @@
 
 <dialog id="foto">
   <header><h2>Fotoğraflı eğitim</h2><button type="button" class="kapat" aria-label="Kapat">✕</button></header>
-  <div class="cekim" id="f-cekim" hidden><strong id="f-sayac"></strong><span id="f-sira"></span></div>
+  <div class="cekim" id="f-cekim" hidden><strong id="f-sayac"></strong><span id="f-sira"></span><button type="button" class="yan" id="f-dur">Durdur</button></div>
   <form id="f-kur">
+    <label>Etiket<select name="etiket"><option value="">Sonra</option><option value="odak">Odak</option><option value="dagilma">Dağılma</option></select></label>
     <label>Geri sayım<select name="sure"><option value="3">3 sn</option><option value="5" selected>5 sn</option><option value="10">10 sn</option></select></label>
-    <label>Kare sayısı<select name="adet"><option>1</option><option selected>3</option><option>5</option><option>8</option></select></label>
+    <label>Kare sayısı<select name="adet"><option>1</option><option selected>3</option><option>5</option><option>8</option><option>20</option><option>50</option><option>100</option><option value="0">Durdurana kadar</option></select></label>
+    <label id="f-ara" hidden>Aralık<select name="ara"><option value="1">1 sn</option><option value="2" selected>2 sn</option><option value="3">3 sn</option></select></label>
     <button type="submit" class="ana genis">Fotoğraf çek</button>
   </form>
   <p class="egitim-yer" id="f-hata" hidden></p>
+  <section id="f-seri" hidden>
+    <p class="egitim-yer" id="f-seri-ozet"></p>
+    <div class="ikili" id="f-celisen"><button type="button" class="yan kucuk" id="f-ekle">Çelişenleri ekle</button><button type="button" class="yan kucuk" id="f-cikar">Çelişenleri çıkar</button></div>
+    <div class="ikili"><button type="button" class="yan kucuk" id="f-son">Sonuncuyu geri al</button><button type="button" class="yan kucuk" data-kisa data-onay="seriGeriAl">Seriyi geri al</button></div>
+  </section>
   <div class="fotolar" id="f-liste"></div>
   <table class="ozet"><tbody>
     <tr><th scope="row">Odak etiketi</th><td id="f-odak"></td></tr>
     <tr><th scope="row">Dağılma etiketi</th><td id="f-dagilma"></td></tr>
+    <tr id="f-ayrilan-satir" hidden><th scope="row">Eğitim dışı</th><td id="f-ayrilan"></td></tr>
     <tr><th scope="row">Kendi sınaması</th><td id="f-sinama"></td></tr>
   </tbody></table>
   <div class="ikili" id="f-sil-bolum">

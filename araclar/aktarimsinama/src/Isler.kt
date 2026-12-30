@@ -7,7 +7,7 @@ import com.tarikbulbul.cinar.Isler
 import java.io.File
 
 fun isSinamalari() {
-    fun kur(a: Ayarlar, d: Depo) = Isler(a, d, AkisDeposu(File(gecici(), "ileri")))
+    fun kur(a: Ayarlar, d: Depo) = Isler(a, d, AkisDeposu(File(gecici(), "ileri")), com.tarikbulbul.cinar.cekirdek.FotoDeposu(File(gecici(), "foto")))
     fun tablet(): Triple<Ayarlar, Depo, Isler> {
         val a = Ayarlar(); val d = Depo(); val i = kur(a, d)
         i.sec(i.ekle("Fizik").id); i.alanEkle("Defter"); i.yerEkle(0f); i.yerEkle(60f)

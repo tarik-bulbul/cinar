@@ -329,7 +329,8 @@ input[type="text"]::placeholder { color: var(--kum-soluk); }
 /* ---- Fotoğraflı eğitim ---- */
 
 .cekim { display: grid; justify-items: center; gap: 4px; padding: 24px 0; }
-.cekim[hidden], #f-kur[hidden] { display: none; }
+.cekim[hidden], #f-kur[hidden], #f-seri[hidden], #f-celisen[hidden], #f-kur label[hidden] { display: none; }
+#f-seri .ikili { margin: 8px 0; }
 .cekim strong { font-size: 88px; line-height: 1; font-feature-settings: "tnum"; }
 .cekim span { font-size: 18px; color: var(--kum-soluk); }
 .fotolar { display: grid; gap: 14px; margin: 14px 0; }

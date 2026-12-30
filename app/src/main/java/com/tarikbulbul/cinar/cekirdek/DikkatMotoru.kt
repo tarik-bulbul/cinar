@@ -437,7 +437,7 @@ class DikkatMotoru(
         kuyruk.removeAll { it.id == a.id }
         alanlar = alanlar.filter { it.id != a.id }; kalici = kalici.filter { it.id != a.id }
         hafiza.alanSil(a.id); oturumBloklari.removeAll { it.alan == a.id }
-        if (adlar.size < 2) { hafiza.bloklar.removeAll { !it.ileri && !it.foto }; oturumBloklari.clear() }
+        if (adlar.size < 2) { hafiza.bloklar.removeAll { !it.ileri }; oturumBloklari.clear() }
         hedef = a
         if (alanlar.isEmpty()) { kume = null; belirtiler = null; ogrenmeyeBasla(Ogrenme.ILK) } else { kumeKur(); ogrenmeyeBasla(Ogrenme.EKLE) }
     }
@@ -823,7 +823,7 @@ class DikkatMotoru(
             Ogrenme.ILK -> {
                 kx.fill(0f); ky.fill(0f)
                 // Alan baştan öğretiliyorsa aynı açıdaki ileri eğitim ve fotoğraf etiketleri durur.
-                val eski = hafiza; hafiza = Hafiza().also { h -> if (yer != 0) { h.bloklar.addAll(eski.bloklar.filter { it.ileri || it.foto }); h.ileriOzet = eski.ileriOzet; h.kareAyari = eski.kareAyari } }
+                val eski = hafiza; hafiza = Hafiza().also { h -> if (yer != 0) { h.bloklar.addAll(eski.bloklar.filter { it.ileri }); h.fotoDevral(eski); h.ileriOzet = eski.ileriOzet; h.kareAyari = eski.kareAyari } }
                 kareBirak(); kareEski = hafiza.etiketVar; oturumBloklari.clear(); alanlar = emptyList(); saklanir = ayar.egitim || ogretim
                 for (u in 0..1) etkin[u] = ornek[u].isNotEmpty()
                 if (hedef.id != karisik.id || adlar.size > 1 && hedef.ad != karisik.ad) alan = hedef.id
@@ -1148,6 +1148,7 @@ class DikkatMotoru(
 
     /** İleri eğitimin sonucu beğenilmedi. */
     fun ileriGeriAl(l: List<Blok>, ozet: LongArray?) {
+        for (b in l) if (b.fotoNo > 0) hafiza.fotolar.sil(b.fotoNo)
         hafiza.bloklar.removeAll { b -> l.any { it === b } || b.tur == Blok.Tur.KOTU && b.son >= ileriBasi }
         hafiza.ileriOzet = ozet; hafiza.kareAyari = null; kareBirak(); kareEski = hafiza.etiketVar || ortakKareler.isNotEmpty()
     }
@@ -1211,7 +1212,7 @@ class DikkatMotoru(
         val s = serbest ?: return; if (ogretim || fotoModu) { s.kes(); return }
         // y[3]: kaydırma, denge ve Kurul dahil son karar. y[0]: belirtiler.
         val y = yargilar.lastOrNull()?.takeIf { satirAni - yargiAni < 3_000 }
-        val f = serbestZ?.let { z -> hafiza.bloklar.mapNotNull { b -> if (b.foto) b.kareler?.firstOrNull()?.let { it to b.dagilma } else null }.takeIf { it.isNotEmpty() }?.let { Serbest.fotoKaniti(it, z) } } ?: Float.NaN
+        val f = serbestZ?.let { z -> hafiza.fotolar.takeIf { !it.bos }?.let { Serbest.fotoKaniti(it, z) } } ?: Float.NaN
         val ku = kurul; val susan = ku?.durum?.takeIf { it.pay > 0f }?.p?.sustur
         fun oy(i: Int, pay: Float, l: Float): Float { val c = ku?.carpanlar?.get(i) ?: 1f; return if (susan?.get(i) == true || pay * c <= SERBEST_PAY) Float.NaN else l * minOf(1f, c) }
         s.satir(satirAni, v, kopuk, y?.get(3) ?: Float.NaN, oy(Kurul.ESKI, 1f, y?.get(0) ?: Float.NaN), oy(Kurul.HAREKET, hareketPayi(satirAni), kararL),
@@ -1283,11 +1284,11 @@ class DikkatMotoru(
      */
     private fun hareketPayi(t: Long): Float {
         val k = karar; if (k == null || t - kararAni > 5_000) return 0f
-        val f = hafiza.bloklar.filter { it.foto }; if (f.isEmpty()) return k.pay
+        val f = hafiza.fotolar; if (f.bos) return k.pay
         val son = sonKareler.filter { t - it.t < 10_000 }; if (son.isEmpty()) return k.pay
         val ters = son.count { q ->
-            val (b, u) = f.map { it to Kare.uzaklik2(it.kareler!![0], q.z) }.minByOrNull { it.second }!!
-            u < Ileri.GRUP2 && if (b.dagilma) kararL < 0f else kararL > 0f && q.disarida
+            val d = f.enYakin2(q.z, true, Ileri.GRUP2); val o = f.enYakin2(q.z, false, Ileri.GRUP2)
+            minOf(d, o) < Ileri.GRUP2 && if (d < o) kararL < 0f else kararL > 0f && q.disarida
         }
         return k.pay * (1f - ters.toFloat() / son.size)
     }
@@ -1334,7 +1335,7 @@ class DikkatMotoru(
     /** Kalıcı eğitime ekler. Etiketli örnek varsa kare modeli yeniden eğitilir. */
     private fun sakla(b: Blok, t: Long): Hafiza.Sonuc {
         val s = hafiza.ekle(b, oturumNo, t)
-        if (hafiza.etiketVar && (s == Hafiza.Sonuc.YENI || b.foto)) { hafiza.kareAyari = null; kareEski = true }
+        if (hafiza.etiketVar && s == Hafiza.Sonuc.YENI) { hafiza.kareAyari = null; kareEski = true }
         return s
     }
 
@@ -1343,7 +1344,7 @@ class DikkatMotoru(
         private set
 
     /** Eğitim işi. Hesap uzun sürebildiği için başka bir iş parçacığında yapılabilir. */
-    class KareIsi internal constructor(private val bloklar: List<Blok>, private val ortak: List<FloatArray>, private val ayar: KareModeli.Ayar?, internal val hafiza: Hafiza, private val disarida: (FloatArray) -> Boolean) {
+    class KareIsi internal constructor(private val bloklar: List<Blok>, private val foto: FotoKumesi.Kesit, private val yerler: IntArray, private val ortak: List<FloatArray>, private val ayar: KareModeli.Ayar?, internal val hafiza: Hafiza, private val disarida: (FloatArray) -> Boolean) {
         internal var celiskili = 0
             private set
         var ornek = 0
@@ -1351,16 +1352,24 @@ class DikkatMotoru(
 
         /**
          * Etiketler yüzünden model çalışmayı tanıyamaz olursa, öteki örneklerle en çok çelişen fotoğraf etiketi ayrılır ve
-         * yeniden denenir. Tek bir yanlış etiket ötekilerin öğrettiğini götürmez.
+         * yeniden denenir. Tek bir yanlış etiket ötekilerin öğrettiğini götürmez. Fotoğraf çoksa öğrenme [FotoModeli] iledir.
+         * butce: fotoğraf çokken ayar aramaya ayrılan süre, ms. dur: ısınınca arama kısa kesilir.
          */
-        fun yap(): KareModeli.Sonuc {
-            var l = bloklar; var s: KareModeli.Sonuc
+        fun yap(butce: Long = 60_000, dur: () -> Boolean = { false }): KareModeli.Sonuc {
+            val grup = foto.gruplar(); val gruplar = grup?.let { g -> HashMap<Int, Int>().also { for (i in g.indices) it[foto.no(i)] = g[i] } }
+            if (maxOf(foto.dagilmaSayisi, foto.n - foto.dagilmaSayisi) > AZ_FOTO) {
+                val o = hafiza.kareOrnekleri(bloklar, foto, ortak, null, disarida)
+                if (o.size + foto.n > KareModeli.KOPYA_SINIR) { ornek = o.size + foto.n
+                    val s = FotoModeli.egit(o, foto, grup, ayar?.takeIf { it.yol == KareModeli.Yol.FOTO }, butce, dur, disarida = disarida); celiskili = s.ayrilan
+                    return s.sonuc }
+            }
+            var f = foto; var s: KareModeli.Sonuc
             while (true) {
-                val o = hafiza.kareOrnekleri(l, ortak, disarida); ornek = o.size
-                s = KareModeli.egit(o, if (celiskili == 0) ayar else null)
+                val o = hafiza.kareOrnekleri(hafiza.siraya(bloklar, f, yerler), f, ortak, gruplar, disarida); ornek = o.size
+                s = KareModeli.egit(o, if (celiskili == 0) ayar?.takeIf { it.yol != KareModeli.Yol.FOTO } else null)
                 if (s.model != null || celiskili >= EN_COK_CELISKI) return s
-                val f = l.filter { it.foto }.map { it to hafiza.celisen(it, l) }.maxByOrNull { it.second }?.takeIf { it.second > 0 }?.first ?: return s
-                l = l.filter { it !== f }; celiskili++
+                val v = FloatArray(Kare.ADET); val e = (0 until f.n).map { i -> f.oku(i, v); f.no(i) to hafiza.celisen(v, f.dagilma(i), bloklar) }.maxByOrNull { it.second }?.takeIf { it.second > 0 }?.first ?: return s
+                f = f.haric(setOf(e)); celiskili++
             }
         }
     }
@@ -1373,16 +1382,16 @@ class DikkatMotoru(
         val k = kume
         if (!kareEski || k == null) return null
         kareEski = false
-        return KareIsi(hafiza.anlik(), ortakKareler, hafiza.kareAyari, hafiza) { z -> k.konum(if (Kare.gozle(z)) Uzay.GOZ else Uzay.BAS, Kare.uzayX(z), Kare.uzayY(z)) != Konum.ICERIDE }
+        return KareIsi(hafiza.anlik(), hafiza.fotolar.kesit(), hafiza.kareYerleri(), ortakKareler, hafiza.kareAyari, hafiza) { z -> k.konum(if (Kare.gozle(z)) Uzay.GOZ else Uzay.BAS, Kare.uzayX(z), Kare.uzayY(z)) != Konum.ICERIDE }
     }
 
     fun kareIsle(i: KareIsi, s: KareModeli.Sonuc) {
         if (i.hafiza !== hafiza) return
-        kareModeli = s.model; hafiza.kareAyari = if (i.celiskili == 0) s.ayar else null; celiskili = i.celiskili; belirtiler?.ogrenilen = s.model
+        kareModeli = s.model; hafiza.kareAyari = if (i.celiskili == 0 && !kareEski) s.ayar else null; celiskili = i.celiskili; belirtiler?.ogrenilen = s.model
     }
 
     /** Kare modelinin beklediği: çalışma örneği daha az. */
-    val kareAz: Boolean get() = hafiza.bloklar.sumOf { if (it.dagilma) 0 else it.kareler?.size ?: 0 } < KareModeli.EN_AZ
+    val kareAz: Boolean get() = hafiza.bloklar.sumOf { if (it.dagilma) 0 else it.kareler?.size ?: 0 } + hafiza.fotolar.odak < KareModeli.EN_AZ
 
     // ---- Fotoğraflı eğitim ----
 
@@ -1418,15 +1427,16 @@ class DikkatMotoru(
 
     /** Etiket, bugüne dek öğretilenle çelişiyor mu. Yanlışlıkla basılan düğme eğitime girmesin diye sorulur. */
     fun fotoCeliski(a: An, kotu: Boolean): Boolean {
-        val l = hafiza.bloklar.filter { it.dagilma != kotu }.flatMap { it.kareler ?: emptyList() }
-        return Kare.enYakin2(l, a.z) < CELISKI2
+        return hafiza.bloklar.any { b -> b.dagilma != kotu && b.kareler?.any { yakinlik2(it, 0, a.z, CELISKI2) < CELISKI2 } == true } || hafiza.fotolar.yakinVar(a.z, !kotu, CELISKI2)
     }
 
-    fun fotoEkle(a: An, kotu: Boolean, emin: Boolean) {
-        sakla(Blok(if (kotu) Blok.Tur.FOTO_KOTU else Blok.Tur.FOTO_IYI, 0, null, null, null, null, null, a.durus, emin, kareler = listOf(a.z)), sonKare)
-    }
+    /** an: çekildiği an. seri: seri çekimin numarası, tek çekimde 0. ayri: çelişiyor, karar verilene dek eğitime girmez. Dönüş: fotoğrafın numarası. */
+    fun fotoEkle(a: An, kotu: Boolean, emin: Boolean, an: Long = sonKare, seri: Int = 0, ayri: Boolean = false): Int = hafiza.fotoEkle(a.z, a.durus, kotu, emin, an, seri, ayri).also { fotoDegisti() }
 
-    fun fotoSil(hepsi: Boolean) { if (hepsi) hafiza.fotoSil() else hafiza.fotoGeriAl(); hafiza.kareAyari = null; if (hafiza.etiketVar) kareEski = true else kareBirak() }
+    /** Fotoğraf etiketleri değişti: model yeniden eğitilir. */
+    fun fotoDegisti() { hafiza.kareAyari = null; if (hafiza.etiketVar) kareEski = true else kareBirak() }
+
+    fun fotoSil(hepsi: Boolean) { if (hepsi) hafiza.fotoSil() else hafiza.fotoGeriAl(); fotoDegisti() }
 
     /** Vücut noktalarından çıkan duruş, ardından eklemler. Saniyede yaklaşık bir. */
     fun vucutGor(v: FloatArray, t: Long) { vucut = v; vucutAni = t; if (!fotoModu && !ogretimKotu && yonerge == 0) olasilik.gor(v.copyOf(VucutHesabi.ADET).also { it[VucutHesabi.EL] = VucutHesabi.elUzak(it[VucutHesabi.EL]) }) }
@@ -1446,7 +1456,7 @@ class DikkatMotoru(
         }
         // Çalışmaya benzemeyen son kareler de kare modeline dağılma örneği olur.
         if (!degisti) hafiza.bloklar.flatMap { b -> if (b.dagilma) emptyList() else b.kareler ?: emptyList() }.let { c ->
-            Kare.sec(sonKareler.filter { sonKare - it.t < 60_000 && Kare.enYakin2(c, it.z) > BENZEMEZ2 }.map { it.z }, 8).takeIf { it.size >= 3 }?.let { q ->
+            Kare.sec(sonKareler.filter { sonKare - it.t < 60_000 && Kare.enYakin2(c, it.z) > BENZEMEZ2 && hafiza.fotolar.enYakin2(it.z, false, BENZEMEZ2) > BENZEMEZ2 }.map { it.z }, 8).takeIf { it.size >= 3 }?.let { q ->
                 sakla(Blok(Blok.Tur.KOTU, 0, null, null, null, null, null, d, true, kareler = q), sonKare)
             }
         }
@@ -1550,9 +1560,8 @@ class DikkatMotoru(
                 // O hizayla alınan örneklerin karesi kaydırılır, haritası kaydırılamadığı için yanıt örnekleri atılır.
                 ileri?.kaydir(u, dx, dy); akisKes()
                 val yeni = hafiza.bloklar.filter { it.son >= dogrulaBasi && it.tur != Blok.Tur.CALISMA && it.tur != Blok.Tur.OLCUM && !it.ileri }
-                if (yeni.isNotEmpty()) {
-                    yeni.filter { it.foto }.forEach { b -> b.kareler?.forEach { Kare.kaydir(it, u, dx, dy) } }
-                    hafiza.bloklar.removeAll { b -> !b.foto && yeni.any { it === b } }
+                if (hafiza.fotolar.kaydir(dogrulaBasi, u, dx, dy) || yeni.isNotEmpty()) {
+                    hafiza.bloklar.removeAll { b -> yeni.any { it === b } }
                     hafiza.kareAyari = null; if (hafiza.etiketVar) kareEski = true else kareBirak()
                     kaliciYenile(); kumeDegis()
                 }
@@ -1907,6 +1916,7 @@ class DikkatMotoru(
         const val YUMUSATMA = 0.14f
         const val SATIR_EN_COK = 900; const val KARAR_ARASI = 10; const val YANIT_SATIR = 300
         const val SERBEST_PAY = 0.05f                   // serbest eğitimde oy kullanmak için en az pay
+        const val AZ_FOTO = 150                         // bir türde bu kadar fotoğrafa dek kare modeli hep destek vektör makinesidir
         const val EN_COK_CELISKI = 5                    // eğitimden ayrılabilecek en çok çelişkili fotoğraf etiketi
         const val CELISKI2 = 4.5f                       // ters etiketli bir kareye bundan yakın fotoğrafta onay istenir
         const val FOTO_OYNAK2 = 4f                      // çekim sırasında bakış bundan çok oynadıysa kare kullanılmaz

@@ -42,6 +42,7 @@ object EgitimBirlesimi {
                 when (klasor) {
                     "ag" -> ag(ad, f, File(hedef, "ag"), e, s) { bilinmeyen(yol, f, hedef, e, s, ozel) }
                     "ileri" -> ileri(ad, f, File(hedef, "ileri"), e, s) { bilinmeyen(yol, f, hedef, e, s, ozel) }
+                    "foto" -> if (!foto(ad, f, File(hedef, "foto"), e, s)) bilinmeyen(yol, f, hedef, e, s, ozel)
                     else -> bilinmeyen(yol, f, hedef, e, s, ozel)
                 }
             } catch (x: IOException) { throw x }        // yazılamıyorsa bütün işlem bırakılır
@@ -50,6 +51,16 @@ object EgitimBirlesimi {
         if (ortam != null) sar(File(hedef, "ag/ortam"), ortam)
         return s
     }
+
+    /** Fotoğraf ölçüleri: iş ve açı numarası dosyanın adındadır. Bilinen fotoğraf yinelenmez. */
+    private fun foto(ad: String, f: File, hedef: File, e: KimlikEsleme, s: BirlesimSonucu): Boolean {
+        val p = FOTO.matchEntire(ad)?.groupValues ?: return false
+        val i = e.isi(p[1].toInt()) ?: return true; val y = e.yer(p[2].toInt()) ?: return true
+        val n = f.inputStream().buffered().use { FotoDeposu(hedef).birlestir(i, y, it, f.length()) }
+        if (n < 0) s.atlanan.add("fotoğraflar") else s.eklenen += n
+        return true
+    }
+    private val FOTO = Regex("f_(\\d+)_(\\d+)")
 
     private fun bilinmeyen(yol: String, f: File, hedef: File, e: KimlikEsleme, s: BirlesimSonucu, ozel: (String, File, File) -> Boolean) {
         val h = File(hedef, yol)
@@ -316,13 +327,13 @@ object EgitimBirlesimi {
                 Blok.Tur.ONAY -> ayniTur.size >= 6 || y.bloklar.any { it.tur == Blok.Tur.KOTU && celisir(it, b) }
                 Blok.Tur.OLCUM -> ayniTur.size >= 4
                 Blok.Tur.KOTU -> ayniTur.size >= 10 || ayniTur.any { Hafiza.benzerlik(it, b) >= Hafiza.AYNI } || y.bloklar.any { it.tur == Blok.Tur.ONAY && celisir(it, b) }
-                // Yakındaki fotoğraf aynı etiketliyse yineleme, ters etiketliyse çelişkidir.
-                Blok.Tur.FOTO_IYI, Blok.Tur.FOTO_KOTU -> b.kareler?.firstOrNull()?.let { z -> y.bloklar.any { q -> q.foto && q.kareler?.firstOrNull()?.let { Kare.uzaklik2(it, z) < if (q.tur == b.tur) AYNI_FOTO else TERS_FOTO } == true } } ?: true
                 else -> false
             }
             if (gec) continue
             y.bloklar.add(b.kopya()); degisti = true
         }
+        // Fotoğraflar kendi dosyalarındadır; metinde ancak dosyası yazılamamış olanlar kalır.
+        if (d.fotoYuklu && y.fotolar.katil(d.fotolar) > 0) degisti = true
         fun durusKimligi(q: Durus) = listOf(q.yerX, q.yerY, q.boyut, q.govde).map { it.toRawBits() }
         for (q in d.duruslar) if (y.duruslar.size < 12 && y.duruslar.none { durusKimligi(it) == durusKimligi(q) || it.uzaklik(q.yerX, q.yerY, q.boyut, q.govde) < 1f }) { y.duruslar.add(q); degisti = true }
         if (y.egim == null && d.egim != null) { y.egim = d.egim; degisti = true }
@@ -331,7 +342,6 @@ object EgitimBirlesimi {
         y.kareAyari = null
         return y.yaz()
     }
-    private const val AYNI_FOTO = 0.4f; private const val TERS_FOTO = 1.5f
 
     // ---- Dosya ----
 

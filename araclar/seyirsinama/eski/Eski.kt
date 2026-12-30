@@ -49,3 +49,4 @@ fun baskaDizi(d: Dizi, x: List<FloatArray>) = Dizi(d.z, d.grup, d.y, d.agirlik, 
 fun saat() {}
 /** 4.8'de karşılığı yok. */
 fun gecis() {}
+fun foto() {}
