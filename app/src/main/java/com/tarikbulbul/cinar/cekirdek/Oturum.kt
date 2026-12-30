@@ -5,36 +5,43 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Canlı seyir akışı: motorun her akış satırı heceye toplanır, son 3 dakikanın hecesi seyir modeline verilir. cik karardan önce
- * çağrılır (ortam ve olağan burada güncellenir), sonra karardan sonra (arşiv, oturum kaydı). Görüntü içermez.
+ * Canlı seyir akışı: motorun her akış satırı heceye toplanır, son 10 dakikanın hecesi sırasıyla seyir modeline verilir. cik karardan
+ * önce çağrılır (ortam ve olağan burada güncellenir), sonra karardan sonra (arşiv, oturum kaydı). Görüntü içermez.
  */
 class SeyirAkisi(private val cik: (z: Long, h: FloatArray) -> Unit) {
     @Volatile var model: SeyirModeli? = null
+    private var suzgec: GecisSuzgeci? = null; private var suzgecModeli: SeyirModeli? = null
     var baz: Baz? = null
     var foto: FotoIzi? = null
-    private val son = ArrayDeque<Pair<Long, FloatArray>>()
+    /** x: ölçeklenmişi, olağan ya da fotoğraflar değişene dek saklanır. */
+    private class Satir(val z: Long, val h: FloatArray) { var x: FloatArray? = null; var baz: Baz? = null; var foto: FotoIzi? = null }
+    private val son = ArrayDeque<Satir>()
     var karar: SeyirModeli.Karar? = null; private set
     var kararAni = -1L; private set
-    /** Ardışık kararların yumuşatılmışı. */
+    /** Ardışık kararların yumuşatılmışı. Geçiş süzgeci kapısından geçtiyse onunla. */
     var l = Float.NaN; private set
+    private var duz = Float.NaN
     /** Karardan sonra: hece, bu hecenin kararı (model yoksa null). Arşiv ve oturum kaydı buradan beslenir. */
     var sonra: ((z: Long, h: FloatArray, k: SeyirModeli.Karar?) -> Unit)? = null
     private val kurucu = HeceKurucu { z, h -> hece(z, h) }
 
-    fun kes() { kurucu.kes(); son.clear(); karar = null; l = Float.NaN }
+    fun kes() { kurucu.kes(); son.clear(); karar = null; sifirla() }
+    private fun sifirla() { l = Float.NaN; duz = Float.NaN; suzgecModeli = null }
     fun satir(z: Long, v: FloatArray, kopuk: Boolean, ekran: Boolean) = kurucu.satir(z, v, kopuk, ekran)
 
     /** Son dizi, ölçeklenmiş. */
-    fun dizi(): List<FloatArray> = son.map { Hece.olcekle(it.second, baz, foto) }
+    fun dizi(): List<FloatArray> = son.map { s -> s.x?.takeIf { s.baz === baz && s.foto === foto } ?: Hece.olcekle(s.h, baz, foto).also { s.x = it; s.baz = baz; s.foto = foto } }
     val uzunluk: Int get() = son.size
 
     private fun hece(z: Long, h: FloatArray) {
         // Yarım dakikadan uzun boşluk diziyi böler: araya giren an bilinmiyor.
-        if (son.isNotEmpty() && z - son.last().first > 30_000) { son.clear(); l = Float.NaN }
-        son.addLast(z to h); while (son.size > Seyir.EN_COK_T) son.removeFirst()
+        if (son.isNotEmpty() && z - son.last().z > 30_000) { son.clear(); sifirla() }
+        son.addLast(Satir(z, h)); while (son.size > Seyir.UZUN_T) son.removeFirst()
         cik(z, h)
-        val k = model?.karar(dizi())
-        if (k != null) { karar = k; kararAni = z; l = if (l.isNaN()) k.l else l + (k.l - l) * 0.5f }
+        val m = model; val k = m?.karar(dizi())
+        if (k != null) { karar = k; kararAni = z; duz = if (duz.isNaN()) k.l else duz + (k.l - duz) * 0.5f
+            if (suzgecModeli !== m) { suzgecModeli = m; suzgec = m.gecis?.takeIf { it.suzAcik }?.let { GecisSuzgeci(it.model) } }
+            l = suzgec?.let { it.adim(k.l, k.saskin.takeIf { s -> s.isFinite() }); it.karar(duz, son.size) } ?: duz }
         sonra?.invoke(z, h, k)
     }
 }

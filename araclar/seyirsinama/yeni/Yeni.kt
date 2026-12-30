@@ -79,7 +79,7 @@ fun hata2Yeni() {
 }
 
 /** Modelin sürüm 1 dosyası: yeni sürüm yalnız sona ekler. */
-private fun surum1(m: SeyirModeli): ByteArray = m.yaz().let { b -> b.copyOf(b.size - 8 - 12 * (m.bolumler.size + m.gormeden.size) - 32) }.also { it[3] = 1 }
+private fun surum1(m: SeyirModeli): ByteArray = m.gecisle(null).yaz().let { b -> b.copyOf(b.size - 1 - 8 - 12 * (m.bolumler.size + m.gormeden.size) - 32) }.also { it[3] = 1 }
 fun hata3Yeni() {
     val k = YapayKisi(7, 0.2f); val a = k.ileri(7); val ileri = SeyirEgitimi.ileriDizileri(a, null)
     fun gunler(n: Int, y: Int, kaynak: Int = Dizi.YANIT, bas: Int = 0) = (0 until n).flatMap { k.gun(20_400L + bas + it, 7, y, 0.4f, kaynak = kaynak) }

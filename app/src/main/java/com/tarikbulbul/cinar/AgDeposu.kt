@@ -8,6 +8,7 @@ import com.tarikbulbul.cinar.cekirdek.Karne
 import com.tarikbulbul.cinar.cekirdek.Kurul
 import com.tarikbulbul.cinar.cekirdek.Arsiv
 import com.tarikbulbul.cinar.cekirdek.EtiketModeli
+import com.tarikbulbul.cinar.cekirdek.GecisAlistirma
 import com.tarikbulbul.cinar.cekirdek.OgrenciKaydi
 import com.tarikbulbul.cinar.cekirdek.OgrenciModeli
 import com.tarikbulbul.cinar.cekirdek.OyArsivi
@@ -86,6 +87,9 @@ class AgDeposu(private val kok: File) {
 
     @Synchronized fun seyir(): SeyirModeli? = oku(SEYIR)?.let(SeyirModeli::oku)
     @Synchronized fun seyirYaz(m: SeyirModeli?) = yaz(SEYIR, m?.yaz())
+    /** Geçiş ağlarının etiketsiz alıştırması ve kaldığı yer. */
+    @Synchronized fun gecis(): GecisAlistirma.Durum? = oku(GECIS)?.let(GecisAlistirma::oku)
+    @Synchronized fun gecisYaz(d: ByteArray?) = yaz(GECIS, d)
     @Synchronized fun etiketler(): List<SeyirEtiketi> = oku(ETIKET)?.let { SeyirEtiketi.oku(String(it)) } ?: emptyList()
     @Synchronized fun etiketYaz(l: List<SeyirEtiketi>) = yaz(ETIKET, SeyirEtiketi.yaz(l).toByteArray())
     @Synchronized fun ortamlar(): ByteArray? = oku(ORTAM)
@@ -111,9 +115,9 @@ class AgDeposu(private val kok: File) {
     @Synchronized fun yukle(j: JSONObject?) {
         if (j == null || j.length() == 0) return
         sil(false)
-        for (ad in j.keys()) if (ad == MODEL || ad == KARNE || ad == KURUL || ad == SEYIR || ad == ETIKET || ad == ORTAM || ad == ETIKETCI || ad == OYLAR || ad == UCLAR || ad == OGRENCI || Regex("b_\\d+").matches(ad)) runCatching { GZIPInputStream(ByteArrayInputStream(Base64.decode(j.getString(ad), Base64.NO_WRAP))).use { it.readBytes() } }.getOrNull()?.let { yaz(ad, it) }
+        for (ad in j.keys()) if (ad == MODEL || ad == KARNE || ad == KURUL || ad == SEYIR || ad == GECIS || ad == ETIKET || ad == ORTAM || ad == ETIKETCI || ad == OYLAR || ad == UCLAR || ad == OGRENCI || Regex("b_\\d+").matches(ad)) runCatching { GZIPInputStream(ByteArrayInputStream(Base64.decode(j.getString(ad), Base64.NO_WRAP))).use { it.readBytes() } }.getOrNull()?.let { yaz(ad, it) }
     }
 
-    private companion object { const val MODEL = "model"; const val KARNE = "karne"; const val ARA = "ara"; const val SEYIR = "seyir"; const val ETIKET = "etiket"; const val ORTAM = "ortam"; const val KURUL = "kurul"; const val ETIKETCI = "etiketci"; const val OYLAR = "oylar"; const val UCLAR = "uclar"; const val OGRENCI = "ogrenci"; const val OGRENCI_ARA = "ogrenciara"; const val OLAYLAR = "olaylar"
+    private companion object { const val MODEL = "model"; const val KARNE = "karne"; const val ARA = "ara"; const val SEYIR = "seyir"; const val GECIS = "gecis"; const val ETIKET = "etiket"; const val ORTAM = "ortam"; const val KURUL = "kurul"; const val ETIKETCI = "etiketci"; const val OYLAR = "oylar"; const val UCLAR = "uclar"; const val OGRENCI = "ogrenci"; const val OGRENCI_ARA = "ogrenciara"; const val OLAYLAR = "olaylar"
         const val OTURUM_SINIR = 16; /** En çok birer saat, yaklaşık birer MB. */ const val GUNLUK_SINIR = 24; const val YANIT_SINIR = 600; const val ARSIV_GUN = 365 }
 }
