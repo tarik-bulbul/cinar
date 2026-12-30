@@ -229,6 +229,11 @@ class Isler(private val ayar: Ayarlar, private val depo: Depo, private val akisl
     fun yedek(): JSONObject = JSONObject().put("taban", TABAN).put("isler", json(true)).put("yerler", yerJson()).put("birincil", birincil).put("defter", 1)
         .put("hafiza", JSONArray().also { a -> for ((k, m) in hafizalar) a.put(JSONObject().put("is", k.first).put("yer", k.second).put("veri", m)) }).put("akis", akislar.yedek())
 
+    /** Tek dosya için: akışlar ham dosyalarıyla ayrıca gider. */
+    fun yedekYalin(): JSONObject = JSONObject().put("taban", TABAN).put("isler", json(true)).put("yerler", yerJson()).put("birincil", birincil).put("secili", secili.id)
+        .put("sonIsNo", ayar.oku(SON_NO)?.toIntOrNull() ?: 0).put("sonYerNo", ayar.oku(SON_YER_NO)?.toIntOrNull() ?: 0)
+        .put("hafiza", JSONArray().also { a -> for ((k, m) in hafizalar) a.put(JSONObject().put("is", k.first).put("yer", k.second).put("veri", m)) })
+
     fun yukle(o: JSONObject) {
         haritalariSil()
         liste.clear(); coz(o.getJSONArray("isler")); yerleriCoz(o.getJSONArray("yerler")); yerYaz(); ayar.sakla(BIRINCIL, o.optInt("birincil").toString())
@@ -251,5 +256,30 @@ class Isler(private val ayar: Ayarlar, private val depo: Depo, private val akisl
     private fun anahtar(i: Int, y: Int, a: Int) = "harita_${i}_${y}_$a"
     private fun temiz(m: String) = m.trim().take(24).ifEmpty { "Adsız" }
 
-    private companion object { const val DEFTER = "Defter"; const val DEFTER_SURUM = "defterSurum"; const val BIRINCIL = "birincilYer"; const val AD = "isler"; const val SECILI = "seciliIs"; const val YERLER = "yerler"; const val AYNI = "="; const val SON_NO = "sonIsNo"; const val SON_YER_NO = "sonYerNo"; const val HAFIZA_SURUM = "hafizaSurum"; const val TABAN_SURUM = "tabanSurum"; const val TABAN = "2"; const val EN_COK_YER = 8 }
+    companion object {
+        /**
+         * [yedekYalin] biçimindeki iş ve açıları ayarlara yazar; hafıza veritabanından, akışlar dosyalarından gelir.
+         * Ardından Isler yeniden kurulmalıdır. Verilmiş numaralar unutulmaz: silinenin numarası yeniden kullanılmaz.
+         */
+        fun aktarimYaz(ayar: Ayarlar, o: JSONObject) {
+            val a = o.optJSONArray("isler") ?: return
+            val sade = JSONArray(a.toString()); var sonIs = maxOf(o.optInt("sonIsNo"), ayar.oku(SON_NO)?.toIntOrNull() ?: 0)
+            for (i in 0 until sade.length()) sade.getJSONObject(i).let { q ->
+                val is_ = q.getInt("id"); sonIs = maxOf(sonIs, is_); val l = q.getJSONArray("alanlar")
+                for (k in 0 until l.length()) l.getJSONObject(k).let { x ->
+                    x.optJSONObject("haritalar")?.let { h -> for (y in h.keys()) ayar.sakla("harita_${is_}_${y.toInt()}_${x.getInt("id")}", h.getString(y)) }
+                    x.remove("haritalar")
+                }
+            }
+            val yerler = o.optJSONArray("yerler") ?: JSONArray(); var sonYer = maxOf(o.optInt("sonYerNo"), ayar.oku(SON_YER_NO)?.toIntOrNull() ?: 0)
+            for (i in 0 until yerler.length()) sonYer = maxOf(sonYer, yerler.getJSONObject(i).getInt("id"))
+            if (sade.length() > 0) ayar.sakla(AD, sade.toString())
+            ayar.sakla(YERLER, yerler.toString()); ayar.sakla(BIRINCIL, o.optInt("birincil").toString())
+            if (o.has("secili")) ayar.sakla(SECILI, o.optInt("secili").toString())
+            ayar.sakla(SON_NO, sonIs.toString()); ayar.sakla(SON_YER_NO, sonYer.toString())
+            ayar.sakla(TABAN_SURUM, o.optString("taban", TABAN)); ayar.sakla(HAFIZA_SURUM, "1")
+        }
+        private const val DEFTER = "Defter"; 
+        private const val DEFTER_SURUM = "defterSurum"; private const val BIRINCIL = "birincilYer"; private const val AD = "isler"; private const val SECILI = "seciliIs"; private const val YERLER = "yerler"; private const val AYNI = "="; private const val SON_NO = "sonIsNo"; private const val SON_YER_NO = "sonYerNo"; private const val HAFIZA_SURUM = "hafizaSurum"; private const val TABAN_SURUM = "tabanSurum"; private const val TABAN = "2"; private const val EN_COK_YER = 8
+    }
 }

@@ -7,9 +7,6 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.util.Log
 import org.json.JSONArray
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import kotlin.concurrent.thread
 
 /** Haftada bir İndirilenler/Cinar klasörüne yedek yazar. Uygulama kaldırılsa da orada kalır. Son iki yedek durur. */
@@ -27,17 +24,17 @@ object OtoYedek {
 
     private fun yaz(c: Context, t: Long) {
         val son = Merkez.ayar.oku(SON)?.toLongOrNull()
-        if (son != null && t - son in 0 until ARALIK || Merkez.depo.dilimler().size < 3) return
+        if (son != null && t - son in 0 until ARALIK || Merkez.aktariliyor || Merkez.depo.dilimler().size < 3) return
         try {
             val r = c.contentResolver
             val yer = r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
-                put(MediaStore.Downloads.DISPLAY_NAME, "cinar-yedek-${SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(t))}.json")
-                put(MediaStore.Downloads.MIME_TYPE, "application/json")
+                put(MediaStore.Downloads.DISPLAY_NAME, EgitimDosyasi.ad(t))
+                put(MediaStore.Downloads.MIME_TYPE, EgitimDosyasi.TUR)
                 put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Cinar")
                 put(MediaStore.Downloads.IS_PENDING, 1)
             }) ?: return
             try {
-                r.openOutputStream(yer, "wt")!!.use { it.write(Merkez.yedekMetni().toByteArray()) }
+                r.openOutputStream(yer, "wt")!!.use { EgitimDosyasi.disaAktar(c, it, false) }
             } catch (e: Exception) { r.delete(yer, null, null); throw e }
             r.update(yer, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
             val l = listOf(yer.toString()) + eskiler()

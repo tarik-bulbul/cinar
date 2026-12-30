@@ -82,6 +82,7 @@ object Merkez {
     private lateinit var agDepo: AgDeposu
     /** Seyir: hece dizileri, ortamlar, oturum kaydı ve raporlar. */
     private lateinit var seyirci: Seyirci
+    private lateinit var uygulama: Context
     private lateinit var etiketleyici: Etiketleyici
     private lateinit var ogrenci: OgrenciKati
     private var hazir = false
@@ -135,9 +136,14 @@ object Merkez {
     fun kur(context: Context) {
         if (hazir) return
         val c = context.applicationContext
+        uygulama = c
         Kesinti.kur(c)
+        // Hiçbir eğitim dosyası okunup dönüştürülmeden önce: yeni sürümün ilk açılış kopyası ve yarım kalan geri yükleme.
+        EgitimDosyasi.surumKopyasi(c)
+        EgitimDosyasi.yarimKoy(c)
         ayar = Ayarlar(c)
         depo = Depo(c)
+        EgitimDosyasi.yarimBitir(c, ayar, depo)
         akislar = AkisDeposu(java.io.File(c.filesDir, "ileri"))
         agDepo = AgDeposu(java.io.File(c.filesDir, "ag"))
         isler = Isler(ayar, depo, akislar)
@@ -1637,6 +1643,43 @@ object Merkez {
         egitimler = depo.egitimler(); oturumHaritalari.clear()
         takip.yukle(depo.dilimler()); modeliKur(); agac = -1
         return n
+    }
+
+    /** Eğitim dosyadan geri yüklenirken ölçüm başlatılmaz. */
+    @Volatile var aktariliyor = false
+
+    /** Süren öğrenme diske iner: aktarma dosyaları olduğu gibi okur. Ana iş parçacığında çağrılmaz. */
+    fun diskeYaz() { synchronized(this) { bellekSakla(simdi()) }; ogrenen.submit {}.get(); yazan.submit {}.get() }
+
+    /** Tek dosyalık yedeğin veritabanı, iş ve ayar bölümü. */
+    fun aktarimDokumu(gecmis: Boolean, tercihler: JSONObject): JSONObject = depo.dokum(gecmis).put("isler", synchronized(this) { isler.yedekYalin() }).put("tercihler", tercihler)
+
+    /**
+     * Eğitim dosyadan geri yüklenir. hazirla: yeni klasörleri yanda kurar. yerineKoy: öteki yazmalarla sıraya girip onları değiştirir;
+     * ardından bellekteki her şey yeniden okunur. Ana iş parçacığında çağrılmaz.
+     */
+    fun egitimDegistir(hazirla: () -> Unit, yerineKoy: () -> Unit) {
+        synchronized(this) { serbestBirak(); bellekSakla(simdi()) }
+        // Süren eğitimlerin sonucu bundan sonra yazılmaz.
+        synchronized(this) { agYukle(); seyirci.yukle() }
+        ogrenen.submit {}.get(); yazan.submit {}.get()
+        hazirla()
+        var koydu = false
+        try { yazan.submit(java.util.concurrent.Callable { yerineKoy() }).get(); koydu = true }
+        catch (e: java.util.concurrent.ExecutionException) { throw e.cause ?: e }
+        finally { synchronized(this) { tazele(koydu) } }
+    }
+
+    private fun tazele(degisti: Boolean) {
+        if (degisti) {
+            isler = Isler(ayar, depo, akislar)
+            motor.ayar = ayar.dikkatAyari(); motor.olasilik.sil(); ayar.oku(OLASILIK)?.let { motor.olasilik.oku(it) }
+            seyirci = Seyirci(uygulama, ayar, depo, agDepo, akislar, motor, yazan, agci, this) { sicak }
+            motor.seyir = seyirci.akis
+            davranisYeri = 0 to 0; motor.davranis = null; odakTaze = false; derinOzet = null
+            egitimler = depo.egitimler(); oturumHaritalari.clear(); takip.yukle(depo.dilimler()); modeliKur(); agac = -1
+        }
+        agYukle(); seyirci.yukle()
     }
 
     /** Dışa aktarılan yedek. Uzun sürebilir, ana iş parçacığında çağrılmaz. */

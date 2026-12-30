@@ -1307,7 +1307,8 @@ function dikkatAc() {
 $('odak').addEventListener('click', dikkatAc);
 $('a-dikkat').addEventListener('click', dikkatAc);
 $('a-gecmis').addEventListener('click', () => { gecmisCiz(); $('gecmis').showModal(); });
-$('a-ayarlar').addEventListener('click', () => { ayarlariYenile(); $('ayarlar').showModal(); });
+$('a-ayarlar').addEventListener('click', () => { ayarlariYenile(); $('yukle-sec').hidden = true; $('ayarlar').showModal(); });
+$('a-yukle').addEventListener('click', () => { $('yukle-sec').hidden = !$('yukle-sec').hidden; });
 $('a-isler').addEventListener('click', () => { isleriCiz(); $('isler').showModal(); });
 function egitimAc() { ayarlariYenile(); $('egitim').showModal(); egitimCiz(); }
 

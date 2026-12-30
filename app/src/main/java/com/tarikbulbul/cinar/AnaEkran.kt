@@ -10,6 +10,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.DocumentsContract
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.View
@@ -23,6 +24,7 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.window.OnBackInvokedDispatcher
 import org.json.JSONObject
+import com.tarikbulbul.cinar.cekirdek.EgitimZip
 import kotlin.concurrent.thread
 
 /** Tek ekran. Arayüz uygulamanın içindeki sayfadır, internete çıkmaz. */
@@ -186,6 +188,7 @@ class AnaEkran : Activity() {
 
     /** once: servis başlamadan hemen önce, izinler tamamsa çalışır. */
     private fun baslat(son: Boolean, once: () -> Unit = {}) {
+        if (Merkez.aktariliyor) { bilgi("Yükleniyor"); return }
         val istenecek = ArrayList<String>()
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) istenecek.add(Manifest.permission.CAMERA)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
@@ -217,6 +220,12 @@ class AnaEkran : Activity() {
     private fun js(k: String) = web.evaluateJavascript(k, null)
     private fun bilgi(m: String) = js("bilgi(${JSONObject.quote(m)})")
 
+    /** Tek dosyalık yedek. egitim: kullanım geçmişi olmadan. */
+    private fun egitimYaz(egitim: Boolean) {
+        val ad = EgitimDosyasi.ad().let { if (egitim) it.replace("cinar-egitim-", "cinar-egitim-yalniz-") else it }
+        dene(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(EgitimDosyasi.TUR).putExtra(Intent.EXTRA_TITLE, ad), if (egitim) AKTAR_EGITIM else AKTAR)
+    }
+
     /** icerik uzun sürebilir, yeri seçildikten sonra arka planda hazırlanır. */
     private fun dosyaOlustur(ad: String, tur: String, icerik: () -> String) {
         yazilacak = icerik
@@ -234,22 +243,29 @@ class AnaEkran : Activity() {
         // Aylarca kayıt uzun sürebilir. Ekran donmasın diye ayrı iş parçacığında yapılır.
         val icerik = yazilacak
         yazilacak = null
-        if (kod == OKU || kod == YAZ) bilgi(if (kod == OKU) "Yükleniyor" else "Kaydediliyor")
+        val okuma = kod == OKU || kod == OKU_EKLE
+        val aktarma = kod == AKTAR || kod == AKTAR_EGITIM
+        if (okuma || aktarma || kod == YAZ) bilgi(if (okuma) "Yükleniyor" else "Kaydediliyor")
         thread(name = "dosya") {
             val m = try {
                 if (kod == YAZ) {
                     // Ekran bu arada yeniden kurulduysa içerik adından bulunur.
-                    val veriMetni = (icerik ?: { when (contentResolver.getType(yer)) { "text/csv" -> Merkez.depo.csv(); "text/html" -> Merkez.raporHtml(); else -> Merkez.yedekMetni() } })()
+                    val veriMetni = (icerik ?: { if (contentResolver.getType(yer) == "text/html") Merkez.raporHtml() else Merkez.depo.csv() })()
                     contentResolver.openOutputStream(yer, "wt")!!.use { it.write(veriMetni.toByteArray()) }
                     "Kaydedildi"
-                } else if (kod == OKU) {
-                    "${Merkez.yedekYukle(contentResolver.openInputStream(yer)!!.use { it.readBytes().decodeToString() })} aralık yüklendi"
+                } else if (aktarma) {
+                    try { contentResolver.openOutputStream(yer, "wt")!!.use { EgitimDosyasi.disaAktar(this, it, kod == AKTAR_EGITIM) } }
+                    catch (e: Exception) { runCatching { DocumentsContract.deleteDocument(contentResolver, yer) }; throw e }
+                    "Kaydedildi"
+                } else if (okuma) {
+                    if (EgitimDosyasi.tekDosyaMi(this, yer)) contentResolver.openInputStream(yer)!!.use { EgitimDosyasi.iceAktar(this, it, kod == OKU_EKLE) }
+                    else "${Merkez.yedekYukle(contentResolver.openInputStream(yer)!!.use { it.readBytes().decodeToString() })} aralık yüklendi"
                 } else null
             } catch (e: Exception) {
                 android.util.Log.e("Cinar", "dosya", e)
-                if (kod == OKU) "Bu dosya Çınar yedeği değil" else "Kaydedilemedi"
+                if (e is EgitimZip.Hata) e.message else if (okuma) "Bu dosya Çınar yedeği değil" else "Kaydedilemedi"
             }
-            runOnUiThread { if (m != null && !isDestroyed) { bilgi(m); if (kod == OKU) js("ayarlariYenile()") } }
+            runOnUiThread { if (m != null && !isDestroyed) { bilgi(m); if (okuma) js("ayarlariYenile()") } }
         }
     }
 
@@ -417,16 +433,18 @@ class AnaEkran : Activity() {
                 "fotoSil" -> Merkez.fotoSil(true)
                 "yerSil" -> if (!Merkez.yerSil(deger)) bilgi("Bu açı şu an kullanılıyor")
                 "alanOgren" -> Merkez.alanOgren(deger)
-                "modelSil" -> { Merkez.modeliSifirla(); bilgi("Yanıtlar silindi") }
-                "sil" -> if (Merkez.calisiyor) bilgi("Önce ölçümü durdur") else { Merkez.kayitlariSil(); OtoYedek.hepsiniSil(this@AnaEkran); bilgi("Kayıtlar silindi") }
+                "modelSil" -> if (Merkez.aktariliyor) bilgi("Yükleniyor") else { Merkez.modeliSifirla(); EgitimDosyasi.kopyalariSil(this@AnaEkran); bilgi("Yanıtlar silindi") }
+                "sil" -> if (Merkez.calisiyor) bilgi("Önce ölçümü durdur") else if (Merkez.aktariliyor) bilgi("Yükleniyor")
+                else { Merkez.kayitlariSil(); OtoYedek.hepsiniSil(this@AnaEkran); EgitimDosyasi.kopyalariSil(this@AnaEkran); bilgi("Kayıtlar silindi") }
                 "sesDene" -> if (!Ses(this@AnaEkran).cal(Merkez.ayar.sesTuru, Merkez.ayar.sesDuzeyi)) bilgi("Kulaklık bağlı değil")
                 "csv" -> dosyaOlustur("cinar-kayitlar.csv", "text/csv") { Merkez.depo.csv() }
                 "rapor" -> dosyaOlustur("cinar-rapor.html", "text/html") { Merkez.raporHtml() }
                 "oturumCsv" -> dosyaOlustur("cinar-oturumlar.csv", "text/csv") { Merkez.oturumCsv() }
                 "dakikaCsv" -> dosyaOlustur("cinar-dakikalar.csv", "text/csv") { Merkez.dakikaCsv() }
-                "yedek" -> dosyaOlustur("cinar-yedek.json", "application/json") { Merkez.yedekMetni() }
-                "yukle" -> if (Merkez.calisiyor) bilgi("Önce ölçümü durdur")
-                else dene(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), OKU)
+                "yedek" -> egitimYaz(false)
+                "egitimAktar" -> egitimYaz(true)
+                "yukleEkle", "yukleDegistir" -> if (Merkez.calisiyor) bilgi("Önce ölçümü durdur")
+                else dene(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), if (ad == "yukleEkle") OKU_EKLE else OKU)
                 "ustIzin" -> if (!Settings.canDrawOverlays(this@AnaEkran)) dene(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")), 0)
                 "kullanimIzin" -> if (!uygulamalar.izinVar()) dene(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS), 0)
                 "sessizIzin" -> if (!Sessizlik(this@AnaEkran).izinVar) dene(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS), 0)
@@ -448,6 +466,6 @@ class AnaEkran : Activity() {
         const val BASLA = "com.tarikbulbul.cinar.BASLA"
         const val SURDUR = "com.tarikbulbul.cinar.SURDUR"
         private const val ZEMIN = Color.BLACK or 0x0E1A2C
-        private const val YAZ = 10; private const val OKU = 11
+        private const val YAZ = 10; private const val OKU = 11; private const val OKU_EKLE = 12; private const val AKTAR = 13; private const val AKTAR_EGITIM = 14
     }
 }

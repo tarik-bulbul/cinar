@@ -294,6 +294,43 @@ class Depo(context: Context) : SQLiteOpenHelper(context, AD, null, 3, Kurtarici(
         return adet
     }
 
+    // ---- Tek dosyalık eğitim ([EgitimAktarim]) ----
+
+    /** Bütün satırlar, yedek.json biçiminde. gecmis: kullanım kayıtları da. Ekrandaki sınırlar burada yoktur. */
+    fun dokum(gecmis: Boolean): JSONObject {
+        fun dizi(sql: String, f: (android.database.Cursor) -> Any) = JSONArray().also { a -> oku(sql, Long.MIN_VALUE, f).forEach { a.put(it) } }
+        val j = JSONObject().put("program", "cinar").put("surum", 4)
+        j.put("egitim", dizi("SELECT z, senaryo, isi, yer, f FROM egitim WHERE z >= ? ORDER BY z") { JSONObject().put("z", it.getLong(0)).put("s", it.getString(1)).put("i", it.getInt(2)).put("y", it.getInt(3)).put("f", it.getString(4)) })
+        j.put("yanitlar", dizi("SELECT z, y, agirlik, f, isi, yer FROM yanit WHERE z >= ? ORDER BY z") { JSONObject().put("z", it.getLong(0)).put("y", it.getDouble(1)).put("a", it.getDouble(2)).put("f", it.getString(3)).put("i", it.getInt(4)).put("yer", it.getInt(5)) })
+        if (!gecmis) return j
+        j.put("dilimler", dizi("SELECT t, b, s FROM dilim WHERE s >= ? ORDER BY b") { JSONObject().put("t", it.getString(0)).put("b", it.getLong(1)).put("s", it.getLong(2)) })
+        j.put("odaklar", dizi("SELECT b, s FROM odak WHERE b >= ? ORDER BY b") { JSONArray().put(it.getLong(0)).put(it.getLong(1)) })
+        j.put("dakikalar", dizi("SELECT z, puan, odak_sn, oturus_dk, neden, isi FROM dakika WHERE z >= ? ORDER BY z") { c -> JSONArray().also { a -> a.put(c.getLong(0)); for (i in 1..5) a.put(c.getInt(i)) } })
+        j.put("uyarilar", dizi("SELECT z, neden, yanit FROM uyari WHERE z >= ? ORDER BY z") { JSONArray().put(it.getLong(0)).put(it.getInt(1)).put(it.getInt(2)) })
+        j.put("derin", dizi("SELECT b, s, hedef, isi, masada, odak, engel, acilan FROM derin WHERE b >= ? ORDER BY b") { c -> JSONArray().also { a -> for (i in 0..7) a.put(c.getLong(i)) } })
+        j.put("oturumlar", dizi("SELECT veri FROM oturum WHERE b >= ? ORDER BY b") { it.getString(0) })
+        j.put("oturumDakikalari", dizi("SELECT veri FROM oturum_dk WHERE z >= ? ORDER BY z") { it.getString(0) })
+        return j
+    }
+
+    /** Geri yükleme verisi tek işlemde yazılır: olmazsa veritabanı olduğu gibi kalır. Yinelenirse aynı kayıt ikinci kez girmez. */
+    fun aktarimUygula(v: JSONObject) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            v.optJSONArray("sil")?.let { a -> for (i in 0 until a.length()) db.delete(a.getString(i), null, null) }
+            v.optJSONObject("isler")?.optJSONArray("hafiza")?.let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let { hafizaYaz(it.getInt("is"), it.getInt("yer"), it.getString("veri")) } }
+            v.optJSONArray("uyarilar")?.let { a -> for (i in 0 until a.length()) a.getJSONArray(i).let { koy("uyari", ContentValues().apply { put("z", it.getLong(0)); put("neden", it.getInt(1)); put("yanit", it.getInt(2)) }) } }
+            val var0 = oku("SELECT z FROM yanit WHERE z >= ?", Long.MIN_VALUE) { it.getLong(0) }.toHashSet()
+            val yanit = JSONArray()
+            v.optJSONArray("yanitlar")?.let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let { if (it.getLong("z") !in var0) yanit.put(it) } }
+            yedekYukle(JSONObject(v.toString()).put("program", "cinar").put("yanitlar", yanit).toString())
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     private companion object {
         const val AD = "cinar.db"
         fun yedekDosyasi(c: Context) = File(c.noBackupFilesDir, "cinar-kopya.db")

@@ -423,8 +423,13 @@
   <form data-ayar><label>Haftalık yedek (İndirilenler)<input type="checkbox" name="otoYedek"></label></form>
   <div class="ikili">
     <button type="button" class="yan" data-komut="yedek">Yedek al</button>
-    <button type="button" class="yan" data-komut="yukle">Yedek yükle</button>
+    <button type="button" class="yan" id="a-yukle">Yedek yükle</button>
   </div>
+  <div class="ikili" id="yukle-sec" hidden>
+    <button type="button" class="yan" data-komut="yukleEkle">Üstüne ekle</button>
+    <button type="button" class="yan" data-onay="yukleDegistir" data-kisa>Değiştir</button>
+  </div>
+  <button type="button" class="yan genis" data-komut="egitimAktar">Eğitimi dışa aktar</button>
   <button type="button" class="yan genis" data-komut="pilAyari" id="a-pil">Pil kısıtlamasını kaldır</button>
   <button type="button" class="yan genis" data-onay="modelSil">Yanıtları sil</button>
   <button type="button" class="yan genis" data-onay="sil">Tüm kayıtları sil</button>
