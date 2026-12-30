@@ -158,6 +158,7 @@ object Merkez {
         motor.gunlukYargi = { t, y -> if (uyari == null && motor.ayar.egitim) etiketleyici.gunlukYargi(t, y) }
         etiketleyici = Etiketleyici(agDepo, ogrenen, this) { sicak }
         ogrenci = OgrenciKati(c, ayar, agDepo, etiketleyici, yazan, agci, this, { i, y -> akislar.varMi(i, y) }) { sicak }
+        motor.agDuyu = ogrenci::duyu
         motor.seyir = seyirci.akis
         seyirci.yukle()
         // Uygulama aniden kapandıysa süren aralık son kayıt anında biter.
@@ -400,7 +401,7 @@ object Merkez {
                 val ara = if (!haftalik) null else AgEgitimi.Ara(if (im?.startsWith(GERI) == true) null else agDepo.ara()) { m -> ayar.sakla(AG_YARIM, null); yazan.execute { if (no == agNo) agDepo.araYaz(m) } }
                 // Kaydın yapıldığı günlerin fotoğrafları, o kaydı sınarken sayılmaz.
                 val fotolar = agFotolari(hafizalar, acik, kayitli); val serbestGun = agDepo.ogrenciGunleri('k'); val ileriGun = agDepo.ogrenciGunleri('i'); val pay = akislar.egitimPayi(yerler); val k = yerler.mapNotNull { (i, y) -> akislar.egitim(i, y, pay)?.let { AgEgitimi.Kayit(i, y, it, tarih[i to y] ?: 0L, fotolar[i to y]?.second.orEmpty() + ileriGun[i to y].orEmpty()) } } + yerler.mapNotNull { (i, y) -> akislar.serbest(i, y, pay)?.let { AgEgitimi.Kayit(i, y, it, akislar.serbestAni(i, y), serbestGun[i to y].orEmpty()) } }
-                AgEgitimi.egit(anilar, k, once, haftalik, t, canli, if (haftalik) 2 else 1, { agOrani = it }, ara, fotolar.mapValues { it.value.first }) { sicak || no != agNo }
+                AgEgitimi.egit(anilar, k, once, haftalik, t, canli, if (haftalik) 2 else 1, { agOrani = it }, ara, fotolar.mapValues { it.value.first }, { y, e, son -> yazan.submit(Runnable { }).get(); agDepo.agDuyulari(y, e, son) }) { sicak || no != agNo }
             } catch (e: Throwable) { Log.e("Cinar", "derin ağ", e); null }
             synchronized(this) {
                 agEgitiyor = false

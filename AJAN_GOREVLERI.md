@@ -1034,6 +1034,17 @@ Uygulama bunu zaten ölçüyor: "Aynı sorularda derin ağ" ve "Aynı sorularda 
 - **Birleştirmede düzeltilen:** fotoğrafların yeni deposundan derin ağa ulaşması; ileri eğitim kayıtlarının "Üstüne ekle"de taşınması; "ne zamandır" yanıtının taşınması; serbest eğitimin eski günlerinin fotoğraf sınavında ayrılması; silinen fotoğrafın ağdan çıkması; ilk açılış kopyasının hızı.
 - **Kalan sınırlar:** 48 MB'ı aşan akış "Üstüne ekle"de alınmaz ve bildirilir ("Değiştir"de sorun yoktur). Kopyadan geri dönmek için düğme yoktur. Süzgeç kopmayı yaklaşık üç saniye geç görebilir. Tabletteki süre ve ısı bilinmez.
 
+### A23. Derin ağa zengin ölçüler (4.9.1)
+
+**Kod yapıldı, derlendi, okunarak değerlendirildi. Sınama yapılmadı, kazancı ölçülmedi.**
+
+- Ağa 27 kanal eklendi (`AgDuyu.kt`): kırpma, bakış ve baş oynaması, yüz ifadesi, iki el ayrı ayrı, kalem tutuşu, telefon, kitap, dizüstü, klavye, ekran, görüntü özetinden sahnenin farkı ve değişimi. Toplam 55 kanal.
+- Yeni kanalların ağırlığı sıfırdan başlar. Eski model okunur ve eğitilene dek aynı kararı verir. Derin ağ dosyası sürüm 5.
+- Ölçüler ayrıca saklanmaz. Eğitimde `y_` ve `g_` kayıtlarından saatle bulunur, canlıda öğrencinin süren kaydından gelir. Bu kayıtlar varsa eski yanıtlar da yararlanır.
+- Zengin ölçüsü olan en az 10 odak ve 6 dağılma yanıtı yoksa kanallar kapalı kalır.
+- İleri ve serbest eğitimin akışında saat yoktur, zengin ölçüleri bağlanmaz. Ölçünün varlığı etiketi ele vermesin diye sınıf payları iki öbekte ayrı ayrı eşitlenir.
+- Yandaki doğrusal yargı değişmedi, zengin ölçüleri görmez.
+
 ### Eğitim ile Kurul'un uyumu, 4.8 kod incelemesi
 
 Yalnız kod okundu, ölçülmedi. Yanıt her modele kendi yolundan gider; Kurul'a o yanıt daha öğrenilmeden söylenen görüş yazılır. Her üyenin sözü kendi sınavından başlar ve yanıtlarla değişir. İncelemede bulunup düzeltilen: sessiz öğrenci, benzer yanılan derin ağı susturabiliyordu. Kalan sınırlar: serbest eğitimin bütün yanıtları Kurul'da en çok 5 yanıt sayılır (tek oturum kararı ele geçirmesin diye); öğrencinin eğitimi serbest eğitim bitince başlar, süren oturumda öğrenci değişmez.

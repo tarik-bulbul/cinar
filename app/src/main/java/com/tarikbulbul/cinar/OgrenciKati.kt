@@ -2,6 +2,7 @@ package com.tarikbulbul.cinar
 
 import android.content.Context
 import android.util.Log
+import com.tarikbulbul.cinar.cekirdek.AgDuyu
 import com.tarikbulbul.cinar.cekirdek.AgModeli
 import com.tarikbulbul.cinar.cekirdek.Akis
 import com.tarikbulbul.cinar.cekirdek.Analiz
@@ -78,6 +79,9 @@ internal class OgrenciKati(private val c: Context, private val ayar: Ayarlar, pr
     fun kes() { if (kayit.n > 0) bol(kayit.isi, kayit.yer) }
     /** Son 24 saniyenin yargısı. Satırı ekleyen iş parçacığından, kilit dışında çağrılır. */
     fun karar(): AgModeli.Karar? = try { yargici?.karar(kayit) } catch (e: Exception) { Log.e("Cinar", "öğrenci", e); null }
+
+    /** Derin ağ için: [an]da biten 24 saniyenin zengin ölçüleri. */
+    fun duyu(an: Long, isi: Int, yer: Int): AgDuyu? = kayit.takeIf { it.isi == isi && it.yer == yer }?.let { AgDuyu.al(it, an) }
 
     /** Süren serbest eğitimin kaydı. Kayıt biterken alınır: soruları çok sonra yanıtlanabilir. */
     fun oturumKaydi(s: Serbest, isi: Int, yer: Int): OgrenciKaydi? { val k = listOf(kayit, biten).firstOrNull { it.isi == isi && it.yer == yer }; if (k == null || s.n == 0) return null

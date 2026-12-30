@@ -43,7 +43,7 @@ class FotoKanali(l: List<AgFoto>) {
         private const val SAYI = 10f
 
         /** x'in fotoğraf kanallarını doldurur. gormez: ağın görmediği bölüm, -1: hepsini görür. c null: fotoğraf yok. */
-        fun doldur(x: FloatArray, c: ByteArray?, gormez: Int) { val n = Ag.T; if (c == null) { java.util.Arrays.fill(x, Ag.FOTO * n, Ag.K * n, 0f); return }
+        fun doldur(x: FloatArray, c: ByteArray?, gormez: Int) { val n = Ag.T; if (c == null) { java.util.Arrays.fill(x, Ag.FOTO * n, Ag.ZENGIN * n, 0f); return }
             for (i in 0 until 2 * n) { var e = 0; for (b in 0 until AgEgitimi.BOLUM) if (b != gormez) { val y = c[b * 2 * n + i].toInt() and 255; if (y > e) e = y }; x[Ag.FOTO * n + i] = e / 255f } }
 
         /** Ölçünün k. kanalı u kadar kaydırılınca benzerliğin üssüne eklenen pay. */

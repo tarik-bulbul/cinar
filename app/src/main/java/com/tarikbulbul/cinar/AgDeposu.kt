@@ -2,6 +2,7 @@ package com.tarikbulbul.cinar
 
 import android.util.Base64
 import android.util.Log
+import com.tarikbulbul.cinar.cekirdek.AgDuyu
 import com.tarikbulbul.cinar.cekirdek.AgModeli
 import com.tarikbulbul.cinar.cekirdek.Bellek
 import com.tarikbulbul.cinar.cekirdek.Karne
@@ -101,6 +102,16 @@ class AgDeposu(private val kok: File) {
         return c.values.toList() }
     /** Verilen anların kayıtları: bitiş saati, iş, açı. */
     fun ogrenciYanitlari(l: List<Triple<Long, Int, Int>>): List<OgrenciKaydi> = l.distinct().mapNotNull { (z, i, y) -> synchronized(this) { oku("y_${z}_${i}_$y", ogrenciKok) }?.let(OgrenciKaydi::oku)?.takeIf { it.n > 0 } }
+    /** Derin ağın anlarının zengin ölçüleri. Yanıtınki yanıt kaydında, etiketsiz anınki olağan ölçümün kaydındadır. Dosyalar tek tek açılır, bellekte yalnız istenen pencereler kalır. */
+    fun agDuyulari(yanitlar: List<AgDuyu.Istek>, etiketsiz: List<AgDuyu.Istek>, son: Long): Map<AgDuyu.Istek, AgDuyu> { val s = HashMap<AgDuyu.Istek, AgDuyu>()
+        /** Her pencere, onu taşıyabilecek ilk kayda bağlanır: kayıt pencereyle aynı anda ya da sonra, en çok [pay] sonra biter. */
+        fun tara(tur: Char, l: List<AgDuyu.Istek>, once: Long, pay: Long, enCok: Int) { if (l.isEmpty()) return
+            val d = HashMap<Pair<Int, Int>, TreeMap<Long, String>>(); for (p in synchronized(this) { kayitlar(tur) }) { val z = p[1].toLongOrNull()?.takeIf { it <= son } ?: continue; d.getOrPut((p[2].toIntOrNull() ?: continue) to (p[3].toIntOrNull() ?: continue)) { TreeMap() }[z] = p.joinToString("_") }
+            val g = l.groupBy { i -> d[i.isi to i.yer]?.ceilingEntry(i.son - once)?.takeIf { it.key <= i.son + pay }?.value }
+            for (ad in Bellek.seyrek(g.keys.filterNotNull().sorted(), enCok)) { val k = synchronized(this) { oku(ad, ogrenciKok) }?.let(OgrenciKaydi::oku) ?: continue; for (i in g[ad]!!) AgDuyu.al(k, i.son)?.let { s[i] = it } } }
+        // Yanıtın parçaları bir dakikanın içindedir. Olağan ölçümün kaydı en çok bir saattir, araları olabilir.
+        tara('y', yanitlar, 3_000L, 60_000L, Int.MAX_VALUE); tara('g', etiketsiz, 3_000L, 2 * 3_600_000L, EN_COK_OLAGAN)
+        return s }
     // ---- İleri eğitimin geniş kaydı ----
     /** Süren ya da yarım kalan ileri eğitimin kaydı, OgrenciIleri biçiminde. */
     @Synchronized fun ogrenciYarim(): ByteArray? = oku(OGRENCI_YARIM, ogrenciKok)
@@ -152,6 +163,7 @@ class AgDeposu(private val kok: File) {
         fun ogrenciSiniri(bos: Long, dolu: Long): Long = minOf(4L shl 30, (bos + dolu) / 10)
         /** Yer ne kadar dar olursa olsun silinmeyen kayıt sayısı, silinme sırasıyla. */
         private val EN_AZ_KAYIT = listOf('g' to 24, 'k' to 16, 'i' to 16, 'y' to 600)
+        /** Derin ağın eğitiminde açılan en çok olağan ölçüm kaydı. */ private const val EN_COK_OLAGAN = 60
         const val OGRENCI_YARIM = "yarim"; const val MODEL = "model"; const val KARNE = "karne"; const val ARA = "ara"; const val SEYIR = "seyir"; const val GECIS = "gecis"; const val ETIKET = "etiket"; const val ORTAM = "ortam"; const val KURUL = "kurul"; const val ETIKETCI = "etiketci"; const val OYLAR = "oylar"; const val UCLAR = "uclar"; const val OGRENCI = "ogrenci"; const val OGRENCI_ARA = "ogrenciara"; const val OLAYLAR = "olaylar"
         const val ARSIV_GUN = 365 }
 }

@@ -8,11 +8,11 @@ import kotlin.math.sqrt
 import kotlin.random.Random
 
 /**
- * Derin ağ: genişleyen aralıklı zamansal evrişim (TCN). 24 saniyelik davranışı uçtan uca okur. Elle hesaplanan girdileri bakışın ve başın hızı ile kullanıcının fotoğraflarına benzerliktir.
+ * Derin ağ: genişleyen aralıklı zamansal evrişim (TCN). 24 saniyelik davranışı uçtan uca okur. Elle hesaplanan girdileri bakışın ve başın hızı ile kullanıcının fotoğraflarına benzerliktir. Yanlarında zengin ölçüler durur: ifade, eller, nesneler, görüntü özeti ([AgDuyu]).
  *
- * Giriş 60 adım × 28 kanal. Bir giriş evrişimi, aralıkları 1-2-4-8 olan dört artıklı evrişim, ardından iki özet: ortalama
+ * Giriş 60 adım × 55 kanal. Bir giriş evrişimi, aralıkları 1-2-4-8 olan dört artıklı evrişim, ardından iki özet: ortalama
  * (davranışın geneli) ve en büyük (bir iki saniyelik kısa belirti). En büyük özet olmasa nadir ve kısa belirti ortalamada erirdi.
- * İki çıkışı vardır: dağılma puanı ve kendini denetleyen öğrenme için kapatılan adımların tahmini. Yaklaşık 11 bin ağırlık.
+ * İki çıkışı vardır: dağılma puanı ve kendini denetleyen öğrenme için kapatılan adımların tahmini. Yaklaşık 15 bin ağırlık.
  *
  * Göz, yüz ve vücut noktalarını hazır MediaPipe ağları bulur. Bu ağ onların çıktısından yalnız bu kişinin davranışını öğrenir.
  * Hesap Kotlin'dedir, ek kitaplık ve internet istemez.
@@ -100,7 +100,9 @@ class Ag(val w: FloatArray) {
         const val HIZLI = 4
         /** Adımın, kullanıcının dağılma ve odak fotoğraflarına benzerliği, 0-1. Fotoğraf yoksa 0. */
         const val FOTO = HIZ + HIZLI
-        const val K = FOTO + 2
+        /** Zengin ölçüler, [AgDuyu]. Olağan ya da bilinmiyorsa 0. Ağırlıkları sıfırdan başlar: öğrenilene dek karara etkileri yoktur. */
+        const val ZENGIN = FOTO + 2
+        const val K = ZENGIN + AgDuyu.ADET
         const val H = 24
         private const val G = 16; private const val KAT = 4; private const val B_GIR = 5; private const val B_KAT = 3; private const val SIZ = 0.1f; private const val EN = 0.5f
         private val ARALIK = intArrayOf(1, 2, 4, 8)
@@ -111,8 +113,8 @@ class Ag(val w: FloatArray) {
         private const val O_SON = O_ARA + G * 2 * H + G; private const val O_TAM = O_SON + G + 1
         const val BOY = O_TAM + OLCU * H + OLCU
 
-        /** Fotoğraf ya da hız kanalları yokken eğitilmiş ağırlıklar. Yeni kanalların ağırlığı sıfırdır, ağ eskisiyle aynı kararı verir. */
-        fun eskiden(w: FloatArray): FloatArray? { val e = intArrayOf(FOTO, HIZ).firstOrNull { w.size == BOY - (K - it) * H * B_GIR } ?: return null; val y = FloatArray(BOY)
+        /** Zengin, fotoğraf ya da hız kanalları yokken eğitilmiş ağırlıklar. Yeni kanalların ağırlığı sıfırdır, ağ eskisiyle aynı kararı verir. */
+        fun eskiden(w: FloatArray): FloatArray? { val e = intArrayOf(ZENGIN, FOTO, HIZ).firstOrNull { w.size == BOY - (K - it) * H * B_GIR } ?: return null; val y = FloatArray(BOY)
             for (h in 0 until H) System.arraycopy(w, h * e * B_GIR, y, h * K * B_GIR, e * B_GIR)
             System.arraycopy(w, H * e * B_GIR, y, H * K * B_GIR, w.size - H * e * B_GIR); return y }
 
@@ -121,7 +123,7 @@ class Ag(val w: FloatArray) {
             fun doldur(b: Int, n: Int, s: Float) { for (i in b until b + n) w[i] = r.nextGaussian().toFloat() * s }
             // Fotoğraf kanallarının başlangıcı ayrı kaynaktan gelir: fotoğrafsız eğitim, bu kanallar yokkenki eğitimin aynısıdır.
             val olc = sqrt(2f / (FOTO * B_GIR)); val f = java.util.Random(tohum * 31L + 3)
-            for (h in 0 until H) { val o = O_GIR + h * K * B_GIR; doldur(o, FOTO * B_GIR, olc); for (i in o + FOTO * B_GIR until o + K * B_GIR) w[i] = f.nextGaussian().toFloat() * olc }
+            for (h in 0 until H) { val o = O_GIR + h * K * B_GIR; doldur(o, FOTO * B_GIR, olc); for (i in o + FOTO * B_GIR until o + ZENGIN * B_GIR) w[i] = f.nextGaussian().toFloat() * olc }
             // Artıklı katlar küçük başlar: ağ önce sığ davranır, derinliği gerektikçe kullanır.
             for (k in 0 until KAT) doldur(oKat(k), H * H * B_KAT, sqrt(2f / (H * B_KAT)) * 0.5f)
             basiKur(w, tohum); doldur(O_TAM, OLCU * H, 0.1f)

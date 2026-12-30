@@ -1195,7 +1195,7 @@ class DikkatMotoru(
         if (!ogretim && !fotoModu && yonerge == 0 && serbest == null) gunluk?.invoke(satirAni, v, kopuk)
         if (davranis == null && ag == null || ++satirSayi % KARAR_ARASI != 0 || satirlar.size < Akis.PENCERE || ogretim || fotoModu) return
         val p = Bellek.duz(satirlar, satirlar.size - Akis.PENCERE)
-        ag?.let { a -> val k = a.karar(p, agIsi, yer, agBaglam.takeIf { agYeri == agIsi to yer }, agGecici); agL = if (agL.isNaN()) k.l else agL + (k.l - agL) * 0.4f; agKarar = k; agAni = satirAni }
+        ag?.let { a -> val k = a.karar(p, agIsi, yer, agBaglam.takeIf { agYeri == agIsi to yer }, agGecici, agDuyu?.invoke(satirAni, agIsi, yer)); agL = if (agL.isNaN()) k.l else agL + (k.l - agL) * 0.4f; agKarar = k; agAni = satirAni }
         val m = davranis ?: return
         val k = m.karar(p)
         // Tek pencere titreyebilir. Yargı, ardışık pencerelerin üstüne kurulur.
@@ -1243,6 +1243,8 @@ class DikkatMotoru(
     private val uyeL = FloatArray(Kurul.UYE); private val uyeW = FloatArray(Kurul.UYE); private var gozSimdi = Float.NaN; private var taniSimdi = Float.NaN
     /** Yöntemlerin yanıtlardaki isabeti. Deneyim biriktikçe önerinin paylarını yeniden tartar. */
     var kurul: Kurul? = null
+    /** Verilen anda biten 24 saniyenin zengin ölçüleri; an, iş ve açı ile sorulur. Derin ağ içindir. */
+    var agDuyu: ((Long, Int, Int) -> AgDuyu?)? = null
     /** Bu saniyenin yargısı, [yargi] sırasıyla. l: son karar. Aynı saniyede önce [birlestir] çağrılmış, dalgin güncellenmiş olmalıdır. */
     private fun yargiYaz(t: Long, eski: Float, l: Float) {
         val sy = seyir?.takeIf { it.karar != null && t - it.kararAni <= 10_000 && !it.l.isNaN() }
