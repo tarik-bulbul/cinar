@@ -1066,6 +1066,16 @@ Uygulama bunu zaten ölçüyor: "Aynı sorularda derin ağ" ve "Aynı sorularda 
 - Olağan ölçümde rastgele soru yanıtsız kalıp kapanırsa 15-25 dakika sonra bir kez yinelenir. Kullanıcının kapattığı soru yinelenmez.
 - Sınırı: uzun bir çalışmanın yalnız son 12 dakikası sınanır. Daha eskisi güvenilir hatırlanmaz.
 
+### A26. Açık kanıt örtülemez (4.9.4)
+
+**Kullanıcının isteği. Kod yapıldı, derlendi, okunarak değerlendirildi. Sınama yapılmadı.**
+
+- Eksik: açık kanıt (elde telefon, kapanan göz, oyalayan uygulama) kararı, belirtilerle hareket modelinin karışımına yaslıyordu. Payı yüksek bir hareket modeli "odak" deyince kanıt siliniyordu.
+- Şimdi karar yalnız belirtilerin dediğine yaslanır (`DikkatMotoru.birlestir`, `acikKanit`). Bağ, bugünkü eşikte 0,75'ten başlar, belirti en üste çıkınca 1 olur: o anda hiçbir üye kararı aşağı çekemez. Eşikler değişmedi.
+- Kural yalnız yukarı çeker. Kullanıcı o belirtiye "çalışıyordum" dedikçe belirtilerin ağırlığı iner, kanıt da onunla küçülür.
+- Yönerge sırasında kural bir önceki ölçümün belirtilerine bakıyordu, artık o saniyeninkine bakar.
+- Son süzgeç ve "dağıldı" için gereken süre değişmedi.
+
 ### Eğitim ile Kurul'un uyumu, 4.8 kod incelemesi
 
 Yalnız kod okundu, ölçülmedi. Yanıt her modele kendi yolundan gider; Kurul'a o yanıt daha öğrenilmeden söylenen görüş yazılır. Her üyenin sözü kendi sınavından başlar ve yanıtlarla değişir. İncelemede bulunup düzeltilen: sessiz öğrenci, benzer yanılan derin ağı susturabiliyordu. Kalan sınırlar: serbest eğitimin bütün yanıtları Kurul'da en çok 5 yanıt sayılır (tek oturum kararı ele geçirmesin diye); öğrencinin eğitimi serbest eğitim bitince başlar, süren oturumda öğrenci değişmez.

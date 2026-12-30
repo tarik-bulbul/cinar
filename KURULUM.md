@@ -167,7 +167,7 @@ Başta söz elle kurulmuş sıralamanındır (öneri). Yanıtlar biriktikçe her
 
 Eğitilen yöntem sözünü sınavından alır: eğitimde görmediği, senin doğruladığın bölümlerde kaç doğru bildiği. Sınavı iyi olan eğitimin hemen ardından karara katılır, yazı tura olan katılmaz. Doğal anlardaki yanıtlarda yanılırsa payı hemen küçülür. Tabloda payın yanında kaynağı yazar: "sınav" ya da "yanıt".
 
-Deneyimin payı yanıt sayısıyla büyür: 20 yanıtta yarı yarıya. Öğrenilen birleşim her gün yalnız önceki günlerle, rastgele sorularda sınanır. Öneriden belirgin biçimde iyi çıkmazsa kullanılmaz. Sınama yetene kadar (20 rastgele yanıt, her iki yanıttan en az 5) deneyimin payı en çok %30'dur. Çıkarılınca isabet belirgin biçimde artan yöntem susturulur. Hep birlikte yanılan iki yöntemden katkısı belirsiz olan susar. Elde telefon, kapalı göz ve oyalayan uygulama her durumda kanıttır.
+Deneyimin payı yanıt sayısıyla büyür: 20 yanıtta yarı yarıya. Öğrenilen birleşim her gün yalnız önceki günlerle, rastgele sorularda sınanır. Öneriden belirgin biçimde iyi çıkmazsa kullanılmaz. Sınama yetene kadar (20 rastgele yanıt, her iki yanıttan en az 5) deneyimin payı en çok %30'dur. Çıkarılınca isabet belirgin biçimde artan yöntem susturulur. Hep birlikte yanılan iki yöntemden katkısı belirsiz olan susar. Elde telefon, kapalı göz ve oyalayan uygulama her durumda kanıttır: kanıt tamsa hiçbir yöntem "odak" diyerek onu örtemez.
 
 Geçmiş penceresinde **Yöntemlerin isabeti** tablosu ve bulunan örüntüler görünür. Aynı bölüm dışa aktarılan rapora da girer. Kayıtlar `files/ag/kurul` dosyasındadır, yedeğe girer, tabletten çıkmaz.
 

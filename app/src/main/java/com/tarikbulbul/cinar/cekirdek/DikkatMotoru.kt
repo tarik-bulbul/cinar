@@ -1223,9 +1223,11 @@ class DikkatMotoru(
      * Kararın üyeleri ve önerinin payları. Öneri elle kurulmuş zincirdir: hareket modeli eski yöntemin, derin ağ ikisinin, seyir
      * üçünün, öğrenci hepsinin üstüne katılır. Paylar; sınamadaki başarı, şimdiki davranışın tanıdıklığı ve kullanıcının yanıtlarıyla değişir.
      * Kurul deneyim kazandıkça bu payları yanıtlardaki isabete göre yeniden tartar. Elde telefon, kapanan göz ve oyalayan
-     * uygulama açık kanıttır: hiçbir üye onları görmezden gelemez. Sonuç kaydırmalıdır.
+     * uygulama açık kanıttır ([acikKanit]): "odak" diyen üyeler, hareket modeli de içinde, kararı belirtilerin dediğinin altına kolayca
+     * çekemez, kanıt tamsa hiç çekemez. Kullanıcı yanıtlarıyla o belirtiyi bağışladıysa belirtilerin sözü de küçüktür. f: bu saniyenin
+     * belirtileri. Sonuç kaydırmalıdır.
      */
-    private fun birlestir(eski: Float, t: Long): Float {
+    private fun birlestir(eski: Float, f: FloatArray, t: Long): Float {
         val k = karar; var lh = Float.NaN
         if (k != null && t - kararAni <= 5_000) { lh = kararL
             // Uzun düşünme odaktır. Eğitimde yaşanan en uzun süre belirgin biçimde aşılınca olağan sayılmaktan çıkar.
@@ -1233,11 +1235,10 @@ class DikkatMotoru(
         val wh = if (lh.isNaN()) 0f else hareketPayi(t); val wa = agPayi(t); val ws = seyirPayi(t); val wo = ogrenciPayi(t)
         val l = uyeL; l[0] = eski; l[1] = lh; l[2] = agL; l[3] = seyir?.l ?: Float.NaN; l[Kurul.OGRENCI] = ogrenciL
         val w = uyeW; val ku = kurul; if (ku != null) ku.paylar(wh, wa, ws, w, wo) else Kurul.paylar(wh, wa, ws, w, wo)
-        val a1 = if (wh > 0f) (1 - wh) * eski + wh * lh else eski
         gozSimdi = sonBakis?.takeIf { t - sonBakisAni <= 2000 }?.let { if (it.gozVar) 1f else 0f } ?: Float.NaN
         taniSimdi = agKarar?.takeIf { t - agAni < 5_000 }?.tanidik ?: ogrenciKarar?.takeIf { wo > 0f }?.tanidik ?: seyir?.takeIf { t - it.kararAni <= 10_000 }?.karar?.tanidik ?: Float.NaN
-        val s = ku?.birlestir(l, w, ku.baglam(t, gozSimdi, taniSimdi)) ?: Kurul.oneri(l, w); val f = sonBelirtiler
-        return (if ((f[7] > 1f || f[10] > 1f || f[5] > 1.2f) && s < a1) (s + 3 * a1) / 4 else s) + KAYDIRMA[ayar.duyarlilik]
+        val s = ku?.birlestir(l, w, ku.baglam(t, gozSimdi, taniSimdi)) ?: Kurul.oneri(l, w); val kanit = acikKanit(f)
+        return (if (s < eski) s + (eski - s) * kanit else s) + KAYDIRMA[ayar.duyarlilik]
     }
     /** Son birleştirmenin üyeleri: ham logitler ve önerinin payları. Göz görünüyor mu, davranış ne kadar tanıdık. */
     private val uyeL = FloatArray(Kurul.UYE); private val uyeW = FloatArray(Kurul.UYE); private var gozSimdi = Float.NaN; private var taniSimdi = Float.NaN
@@ -1811,7 +1812,7 @@ class DikkatMotoru(
         val f = Belirtiler.olcekle(d.ham(), tb, ayar.telefon)
         sonBelirtiler = f
         val eski = model.puan(f) + olasilik.katki()
-        val l = birlestir(eski, t) + dengePayi
+        val l = birlestir(eski, f, t) + dengePayi
         hareketBelirsizSn = karar?.let { k -> if (t - kararAni < 5_000 && (k.pay < davranis!!.sonuc.guc * 0.4f || abs(kararL) < 0.6f)) hareketBelirsizSn + 1 else 0 } ?: 0
         // Ağın tanımadığı ya da üç ağın ayrı düştüğü an en öğretici sorudur. Sözü olan öğrencide de öyledir; onun açıkça tersini söylediği karar da sorulur.
         fun belirsiz(k: AgModeli.Karar) = k.tanidik < 0.35f || k.uyum < 0.5f
@@ -1872,8 +1873,8 @@ class DikkatMotoru(
         if (yonerge == 1) dkOdak++
         d.saniyeBitir(telefon, uygulama)
         if (d.doluluk < 15) return
-        val eski = model.puan(Belirtiler.olcekle(d.ham(), kume!!.taban, ayar.telefon)) + olasilik.katki()
-        yargiYaz(t, eski, birlestir(eski, t) + dengePayi)
+        val f = Belirtiler.olcekle(d.ham(), kume!!.taban, ayar.telefon); val eski = model.puan(f) + olasilik.katki()
+        yargiYaz(t, eski, birlestir(eski, f, t) + dengePayi)
     }
 
     private fun nedenBul(f: FloatArray, d: Belirtiler): Neden = when (model.neden(f)) {
@@ -1914,6 +1915,11 @@ class DikkatMotoru(
         const val EGITIM_SN = 120
         val TAMPON = floatArrayOf(70f, 45f, 30f)        // dikkat tamponunun boşalma süresi, saniye
         val KAYDIRMA = floatArrayOf(-0.7f, 0f, 0.5f)
+        /**
+         * Açık kanıtın kararı belirtilerin dediğine ne kadar bağladığı. 0: kanıt yok. Telefon ya da oyalayan uygulama son 20 saniyenin
+         * yarısını, kapanan göz olağanı belirgin aşınca 0,75'ten başlar; belirti en üste çıkınca 1'dir. f: [Belirtiler.olcekle].
+         */
+        fun acikKanit(f: FloatArray): Float { val g = maxOf(f[7] - 1f, f[10] - 1f, (f[5] - 1.2f) / 0.8f); return if (g <= 0f) 0f else 0.75f + 0.25f * g.coerceAtMost(1f) }
         val SABIR = intArrayOf(110, 60, 40)             // uyarıdan önce son 5 dakikada birikmesi gereken dalgın saniye
         const val PENCERE = 300
         const val DALMA = 1f / 480f                     // saniyede odaktan dalgınlığa olağan geçiş
