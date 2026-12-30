@@ -74,6 +74,8 @@ class Isler(private val ayar: Ayarlar, private val depo: Depo, private val akisl
 
     private fun hafizaYaz(isi: Int, yer: Int, m: String) { if (hafizalar.put(isi to yer, m) != m) depo.hafizaYaz(isi, yer, m) }
     private fun hafizaSil(isi: Int?, yer: Int?) { hafizalar.keys.removeAll { (isi == null || it.first == isi) && (yer == null || it.second == yer) }; depo.hafizaSil(isi, yer); akislar.sil(isi, yer) }
+    /** Kayıtlı hafızalar, dosyadaki biçimiyle. Çözmesi uzun sürebilir, kilit dışında yapılır. */
+    fun hafizaMetinleri(): Map<Pair<Int, Int>, String> = HashMap(hafizalar)
     fun hafiza(isi: Int, yer: Int): Hafiza? = hafizalar[isi to yer]?.let { Hafiza.oku(it) }
 
     fun yerAdi(id: Int) = yerler.firstOrNull { it.id == id }?.ad ?: ""

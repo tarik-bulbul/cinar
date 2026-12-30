@@ -19,6 +19,9 @@ import com.tarikbulbul.cinar.cekirdek.SeyirModeli
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import org.json.JSONObject
@@ -38,7 +41,9 @@ class AgDeposu(private val kok: File) {
     }
     private fun oku(ad: String, k: File = kok): ByteArray? = try { File(k, ad).takeIf { it.exists() }?.readBytes()?.let(Saglama::al) } catch (e: Exception) { null }
 
-    @Synchronized fun bellek(): Bellek = Bellek().also { b -> kok.listFiles()?.filter { it.name.startsWith("b_") && !it.name.endsWith(".yeni") }?.sortedBy { it.name }?.forEach { f -> oku(f.name)?.let { if (!b.oku(it)) Log.e("Cinar", "bellek okunamadı: ${f.name}") } } }
+    @Synchronized fun bellek(): Bellek = Bellek().also { b -> kok.listFiles()?.filter { it.name.startsWith("b_") && !it.name.endsWith(".yeni") }?.sortedBy { it.name }?.forEach { f -> (esle(f) ?: oku(f.name)?.let(ByteBuffer::wrap))?.let { if (!b.oku(it)) Log.e("Cinar", "bellek okunamadı: ${f.name}") } } }
+    /** Dosyanın eşlenmiş hâli. Anlar dosyada durur, belleğe açılmaz. Dosya hiçbir zaman yerinde değiştirilmez, yenisi adı değiştirilerek konur: eski eşleme sağlam kalır. */
+    private fun esle(f: File): ByteBuffer? = try { RandomAccessFile(f, "r").use { it.channel.map(FileChannel.MapMode.READ_ONLY, 0, it.length()) }.let { m: ByteBuffer -> Saglama.al(m) } } catch (e: Exception) { null }
     /** haftalar: hafta numarası ve içeriği. Boş kalan haftanın dosyası silinir. */
     @Synchronized fun bellekYaz(haftalar: Map<Int, ByteArray?>) { for ((h, m) in haftalar) yaz("b_$h", m) }
 

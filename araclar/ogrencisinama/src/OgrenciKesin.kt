@@ -27,7 +27,7 @@ import kotlin.system.exitProcess
 
 private var gecen = 0
 private var dusen = 0
-private fun sina(ad: String, f: () -> Boolean) { val s = try { f() } catch (e: Throwable) { e.printStackTrace(); false }; if (s) gecen++ else dusen++; println((if (s) "  geçti  " else "  DÜŞTÜ  ") + ad) }
+internal fun sina(ad: String, f: () -> Boolean) { val s = try { f() } catch (e: Throwable) { e.printStackTrace(); false }; if (s) gecen++ else dusen++; println((if (s) "  geçti  " else "  DÜŞTÜ  ") + ad) }
 private val SIMDI = T0 + 10 * GUN
 private fun egit(v: Veri, ag: TaklitAg? = null, ara: OgrenciEgitimi.Ara = OgrenciEgitimi.Ara(null) {}, dur: () -> Boolean = { false }) = OgrenciEgitimi.egit(OgrenciEgitimi.Girdi(v.yanitlar, v.kayitlar) { v.yumusak }, SIMDI, ag, ara, dur)
 private fun ayni(a: AgModeli.Karar?, b: AgModeli.Karar?) = a != null && b != null && a.l == b.l && a.pay == b.pay
@@ -125,11 +125,12 @@ private fun eskiAg() {
     fun kayip(q: FloatArray): Double { val p = Ag(q).puan(x, s).toDouble(); return max(p, 0.0) - p * y + ln(1 + exp(-abs(p))) }
     fun bak(ad: String, g: FloatArray, f: (FloatArray) -> Double) = sina("Ag.kt türevi: $ad") { val parca = 24; var en = 0.0; var n = 0; val tamBoy = sqrt(g.sumOf { (it * it).toDouble() })
         for (k in 0 until parca) { val a = Ag.BOY * k / parca; val b = Ag.BOY * (k + 1) / parca; val yon = FloatArray(Ag.BOY); for (i in a until b) yon[i] = g[i] * (0.5f + r.nextFloat()); val boy = sqrt(yon.sumOf { (it * it).toDouble() }).toFloat(); if (boy < 0.02 * tamBoy) continue
-            val h = 4e-3f; val c = (a until b).sumOf { (g[it] * yon[it] / boy).toDouble() }; fun kay(u: Float) = FloatArray(Ag.BOY) { w[it] + u * yon[it] / boy }
+            // Adım büyükse eşikli etkinin köşesi aşılır, fark türevden değil oradan gelir.
+            val h = 1e-3f; val c = (a until b).sumOf { (g[it] * yon[it] / boy).toDouble() }; fun kay(u: Float) = FloatArray(Ag.BOY) { w[it] + u * yon[it] / boy }
             val q = (f(kay(h)) - f(kay(-h))) / (2 * h); en = max(en, abs(q - c) / max(abs(q), abs(c))); n++ }
         println("         $n parça, en büyük bağıl fark %.1e".format(en)); n > 8 && en < 0.02 }
     val g = FloatArray(Ag.BOY); Ag(w).ogren(x, y, 1f, g, s, kotlin.random.Random(1), 0f); bak("dağılma puanı", g, ::kayip)
     g.fill(0f); Ag(w).tamamla(x, tam, maske, g, s); bak("kapatılan adımlar", g) { Ag(it).tamamla(x, tam, maske, null, s).toDouble() }
 }
 
-fun main() { val b = System.nanoTime(); giris(); bolme(); basVeKapi(); ag(); uzunBellek(); eskiAg(); println("$gecen geçti, $dusen düştü, ${(System.nanoTime() - b) / 1_000_000} ms"); exitProcess(if (dusen == 0) 0 else 1) }
+fun main() { val b = System.nanoTime(); giris(); bolme(); basVeKapi(); ag(); uzunBellek(); eskiAg(); eskiVeri(); buyukVeri(); println("$gecen geçti, $dusen düştü, ${(System.nanoTime() - b) / 1_000_000} ms"); exitProcess(if (dusen == 0) 0 else 1) }
