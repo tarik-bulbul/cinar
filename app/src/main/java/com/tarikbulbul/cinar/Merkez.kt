@@ -377,7 +377,7 @@ object Merkez {
     private fun agGunlugu(): List<AgTakvim.Not> = AgTakvim.oku(ayar.oku(AG_GUNLUK))
 
     /**
-     * Günlük: o gün en az üç yeni yanıt varsa bir kez. Haftalık: yeni haftanın ilk uygun anında, bütün bellekle baştan.
+     * İnce ayar ve baştan eğitimin vakti [AgTakvim] içindedir. Baştan eğitim bütün bellekledir.
      * İleri eğitimden sonra beklenmez. Eğitim ölçümü durdurmaz, eldeki ağ yeni ağ kapıdan geçene kadar çalışır.
      */
     private fun agEgit(t: Long, b: Bellek) {
@@ -398,7 +398,8 @@ object Merkez {
                 // Eğitimin gördüğü anlar dosyada da dursun: uygulama kapanırsa ara kayıt aynı veriyle sürdürülür.
                 val cikan = Bellek.fazla(synchronized(this) { b.kopya() }); val anilar = synchronized(this) { if (no == agNo) { b.cikar(cikan); bellekSakla(t) }; b.kopya() }
                 val ara = if (!haftalik) null else AgEgitimi.Ara(if (im?.startsWith(GERI) == true) null else agDepo.ara()) { m -> ayar.sakla(AG_YARIM, null); yazan.execute { if (no == agNo) agDepo.araYaz(m) } }
-                val fotolar = agFotolari(hafizalar, acik, kayitli); val pay = akislar.egitimPayi(yerler); val k = yerler.mapNotNull { (i, y) -> akislar.egitim(i, y, pay)?.let { AgEgitimi.Kayit(i, y, it, tarih[i to y] ?: 0L, fotolar[i to y]?.second.orEmpty()) } } + yerler.mapNotNull { (i, y) -> akislar.serbest(i, y, pay)?.let { AgEgitimi.Kayit(i, y, it, akislar.serbestAni(i, y), fotolar[i to y]?.second.orEmpty()) } }
+                // Kaydın yapıldığı günlerin fotoğrafları, o kaydı sınarken sayılmaz.
+                val fotolar = agFotolari(hafizalar, acik, kayitli); val serbestGun = agDepo.ogrenciGunleri('k'); val ileriGun = agDepo.ogrenciGunleri('i'); val pay = akislar.egitimPayi(yerler); val k = yerler.mapNotNull { (i, y) -> akislar.egitim(i, y, pay)?.let { AgEgitimi.Kayit(i, y, it, tarih[i to y] ?: 0L, fotolar[i to y]?.second.orEmpty() + ileriGun[i to y].orEmpty()) } } + yerler.mapNotNull { (i, y) -> akislar.serbest(i, y, pay)?.let { AgEgitimi.Kayit(i, y, it, akislar.serbestAni(i, y), serbestGun[i to y].orEmpty()) } }
                 AgEgitimi.egit(anilar, k, once, haftalik, t, canli, if (haftalik) 2 else 1, { agOrani = it }, ara, fotolar.mapValues { it.value.first }) { sicak || no != agNo }
             } catch (e: Throwable) { Log.e("Cinar", "derin ağ", e); null }
             synchronized(this) {
@@ -914,7 +915,10 @@ object Merkez {
         s.eklenen.removeAll(l.toSet()); s.celisen.removeAll(l.toSet()); if (hepsi) seri = null
         fotoDegisti(s) }
 
-    private fun fotoDegisti(s: Seri) { if (takip.durum == Durum.BOSTA || motor.hafiza.fotolar !== s.kume) return; motor.fotoDegisti(); fotoYeni++; fotoAni = simdi(); haritalariSakla() }
+    private fun fotoDegisti(s: Seri) { if (takip.durum == Durum.BOSTA || motor.hafiza.fotolar !== s.kume) return; motor.fotoDegisti(); fotoYeni++; fotoAni = simdi(); haritalariSakla(); agFotoBak() }
+    /** Silinen fotoğraf eldeki derin ağda duruyorsa ağ, uygun ilk anda onsuz eğitilir. */
+    private fun agFotoBak() { val l = motor.ag?.fotolar?.get(isler.secili.id to motor.yer) ?: return; val duran = motor.hafiza.fotolar.hepsi().filter { !it.ayri }.map { it.an to it.dagilma }.toHashSet()
+        if (l.any { (it.z to it.dagilma) !in duran } && ayar.oku(AG_HEMEN) == null) agIste(false) }
 
     @Synchronized fun fotoAt(id: Int) { fotolar.removeAll { it.id == id }; fotoSon = simdi() }
 
@@ -925,7 +929,7 @@ object Merkez {
 
     /** Fotoğraf etiketlerini siler: sonuncuyu ya da bu konumdakilerin hepsini. */
     @Synchronized
-    fun fotoSil(hepsi: Boolean) { if (takip.durum == Durum.BOSTA) return; fotoDur(); seri = null; motor.fotoSil(hepsi); fotoYeni++; fotoAni = simdi(); haritalariSakla(); kareEgit() }
+    fun fotoSil(hepsi: Boolean) { if (takip.durum == Durum.BOSTA) return; fotoDur(); seri = null; motor.fotoSil(hepsi); fotoYeni++; fotoAni = simdi(); haritalariSakla(); agFotoBak(); kareEgit() }
 
     @Synchronized
     fun fotoResim(id: Int): String = fotolar.firstOrNull { it.id == id }?.let { Base64.encodeToString(it.resim, Base64.NO_WRAP) } ?: ""

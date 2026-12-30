@@ -80,7 +80,7 @@ Dikkat > **Eğitim**.
 - **Tanıma yüzdesi:** Sıradaki beş dakikanın tanıdık çıkma olasılığının tahmini. %80'i geçince o açıda ilk dakikalarda öğrenme beklenmez.
 - **Kendiliğinden eğitim:** Her oturumun ilk dakikaları kalıcı eğitimle karşılaştırılır. Tanıdık olan hiçbir şeyi değiştirmez, yalnızca yeni olan eklenir.
 - **Kendini eğitmeyi sürdür:** Kapatınca eldeki eğitim kullanılır, hiç değişmez. Yeni bir açı yalnız o oturum için öğrenilir.
-- **Fotoğraf:** Geri sayım biter, istediğin noktaya bakarken kareler çekilir. Her birine **Odak** ya da **Dağılma** dersin. Yeşil halkalar gözbebeklerinin yerini gösterir, kayıksa kareyi sil. Etiketlerin en ağırı budur. Etiket, eğitimde saklı benzer karelere de geçer. Önceki eğitime ters düşen etikette onay istenir. Görüntü yalnız bellekte durur: etiketlenince, pencere kapanınca ya da uygulama arkaya alınınca silinir.
+- **Fotoğraf:** Geri sayım biter, istediğin noktaya bakarken kareler çekilir. Her birine **Odak** ya da **Dağılma** dersin. Yeşil halkalar gözbebeklerinin yerini gösterir, kayıksa kareyi sil. Etiketlerin en ağırı budur. Etiket, eğitimde saklı benzer karelere de geçer. Önceki eğitime ters düşen etikette onay istenir. Görüntü yalnız bellekte durur: etiketlenince, pencere kapanınca ya da uygulama arkaya alınınca silinir. Etiket önceden seçilirse çekim **seri** olur: her kare doğrudan o etiketle kaydedilir, çelişenler sonda sorulur. Fotoğraf sayısının sınırı yoktur.
 - **Dağılma örneği:** Konum tanındıktan sonra başlat, bilerek dağıl, **Örneği bitir**. Bir iki dakika yeter. Bu süre odak süresine yazılmaz. İlk ve son 4 saniye sayılmaz.
 - **Dalmıştım / Çalışıyordum:** Her yanıt da örnektir. O anki bakış, baş ve göz kapağı öğrenilir.
 - **Kare modeli:** Etiketlerle eğitilen modelin kendi sınamasında aldığı sonuç. Görmediği çalışma örneklerinde yanlışı artıran model kullanılmaz, kararı bakış haritası verir.
@@ -246,7 +246,9 @@ Göz net görünürken saniyede 5, zor görünürken, öğrenirken ve oturuş de
 
 - **Haftalık yedek:** İndirilenler/Cinar klasörüne yazılır, son ikisi durur. Uygulama kaldırılsa da kalır. Ayarlar'dan kapatılır.
 - **İç kopya:** Kayıt dosyasının günlük kopyası uygulamanın içindedir. Dosya bozulursa kendiliğinden devreye girer.
-- "Tüm kayıtları sil" ikisini de siler. Elle alınan yedekler kalır.
+- **Eğitimi dışa aktar:** Ayarlar'daki düğme bütün eğitimi tek `.cinar` dosyasına yazar: ağlar, ağların belleği, akışlar, fotoğraf ölçüleri. Görüntü içermez. Yüklerken **Üstüne ekle** eldekini korur, **Değiştir** dosyadakini koyar.
+- **Sürüm öncesi kopya:** Yeni sürüm ilk açılışta bütün eğitimi uygulamanın içinde kopyalar, son ikisi durur. Uygulama kaldırılırsa silinir.
+- "Tüm kayıtları sil" uygulamanın içindekileri ve haftalık yedeği siler. Elle alınan yedekler kalır.
 
 ## Web sürümündeki kayıtları taşıma
 

@@ -1021,6 +1021,19 @@ Uygulama bunu zaten ölçüyor: "Aynı sorularda derin ağ" ve "Aynı sorularda 
 - Baş ile ağın ortalaması aynı sınavda üçüncü adaydır. Öndekinden bir standart hatadan çok iyiyse konuşur.
 - `kurul` dosyası sürüm 5, öğrenci modeli ve kaydı sürüm 2; eskileri okunur.
 
+### A22. Sınırların kalkması, zaman motoru, tek dosyalık eğitim (4.9)
+
+**Kod yapıldı, dört parça birleşti, derlendi. Birleşik kod yalnız okunarak değerlendirildi. Kazancı ölçülmedi, tablette çalıştırılmadı.**
+
+- **Koruma:** yeni sürüm ilk açılışta bütün kayıtları `noBackupFilesDir/surum-oncesi-<kod>` içine kopyalar, son ikisi durur. Eğitim tek `.cinar` dosyasıyla dışa aktarılır; geri yüklerken "Üstüne ekle" ya da "Değiştir".
+- **Fotoğraf:** 150 sınırı kalktı. Ölçüler `foto/f_<iş>_<açı>` dosyalarında, kayıt başına sağlamayla durur; görüntü yazılmaz. Seri çekim vardır. Çok fotoğrafta `FotoModeli`, azında 4.8'deki makine çalışır.
+- **Derin ağ:** iki fotoğraf kanalı. Bir ağ, sınandığı günlerin fotoğraflarını görmez. Akış dosyaları sona eklenerek büyür (en çok 100 saat), eğitim dengeli bir bölümünü alır. Adım sayısı veriyle büyür. İnce ayar üç yeni yanıtla, iki saat arayla, günde en çok altı; baştan eğitim günde en çok bir.
+- **Öğrenci:** ileri eğitimden de öğrenir. Gösteri yalnız öğretir, hiçbir sınavda sayılmaz.
+- **Zaman motoru:** son 10 dakika, etiketsiz süreklilik alıştırması (`gecis` dosyası), odak-kopma-dağılma-dönüş süzgeci. İki ek ayrı kapıdan geçer; geçmeyen karara girmez.
+- **Dosya sürümleri:** derin ağ 4, seyir 3, `ara` ve `ogrenciara` 2. Eskileri okunur, kararları aynıdır; yalnız yarım kalmış eğitim baştan başlar.
+- **Birleştirmede düzeltilen:** fotoğrafların yeni deposundan derin ağa ulaşması; ileri eğitim kayıtlarının "Üstüne ekle"de taşınması; "ne zamandır" yanıtının taşınması; serbest eğitimin eski günlerinin fotoğraf sınavında ayrılması; silinen fotoğrafın ağdan çıkması; ilk açılış kopyasının hızı.
+- **Kalan sınırlar:** 48 MB'ı aşan akış "Üstüne ekle"de alınmaz ve bildirilir ("Değiştir"de sorun yoktur). Kopyadan geri dönmek için düğme yoktur. Süzgeç kopmayı yaklaşık üç saniye geç görebilir. Tabletteki süre ve ısı bilinmez.
+
 ### Eğitim ile Kurul'un uyumu, 4.8 kod incelemesi
 
 Yalnız kod okundu, ölçülmedi. Yanıt her modele kendi yolundan gider; Kurul'a o yanıt daha öğrenilmeden söylenen görüş yazılır. Her üyenin sözü kendi sınavından başlar ve yanıtlarla değişir. İncelemede bulunup düzeltilen: sessiz öğrenci, benzer yanılan derin ağı susturabiliyordu. Kalan sınırlar: serbest eğitimin bütün yanıtları Kurul'da en çok 5 yanıt sayılır (tek oturum kararı ele geçirmesin diye); öğrencinin eğitimi serbest eğitim bitince başlar, süren oturumda öğrenci değişmez.

@@ -48,6 +48,7 @@ Her ajan yalnız kendi dosyalarını değiştirir. Ortak sözleşme: `cekirdek/D
 | P9 | Olağan ölçümü etiketleme, her yanıttan öğrenme, öğrenciye sızıntısız benzerlik etiketi | ana oturum | `Gunluk.kt`, `OyArsivi.kt`, `Etiketleyici.kt`, `OgrenciKati.kt` | bitti: 4.7, A19 |
 | P10 | "Ne zamandır böyleydin?", eksik sınıfa yönelen sorular, erken yumuşak etiket, ağların etiketçi olması | ana oturum | `Etiketci.kt`, `EtiketModeli.kt`, `Gunluk.kt`, `OgrenciKati.kt`, `Merkez.kt` | bitti: 4.8, A20 |
 | P11 | Öğrenciye Kurul'da ayrı üyelik, uzun bellek, baş ile ağın ortalaması | ana oturum | `Kurul.kt`, `DikkatMotoru.kt`, `Ogrenci.kt` | bitti: 4.8, A21 |
+| P12 | Eğitimi koruma ve dışa aktarma, sınırsız fotoğraf, derin ağ ve öğrencinin sınırları, zaman motoru | dört ajan, birleştirme ana oturum | `EgitimAktarim.kt`, `FotoDeposu.kt`, `FotoModeli.kt`, `AgFoto.kt`, `AkisDosyasi.kt`, `OgrenciIleri.kt`, `Gecis*.kt` | bitti: 4.9, A22 |
 | P7 | Var olan yapay veriyle hızlandırılmış kullanım sınaması, hata raporu | hafif, düşük | kod değiştirmez | ertelendi (kullanıcının isteği), yarıda durduruldu |
 | P8 | Raporu değerlendirme, hata çözüm planı ve düzeltmeler | güçlü, yüksek | rapora göre | P7 ile birlikte ertelendi |
 

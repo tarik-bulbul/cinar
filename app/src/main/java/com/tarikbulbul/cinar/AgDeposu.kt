@@ -74,6 +74,10 @@ class AgDeposu(private val kok: File) {
     @Synchronized fun ogrenciOlaylari(): List<String> = oku(OLAYLAR, ogrenciKok)?.let { String(it).split('\n') } ?: emptyList()
     @Synchronized fun ogrenciOlayYaz(l: List<String>) = yaz(OLAYLAR, l.joinToString("\n").toByteArray(), ogrenciKok)
     private fun kayitlar(tur: Char): List<List<String>> = ogrenciKok.listFiles()?.map { it.name.split('_') }?.filter { it.size == 4 && it[0] == "$tur" && !it[3].endsWith(".yeni") }?.sortedByDescending { it[1].toLongOrNull() ?: 0L }.orEmpty()
+    /** Saklanan serbest (k) ya da ileri (i) eğitimlerin günleri, iş ve açı başına. Gece yarısını aşan oturumun önceki günü de sayılır. */
+    @Synchronized fun ogrenciGunleri(tur: Char): Map<Pair<Int, Int>, Set<Long>> { val s = HashMap<Pair<Int, Int>, HashSet<Long>>()
+        for (p in kayitlar(tur)) { val z = p[1].toLongOrNull() ?: continue; val y = (p[2].toIntOrNull() ?: continue) to (p[3].toIntOrNull() ?: continue); s.getOrPut(y) { HashSet() }.let { it.add(z / 86_400_000L); it.add((z - 2 * 3_600_000L) / 86_400_000L) } }
+        return s }
     @Synchronized fun ogrenciKayitYaz(tur: Char, k: OgrenciKaydi) {
         val ad = "${tur}_${k.zaman(k.n - 1)}_${k.isi}_${k.yer}"; val f = File(ogrenciKok, ad); val once = f.length(); yaz(ad, k.yaz(), ogrenciKok)
         if (ogrenciBoyu < 0) ogrenciBoyu = ogrenciKok.listFiles()?.sumOf { it.length() } ?: 0L else ogrenciBoyu += f.length() - once

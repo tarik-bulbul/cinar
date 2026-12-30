@@ -4,6 +4,9 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.RandomAccessFile
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 
 /**
  * Yeni sürüm ilk açıldığında, hiçbir eğitim dosyası okunup dönüştürülmeden önce alınan kopya: "surum-oncesi-<kod>".
@@ -29,11 +32,12 @@ object SurumKopyasi {
             val boy = kaynaklar.sumOf { (_, k) -> k.walkTopDown().filter { it.isFile }.sumOf { it.length() } }
             if (boy == 0L) return true
             if (bosYer() < boy + PAY) { gunluk("sürüm öncesi kopya için yer yetmiyor: ${boy shr 20} MB gerekli", null); return false }
-            val g = File(kok, "$ON$kod$ARA").also { gecici = it }
+            val g = File(kok, "$ON$kod$ARA").also { gecici = it }; val yazilan = ArrayList<File>()
             for ((ad, k) in kaynaklar) if (k.isDirectory) for (f in k.walkTopDown()) {
                 if (!f.isFile) continue
-                kopyala(f, File(File(g, ad), f.toRelativeString(k)))
+                val h = File(File(g, ad), f.toRelativeString(k)); kopyala(f, h); yazilan.add(h)
             }
+            diskeIndir(yazilan)
             g.setLastModified(System.currentTimeMillis())
             if (!g.renameTo(hedef)) throw IOException("kopya yerine konamadı")
             eskileriSil(kok, hedef)
@@ -50,9 +54,15 @@ object SurumKopyasi {
         FileInputStream(kaynak).channel.use { g -> FileOutputStream(hedef).use { o ->
             val c = o.channel; val n = g.size(); var i = 0L
             while (i < n) { val k = g.transferTo(i, n - i, c); if (k <= 0) throw IOException("kopyalanamadı: $kaynak"); i += k }
-            o.fd.sync()
         } }
         hedef.setLastModified(kaynak.lastModified())
+    }
+
+    /** Dosyalar birlikte diske iner: binlerce küçük dosyada tek tek beklemek uygulamanın ilk açılışını dondururdu. */
+    private fun diskeIndir(l: List<File>) {
+        if (l.isEmpty()) return
+        val h = Executors.newFixedThreadPool(8)
+        try { h.invokeAll(l.map { f -> Callable { RandomAccessFile(f, "rw").use { it.fd.sync() } } }).forEach { it.get() } } finally { h.shutdown() }
     }
 
     fun kopyalar(kok: File): List<File> = kok.listFiles()?.filter { it.isDirectory && it.name.startsWith(ON) && !it.name.endsWith(ARA) }.orEmpty()
