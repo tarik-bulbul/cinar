@@ -674,7 +674,7 @@ object Merkez {
     /** Süresi sorulan yanıt: saati, işi, açısı. */
     private var suresi: Triple<Long, Int, Int>? = null
     /** Yanıtın kapsadığı süre. Söylenen süre kabadır, başından beşte biri alınmaz. Yeni bir yanıt sayılmaz: yalnız etiketin boyu uzar. */
-    private fun sureYaz(y: Int) { val q = suresi ?: return; suresi = null; val dk = when (y) { 1 -> 5; 3 -> 15; else -> return }
+    private fun sureYaz(y: Int) { val q = suresi ?: return; suresi = null; seyirci.sureYaz(q.first, when (y) { 0 -> 60_000L; 1 -> 300_000L; 3 -> 900_000L; else -> 0L }); val dk = when (y) { 1 -> 5; 3 -> 15; else -> return }
         val sure = dk * 48_000L; etiketleyici.gunlukUzat(q.first, sure); ogrenci.uzat(q.first, sure, q.second, q.third) }
 
     // ---- İş türleri ve bakış alanları ----

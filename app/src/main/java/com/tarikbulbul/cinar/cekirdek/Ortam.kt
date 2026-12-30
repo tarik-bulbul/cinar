@@ -197,10 +197,11 @@ object Arsiv {
 }
 
 /** Seyir modelinin etiketi: yanıtın anı ve türü. Dizi arşivden kesilir. */
-class SeyirEtiketi(val z: Long, val etiket: Int, val kaynak: Int, val oturum: Long, val isi: Int, val yer: Int, val ortam: Int, /** Kişi imzası farklı çıktıysa eğitime girmez. */ val kisiFarkli: Boolean) {
-    fun yaz() = listOf(z, etiket, kaynak, oturum, isi, yer, ortam, if (kisiFarkli) 1 else 0).joinToString(" ")
+class SeyirEtiketi(val z: Long, val etiket: Int, val kaynak: Int, val oturum: Long, val isi: Int, val yer: Int, val ortam: Int, /** Kişi imzası farklı çıktıysa eğitime girmez. */ val kisiFarkli: Boolean, /** "Ne zamandır böyleydin" yanıtı, ms. 0: bilinmiyor. */ val sure: Long = 0) {
+    fun sureli(s: Long) = SeyirEtiketi(z, etiket, kaynak, oturum, isi, yer, ortam, kisiFarkli, s)
+    fun yaz() = listOf(z, etiket, kaynak, oturum, isi, yer, ortam, if (kisiFarkli) 1 else 0).joinToString(" ") + if (sure > 0) " $sure" else ""
     companion object {
-        fun oku(m: String): List<SeyirEtiketi> = m.split('\n').mapNotNull { s -> val p = s.split(' '); if (p.size != 8) null else runCatching { SeyirEtiketi(p[0].toLong(), p[1].toInt(), p[2].toInt(), p[3].toLong(), p[4].toInt(), p[5].toInt(), p[6].toInt(), p[7] == "1") }.getOrNull() }
+        fun oku(m: String): List<SeyirEtiketi> = m.split('\n').mapNotNull { s -> val p = s.split(' '); if (p.size !in 8..9) null else runCatching { SeyirEtiketi(p[0].toLong(), p[1].toInt(), p[2].toInt(), p[3].toLong(), p[4].toInt(), p[5].toInt(), p[6].toInt(), p[7] == "1", p.getOrNull(8)?.toLong() ?: 0) }.getOrNull() }
         fun yaz(l: List<SeyirEtiketi>) = l.joinToString("\n") { it.yaz() }
     }
 }

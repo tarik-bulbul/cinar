@@ -7,7 +7,7 @@ import kotlin.random.Random
 
 /**
  * Seyir ağı: dakikalar boyunca hecelerin sırasını okuyan küçük yinelemeli ağ (GRU). Zamansal evrişim ağı 24 saniyeye bakar;
- * bu ağ 3 dakikaya. Baş ve boyun kitaba dönükken de dağılma, çoğu kez tek bir anda değil, hareketlerin sırasında görünür:
+ * bu ağ 3 dakikaya ([GecisYolu] ile 10 dakikaya). Baş ve boyun kitaba dönükken de dağılma, çoğu kez tek bir anda değil, hareketlerin sırasında görünür:
  * kıpırdanma, ele dayanan baş, donan bakış, yeniden kıpırdanma. Ağ bu sırayı kullanıcının yanıtlarıyla eşler.
  *
  * Giriş: T × Hece.D (ölçeklenmiş heceler). Çıkış: dağılma lehine ham puan. Özet: son gizli durum ve bütün durumların ortalaması.
@@ -57,8 +57,17 @@ class Seyir(val w: FloatArray) {
         for (k in 0 until G) { g[O_BB + k] += e * s.g2[k]; val d = e * w[O_BB + k] * if (s.g1[k] > 0) 1f else SIZ; g[O_A + G * 2 * H + k] += d
             val o = O_A + k * 2 * H; for (c in 0 until 2 * H) { val q = s.kapi[c]; if (q != 0f) { g[o + c] += d * s.ozet[c] * q; dz[c] += d * w[o + c] * q } } }
         if (dondur) return p
-        // Zamanda geri yayılım. Son durum ve ortalama ikisi de geri iner.
-        val dh = s.dh; for (k in 0 until H) dh[k] = dz[k] + dz[H + k] / n
+        // Son durum ve ortalama ikisi de geri iner.
+        geri(x, n, s, g) { t, k -> if (t == n) dz[k] + dz[H + k] / n else dz[H + k] / n }
+        return p
+    }
+
+    /** Diziyi baştan okur, sınır koymaz: s.h[t + 1], t'nci heceden sonraki durum. Yalnız geçmişe bakar. */
+    internal fun durumlar(x: List<FloatArray>, s: Alan) = ileri(x, s)
+
+    /** Zamanda geri yayılım: ilk n hece. egim(t, k): kaybın t'nci durumun (1..n) k'ncı ögesine göre eğimi. */
+    internal inline fun geri(x: List<FloatArray>, n: Int, s: Alan, g: FloatArray, egim: (Int, Int) -> Float) {
+        val dh = s.dh; for (k in 0 until H) dh[k] = egim(n, k)
         for (t in n - 1 downTo 0) {
             val xt = x[t]; val hp = s.h[t]; val z = s.z[t]; val r = s.r[t]; val c = s.c[t]; val rh = s.rh[t]; val dp = s.dp; dp.fill(0f)
             for (k in 0 until H) {
@@ -73,21 +82,22 @@ class Seyir(val w: FloatArray) {
             for (j in 0 until H) { val drh = s.tmp[j]; dp[j] += drh * r[j]; val dar = drh * hp[j] * r[j] * (1 - r[j])
                 ekle(g, O_WR, j, xt, D, dar); ekle(g, O_UR, j, hp, H, dar); g[O_BR + j] += dar
                 val br = O_UR + j * H; for (q in 0 until H) dp[q] += w[br + q] * dar }
-            for (k in 0 until H) dh[k] = dp[k] + if (t > 0) dz[H + k] / n else 0f
+            for (k in 0 until H) dh[k] = dp[k] + if (t > 0) egim(t, k) else 0f
         }
-        return p
     }
 
-    private fun ekle(g: FloatArray, o: Int, k: Int, v: FloatArray, m: Int, d: Float) { if (d == 0f) return; val b = o + k * m; for (j in 0 until m) g[b + j] += d * v[j] }
+    internal fun ekle(g: FloatArray, o: Int, k: Int, v: FloatArray, m: Int, d: Float) { if (d == 0f) return; val b = o + k * m; for (j in 0 until m) g[b + j] += d * v[j] }
 
     companion object {
         const val D = Hece.D; const val H = 20; private const val G = 8; private const val SIZ = 0.1f
         /** 3 dakika. */
         const val EN_COK_T = 45; const val EN_AZ_T = 15
-        private const val N_W = D * H; private const val N_U = H * H
-        private const val O_WZ = 0; private const val O_UZ = O_WZ + N_W; private const val O_BZ = O_UZ + N_U
-        private const val O_WR = O_BZ + H; private const val O_UR = O_WR + N_W; private const val O_BR = O_UR + N_U
-        private const val O_WH = O_BR + H; private const val O_UH = O_WH + N_W; private const val O_BH = O_UH + N_U
+        /** Uzun bağlam: 10 dakika. */
+        const val UZUN_T = 150
+        internal const val N_W = D * H; internal const val N_U = H * H
+        internal const val O_WZ = 0; internal const val O_UZ = O_WZ + N_W; internal const val O_BZ = O_UZ + N_U
+        internal const val O_WR = O_BZ + H; internal const val O_UR = O_WR + N_W; internal const val O_BR = O_UR + N_U
+        internal const val O_WH = O_BR + H; internal const val O_UH = O_WH + N_W; internal const val O_BH = O_UH + N_U
         /** Buradan sonrası karar başıdır. Öncesi diziyi okur; az veride donuk kalır. */
         const val O_A = O_BH + H
         private const val O_BB = O_A + G * 2 * H + G; private const val O_B = O_BB + G
