@@ -120,7 +120,7 @@ object EgitimBirlesimi {
     private fun etiketler(f: File, h: File, e: KimlikEsleme, s: BirlesimSonucu) {
         val d = SeyirEtiketi.oku(String(ic(f)!!)); val y = if (h.exists()) SeyirEtiketi.oku(String(ic(h)!!)) else emptyList()
         val var_ = y.map { Triple(it.z, it.etiket, it.kaynak) }.toHashSet()
-        val yeni = d.filter { Triple(it.z, it.etiket, it.kaynak) !in var_ }.map { SeyirEtiketi(it.z, it.etiket, it.kaynak, it.oturum, e.isi(it.isi) ?: 0, e.yer(it.yer) ?: 0, e.ortam(it.ortam), it.kisiFarkli) }
+        val yeni = d.filter { Triple(it.z, it.etiket, it.kaynak) !in var_ }.map { SeyirEtiketi(it.z, it.etiket, it.kaynak, it.oturum, e.isi(it.isi) ?: 0, e.yer(it.yer) ?: 0, e.ortam(it.ortam), it.kisiFarkli, it.sure) }
         if (yeni.isEmpty()) return
         sar(h, SeyirEtiketi.yaz((y + yeni).sortedBy { it.z }.takeLast(5_000)).toByteArray()); s.eklenen += yeni.size
     }
