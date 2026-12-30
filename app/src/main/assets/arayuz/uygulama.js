@@ -166,6 +166,13 @@ function kartCiz() {
         yer: [['Evet', () => komut('yanit', 0)], ['Hayır', () => komut('yanit', 1)]],
       }[u.tur],
     };
+  } else if (d.derinSoru && !d.derin) {
+    const q = d.derinSoru;
+    const yanit = (n) => () => komut('derinYanit', n);
+    k = {
+      anahtar: `derin${q.z}`, baslik: 'Bu anda odakta mıydın?', metin: `${saatYaz(q.z)}, ${q.dk} dk önce`, kapat: yanit(-1), esit: true,
+      dugmeler: [['Odaktaydım', yanit(0)], ['Kısmen', yanit(1)], ['Dalmıştım', yanit(2)]],
+    };
   } else if (yerelKart) {
     k = yerelKart;
   } else if (d.dikkat.yeniKonum && !konumSoruldu && !d.derin && $('goz').hidden) {

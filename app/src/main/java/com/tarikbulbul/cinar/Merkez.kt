@@ -101,6 +101,8 @@ object Merkez {
     private var sonUyari = 0L
     private var sonYorgun = 0L; private var sonYakin = 0L
     private var olcemediAni = 0L
+    /** Rastgele soru yanıtsız kaldı, bir kez erken yinelenecek. */
+    private var soruTekrar = false
     private var sorSn = 0; private var sorSiniri = 0; private var sonBelirsiz = 0L
     private var araBasi = 0L
     private var gozNoktalari: ArrayList<GozNokta>? = null
@@ -304,6 +306,13 @@ object Merkez {
     /** Ekrandaki sorunun ya da uyarının karnesi: zamanı, rastgele mi, yöntemlerin o anki yargısı. */
     private class Bekleyen(val z: Long, val rastgele: Boolean, val yargi: FloatArray?) { val ortam = kurul.ortam; val isi = kurul.isi }
     private var bekleyen: Bekleyen? = null
+    /** Derin çalışmada kullanıcıya gösterilmeden ayrılan an. Rastgele bir saatte alınır: modelin ne dediğine bakılmaz. Yalnız sayılar tutulur, diske yazılmaz. */
+    private class DerinAn(val b: Bekleyen, val isi: Int, val yer: Int, val nerede: Seyirci.Nerede, val f: FloatArray, val satirlar: List<FloatArray>, val kayit: OgrenciKaydi?) { val z get() = b.z; var ortam = b.ortam; var soruldu = 0L }
+    private val derinAnlar = ArrayDeque<DerinAn>(); private var derinAnVakti = 0L
+    /** Derin çalışma bitince sorulan an. */
+    private var derinSoru: DerinAn? = null
+    /** Yanıt bekleyen an. Bekleme dolduysa yok: hatırlanan an eskidikçe yanıt da güvenilmez olur. */
+    private fun derinSorulan(t: Long): DerinAn? { if (derinSoru?.let { t - it.soruldu !in 0..DERIN_SORU } == true) derinSoru = null; return derinSoru }
     /** Yanıtlanmış anların hiçbirine benzemeyen davranış kaç denetimdir sürüyor. Denetim on saniyede bir. */
     private var yeniSayisi = 0
     private var secimGunu = 0L; private var secimSayisi = 0
@@ -445,7 +454,7 @@ object Merkez {
         if (isi != null && kurul.degistir(Kurul.IS, isi, -1)) kurulOgren(true)
         motor.ag?.yalniz(isler.liste.map { it.id }.toSet(), isler.yerler.map { it.id }.toSet())?.let { m -> motor.ag = m; val no = agNo; yazan.execute { if (no == agNo) agDepo.modelYaz(m) } } }
 
-    private fun agSil(arsivDe: Boolean = true) { agNo++; bellek = Bellek(); karne = Karne(); kurul = Kurul(); motor.kurul = kurul; serbest?.s?.yargiSil(); motor.ag = null; agYeri = -1 to 0; bekleyen = null; ayar.sakla(AG_GUNLUK, null); ayar.sakla(AG_HEMEN, null); ayar.sakla(AG_YARIM, null); karneIsle(); seyirci.sil(); etiketleyici.sil(); ogrenci.sil(arsivDe); yazan.execute { agDepo.sil(arsivDe) } }
+    private fun agSil(arsivDe: Boolean = true) { agNo++; bellek = Bellek(); karne = Karne(); kurul = Kurul(); motor.kurul = kurul; serbest?.s?.yargiSil(); motor.ag = null; agYeri = -1 to 0; bekleyen = null; derinSoru = null; derinAnlar.clear(); ayar.sakla(AG_GUNLUK, null); ayar.sakla(AG_HEMEN, null); ayar.sakla(AG_YARIM, null); karneIsle(); seyirci.sil(); etiketleyici.sil(); ogrenci.sil(arsivDe); yazan.execute { agDepo.sil(arsivDe) } }
     /** Kullanıcı derin öğrenmeyi baştan başlatır. İleri eğitim kayıtları ve hece arşivi kalır, yeniden kullanılır. */
     @Synchronized fun agSifirla() { agSil(false); if (isler.liste.any { i -> isler.yerler.any { akislar.veriVar(i.id, it.id) } }) ayar.sakla(AG_HEMEN, "1") }
 
@@ -568,6 +577,7 @@ object Merkez {
         if (derin.surer) return
         derinOzet = null; molaBitis = 0; derinIzinsiz = false
         if (uyari != null) yanitla(2)
+        derinSoru = null; derinAnlar.clear(); derinAnVakti = 0L
         derin.basla(simdi(), hedefDk, takip.durum != Durum.BOSTA)
         ayar.sakla(DERIN_ACIK, derin.yaz(simdi()))
         dinleyici?.degisti()
@@ -589,6 +599,7 @@ object Merkez {
         val k = derin.bitir(son, isler.secili.id, m, o, enUzun, dagilma)
         if (k.masada >= Derin.EN_KISA) { depo.derinYaz(k); derinOzet = k }
         ayar.sakla(DERIN_ACIK, null)
+        derinSor(simdi())
         if (durmali) {
             // Modeller yüklenirken vazgeçildiyse ölçüm daha başlamamıştır, servis yine de kapanır.
             if (takip.durum == Durum.BOSTA) dinleyici?.durduruldu() else durdur()
@@ -597,6 +608,43 @@ object Merkez {
     }
 
     @Synchronized fun derinOzetKapat() { derinOzet = null }
+
+    /** Derin çalışma sürerken birkaç dakikada bir an ayrılır. Hiçbir şey sorulmaz, ses çıkmaz. */
+    private fun derinAnAl(t: Long) {
+        if (!derin.surer || ayar.sor == 0 || !ayar.ekranUyari || motor.serbest != null || motor.ileri != null) return
+        if (derinAnVakti == 0L || derinAnVakti - t > 2 * DERIN_ARA) { derinAnVakti = t + DERIN_ARA / 2 + kotlin.random.Random.nextLong(DERIN_ARA); return }
+        if (t < derinAnVakti) return
+        val l = motor.anSatirlari() ?: return; derinAnVakti = 0L
+        while (derinAnlar.isNotEmpty() && t - derinAnlar.first().z !in 0..DERIN_ESKI) derinAnlar.removeFirst()
+        derinAnlar.addLast(DerinAn(Bekleyen(t, true, motor.yargi()), isler.secili.id, motor.yer, seyirci.nerede(), tipik(sonlar.takeLast(60)), l, ogrenci.anKaydi(t, isler.secili.id, motor.yer)))
+    }
+
+    /** Biten derin çalışmanın son dakikalarından bir an sorulur. Bitirmek için tablete uzanılan son dakika alınmaz. */
+    private fun derinSor(t: Long) {
+        derinSoru = derinAnlar.filter { t - it.z in DERIN_YENI..DERIN_ESKI }.randomOrNull()?.also { it.soruldu = t; sonUyari = t }; derinAnlar.clear()
+    }
+
+    /**
+     * Derin çalışmadan sorulan anın yanıtı, etiket numarası. YOK: kapat. Rastgele sorunun yanıtıyla aynı yerlere yazılır. Ölçüm durmuş ya da
+     * duruş değişmiş olabilir: yanıt şimdiki ölçüme değil, yalnız ayrılan ana verilir.
+     */
+    @Synchronized
+    fun derinYanitla(etiket: Int) {
+        val t = simdi(); val q = derinSorulan(t) ?: return; derinSoru = null; dinleyici?.degisti()
+        if (etiket !in Etiket.ODAK..Etiket.DAGILMA || isler.liste.none { it.id == q.isi } || q.yer != 0 && isler.yerler.none { it.id == q.yer }) return
+        gunlukHaric = t + SORU_SONRASI; sorSn = 0
+        seyirci.yanit(q.z, etiket, false, q.nerede); etiketleyici.rastgele(etiket)
+        depo.yanitYaz(q.z, q.f, Etiket.hedef(etiket), if (etiket == Etiket.KISMEN) 0.5f else 1f, q.isi, q.yer); modeliKur()
+        q.b.yargi?.let { v -> karne.ekle(Karne.Not(q.z, true, etiket, v[0], v[1], v[2], v[3], v[4])); karneIsle(); val m = karne.yaz(); yazan.execute { agDepo.karneYaz(m) }; kurulEkle(q.z, true, etiket, v, q.ortam, q.isi) }
+        if (!motor.ayar.egitim) return
+        etiketleyici.gunlukYanit(q.z, etiket, true, q.isi, q.yer); if (q.yer == 0) return
+        q.kayit?.let { ogrenci.yanit(q.z - 59_000, q.z, etiket, q.b.yargi?.get(3) ?: Float.NaN, q.isi, q.yer, it) }
+        bellek?.let { it.ekle(q.z, q.isi, q.yer, etiket, false, q.satirlar); bellekSakla(t) }
+        if (etiket == Etiket.KISMEN) return
+        val a = Akis(); for ((i, v) in q.satirlar.withIndex()) a.ekle(v, i == 0)
+        a.araliklar.add(Akis.Aralik(0, a.n, etiket == Etiket.DAGILMA, if (etiket == Etiket.DAGILMA) Ad.DAGILMA else Ad.ADSIZ, true))
+        ogrenen.execute { akislar.yanitEkle(q.isi, q.yer, a) }; if (davranisYeri == q.isi to q.yer && akislar.veriVar(q.isi, q.yer)) davranisEski = true
+    }
 
     /** Ekrandaki izinsiz uygulamalardan engellenecek ilki. */
     @Synchronized fun derinEngel(izinsiz: List<String>, bosluk: Boolean): String? = derin.engellenecek(izinsiz, simdi(), bosluk) { false }
@@ -628,7 +676,7 @@ object Merkez {
         val b = seyirci.kaydedici.oturum; if (b == 0L) return
         seyirci.isi = isler.secili.id; seyirci.yer = motor.konumNo
         val birlesen = seyirci.bitir(t, takip.hepsi(t).filter { it.s > b }, depo.odaklar(b), depo.derinler(b).filter { it.b >= b - 60_000 }.sumOf { it.masada })
-        for ((kalan, silinen) in birlesen) serbest?.s?.ortamDegistir(silinen, kalan)
+        for ((kalan, silinen) in birlesen) { serbest?.s?.ortamDegistir(silinen, kalan); derinSoru?.let { if (it.ortam == silinen) it.ortam = kalan } }
         if (birlesen.count { (kalan, silinen) -> kurul.degistir(Kurul.ORTAM, silinen, kalan) } > 0) kurulOgren(true)
     }
 
@@ -651,6 +699,7 @@ object Merkez {
         val isi = isler.secili.id
         uyari = null
         if (u != null) { gunlukHaric = t + SORU_SONRASI; dinleyici?.uyariKapandi() }
+        if (u?.tur == Tur.SORU) soruTekrar = false
         if (u?.tur == Tur.SURE) { sureYaz(y); dinleyici?.degisti(); return }
         // Yanıt birkaç satır aşağıda yazılınca bekleyen boşalır.
         val soru = bekleyen?.takeIf { u?.tur == Tur.SORU && y < 2 && motor.serbest == null && motor.ayar.egitim && motor.yer != 0 && ayar.ekranUyari && !derin.surer }
@@ -1802,7 +1851,7 @@ object Merkez {
     /** Bu saate dek olağan ölçümün etiketlenecek kaydına satır girmez: kullanıcı az önce soruya bakıyordu. */
     private var gunlukHaric = 0L
     /** Motorun olağan ölçüm satırı. Kaydedilmemiş açıda ve "Kendini eğitme" kapalıyken tutulmaz. Kilit altında çağrılır. */
-    private fun gunlukSatir(t: Long, v: FloatArray, kopuk: Boolean) { if (uyari == null && motor.ayar.egitim && motor.yer != 0 && (t >= gunlukHaric || gunlukHaric - t > SORU_SONRASI)) etiketleyici.gunlukSatir(t, v, kopuk, isler.secili.id, motor.yer) }
+    private fun gunlukSatir(t: Long, v: FloatArray, kopuk: Boolean) { if (uyari == null && derinSorulan(t) == null && motor.ayar.egitim && motor.yer != 0 && (t >= gunlukHaric || gunlukHaric - t > SORU_SONRASI)) etiketleyici.gunlukSatir(t, v, kopuk, isler.secili.id, motor.yer) }
     @Synchronized
     private fun duyuAl(s: Duyu.Satir): Boolean {
         if (takip.durum != Durum.MASADA || molaBitis > 0 || motor.evre != Evre.OLCUYOR || motor.fotoModu) return false
@@ -1855,7 +1904,7 @@ object Merkez {
             val f = motor.sonBelirtiler
             if (oturusN % 15 == 0) oturusKare.add(f)
             oturusN++; oturusPuan += motor.anlikPuan
-            sor(t)
+            sor(t); derinAnAl(t)
             sonlar.addLast(f); while (sonlar.size > 180) sonlar.removeFirst()
         }
         seyirci.isi = isler.secili.id; seyirci.yer = motor.konumNo; kurul.ortam = seyirci.ortamNo; kurul.isi = isler.secili.id
@@ -1893,7 +1942,7 @@ object Merkez {
     /** Arada bir sorulan kısa soru. Model kararsızsa erken, değilse süre dolunca sorar. */
     private fun sor(t: Long) {
         // Derin çalışma bölünmez.
-        if (motor.ogretim || motor.fotoModu || derin.surer || serbest?.let { it.sorular.acik != null || it.akis.turda } == true || ayar.sor == 0 || uyari != null || t - sonUyari < 10 * 60_000L || !ayar.ekranUyari) return
+        if (motor.ogretim || motor.fotoModu || derin.surer || derinSorulan(t) != null || serbest?.let { it.sorular.acik != null || it.akis.turda } == true || ayar.sor == 0 || uyari != null || t - sonUyari < 10 * 60_000L || !ayar.ekranUyari) return
         // Hareket modelinin yabancı kaldığı ya da karar veremediği davranış sorulur, yanıt eğitime katılır. Başka günlerin farkı böyle öğrenilir.
         // Serbest eğitim zor anları kendi seçer. O sırada yalnız rastgele soru gelir: haftalık sonuç ondan çıkar.
         val kendi = motor.serbest == null
@@ -1906,7 +1955,7 @@ object Merkez {
         if (kendi && ekran && ogrenci.dagilmaAz && motor.dalgin >= 0.55f && secimSayisi < 4 && t - sonBelirsiz > 25 * 60_000L) { sonBelirsiz = t; secimSayisi++; soruVer(t, false); return }
         if (sorSiniri == 0) sorSiniri = ayar.sor * 60 * 3 / 4 + kotlin.random.Random.nextInt(ayar.sor * 60 / 2)
         sorSn++
-        val kararsiz = kendi && motor.dalgin in 0.3f..0.7f && sorSn > sorSiniri / 2
+        val kararsiz = kendi && !soruTekrar && motor.dalgin in 0.3f..0.7f && sorSn > sorSiniri / 2
         if ((sorSn < sorSiniri && !kararsiz) || !ekran) return
         sorSn = 0; sorSiniri = 0
         soruVer(t, !kararsiz)
@@ -1953,7 +2002,11 @@ object Merkez {
         }
         uyari?.let {
             if (it.tur == Tur.YER && !ekran) { bekleyenYer = it; uyari = null; dinleyici?.uyariKapandi() }
-            else if (t - it.z > 90_000) yanitla(2)
+            else if (t - it.z > 90_000) {
+                // Rastgele soru görülmediyse saatlerce beklenmez, bir kez daha sorulur. Kullanıcının kapattığı soru yinelenmez.
+                val yine = it.tur == Tur.SORU && bekleyen?.rastgele == true && !soruTekrar; yanitla(2)
+                if (yine) { soruTekrar = true; sorSn = 0; sorSiniri = 15 * 60 + kotlin.random.Random.nextInt(10 * 60) }
+            }
         }
         // Ekran kapalıyken çıkan yer sorusu, ekran açılınca sorulur.
         bekleyenYer?.let {
@@ -2106,6 +2159,7 @@ object Merkez {
         serbestJson()?.let { j.put("serbest", it) }
         uyari?.let { j.put("uyari", JSONObject().put("z", it.z).put("baslik", it.baslik).put("metin", it.metin).put("oneri", it.oneri).put("tur", it.tur.name.lowercase())) }
         if (derin.surer) j.put("derin", JSONObject().put("sure", derinSuresi(t)).put("hedef", derin.hedef).put("basi", derin.basi).put("basis", derin.bitirmeBasisi(derinSuresi(t))).put("engel", derin.engel).put("izinsiz", derinIzinsiz))
+        derinSorulan(t)?.let { j.put("derinSoru", JSONObject().put("z", it.z).put("dk", (it.soruldu - it.z + 30_000) / 60_000)) }
         derinOzet?.let { j.put("derinBitti", JSONObject().put("b", it.b).put("sure", it.masada).put("hedef", it.hedef).put("ara", it.ara).put("odak", it.odak).put("enUzun", it.enUzun).put("dagilma", it.dagilma).put("engel", it.engel).put("acilan", it.acilan)) }
         Kesinti.kart()?.let { j.put("kesinti", JSONObject(it.toString()).put("devam", surdurulebilir)) }
         depo.sorun?.let { j.put("depo", it) }
@@ -2225,6 +2279,8 @@ object Merkez {
     private const val AN_ARASI = 40                  // görüntüler arası, satır: 8 saniye
     private const val ILERI_AN = 560
     const val SURE_BEKLE = 20_000L                       // "Ne zamandır böyleydin?" bu kadar bekler
+    /** Derin çalışmadan ayrılan anların arası, sorulabilecek en yeni ve en eski an, sorunun bekleme süresi. */
+    private const val DERIN_ARA = 180_000L; private const val DERIN_YENI = 60_000L; private const val DERIN_ESKI = 12 * 60_000L; private const val DERIN_SORU = 3 * 60_000L
     private const val SORU_SONRASI = 5_000L          // soru kapandıktan sonra olağan ölçümün etiketlenmeyen süresi
     private const val KONUM_TAZE = 60 * 60_000L      // bu kadar önce yapılan konum optimizasyonu serbest eğitimde yinelenmez
     private const val SINIR_SAYISI = 8               // sonda her bölümden sorulan sınırdaki an

@@ -1055,6 +1055,17 @@ Uygulama bunu zaten ölçüyor: "Aynı sorularda derin ağ" ve "Aynı sorularda 
 - Derin ağın, hareket modelinin ve seyrin etiketçi olarak verdiği oylar bu etiketlere girmez: ağ kendi tahminini öğrenmez.
 - Durma ölçüsüne, sınava, kapıya, doğrusal yargıya ve açı sınamasına girmez.
 
+### A25. Derin çalışmadan soru (4.9.3)
+
+**Kullanıcının isteği (5. eksik: gerçek etiket az). Kod yapıldı, derlendi, okunarak değerlendirildi. Sınama yapılmadı, kazancı ölçülmedi.**
+
+- Derin çalışma sürerken 1,5-4,5 dakikada bir an, kullanıcıya gösterilmeden ayrılır. Saat rastgeledir, modelin ne dediğine bakılmaz. Yalnız sayılar tutulur, bellekte durur, diske yazılmaz.
+- Çalışma bitince son 12 dakikadan bir an sorulur: saati ve kaç dakika önce olduğu yazar. Son bir dakika alınmaz. Soru özetten önce gelir: programın odak sayısı yanıtı etkilemesin. Üç dakika bekler, sonra kapanır.
+- Yanıt rastgele sorununki gibi işlenir: Karne, Kurul, derin ağ, seyir, öğrenci, hareket modeli, etiketçiler. Şimdiki ölçümü ve odak süresini değiştirmez. Etiketçiler o parçayı çoktan işlediyse yanıt yalnız ötekilere gider.
+- "Kısa soru" ya da ekran uyarısı kapalıysa sorulmaz.
+- Olağan ölçümde rastgele soru yanıtsız kalıp kapanırsa 15-25 dakika sonra bir kez yinelenir. Kullanıcının kapattığı soru yinelenmez.
+- Sınırı: uzun bir çalışmanın yalnız son 12 dakikası sınanır. Daha eskisi güvenilir hatırlanmaz.
+
 ### Eğitim ile Kurul'un uyumu, 4.8 kod incelemesi
 
 Yalnız kod okundu, ölçülmedi. Yanıt her modele kendi yolundan gider; Kurul'a o yanıt daha öğrenilmeden söylenen görüş yazılır. Her üyenin sözü kendi sınavından başlar ve yanıtlarla değişir. İncelemede bulunup düzeltilen: sessiz öğrenci, benzer yanılan derin ağı susturabiliyordu. Kalan sınırlar: serbest eğitimin bütün yanıtları Kurul'da en çok 5 yanıt sayılır (tek oturum kararı ele geçirmesin diye); öğrencinin eğitimi serbest eğitim bitince başlar, süren oturumda öğrenci değişmez.

@@ -1275,6 +1275,9 @@ class DikkatMotoru(
     /** Etiketsiz bir an: yalnız davranışın nasıl sürdüğünü öğrenmek için. */
     fun sonPencere(gecici: Boolean = false): FloatArray? = if (evre != Evre.OLCUYOR || ogretim || fotoModu || yonerge != 0 || !saklanir && !gecici || satirlar.size < Akis.PENCERE) null else Bellek.duz(satirlar, satirlar.size - Akis.PENCERE)
 
+    /** Sonradan sorulacak an için son satırlar, yanıtlanan anınki kadar. */
+    fun anSatirlari(): List<FloatArray>? = if (evre != Evre.OLCUYOR || ogretim || fotoModu || yonerge != 0 || !saklanir || satirlar.size < Akis.PENCERE + 10) null else satirlar.takeLast(YANIT_SATIR)
+
     /** Kullanıcının yanıtladığı an: son bir dakikanın akışı. Alınınca boşalır. secili: modelin sorduğu an. */
     class Yanitlanan(val etiket: Int, val satirlar: List<FloatArray>)
     private var yanitlanan: Yanitlanan? = null

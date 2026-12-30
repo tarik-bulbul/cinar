@@ -152,11 +152,15 @@ internal class Seyirci(
 
     // ---- Etiketler ve eğitim ----
 
+    /** Bir anın oturumu ve yeri. Sonradan yanıtlanacak an için o sırada alınır. */
+    class Nerede(val oturum: Long, val isi: Int, val yer: Int, val ortam: Int, val kisiFarkli: Boolean)
+    fun nerede() = Nerede(kaydedici.oturum, isi, yer, ortamNo, kisiFarkli())
+
     /** Kullanıcının yanıtı. z: sorunun ya da uyarının anı; dizi ondan önceki 3 dakikadır. secili: an model ya da kümeleme tarafından seçildi. */
-    fun yanit(z: Long, etiket: Int, secili: Boolean) {
+    fun yanit(z: Long, etiket: Int, secili: Boolean, n: Nerede = nerede()) {
         val l = etiketler ?: return
         if (!motor.ayar.egitim) return
-        l.add(SeyirEtiketi(z, etiket, if (secili) Dizi.SECILI else Dizi.YANIT, kaydedici.oturum, isi, yer, ortamNo, kisiFarkli()))
+        l.add(SeyirEtiketi(z, etiket, if (secili) Dizi.SECILI else Dizi.YANIT, n.oturum, n.isi, n.yer, n.ortam, n.kisiFarkli))
         while (l.size > 5000) l.removeAt(0)
         val k = ArrayList(l); yazan.execute { agDepo.etiketYaz(k) }
         yeniEtiket++; ayar.sakla(YENI, yeniEtiket.toString())

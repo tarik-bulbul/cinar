@@ -51,6 +51,7 @@ Her ajan yalnız kendi dosyalarını değiştirir. Ortak sözleşme: `cekirdek/D
 | P12 | Eğitimi koruma ve dışa aktarma, sınırsız fotoğraf, derin ağ ve öğrencinin sınırları, zaman motoru | dört ajan, birleştirme ana oturum | `EgitimAktarim.kt`, `FotoDeposu.kt`, `FotoModeli.kt`, `AgFoto.kt`, `AkisDosyasi.kt`, `OgrenciIleri.kt`, `Gecis*.kt` | bitti: 4.9, A22 |
 | P13 | Derin ağa zengin ölçüler | ana oturum | `AgDuyu.kt`, `Ag.kt`, `AgEgitimi.kt` | bitti: 4.9.1, A23 |
 | P14 | Derin ağa tahmini etiketler | ana oturum | `AgEgitimi.kt`, `Merkez.kt` | bitti: 4.9.2, A24 |
+| P15 | Derin çalışma bitince soru, yanıtsız rastgele soruya bir yineleme | ana oturum | `Merkez.kt`, `Seyirci.kt`, `Etiketleyici.kt`, `OgrenciKati.kt`, `uygulama.js` | bitti: 4.9.3, A25 |
 | P7 | Var olan yapay veriyle hızlandırılmış kullanım sınaması, hata raporu | hafif, düşük | kod değiştirmez | ertelendi (kullanıcının isteği), yarıda durduruldu |
 | P8 | Raporu değerlendirme, hata çözüm planı ve düzeltmeler | güçlü, yüksek | rapora göre | P7 ile birlikte ertelendi |
 

@@ -93,7 +93,7 @@ Eğitim > **Derin öğrenme**. Kendiliğinden çalışır, başlatmak gerekmez.
 **Günlük akış**
 
 1. Ölçüm sürerken 4-5 dakikada bir 24 saniyelik an belleğe yazılır. Yalnız sayı, görüntü yok.
-2. Ara ara "Şu an odakta mıydın?" sorulur: **Odaktaydım**, **Kısmen**, **Dalmıştım**. Aralık Ayarlar > Kısa soru'dan seçilir. Ağın tanımadığı ya da yanıtladıklarına hiç benzemeyen an ayrıca sorulur, günde en çok dört kez. Bu tarama etiket istemez, model yokken de çalışır. Derin çalışma bölünmez.
+2. Ara ara "Şu an odakta mıydın?" sorulur: **Odaktaydım**, **Kısmen**, **Dalmıştım**. Aralık Ayarlar > Kısa soru'dan seçilir. Görülmeyen soru 15-25 dakika sonra bir kez yinelenir. Derin çalışma bölünmez, bitince son 12 dakikasından bir an sorulur. Ağın tanımadığı ya da yanıtladıklarına hiç benzemeyen an ayrıca sorulur, günde en çok dört kez. Bu tarama etiket istemez, model yokken de çalışır. Derin çalışma bölünmez.
 3. Günde bir kez, en az üç yeni yanıt varsa, ağ küçük adımlarla güncellenir.
 4. Haftada bir, bütün bellekle baştan eğitilir. İleri eğitimden sonra da hemen eğitilir. Uygulama kapanırsa eğitim biten son bölümden sürer.
 

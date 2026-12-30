@@ -87,6 +87,10 @@ internal class OgrenciKati(private val c: Context, private val ayar: Ayarlar, pr
     fun oturumKaydi(s: Serbest, isi: Int, yer: Int): OgrenciKaydi? { val k = listOf(kayit, biten).firstOrNull { it.isi == isi && it.yer == yer }; if (k == null || s.n == 0) return null
         val b = k.satir(s.basi - 1) + 1; val son = k.satir(s.z(s.n - 1)) + 1; return if (son - b < OgrenciGirisi.T) null else k.kesit(b, son) }
 
+    /** z'de biten bir dakikanın kopyası, sonradan yanıtlanacak an için. O sırada kayıt kesintiliyse null. */
+    fun anKaydi(z: Long, isi: Int, yer: Int): OgrenciKaydi? { val k = kayit; val s = k.satir(z) + 1
+        return if (k.isi != isi || k.yer != yer || s < OgrenciGirisi.T || z - k.zaman(s - 1) > 3_000 || !k.tam(s - OgrenciGirisi.T)) null else k.kesit(maxOf(0, s - YANIT_BOY), s) }
+
     /** Yanıtlanan an saklanır. z0, z: yanıtın kapsadığı süre, en çok bir dakika. k: anın kaydı, verilmezse süren ya da az önce biten kayıt. */
     fun yanit(z0: Long, z: Long, etiket: Int, simdiki: Float, isi: Int, yer: Int, k: OgrenciKaydi = if (kayit.satir(z) + 1 >= OgrenciGirisi.T) kayit else biten) {
         val s = k.satir(z) + 1

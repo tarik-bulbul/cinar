@@ -93,6 +93,8 @@ internal class Etiketleyici(private val depo: AgDeposu, private val ogrenen: Exe
     fun gunlukUzat(z: Long, sure: Long) { parca?.uzat(z, sure); siradaki.forEach { it.uzat(z, sure) } }
     /** Ölçümün sorusuna ya da uyarısına yanıt. z: sorunun saati. */
     fun gunlukYanit(z: Long, etiket: Int, rastgele: Boolean) { parca?.yanit(z, etiket, rastgele) }
+    /** Sonradan yanıtlanan an: parçası bitmiş, sırada bekliyor olabilir. Etiketlenmişse yanıt yalnız öteki yerlere yazılır. */
+    fun gunlukYanit(z: Long, etiket: Int, rastgele: Boolean, isi: Int, yer: Int) { (siradaki + listOfNotNull(parca)).lastOrNull { it.isi == isi && it.aci == yer && it.basi <= z }?.yanit(z, etiket, rastgele) }
     /** Süren parça biter, sıraya girer. */
     fun gunlukKes() { parca?.takeIf { it.deger }?.let { siradaki.addLast(it) }; parca = null; while (siradaki.size > EN_COK_SIRA) siradaki.removeFirst() }
     /** Saniyede bir: sıradaki parça, tablet sıcak değilken en düşük öncelikli iş parçacığında etiketlenir. */

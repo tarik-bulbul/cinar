@@ -409,6 +409,7 @@ class AnaEkran : Activity() {
                 "derinBitir" -> { Merkez.derinBitir(); derinGorunum() }
                 "derinOzetKapat" -> Merkez.derinOzetKapat()
                 "derinGorunum" -> derinGorunum()
+                "derinYanit" -> Merkez.derinYanitla(deger)
                 "yanit" -> Merkez.yanitla(deger)
                 "degerlendir" -> Merkez.degerlendir(deger)
                 "atla" -> Merkez.ogrenmeyiAtla()
