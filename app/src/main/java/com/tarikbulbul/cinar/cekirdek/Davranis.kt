@@ -58,6 +58,10 @@ class Davranis private constructor(
         val guc: Float get() = (((calisma + bilinen) / 200f - 0.62f) / 0.26f).coerceIn(0f, 1f) * EN_COK_PAY
     }
 
+    /** İlk kaydın dağılma bölümünden seçilip bakılan pencereler (asıl satır numarası) ve içlerinden odak gibi göründüğü için ayıklananlar. Dosyaya yazılmaz, yalnız yeni eğitilmiş modelde vardır. */
+    var bakilan: Set<Int> = emptySet(); private set
+    var ayiklanan: Set<Int> = emptySet(); private set
+
     /** l: dağılma lehine log-olasılık oranı. pay: 0-0,85, bu ana ne kadar güvenilir. ad: en çok benzeyen davranış. */
     class Karar(val l: Float, val pay: Float, val ad: Int)
 
@@ -148,10 +152,10 @@ class Davranis private constructor(
         /** Bir kaydın pencereleri: çalışma dört saniyede bir, daha kısa olan dağılma daha sık. */
         private fun pencereler(k: Int, y: Kayit, h: Hareket): List<Ornek> {
             val a = y.akis; val l = ArrayList<Ornek>()
-            for (b in a.baslar(20)) { val r = a.aralik(b); if (r?.dagilma == true) continue; l.add(Ornek(h.cikar(a.pencere(b)), false, r?.ad ?: Ad.ADSIZ, k, b, b / 1500, y.kat * if (r?.etiketli == true) 2 else 1, emin = r?.etiketli == true)) }
+            for (b in a.baslar(20)) { val r = a.aralik(b); if (r?.dagilma == true) continue; l.add(Ornek(h.cikar(a.pencere(b)), false, r?.ad ?: Ad.ADSIZ, k, b, a.asil(b) / 1500, y.kat * if (r?.etiketli == true) 2 else 1, emin = r?.etiketli == true)) }
             // Dağılma birer dakikalık dilimlerdir. Tek dakikalardan öğrenen model, çift dakikalarda sınanır.
             val tur = HashMap<Int, Int>()
-            for (r in a.araliklar) if (r.dagilma && !(r.etiketli && a.araliklar.any { !it.etiketli && it.dagilma && it.b <= r.b && it.s >= r.s })) { val e = if (r.etiketli) 2 else 1; val n = tur.merge(r.ad, 1, Int::plus)!! - 1; for (b in a.baslar(4, r.b, r.s)) { val q = a.aralik(b); if (q?.dagilma == true) l.add(Ornek(h.cikar(a.pencere(b)), true, r.ad, k, b, n % 2, y.kat * if (q.etiketli) 2 else e, emin = q.etiketli)) } }
+            for (r in a.araliklar) if (r.dagilma && !(r.etiketli && a.araliklar.any { !it.etiketli && it.dagilma && it.b <= r.b && it.s >= r.s })) { val e = if (r.etiketli) 2 else 1; val n = if (r.sira >= 0) r.sira else tur.merge(r.ad, 1, Int::plus)!! - 1; for (b in a.baslar(4, r.b, r.s)) { val q = a.aralik(b); if (q?.dagilma == true) l.add(Ornek(h.cikar(a.pencere(b)), true, r.ad, k, b, n % 2, y.kat * if (q.etiketli) 2 else e, emin = q.etiketli)) } }
             return l
         }
 
@@ -190,10 +194,27 @@ class Davranis private constructor(
 
         private fun seyrelt(l: List<Ornek>, n: Int) = if (l.size <= n) l else List(n) { l[(it.toLong() * l.size / n).toInt()] }
 
+        /** Çok uzun kayıttan seçim: yarısı eşit aralıkla, yarısı o âna dek seçilenlere en az benzeyenler. Seyrek davranış böyle kaybolmaz. */
+        private fun temsil(l: List<Ornek>, n: Int): List<Ornek> { if (l.size <= n) return l
+            val aday = seyrelt(l, n * 4); val z = Gruplar.olcekli(aday.map { it.f }); val c = java.util.TreeSet<Int>(); val en = FloatArray(aday.size) { Float.MAX_VALUE }
+            fun al(i: Int) { if (!c.add(i)) return; en[i] = -1f; for (j in aday.indices) if (en[j] >= 0f) en[j] = min(en[j], Gruplar.uzaklik(z[i], z[j])) }
+            for (i in 0 until n / 2) al((i.toLong() * aday.size / (n / 2)).toInt()); while (c.size < n) al(en.indices.maxByOrNull { en[it] }!!)
+            return c.map { aday[it] } }
+
+        /**
+         * Seçilen pencere sayısının katı. Kısa kayıtta bir. Hesap pencere sayısının karesiyle büyür: uzun kayıtta belleğin ve
+         * işlemcinin elverdiği kadar artar, gerisini temsili seçim kapsar.
+         */
+        internal fun kat(satir: Int, bellek: Long, hiz: Float): Float { if (satir <= UZUN_KAYIT) return 1f
+            val n = (EN_COK_CALISMA + EN_COK_DAGILMA + EN_COK_YAPAY + EN_COK_UZUN).toDouble(); return min(sqrt(bellek * 0.3 / (n * n * 28)), sqrt(YETER_HIZ / hiz.coerceAtLeast(0.01f)).toDouble()).toFloat().coerceIn(1f, 1.5f) }
+        /** Bir milyon çarp-toplamın süresi, ms. */
+        private fun hiz(): Float { val a = FloatArray(1_000) { it * 1e-3f }; var en = Float.MAX_VALUE; var top = 0f; repeat(6) { val b = System.nanoTime(); repeat(1_000) { var t = 0f; for (k in a.indices) t += a[k] * a[999 - k]; top += t }; en = min(en, (System.nanoTime() - b) / 1e6f) }; return if (top == 0f) 1f else en }
+        private const val UZUN_KAYIT = 54_000; private const val YETER_HIZ = 2f
+
         /** Her göz (davranış ve duruş) eşit pay alır. Az olanın hepsi kalır ve ağırlığı artar, çok olan seyreltilir. */
-        private fun dengele(l: List<Ornek>, goz: (Ornek) -> Int, n: Int): List<Ornek> {
+        private fun dengele(l: List<Ornek>, goz: (Ornek) -> Int, n: Int, buyuk: Boolean): List<Ornek> {
             val g = l.groupBy(goz).values.sortedBy { it.size }; val c = ArrayList<Ornek>(); var kalan = min(n, l.size)
-            for ((i, q) in g.withIndex()) { val pay = kalan / (g.size - i); val s = seyrelt(q, max(pay, 1)); c.addAll(s); kalan -= s.size }
+            for ((i, q) in g.withIndex()) { val pay = kalan / (g.size - i); val s = if (buyuk) temsil(q, max(pay, 1)) else seyrelt(q, max(pay, 1)); c.addAll(s); kalan -= s.size }
             val hedef = min(n, l.size) / g.size
             for (q in g) if (q.size < hedef) { val k = (hedef.toFloat() / q.size).roundToInt().coerceIn(1, 3); for (x in q) x.kat *= k }
             return c
@@ -240,16 +261,16 @@ class Davranis private constructor(
                 if (iyiHam.size < 60 || kotuHam.size < 20) return null
                 val (iyiAdli, sureler) = adlandir(iyiHam); turlere(kotuHam)
                 ilerle(0.2f)
-                val r = Random(11)
+                val r = Random(11); val satir = kayitlar.sumOf { it.akis.n }; val kat = if (satir <= UZUN_KAYIT) 1f else kat(satir, Runtime.getRuntime().maxMemory(), hiz()); val buyuk = satir > UZUN_KAYIT; fun sinir(n: Int) = (n * kat).toInt()
                 // Kullanıcının çalışma sırasında "dağılma" dediği an ve onun kümesi dağılma örneğidir.
                 val iyi0 = iyiAdli.filter { it.ad != Ad.DAGILMA }; if (iyi0.size < 60) return null
-                val iyi = dengele(iyi0, { it.davranis }, EN_COK_CALISMA)
-                val kotu = dengele(kotuHam + iyiAdli.filter { it.ad == Ad.DAGILMA }.map { Ornek(it.f, true, Ad.DAGILMA, it.kayit, it.bas, it.blok % 2, it.kat) }, { it.ad }, EN_COK_DAGILMA)
+                val iyi = dengele(iyi0, { it.davranis }, sinir(EN_COK_CALISMA), buyuk)
+                val kotu = dengele(kotuHam + iyiAdli.filter { it.ad == Ad.DAGILMA }.map { Ornek(it.f, true, Ad.DAGILMA, it.kayit, it.bas, it.blok % 2, it.kat) }, { it.ad }, sinir(EN_COK_DAGILMA), buyuk)
                 val mx = kayitlar[0].akis.ortanca(Akis.GX).let { if (it.isNaN()) 0f else it }; val mb = kayitlar[0].akis.ortanca(Akis.BX).let { if (it.isNaN()) 0f else it }
                 val ek = kos(kotu.filterIndexed { i, _ -> i % 2 == 0 }) { o -> ayna(kayitlar[o.kayit].akis.pencere(o.bas), mx, mb, disarida)?.let { Ornek(h.cikar(it), true, o.ad, o.kayit, o.bas, o.blok, o.kat, true) } }.filterNotNull() +
                     (iyi.filter { it.kat > 1 || r.nextFloat() < 0.2f }.map { it to false } + seyrelt(iyi.filter { it.ad == Ad.DUSUNME }, 40).flatMap { o -> List(3) { o to true } } + kotu.mapIndexed { i, o -> o to (i % 2 == 0) }).let { l -> val t = l.map { (o, y) -> o to oynat(kayitlar[o.kayit].akis.pencere(o.bas), r, y) }; kos(t) { (o, p) -> Ornek(h.cikar(p.also { haritala(it, disarida) }), o.dagilma, o.ad, o.kayit, o.bas, o.blok, 1, true, o.davranis) } }
-                val uzun = kos(kotu.shuffled(r).take(EN_COK_UZUN * 2).map { it to uzat(kayitlar[it.kayit].akis.pencere(it.bas), r) }.filter { it.second != null }.take(EN_COK_UZUN)) { (o, p) -> Ornek(h.cikar(p!!), true, o.ad, o.kayit, o.bas, o.blok, 1, true) }
-                val butun = iyi + kotu + uzun + ek.shuffled(r).take(EN_COK_YAPAY)
+                val uzun = kos(kotu.shuffled(r).take(sinir(EN_COK_UZUN) * 2).map { it to uzat(kayitlar[it.kayit].akis.pencere(it.bas), r) }.filter { it.second != null }.take(sinir(EN_COK_UZUN))) { (o, p) -> Ornek(h.cikar(p!!), true, o.ad, o.kayit, o.bas, o.blok, 1, true) }
+                val butun = iyi + kotu + uzun + ek.shuffled(r).take(sinir(EN_COK_YAPAY))
                 val ayik = ayikla(butun, isParcacigi, havuz)
                 val l = butun.filter { q -> !q.dagilma || (q.kayit to q.bas) !in ayik }; val n = l.size
                 if (l.count { it.dagilma && !it.yapay } < 20) return null
@@ -284,7 +305,7 @@ class Davranis private constructor(
                 val egim = platt(l, enF, p.sinir)
                 val gercek = l.indices.filter { !l[it].yapay }; val tm = temsilci(gercek, l, z)
                 ilerle(1f)
-                return Davranis(h, orta, olcek, a.gama, v, alfa, (m.rho[0] * isaret).toFloat(), egim, p.sinir, Array(tm.size) { z[tm[it]].copyOf(Hareket.ANLAMLI) }, IntArray(tm.size) { l[tm[it]].ad }, taniSiniri(gercek, l, z, tm), sureler, p.sonuc(iyiAdli.groupBy { it.ad }.mapValues { it.value.size * 4 }, n, ayik.size * 100 / kotu.size))
+                return Davranis(h, orta, olcek, a.gama, v, alfa, (m.rho[0] * isaret).toFloat(), egim, p.sinir, Array(tm.size) { z[tm[it]].copyOf(Hareket.ANLAMLI) }, IntArray(tm.size) { l[tm[it]].ad }, taniSiniri(gercek, l, z, tm), sureler, p.sonuc(iyiAdli.groupBy { it.ad }.mapValues { it.value.size * 4 }, n, ayik.size * 100 / kotu.size)).also { d -> val a0 = kayitlar[0].akis; d.bakilan = kotu.filter { it.kayit == 0 }.map { a0.asil(it.bas) }.toSet(); d.ayiklanan = ayik.filter { it.first == 0 }.map { a0.asil(it.second) }.toSet() }
             } finally { havuz.shutdownNow() }
         }
 

@@ -10,4 +10,4 @@ sourceSets { main {
     kotlin.include("Ogrenci*.kt", "com/tarikbulbul/cinar/cekirdek/*.kt", "libsvm/*.java")
     java.setSrcDirs(listOf(kaynak)); java.include("libsvm/*.java")
 } }
-application { mainClass.set("ogrenci.OgrenciKesinKt"); applicationDefaultJvmArgs = listOf("-Xmx2g", "-Dstdout.encoding=UTF-8") }
+application { mainClass.set("ogrenci.OgrenciKesinKt"); applicationDefaultJvmArgs = listOfNotNull(System.getProperty("agir")?.let { "-Dagir=$it" }, "-Xmx2g", "-Dstdout.encoding=UTF-8") }

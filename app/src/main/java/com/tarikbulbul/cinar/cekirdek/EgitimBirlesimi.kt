@@ -79,7 +79,7 @@ object EgitimBirlesimi {
     private fun <T : Any> eldeki(f: File, oku: (ByteArray) -> T?): T? = ic(f)?.let(oku)
     private fun <T : Any> gelen(f: File, oku: (ByteArray) -> T?): T = ic(f)?.let(oku) ?: throw IllegalStateException("okunamadı")
 
-    private val KAYIT = Regex("o/([kgy])_(\\d+)_(\\d+)_(\\d+)")
+    private val KAYIT = Regex("o/([kgyi])_(\\d+)_(\\d+)_(\\d+)")
 
     private fun ag(ad: String, f: File, k: File, e: KimlikEsleme, s: BirlesimSonucu, baska: () -> Unit) {
         val h = File(k, ad)
@@ -98,7 +98,7 @@ object EgitimBirlesimi {
             ad == "oylar" -> oylar(f, h, e, s)
             ad == "uclar" -> uclar(f, h, e, s)
             ad == "ortam" -> {}                     // numaralarıyla birlikte ayrıca birleştirilir
-            ad == "ara" || ad == "ogrenciara" -> {}
+            ad == "ara" || ad == "ogrenciara" || ad == "o/yarim" -> {}
             ad == "o/olaylar" -> olaylar(f, h, e, s)
             KAYIT.matches(ad) -> kayit(KAYIT.matchEntire(ad)!!.groupValues, f, k, e, s)
             else -> baska()
@@ -185,7 +185,7 @@ object EgitimBirlesimi {
         if (n > 0) { sar(h, y.yaz()); s.eklenen += n }
     }
 
-    /** Öğrencinin olay satırları: "tür z0 z1 iş açı p şimdiki". */
+    /** Öğrencinin olay satırları: "tür z0 z1 iş açı p şimdiki", ileri eğitimde ardından ağırlık. */
     private fun olaylar(f: File, h: File, e: KimlikEsleme, s: BirlesimSonucu) {
         fun oku(x: File) = String(ic(x)!!).split('\n').filter { it.isNotEmpty() }.map { it.split(' ') }
         val y = if (h.exists()) oku(h) else emptyList()

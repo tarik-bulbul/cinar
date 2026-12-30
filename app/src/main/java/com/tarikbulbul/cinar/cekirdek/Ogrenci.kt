@@ -144,6 +144,7 @@ class OgrenciKaydi(val isi: Int, val yer: Int) {
     companion object {
         /** Derece ve kare sayısı yüzde bir, ötekiler binde bir duyarlıkla yazılır. */
         private fun carpan(k: Int) = if (k in Duyu.KARE..Duyu.BAS_OYNAMA || k in Duyu.GOVDE until Duyu.YOK) 100f else 1000f
+        /** Dosyada bir satırın en az tuttuğu yer, bayt: görüntü özeti yokken. */ const val EN_AZ_SATIR = 9 + 2 * OgrenciGirisi.SAYI
         /** 2: önceki on dakika. */ private const val SURUM = 2; /** Birim boydaki 96 sayının tek tek büyüklüğü 0,1 kadardır, 0,4'ü geçen kırpılır. */ private const val GOMU_OLCEK = 320f
         fun oku(m: ByteArray): OgrenciKaydi? = saglam(m) { c, boy -> val surum = c.readInt(); require(surum in 1..SURUM && c.readInt() == Duyu.SURUM && c.readInt() == OgrenciGirisi.SAYI)
             val k = OgrenciKaydi(c.readInt(), c.readInt()); val adet = c.readInt(); require(adet in 0..boy / OgrenciGirisi.SAYI); val v = FloatArray(OgrenciGirisi.SAYI); val q = ByteArray(Duyu.GOMU)
@@ -165,7 +166,7 @@ class OgrenciKaydi(val isi: Int, val yer: Int) {
  * p: dağılma olasılığı. onayli: kullanıcı yanıtladı; değilse etiketçilerin yumuşak etiketidir. simdiki: yanıt sorulduğu anda
  * bugünkü yöntemin dağılma lehine logiti (Kurul.Not.son), bilinmiyorsa NaN.
  */
-class OgrenciOlayi(val id: Long, val kayit: OgrenciKaydi, val b: Int, val s: Int, val p: Float, val agirlik: Float, val onayli: Boolean, val simdiki: Float = Float.NaN) {
+class OgrenciOlayi(val id: Long, val kayit: OgrenciKaydi, val b: Int, val s: Int, val p: Float, val agirlik: Float, val onayli: Boolean, val simdiki: Float = Float.NaN, /** İleri eğitimin bölümü: kullanıcının sözüdür ama doğal davranış değildir. Eğitimde kullanılır, hiçbir sınavda sayılmaz. */ val gosteri: Boolean = false) {
     val bas: Long get() = kayit.zaman(b); val son: Long get() = kayit.zaman(s - 1)
     /** Kullanıcının "kısmen" dediği an sınavda sayılmaz. */ val kesin: Boolean get() = abs(p - 0.5f) > 0.25f; val dagilma: Boolean get() = p > 0.5f
     /** Sondan başa pencereler. Canlı karar gibi ilki olayın sonunda biter. */
@@ -368,10 +369,10 @@ object OgrenciEgitimi {
     private const val GUN = 86_400_000L; private const val BLOK = 600_000L; private const val TAMPON = 60_000L
     private const val EN_AZ_ODAK = 10; const val EN_AZ_DAGILMA = 6
     /** Yumuşak etiketin yanıta göre ağırlığı ve toplamının yanıtların kaç katını geçemeyeceği. */
-    private const val YUMUSAK_PAY = 0.3f; private const val YUMUSAK_KAT = 3f; private const val YUMUSAK_EN_COK = 400; /** Saniye. */ private const val BOLUM_EN_COK = 300
+    private const val YUMUSAK_PAY = 0.3f; private const val YUMUSAK_KAT = 3f; /** Gösterinin toplam ağırlığı, yanıtlarınkinin en çok bu kadar katı. */ private const val GOSTERI_KAT = 1.5f; private const val YUMUSAK_EN_COK = 400; /** Saniye. */ private const val BOLUM_EN_COK = 300
     private const val EN_COK_TEK = 0.06f; private const val DUZLE = 0.03f
     private val DUZENLER = floatArrayOf(0.003f, 0.01f, 0.03f, 0.1f, 0.3f); private const val OLAGAN_DUZEN = 0.1f
-    private const val ON_ADIM = 1_200; private const val ON_HIZ = 2e-3f; private const val ADIM = 600; private const val HIZ = 1e-3f; private const val SABIT_ADIM = 200
+    private const val ON_ADIM = 1_200; private const val ON_HIZ = 2e-3f; private const val ADIM = 600; /** Bu kadar olaya dek adım sayısı ve seçim aynıdır, sonra kareköküyle büyür. */ private const val OLAGAN = 600; private const val EN_COK_KAT = 3f; /** Bir üyenin eğitimine düşen süre, ms. Yalnız artışı kısar. */ private const val SURE = 1_800_000f; private const val EN_COK_BAKIS = 200; private const val HIZ = 1e-3f; private const val SABIT_ADIM = 200
     private const val BAK = 25; private const val SABIR = 6; private const val SAKLA = 200
     private const val SONUM = 0.01f; /** Ön eğitilmiş ağırlığa bağlılık (L2-SP). */ private const val BAG = 0.05f; private const val BIRAK = 0.15f
 
@@ -380,26 +381,26 @@ object OgrenciEgitimi {
     /** Biten üyelerin ağırlıkları ve süren üyenin durumu. sakla: arada bir çağrılır, dosyaya yazmak içindir. */
     class Ara(eski: ByteArray?, private val sakla: (ByteArray) -> Unit) {
         internal var iz = 0L; internal var z = 0L; internal val biten = ArrayList<FloatArray>(); internal val egimler = ArrayList<Float>()
-        internal var faz = 0; internal var adim = 0; internal var durum: OgrenciDurumu? = null; internal var en: FloatArray? = null; internal var enKayip = Float.MAX_VALUE; internal var enAdim = 0
+        internal var faz = 0; internal var adim = 0; internal var durum: OgrenciDurumu? = null; internal var en: FloatArray? = null; internal var enKayip = Float.MAX_VALUE; internal var enAdim = 0; /** Adım sayısının katı, 0: seçilmedi. Hıza bağlıdır, sürdürülen eğitim aynı katla bitsin diye saklanır. */ internal var kat = 0f
         /** Sürdürülecek bir eğitim var mı. */
         val dolu: Boolean get() = durum != null || biten.isNotEmpty()
 
         init { if (eski != null && saglam(eski) { c, boy -> require(c.readInt() == ARA_SURUM && c.readInt() == OgrenciModeli.SURUM); iz = c.readLong(); z = c.readLong(); val w = c.readInt(); require(w in 1..boy / 4)
-                repeat(c.readInt()) { biten.add(c.dizi(w)); egimler.add(c.readFloat()) }; faz = c.readInt(); adim = c.readInt(); enKayip = c.readFloat(); enAdim = c.readInt()
+                repeat(c.readInt()) { biten.add(c.dizi(w)); egimler.add(c.readFloat()) }; faz = c.readInt(); adim = c.readInt(); enKayip = c.readFloat(); enAdim = c.readInt(); kat = c.readFloat()
                 if (c.readBoolean()) durum = OgrenciDurumu(c.dizi(w), c.dizi(w), c.dizi(w), c.readFloat(), c.dizi(w)); if (c.readBoolean()) en = c.dizi(w); true } == null) bosalt() }
 
-        private fun bosalt() { iz = 0; z = 0; biten.clear(); egimler.clear(); yeniUye() }
+        private fun bosalt() { iz = 0; z = 0; kat = 0f; biten.clear(); egimler.clear(); yeniUye() }
         internal fun yeniUye() { faz = 0; adim = 0; durum = null; en = null; enKayip = Float.MAX_VALUE; enAdim = 0 }
         /** Eğitimin verisi başladığı andakidir. O veri silindiyse ya da değiştiyse baştan başlanır. Dönüş: kullanılacak veri. */
         internal fun basla(g: Girdi, simdi: Long): Girdi {
             fun an(z: Long) = Girdi(g.yanitlar.filter { it.son <= z }, g.kayitlar.filter { it.n > 0 && it.zaman(it.n - 1) <= z }, g.yumusak)
-            fun izi(q: Girdi): Long { var h = karma(q.yanitlar.size.toLong()); for (o in q.yanitlar) h = karma(h, o.id, o.b.toLong(), o.s.toLong(), o.p.toRawBits().toLong()); for (k in q.kayitlar) h = karma(h, k.iz()); return h }
+            fun izi(q: Girdi): Long { var h = karma(q.yanitlar.size.toLong()); for (o in q.yanitlar) h = karma(h, o.id, o.b.toLong(), o.s.toLong(), o.p.toRawBits().toLong(), o.agirlik.toRawBits().toLong()); for (k in q.kayitlar) h = karma(h, k.iz()); return h }
             if (dolu && simdi - z in 0..ARA_OMUR) { val q = an(z); if (izi(q) == iz) return q }
             bosalt(); z = simdi; return an(simdi).also { iz = izi(it) } }
         internal fun yaz(boy: Int) = sakla(Saglama.koy(ByteArrayOutputStream().also { b -> val c = DataOutputStream(b); c.writeInt(ARA_SURUM); c.writeInt(OgrenciModeli.SURUM); c.writeLong(iz); c.writeLong(z); c.writeInt(boy); c.writeInt(biten.size)
-            for (i in biten.indices) { c.dizi(biten[i]); c.writeFloat(egimler[i]) }; c.writeInt(faz); c.writeInt(adim); c.writeFloat(enKayip); c.writeInt(enAdim)
+            for (i in biten.indices) { c.dizi(biten[i]); c.writeFloat(egimler[i]) }; c.writeInt(faz); c.writeInt(adim); c.writeFloat(enKayip); c.writeInt(enAdim); c.writeFloat(kat)
             c.writeBoolean(durum != null); durum?.let { c.dizi(it.w); c.dizi(it.m); c.dizi(it.v); c.writeFloat(it.t); c.dizi(it.d) }; c.writeBoolean(en != null); en?.let(c::dizi) }.toByteArray()))
-        private companion object { const val ARA_SURUM = 1; const val ARA_OMUR = 3 * GUN }
+        private companion object { const val ARA_SURUM = 2; const val ARA_OMUR = 3 * GUN }
     }
 
     // ---- Bölme ----
@@ -431,7 +432,9 @@ object OgrenciEgitimi {
     /** Olayın eğitimdeki payı ve dengelenmiş hedefi. İki sınıfın toplam payı eşittir. */
     internal class Pay(val olay: OgrenciOlayi, val pay: Float, val hedef: Float)
     internal fun paylastir(yanit: List<OgrenciOlayi>, yumusak: List<OgrenciOlayi>, simdi: Long): List<Pay> {
-        val a = yanit.map { it to it.agirlik * max(0.4f, exp(-(simdi - it.son).coerceAtLeast(0) / (120f * GUN) * 0.6931f)) * if (it.kesin) 1f else 0.5f }
+        val a0 = yanit.map { it to it.agirlik * max(0.4f, exp(-(simdi - it.son).coerceAtLeast(0) / (120f * GUN) * 0.6931f)) * if (it.kesin) 1f else 0.5f }
+        // Gösteri, doğal yanıtları bastıramaz: bir saatlik bir ileri eğitim yüz yanıttan çok örnek verir.
+        val tg = a0.sumOf { if (it.first.gosteri) it.second.toDouble() else 0.0 }.toFloat(); val a = if (tg == 0f) a0 else { val kg = min(1f, max(10f, GOSTERI_KAT * (a0.sumOf { it.second.toDouble() }.toFloat() - tg)) / tg); a0.map { (o, w) -> o to if (o.gosteri) w * kg else w } }
         val y = yumusak.map { it to it.agirlik.coerceIn(0f, 1f) * YUMUSAK_PAY }.filter { it.second > 0f }.sortedByDescending { it.second * abs(it.first.p - 0.5f) }.take(YUMUSAK_EN_COK)
         val ta = a.sumOf { it.second.toDouble() }.toFloat(); val ty = y.sumOf { it.second.toDouble() }.toFloat(); val k = min(1f, max(10f, YUMUSAK_KAT * ta) / max(ty, 1e-6f))
         val l = a + y.map { it.first to it.second * k }; val top = l.sumOf { it.second.toDouble() }.toFloat()
@@ -469,7 +472,7 @@ object OgrenciEgitimi {
 
     /** ag: eğitim için bir çalıştırıcı, yoksa yalnız baş kurulur. dur: ısı ya da kullanım; true olunca kaldığı yer saklanır ve çıkılır. */
     fun egit(girdi: Girdi, simdi: Long, ag: OgrenciCalistirici?, ara: Ara, dur: () -> Boolean): Cevap {
-        val g = ara.basla(girdi, simdi); val yanit = g.yanitlar.filter { it.baslar.isNotEmpty() && it.onayli }.distinctBy { it.id }.sortedWith(compareBy({ it.son }, { it.id })); val kesin = yanit.filter { it.kesin }
+        val g = ara.basla(girdi, simdi); val yanit = g.yanitlar.filter { it.baslar.isNotEmpty() && it.onayli && !it.gosteri }.distinctBy { it.id }.sortedWith(compareBy({ it.son }, { it.id })); val kesin = yanit.filter { it.kesin }; val gosteri = g.yanitlar.filter { it.baslar.isNotEmpty() && it.onayli && it.gosteri }.sortedWith(compareBy({ it.son }, { it.bas }))
         val bol = Bolme(kesin, UYE); if ((0 until UYE).any { i -> kesin.filter { !bol.yasak(i, it) }.let { l -> l.count { it.dagilma } < 2 || l.count { !it.dagilma } < 2 } }) return Cevap(null, false)
         val pencereler = g.kayitlar.flatMap { k -> k.baslar(OgrenciGirisi.T / 2).map { k to it } }
         val uyeler = ArrayList<OgrenciUyesi>(); val basL = HashMap<Long, Float>(); val agL = HashMap<Long, Float>(); var bozuk = ag == null
@@ -478,10 +481,11 @@ object OgrenciEgitimi {
             val egitim = yanit.filter { !bol.yasak(i, it) }; val yumusak = birlestir(g.yumusak(egitim).filter { !it.onayli && !bol.yasak(i, it) })
             val serbest = pencereler.filter { (k, b) -> !bol.yasak(i, k.zaman(b), k.zaman(b + OgrenciGirisi.T - 1)) }
             val olcek = OgrenciOlcegi.kur(serbest + egitim.flatMap { o -> o.baslar.map { o.kayit to it } })
-            val ic = Bolme(egitim.filter { it.kesin }, UYE); val (bas, be) = basKur(egitim, yumusak, olcek, ic, simdi)
+            // Gösteri yalnız öğretir. Sınav, erken durdurma ve ayar seçimi doğal yanıtlardandır; aynı günün ya da bir dakika yakınının gösterisi onların eğitimine de girmez.
+            val ogretim = egitim + gosteri.filter { !bol.yasak(i, it) }; val ic = Bolme(egitim.filter { it.kesin }, UYE); val (bas, be) = basKur(ogretim, yumusak, olcek, ic, simdi)
             for (o in bol.bolumu(i)) basL[o.id] = bas.puan(son(o, olcek), uzun(o)) * be
             var w: FloatArray? = null; var ae = 1f
-            if (!bozuk) { val s = agKur(ag!!, i, egitim, yumusak, serbest, olcek, ic, simdi, ara, dur)
+            if (!bozuk) { val s = agKur(ag!!, i, ogretim, yumusak, serbest, olcek, ic, simdi, ara, dur)
                 if (s == null) { ara.yaz(ag.boy); return Cevap(null, true) }
                 if (s.first.isEmpty()) bozuk = true else { w = s.first; ae = s.second; for (o in bol.bolumu(i)) agL[o.id] = ag.yargila(son(o, olcek)) * ae } }
             uyeler.add(OgrenciUyesi(olcek, bas, be, w, ae))
@@ -505,7 +509,9 @@ object OgrenciEgitimi {
         val ayrik = (0 until UYE).map { i -> Triple(ic.bolumu(i), yanit.filter { !ic.yasak(i, it) }, yumusak.filter { !ic.yasak(i, it) }) }.filter { (s, a, _) -> s.isNotEmpty() && a.any { it.kesin && it.dagilma } && a.any { it.kesin && !it.dagilma } }
         val sinif = ayrik.flatMap { it.first }.groupBy { it.dagilma }; if (sinif.size < 2 || sinif.values.any { it.size < 3 }) return kur(yanit, yumusak, OLAGAN_DUZEN) to 1f
         var en = Float.MAX_VALUE; var d = OLAGAN_DUZEN; var logit = emptyList<Pair<Float, Boolean>>()
-        for (q in DUZENLER) { val l = ayrik.flatMap { (s, a, y) -> val b = kur(a, y, q); s.map { o -> b.puan(son(o, olcek), uzun(o)) to o.dagilma } }; val e = egim(l); val k = dengeli(l.map { kayip(it.first * e, it.second) to it.second }); if (k < en - 1e-3f) { en = k; d = q; logit = l } }
+        // Çok olayda düzen, her kattan eşit aralıklı bir örnekle seçilir; baş yine hepsinden kurulur.
+        val ornek = ayrik.map { (s, a, y) -> Triple(s, OgrenciSecimi.dengeli(a, OLAGAN, OgrenciOlayi::dagilma), y) }
+        for (q in DUZENLER) { val l = ornek.flatMap { (s, a, y) -> val b = kur(a, y, q); s.map { o -> b.puan(son(o, olcek), uzun(o)) to o.dagilma } }; val e = egim(l); val k = dengeli(l.map { kayip(it.first * e, it.second) to it.second }); if (k < en - 1e-3f) { en = k; d = q; logit = l } }
         return kur(yanit, yumusak, d) to egim(logit)
     }
 
@@ -520,10 +526,11 @@ object OgrenciEgitimi {
         if (i < ara.biten.size) { ag.koy(durum(ara.biten[i])); return ara.biten[i] to ara.egimler[i] }
         // Erken durdurma: yalnız kullanıcının yanıtları, sınav bölümünden değil. İki yanıttan da yeterince yoksa adım sayısı sabittir.
         val bak = (0 until UYE).firstOrNull { b -> val s = ic.bolumu(b); val k = yanit.filter { it.kesin && !ic.yasak(b, it) }; s.count { it.dagilma } >= 3 && s.count { !it.dagilma } >= 3 && k.count { it.dagilma } >= 3 && k.count { !it.dagilma } >= 3 }
-        val bakis = if (bak == null) emptyList() else ic.bolumu(bak).map { son(it, olcek) to it.dagilma }
+        val bakis = if (bak == null) emptyList() else OgrenciSecimi.dengeli(ic.bolumu(bak), EN_COK_BAKIS, OgrenciOlayi::dagilma).map { son(it, olcek) to it.dagilma }
         val s = paylastir(if (bak == null) yanit else yanit.filter { !ic.yasak(bak, it) }, if (bak == null) yumusak else yumusak.filter { !ic.yasak(bak, it) }, simdi)
         val sec = if (bak == null) serbest else serbest.filter { (k, b) -> !ic.yasak(bak, k.zaman(b), k.zaman(b + OgrenciGirisi.T - 1)) }
-        val on = if (sec.size < 2 * OgrenciGirisi.YIGIN) 0 else (sec.size * 6 / OgrenciGirisi.YIGIN).coerceIn(100, ON_ADIM); val toplam = if (bak == null) SABIT_ADIM else ADIM
+        if (ara.kat == 0f) { val k = sqrt(yanit.size / OLAGAN.toFloat()).coerceIn(1f, EN_COK_KAT); ara.kat = if (k == 1f) 1f else min(k, max(1f, SURE / ((ON_ADIM + ADIM) * hizOlc(ag, s, olcek)))) }
+        val kat = ara.kat; val on = if (sec.size < 2 * OgrenciGirisi.YIGIN) 0 else (sec.size * 6 / OgrenciGirisi.YIGIN).coerceIn(100, (ON_ADIM * kat).toInt()); val toplam = if (bak == null) SABIT_ADIM else (ADIM * kat).toInt()
         ag.koy(ara.durum ?: Random(karma(11, i.toLong())).let { r -> durum(ag.kur(FloatArray(ag.boy) { r.nextGaussian().toFloat() })) })
         var dayanak = ara.durum?.d ?: FloatArray(ag.boy)
         /** Kaldığı yeri ara'ya alır. false: sayı bozulmuş. */
@@ -531,19 +538,22 @@ object OgrenciEgitimi {
         val y = Yigin(olcek)
         while (true) {
             if (ara.faz == 0 && ara.adim >= on) { if (!al()) return FloatArray(0) to 1f; dayanak = ara.durum!!.w; ara.durum = durum(dayanak); ag.koy(ara.durum!!); ara.faz = 1; ara.adim = 0 }
-            if (ara.faz == 1 && (ara.adim >= toplam || bak != null && ara.adim - ara.enAdim >= SABIR * BAK && ara.adim >= 100)) break
+            if (ara.faz == 1 && (ara.adim >= toplam || bak != null && ara.adim - ara.enAdim >= SABIR * (BAK * kat).toInt() && ara.adim >= 100)) break
             if (dur()) { return if (al()) null else FloatArray(0) to 1f }
             // Rastgelelik adımın numarasından gelir: yarıda kesilen eğitim kesintisiz olanla aynı sonucu verir.
             val r = Random(karma(29, i.toLong(), ara.faz.toLong(), ara.adim.toLong()))
             val k = if (ara.faz == 0) { y.onDoldur(sec, r); ag.onegit(y.x, y.tam, y.maske, y.kapi, hiz(ON_HIZ, ara.adim, on), SONUM) } else { y.doldur(s, r); ag.egit(y.x, y.y, y.a, y.kapi, hiz(HIZ, ara.adim, toplam), SONUM, BAG) }
             ara.adim++; if (!k.isFinite()) return FloatArray(0) to 1f
-            if (ara.faz == 1 && bak != null && ara.adim % BAK == 0) { val q = dengeli(bakis.map { (x, d) -> kayip(ag.yargila(x), d) to d }); if (!q.isFinite()) return FloatArray(0) to 1f; if (q < ara.enKayip - 1e-3f) { ara.enKayip = q; ara.enAdim = ara.adim; ara.en = ag.al().w } }
+            if (ara.faz == 1 && bak != null && ara.adim % (BAK * kat).toInt() == 0) { val q = dengeli(bakis.map { (x, d) -> kayip(ag.yargila(x), d) to d }); if (!q.isFinite()) return FloatArray(0) to 1f; if (q < ara.enKayip - 1e-3f) { ara.enKayip = q; ara.enAdim = ara.adim; ara.en = ag.al().w } }
             if (ara.adim % SAKLA == 0) { if (!al()) return FloatArray(0) to 1f; ara.yaz(ag.boy) }
         }
         val w = ara.en ?: ag.al().w; if (w.any { !it.isFinite() }) return FloatArray(0) to 1f
         ag.koy(durum(w)); val e = if (bakis.isEmpty()) 0.7f else egim(bakis.map { (x, d) -> ag.yargila(x) to d })
         ara.biten.add(w); ara.egimler.add(e); ara.yeniUye(); ara.yaz(ag.boy); return w to e
     }
+    /** Bir adımın bu tabletteki süresi, ms. Ağın durumu sonra baştan konur. */
+    private fun hizOlc(ag: OgrenciCalistirici, s: List<Pay>, olcek: OgrenciOlcegi): Float { val y = Yigin(olcek); val z = FloatArray(ag.boy); ag.koy(OgrenciDurumu(ag.kur(z), z, z, 0f, z)); var en = Float.MAX_VALUE
+        repeat(6) { val b = System.nanoTime(); y.doldur(s, Random(it.toLong())); ag.egit(y.x, y.y, y.a, y.kapi, 0f, 0f, 0f); if (it > 1) en = min(en, (System.nanoTime() - b) / 1e6f) }; return en }
     /** Kısa ısınma, sonra yavaşça iner. */
     private fun hiz(en: Float, adim: Int, toplam: Int) = en * min(1f, (adim + 1) / (toplam * 0.05f + 1)) * (0.05f + 0.475f * (1 + cos(PI.toFloat() * adim / toplam)))
 

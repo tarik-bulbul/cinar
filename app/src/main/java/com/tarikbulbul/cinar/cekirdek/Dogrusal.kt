@@ -61,8 +61,9 @@ class Dogrusal(/** Son sayı sabittir. */ val w: FloatArray, val orta: FloatArra
          * x: girişler, y: hedefler 0-1, a: örnek ağırlıkları, toplamı 1. Newton adımlarıyla çözülür, rastgelelik yoktur: aynı veri
          * aynı sonucu verir.
          */
-        fun kur(x: List<FloatArray>, y: FloatArray, a: FloatArray): Dogrusal {
-            val q = x.map(::ozellik)
+        fun kur(x: List<FloatArray>, y: FloatArray, a: FloatArray): Dogrusal = ozellikten(x.map(::ozellik), y, a)
+        /** q: girişlerin özellikleri. Girişlerin kendisi bellekte tutulmaz. */
+        fun ozellikten(q: List<FloatArray>, y: FloatArray, a: FloatArray): Dogrusal {
             val orta = FloatArray(BOY) { k -> var t = 0f; for (i in q.indices) t += a[i] * q[i][k]; t }
             val olcek = FloatArray(BOY) { k -> var t = 0f; for (i in q.indices) { val d = q[i][k] - orta[k]; t += a[i] * d * d }; max(0.05f, sqrt(t)) }
             val d = Dogrusal(FloatArray(BOY + 1), orta, olcek)

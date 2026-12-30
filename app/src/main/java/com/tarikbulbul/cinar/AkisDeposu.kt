@@ -3,6 +3,7 @@ package com.tarikbulbul.cinar
 import android.util.Base64
 import android.util.Log
 import com.tarikbulbul.cinar.cekirdek.Akis
+import com.tarikbulbul.cinar.cekirdek.AkisDosyasi
 import com.tarikbulbul.cinar.cekirdek.Davranis
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -15,6 +16,8 @@ import org.json.JSONObject
 /**
  * İleri eğitimin sayı akışları ve onlardan eğitilen hareket modelleri, (iş, açı) başına. Görüntü içermez.
  * a: ileri eğitimin tamamı, s: serbest eğitimde yönergeyle etiketlenen bölümler, y: kullanıcının sorulara yanıtları, m: eğitilmiş model.
+ *
+ * a, s ve y büyüyen dosyalardır ([AkisDosyasi]): her kayıt sona eklenir, tamamı durur. Eğitim çok uzun kaydın dengeli bir bölümünü okur.
  */
 class AkisDeposu(private val kok: File) {
     init { kok.mkdirs() }
@@ -29,26 +32,33 @@ class AkisDeposu(private val kok: File) {
     private fun oku(f: File): ByteArray? = try { if (f.exists()) f.readBytes() else null } catch (e: Exception) { null }
 
     @Synchronized fun varMi(isi: Int, yer: Int) = dosya('a', isi, yer).exists()
-    @Synchronized fun egitim(isi: Int, yer: Int): Akis? = oku(dosya('a', isi, yer))?.let(Akis::oku)
-    @Synchronized fun egitimYaz(isi: Int, yer: Int, a: Akis?) { if (a == null) dosya('a', isi, yer).delete() else yaz(dosya('a', isi, yer), a.yaz()); dosya('m', isi, yer).delete() }
+    private fun ekle(f: File, boy: Long, a: Akis?) { try { AkisDosyasi.yaz(f, boy, a) } catch (e: Exception) { Log.e("Cinar", "akış yazılamadı", e) } }
 
-    @Synchronized fun yanit(isi: Int, yer: Int): Akis? = oku(dosya('y', isi, yer))?.let(Akis::oku)
-    /** En çok son bir saatlik yanıt durur. */
-    @Synchronized fun yanitEkle(isi: Int, yer: Int, a: Akis) {
-        val h = yanit(isi, yer) ?: Akis(); h.ekle(a); if (h.n > YANIT_SINIR) h.bastanAt(h.n - YANIT_SINIR)
-        yaz(dosya('y', isi, yer), h.yaz()); dosya('m', isi, yer).delete()
-    }
+    @Synchronized fun egitim(isi: Int, yer: Int, enCok: Int = AkisDosyasi.EGITIM): Akis? = AkisDosyasi.oku(dosya('a', isi, yer), enCok)
+    @Synchronized fun egitimYaz(isi: Int, yer: Int, a: Akis?) { if (a == null) dosya('a', isi, yer).delete() else yaz(dosya('a', isi, yer), a.yaz()); dosya('m', isi, yer).delete() }
+    /** Yeni ileri eğitim öncekilerin ardına eklenir. Dönüş: ekleme geri alınırsa kalacak bölümün boyu ve satır sayısı. */
+    @Synchronized fun egitimEkle(isi: Int, yer: Int, a: Akis): Pair<Long, Int> { val f = dosya('a', isi, yer); val o = AkisDosyasi.son(f); val n = AkisDosyasi.ozet(f)?.first ?: 0; ekle(f, o, a); dosya('m', isi, yer).delete(); return o to n }
+    @Synchronized fun egitimGeri(isi: Int, yer: Int, boy: Long) { val f = dosya('a', isi, yer); if (f.exists() && AkisDosyasi.sinirMi(f, boy)) ekle(f, boy, null); dosya('m', isi, yer).delete() }
+
+    @Synchronized fun yanit(isi: Int, yer: Int): Akis? = AkisDosyasi.oku(dosya('y', isi, yer), AkisDosyasi.EGITIM)
+    @Synchronized fun yanitEkle(isi: Int, yer: Int, a: Akis) { val f = dosya('y', isi, yer); ekle(f, AkisDosyasi.son(f), a); dosya('m', isi, yer).delete() }
 
     /** Eğitime yetecek kayıt var mı: ileri ya da serbest eğitim. */
     @Synchronized fun veriVar(isi: Int, yer: Int) = varMi(isi, yer) || dosya('s', isi, yer).exists()
     @Synchronized fun serbestVar(isi: Int, yer: Int) = dosya('s', isi, yer).exists()
-    @Synchronized fun serbest(isi: Int, yer: Int): Akis? = oku(dosya('s', isi, yer))?.let(Akis::oku)
+    @Synchronized fun serbest(isi: Int, yer: Int, enCok: Int = AkisDosyasi.EGITIM): Akis? = AkisDosyasi.oku(dosya('s', isi, yer), enCok)
     /** Son yazıldığı an, yoksa 0. */
     @Synchronized fun serbestAni(isi: Int, yer: Int): Long = dosya('s', isi, yer).lastModified()
-    /** En çok son iki saatlik etiketli bölüm durur. */
-    @Synchronized fun serbestYaz(isi: Int, yer: Int, a: Akis?) {
-        if (a == null || a.n == 0) dosya('s', isi, yer).delete() else { if (a.n > SERBEST_SINIR) a.bastanAt(a.n - SERBEST_SINIR); yaz(dosya('s', isi, yer), a.yaz()) }
-    }
+    /** Önceki oturumların boyu. Süren oturumun bölümleri her yazışta bunun ardına baştan yazılır. */
+    @Synchronized fun serbestBoyu(isi: Int, yer: Int): Long = AkisDosyasi.son(dosya('s', isi, yer))
+    /** Dönüş: kullanılan boy. Dosya bu arada değiştiyse verilenden başkadır. */
+    @Synchronized fun serbestYaz(isi: Int, yer: Int, boy: Long, a: Akis): Long { val f = dosya('s', isi, yer); val o = if (AkisDosyasi.sinirMi(f, boy)) boy else AkisDosyasi.son(f); ekle(f, o, a.takeIf { it.n > 0 }); return o }
+    /** Satır sayısı ve aralıklar, yoksa null. */
+    @Synchronized fun serbestOzeti(isi: Int, yer: Int): Pair<Int, List<Akis.Aralik>>? = AkisDosyasi.ozet(dosya('s', isi, yer))
+    @Synchronized fun serbestSil(isi: Int, yer: Int) { dosya('s', isi, yer).delete() }
+
+    /** Kayıtların her birinden eğitime en çok bu kadar satır alınır: çok iş ve açı varken hepsi birden belleğe sığsın. Az kayıtta hepsi. */
+    @Synchronized fun egitimPayi(yerler: List<Pair<Int, Int>>): Int = AkisDosyasi.pay(yerler.flatMap { (i, y) -> "as".mapNotNull { AkisDosyasi.ozet(dosya(it, i, y))?.first } })
     @Synchronized fun modelSil(isi: Int, yer: Int) { dosya('m', isi, yer).delete() }
 
     @Synchronized fun model(isi: Int, yer: Int): Davranis? = oku(dosya('m', isi, yer))?.let(Davranis::oku)
@@ -80,6 +90,4 @@ class AkisDeposu(private val kok: File) {
             runCatching { GZIPInputStream(ByteArrayInputStream(Base64.decode(o.getString("veri"), Base64.NO_WRAP))).use { it.readBytes() } }.getOrNull()?.let { m -> if (Akis.oku(m) != null) yaz(dosya(p[0][0], isi, yer), m) }
         }
     }
-
-    private companion object { const val YANIT_SINIR = 18_000; const val SERBEST_SINIR = 36_000 }
 }

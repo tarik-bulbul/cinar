@@ -12,7 +12,8 @@ import kotlin.math.roundToInt
  */
 class Akis {
     /** Aynı etiketi taşıyan aralık, satır numarasıyla: [b, s). ad: davranışın adı ya da dağılma adımı. */
-    class Aralik(val b: Int, var s: Int, val dagilma: Boolean, val ad: Int, /** Kullanıcı mı söyledi. */ val etiketli: Boolean)
+    class Aralik(val b: Int, var s: Int, val dagilma: Boolean, val ad: Int, /** Kullanıcı mı söyledi. */ val etiketli: Boolean,
+        /** Seyreltilmiş kayıtta: asıl kaydın kaçıncı dağılma adımıydı. Yoksa -1. */ val sira: Int = -1)
 
     var n = 0
         private set
@@ -21,6 +22,11 @@ class Akis {
     val kopuk = java.util.BitSet()
     /** Dağılma bölümünün adımları ve kullanıcının adlandırdığı aralıklar. Hiçbirine girmeyen satır, adsız çalışmadır. */
     val araliklar = ArrayList<Aralik>()
+
+    /** Seyreltilmiş kayıtta her satırın asıl kayıttaki yeri. Sınav bölümleri asıl yere göre ayrılır, kayıt büyüdükçe yer değiştirmez. */
+    private var yer: IntArray? = null
+    fun asil(i: Int) = yer?.getOrNull(i) ?: i
+    internal fun yerKoy(y: IntArray?) { yer = y }
 
     operator fun get(i: Int, k: Int) = d[i * KANAL + k]
 
@@ -50,7 +56,7 @@ class Akis {
     /** Pencerenin yarısından çoğunu kaplayan aralık. */
     fun aralik(b: Int, uzunluk: Int = PENCERE): Aralik? = araliklar.filter { minOf(it.s, b + uzunluk) - maxOf(it.b, b) > uzunluk / 2 }.maxByOrNull { if (it.etiketli) 1 else 0 }
 
-    fun kopya() = Akis().also { a -> a.d = d.copyOf(maxOf(KANAL, n * KANAL)); a.n = n; a.kopuk.or(kopuk); for (r in araliklar) a.araliklar.add(Aralik(r.b, r.s, r.dagilma, r.ad, r.etiketli)); a.enAz = enAz; enAz = Int.MAX_VALUE }
+    fun kopya() = Akis().also { a -> a.d = d.copyOf(maxOf(KANAL, n * KANAL)); a.n = n; a.kopuk.or(kopuk); a.yer = yer; for (r in araliklar) a.araliklar.add(Aralik(r.b, r.s, r.dagilma, r.ad, r.etiketli, r.sira)); a.enAz = enAz; enAz = Int.MAX_VALUE }
 
     /** "Çalışma yerinin dışı" bilgisini bugünkü haritaya göre yeniler. Harita sonradan büyümüş olabilir. */
     fun haritala(disarida: (goz: Boolean, x: Float, y: Float) -> Boolean) {
@@ -83,6 +89,12 @@ class Akis {
         return b.array()
     }
 
+    /** Kaydın izi: içeriği değiştiyse değişir. Büyük kayıtta satırların bir bölümüne bakılır. */
+    fun iz(): Long { var h = 1125899906842597L; fun k(x: Long) { h = (h xor x) * 1099511628211L; h = h xor (h ushr 29) }
+        k(n.toLong()); for (r in araliklar) { k(r.b * 1_000_003L + r.s); k(r.ad * 4L + (if (r.dagilma) 2 else 0) + (if (r.etiketli) 1 else 0)) }; k(kopuk.hashCode().toLong())
+        val adim = (n / 4_000).coerceAtLeast(1); for (i in 0 until n step adim) { k(asil(i).toLong()); for (c in 0 until KANAL) k(d[i * KANAL + c].let { if (it.isNaN()) -1L else (it * 1000).roundToInt().toLong() }) }
+        return h }
+
     companion object {
         const val ADIM = 200L
         const val KANAL = 20
@@ -101,16 +113,8 @@ class Akis {
             else -> Float.NaN
         }
 
-        fun oku(m: ByteArray): Akis? = try {
-            val b = ByteBuffer.wrap(m).order(ByteOrder.LITTLE_ENDIAN); val y = ByteArray(b.getInt()); b.get(y)
-            val s = String(y).split('\n'); val p = s[0].split(' ')
-            if (p[0] != "akis" || p[1] != "1" || p[2].toInt() != KANAL) null else Akis().also { a ->
-                val v = FloatArray(KANAL)
-                repeat(p[3].toInt()) { for (k in 0 until KANAL) { val x = b.getShort(); v[k] = if (x == Short.MIN_VALUE || VucutHesabi.eskiYok(k, x)) Float.NaN else x / 1000f }; a.ekle(v) }
-                if (s[1].isNotEmpty()) s[1].split(' ').forEach { a.kopuk.set(it.toInt()) }
-                if (s[2].isNotEmpty()) s[2].split(' ').forEach { q -> val z = q.split(',').map { it.toInt() }; a.araliklar.add(Aralik(z[0], z[1], z[2] == 1, z[3], z[4] == 1)) }
-            }
-        } catch (e: RuntimeException) { null }
+        /** Art arda eklenmiş bölümlerin hepsi. Tek bölümlü eski dosya da budur. Yarım kalmış son bölüm yok sayılır. */
+        fun oku(m: ByteArray): Akis? = AkisDosyasi.oku(ByteBuffer.wrap(m))
     }
 }
 

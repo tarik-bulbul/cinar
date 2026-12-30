@@ -4,6 +4,7 @@ import com.tarikbulbul.cinar.cekirdek.Alan
 import com.tarikbulbul.cinar.cekirdek.AlanAdi
 import com.tarikbulbul.cinar.cekirdek.Esleme
 import com.tarikbulbul.cinar.cekirdek.FotoDeposu
+import com.tarikbulbul.cinar.cekirdek.FotoKumesi
 import com.tarikbulbul.cinar.cekirdek.Hafiza
 import com.tarikbulbul.cinar.cekirdek.KonumOlcusu
 import com.tarikbulbul.cinar.cekirdek.Taban
@@ -94,6 +95,10 @@ class Isler(private val ayar: Ayarlar, private val depo: Depo, private val akisl
     fun fotoHazirla(isi: Int, yerler: List<Int>) = fotolar.hazirla(yerler.map { isi to it })
     /** Fotoğraf dosyaları geri yüklendi. */
     fun fotoTazele() = fotolar.tazele()
+    /** Kayıtlı hafızalar, dosyadaki biçimiyle. Çözmesi uzun sürebilir, kilit dışında yapılır. */
+    fun hafizaMetinleri(): Map<Pair<Int, Int>, String> = HashMap(hafizalar)
+    /** Açık olmayan bir açının fotoğrafları. Kilit dışında çağrılabilir. */
+    fun fotoKumesi(isi: Int, yer: Int): FotoKumesi = fotolar.al(isi, yer)
 
     fun yerAdi(id: Int) = yerler.firstOrNull { it.id == id }?.ad ?: ""
 
