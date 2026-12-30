@@ -347,6 +347,7 @@ class AnaEkran : Activity() {
         @JavascriptInterface fun serbestAn(k: Int): String = Merkez.serbestAn(k)
         @JavascriptInterface fun ileriListesi(): String = Merkez.ileriListesi()
         @JavascriptInterface fun ag(): String = Merkez.agJson()
+        @JavascriptInterface fun agYinele(): String = Merkez.agYinele()
         @JavascriptInterface fun ileriResim(no: Int): String = Merkez.ileriResim(no)
         @JavascriptInterface fun ileriEtiketle(no: Int, dagilma: Boolean): Int = Merkez.ileriEtiketle(no, dagilma)
         @JavascriptInterface fun ileriHazirla(): String = Merkez.ileriHazirla()

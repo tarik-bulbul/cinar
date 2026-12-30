@@ -88,7 +88,7 @@ Dikkat > **Eğitim**.
 
 ### Derin öğrenme
 
-Eğitim > **Derin öğrenme**. Kendiliğinden çalışır, başlatmak gerekmez.
+Eğitim > **Derin öğrenme**. Kendiliğinden çalışır, başlatmak gerekmez. **Yeniden eğit** eski ve yeni bütün kayıtlarla eğitimi yineletir, hiçbir şeyi silmez.
 
 **Günlük akış**
 

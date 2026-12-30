@@ -814,6 +814,7 @@ function agCiz() {
 }
 
 $('e-ag').addEventListener('click', () => { agCiz(); $('ag').showModal(); });
+$('n-egit').addEventListener('click', () => { bilgi(Cinar.agYinele()); setTimeout(agCiz, 1500); });
 onayli($('n-sil'), () => { komut('agSil'); setTimeout(agCiz, 200); });
 
 // ---- Fotoğraflı eğitim ----
@@ -940,16 +941,17 @@ function ileriCiz() {
   if (!$('ileri').open) return;
   const i = d.ileri;
   const asama = i ? i.asama : '';
-  $('i-liste').hidden = !!asama;
+  // Sonuç hesaplanırken yeni eğitim başlatılabilir.
+  const liste = !asama || asama === 'hesap';
+  $('i-liste').hidden = !liste;
   const acik = { calisma: ['calisma', 'bekliyor'], konum: ['konum'], hazir: ['hazir'], kotu: ['kotu'], etiket: ['etiket'], sonuc: ['sonuc', 'hesap'] };
   for (const k of Object.keys(acik)) $(`i-${k}`).hidden = !acik[k].includes(asama);
   const gruplar = (asama === 'calisma' || asama === 'hazir' || asama === 'etiket') && i.gruplar?.length ? i.gruplar : [];
   $('i-gruplar').hidden = !gruplar.length;
-  if (!asama) {
-    if (ileriAnahtar !== 'liste') { ileriAnahtar = 'liste'; ileriListeCiz(); }
-    return;
-  }
-  ileriAnahtar = asama;
+  const anahtar = asama || 'liste';
+  if (liste && ileriAnahtar !== anahtar) ileriListeCiz();
+  ileriAnahtar = anahtar;
+  if (!asama) return;
   if (gruplar.length) ileriGruplar(gruplar);
   if (asama === 'bekliyor' || asama === 'calisma') {
     const calisma = asama === 'calisma';

@@ -1076,6 +1076,14 @@ Uygulama bunu zaten ölçüyor: "Aynı sorularda derin ağ" ve "Aynı sorularda 
 - Yönerge sırasında kural bir önceki ölçümün belirtilerine bakıyordu, artık o saniyeninkine bakar.
 - Son süzgeç ve "dağıldı" için gereken süre değişmedi.
 
+### A27. Eğitimler yinelenebilir (4.9.5)
+
+- İleri eğitim bitip sonuç hesaplanırken **Başlat** listesi gizleniyordu. Ölçüm o sırada durdurulursa ya da iş, açı değişirse hesap hiç bitmiyor, liste geri gelmiyordu. Artık liste hesap sürerken de açık, hesap saniyede bir denetlenir, iş ya da açı değiştiyse beklenmez.
+- Önceki sonucun hesabı ya da görülmemiş sonucu, yeni ileri eğitimi ve konum optimizasyonunu (dolayısıyla serbest eğitimi) engellemez. Eğitimin kaydı hesaptan önce dosyadadır. Yeni eğitim başlatmak, önceki sonucu **Kullan** saymaktır.
+- Son bir saatte aynı konumda yapılan konum optimizasyonu ileri eğitimde de yinelenmez.
+- Derin öğrenme > **Yeniden eğit**: bütün kayıtlarla tam eğitim istenir. Hiçbir veri silinmez. Sınav, en az örnek ve ısı koruması aynen geçerlidir.
+- Değişmeyen: kayıt dosyanın sonuna eklenir, en çok 100 saat tutulur. Hareket modeli bir kayıttan en çok 4 saat, derin ağ bütün kayıtlardan en çok 24 saat alır, fazlasında dengeli seçim yapılır.
+
 ### Eğitim ile Kurul'un uyumu, 4.8 kod incelemesi
 
 Yalnız kod okundu, ölçülmedi. Yanıt her modele kendi yolundan gider; Kurul'a o yanıt daha öğrenilmeden söylenen görüş yazılır. Her üyenin sözü kendi sınavından başlar ve yanıtlarla değişir. İncelemede bulunup düzeltilen: sessiz öğrenci, benzer yanılan derin ağı susturabiliyordu. Kalan sınırlar: serbest eğitimin bütün yanıtları Kurul'da en çok 5 yanıt sayılır (tek oturum kararı ele geçirmesin diye); öğrencinin eğitimi serbest eğitim bitince başlar, süren oturumda öğrenci değişmez.
