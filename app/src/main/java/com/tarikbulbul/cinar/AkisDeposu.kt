@@ -36,8 +36,8 @@ class AkisDeposu(private val kok: File) {
 
     @Synchronized fun egitim(isi: Int, yer: Int, enCok: Int = AkisDosyasi.EGITIM): Akis? = AkisDosyasi.oku(dosya('a', isi, yer), enCok)
     @Synchronized fun egitimYaz(isi: Int, yer: Int, a: Akis?) { if (a == null) dosya('a', isi, yer).delete() else yaz(dosya('a', isi, yer), a.yaz()); dosya('m', isi, yer).delete() }
-    /** Yeni ileri eğitim öncekilerin ardına eklenir. Dönüş: ekleme geri alınırsa kalacak bölümün boyu. */
-    @Synchronized fun egitimEkle(isi: Int, yer: Int, a: Akis): Long { val f = dosya('a', isi, yer); val o = AkisDosyasi.son(f); ekle(f, o, a); dosya('m', isi, yer).delete(); return o }
+    /** Yeni ileri eğitim öncekilerin ardına eklenir. Dönüş: ekleme geri alınırsa kalacak bölümün boyu ve satır sayısı. */
+    @Synchronized fun egitimEkle(isi: Int, yer: Int, a: Akis): Pair<Long, Int> { val f = dosya('a', isi, yer); val o = AkisDosyasi.son(f); val n = AkisDosyasi.ozet(f)?.first ?: 0; ekle(f, o, a); dosya('m', isi, yer).delete(); return o to n }
     @Synchronized fun egitimGeri(isi: Int, yer: Int, boy: Long) { val f = dosya('a', isi, yer); if (f.exists() && AkisDosyasi.sinirMi(f, boy)) ekle(f, boy, null); dosya('m', isi, yer).delete() }
 
     @Synchronized fun yanit(isi: Int, yer: Int): Akis? = AkisDosyasi.oku(dosya('y', isi, yer), AkisDosyasi.EGITIM)
