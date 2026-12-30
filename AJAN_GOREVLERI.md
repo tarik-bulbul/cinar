@@ -30,7 +30,7 @@ Son güncelleme: 29 Aralık 2026 (İstanbul). A1-A15 bitti, A16 ve A17 yarım. S
 1. Her şey tablette ve internetsiz. Görüntü hiçbir zaman dosyaya yazılmaz.
 2. Kod tablette çevrimdışı çalışır. Yeni kitaplık ve hazır model kullanılabilir (kullanıcının kararı, 29 Aralık; ayrıntı `IS_AKISI.md`). Önce var olan kitaplıkla olanı seç.
 3. Tema ve arayüz düzeni korunur. Arayüze açıklama cümlesi ya da slogan ekleme.
-4. Ağın kendi tahmini hiçbir zaman etiket olmaz. Serbest eğitimin kendi etiketi de eğitime girmez, yalnız neyin sorulacağını seçer (A13). Ağdan bağımsız etiketçilerin yumuşak etiketi yalnız öğrenciyi eğitir; sınamaya, kapıya, Karne'ye, Kurul'a ve haftalık sonuca girmez (A18).
+4. Ağın kendi tahmini hiçbir zaman etiket olmaz. Serbest eğitimin kendi etiketi de eğitime girmez, yalnız neyin sorulacağını seçer (A13). Ağdan bağımsız etiketçilerin yumuşak etiketi yalnız öğrenciyi ve düşük payla derin ağı eğitir; sınamaya, kapıya, Karne'ye, Kurul'a ve haftalık sonuca girmez (A18, A24).
 5. Dış bölüm (gün % 3) yalnız sınamadır. Erken durdurma, ölçek ve ayar seçimi onu göremez.
 6. Rastgele sorular ile seçilen sorular ayrı kalır. `Karne.denge` ve haftalık sonuç yalnız rastgele sorulardan çıkar.
 7. Yapay veri, imza anahtarı ve deneme dosyaları (`Yuk`, `AgYuk`, `IleriYuk`, `Benzetim`, yapay `Algilayici`) `4.1` ve `android` dallarına girmez. Depo herkese açıktır. İstisna: `araclar/seyirsinama`, `araclar/serbestsinama`, `araclar/kurulsinama`, `araclar/duyusinama`, `araclar/etiketsinama`, `araclar/ogrencisinama`, `araclar/ogrenciagi` ve `araclar/veri`. Yalnız `araclar/` altında durur, APK'ya girmez.
@@ -1044,6 +1044,16 @@ Uygulama bunu zaten ölçüyor: "Aynı sorularda derin ağ" ve "Aynı sorularda 
 - Zengin ölçüsü olan en az 10 odak ve 6 dağılma yanıtı yoksa kanallar kapalı kalır.
 - İleri ve serbest eğitimin akışında saat yoktur, zengin ölçüleri bağlanmaz. Ölçünün varlığı etiketi ele vermesin diye sınıf payları iki öbekte ayrı ayrı eşitlenir.
 - Yandaki doğrusal yargı değişmedi, zengin ölçüleri görmez.
+
+### A24. Derin ağa tahmini etiketler (4.9.2)
+
+**Kullanıcının kararı. Kod yapıldı, derlendi, okunarak değerlendirildi. Sınama yapılmadı, kazancı ölçülmedi.**
+
+- Belleğin etiketsiz anlarından, etiketçilerin aynı ana (en çok 6 saniye arayla) etiket verdikleri derin ağın eğitimine katılır. En çok 400 an.
+- Bir tahmin, bir yanıtın en çok 0,3 katı sayılır. Hepsinin toplamı yanıtların toplamının dörtte birini geçmez. Etiketçilerin denetimi yetene dek yarım sayılır, denetim kötüyse hiç girmez.
+- Üç ağın her biri için etiketler, yalnız onun gördüğü yanıtlarla yeniden çıkarılır. Sınandığı günlerin anları girmez.
+- Derin ağın, hareket modelinin ve seyrin etiketçi olarak verdiği oylar bu etiketlere girmez: ağ kendi tahminini öğrenmez.
+- Durma ölçüsüne, sınava, kapıya, doğrusal yargıya ve açı sınamasına girmez.
 
 ### Eğitim ile Kurul'un uyumu, 4.8 kod incelemesi
 

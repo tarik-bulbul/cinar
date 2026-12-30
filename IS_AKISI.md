@@ -29,7 +29,7 @@ kamera -> Algı (hazır modeller: yüz ifadesi, el, iskelet, nesne, görüntü o
 ## 2. Değişen kurallar
 
 Kullanıcının kararı: çevrimdışı çalışmak şartıyla her çeşit kod ve kitaplık kullanılabilir. AJAN_GOREVLERI §2 kural 2 buna göre gevşedi.
-Kural 4: ağın **kendi** tahmini kendi etiketi olamaz. Etiketçiler öğrenciden bağımsız kaynaklardır, yumuşak etiketleri yalnız öğrenciyi eğitir; sınamaya, kapıya, Karne'ye ve Kurul'a girmez. Kapıyı yalnız kullanıcının yanıtı açar.
+Kural 4: ağın **kendi** tahmini kendi etiketi olamaz. Etiketçiler öğrenciden bağımsız kaynaklardır, yumuşak etiketleri yalnız öğrenciyi ve düşük payla derin ağı (A24) eğitir; sınamaya, kapıya, Karne'ye ve Kurul'a girmez. Kapıyı yalnız kullanıcının yanıtı açar.
 
 ## 3. İş paketleri
 
@@ -50,6 +50,7 @@ Her ajan yalnız kendi dosyalarını değiştirir. Ortak sözleşme: `cekirdek/D
 | P11 | Öğrenciye Kurul'da ayrı üyelik, uzun bellek, baş ile ağın ortalaması | ana oturum | `Kurul.kt`, `DikkatMotoru.kt`, `Ogrenci.kt` | bitti: 4.8, A21 |
 | P12 | Eğitimi koruma ve dışa aktarma, sınırsız fotoğraf, derin ağ ve öğrencinin sınırları, zaman motoru | dört ajan, birleştirme ana oturum | `EgitimAktarim.kt`, `FotoDeposu.kt`, `FotoModeli.kt`, `AgFoto.kt`, `AkisDosyasi.kt`, `OgrenciIleri.kt`, `Gecis*.kt` | bitti: 4.9, A22 |
 | P13 | Derin ağa zengin ölçüler | ana oturum | `AgDuyu.kt`, `Ag.kt`, `AgEgitimi.kt` | bitti: 4.9.1, A23 |
+| P14 | Derin ağa tahmini etiketler | ana oturum | `AgEgitimi.kt`, `Merkez.kt` | bitti: 4.9.2, A24 |
 | P7 | Var olan yapay veriyle hızlandırılmış kullanım sınaması, hata raporu | hafif, düşük | kod değiştirmez | ertelendi (kullanıcının isteği), yarıda durduruldu |
 | P8 | Raporu değerlendirme, hata çözüm planı ve düzeltmeler | güçlü, yüksek | rapora göre | P7 ile birlikte ertelendi |
 

@@ -50,6 +50,7 @@ import com.tarikbulbul.cinar.cekirdek.Kutu
 import com.tarikbulbul.cinar.cekirdek.Neden
 import com.tarikbulbul.cinar.cekirdek.Ogrenme
 import com.tarikbulbul.cinar.cekirdek.OdakModeli
+import com.tarikbulbul.cinar.cekirdek.OyArsivi
 import com.tarikbulbul.cinar.cekirdek.Takip
 import com.tarikbulbul.cinar.cekirdek.Uzay
 import java.util.concurrent.Executors
@@ -394,14 +395,18 @@ object Merkez {
         val no = agNo; val once = motor.ag.takeIf { im?.startsWith(GERI) != true }; val canli = karne.notlar.associate { it.z to it.derin }
         val yerler = isler.liste.flatMap { i -> isler.yerler.map { i.id to it.id } }; val tarih = yerler.associateWith { (i, y) -> isler.ileriOzet(i, y)?.get(0) ?: 0L }
         val acik = if (hafizaIsi != 0 && motor.yer != 0) Triple(hafizaIsi to motor.yer, ArrayList(motor.hafiza.bloklar), motor.hafiza.takeIf { it.fotoYuklu }?.fotolar) else null; val hafizalar = isler.hafizaMetinleri(); val kayitli = isler
+        val arsiv = etiketleyici.arsiv; val etiketci = etiketleyici.model
         agci.execute {
             val c = try {
+                // Etiketçilerin denetimi kötüyse etiketleri hiç girmez, yetene dek yarım girer. Ağların oyu verilmez: derin ağ kendi tahminini öğrenmez.
+                val guven = etiketci.denetim.pay(etiketci.oncelik)
+                val yumusak = if (guven == 0f) null else { q: List<OyArsivi.Yanit> -> arsiv.yumusak(q, etiketci.denetim, etiketci.oncelik, etiketci.hafiza).map { OyArsivi.Etiketi(it.oturum, it.z, it.p, it.agirlik * guven) } }
                 // Eğitimin gördüğü anlar dosyada da dursun: uygulama kapanırsa ara kayıt aynı veriyle sürdürülür.
                 val cikan = Bellek.fazla(synchronized(this) { b.kopya() }); val anilar = synchronized(this) { if (no == agNo) { b.cikar(cikan); bellekSakla(t) }; b.kopya() }
                 val ara = if (!haftalik) null else AgEgitimi.Ara(if (im?.startsWith(GERI) == true) null else agDepo.ara()) { m -> ayar.sakla(AG_YARIM, null); yazan.execute { if (no == agNo) agDepo.araYaz(m) } }
                 // Kaydın yapıldığı günlerin fotoğrafları, o kaydı sınarken sayılmaz.
                 val fotolar = agFotolari(hafizalar, acik, kayitli); val serbestGun = agDepo.ogrenciGunleri('k'); val ileriGun = agDepo.ogrenciGunleri('i'); val pay = akislar.egitimPayi(yerler); val k = yerler.mapNotNull { (i, y) -> akislar.egitim(i, y, pay)?.let { AgEgitimi.Kayit(i, y, it, tarih[i to y] ?: 0L, fotolar[i to y]?.second.orEmpty() + ileriGun[i to y].orEmpty()) } } + yerler.mapNotNull { (i, y) -> akislar.serbest(i, y, pay)?.let { AgEgitimi.Kayit(i, y, it, akislar.serbestAni(i, y), serbestGun[i to y].orEmpty()) } }
-                AgEgitimi.egit(anilar, k, once, haftalik, t, canli, if (haftalik) 2 else 1, { agOrani = it }, ara, fotolar.mapValues { it.value.first }, { y, e, son -> yazan.submit(Runnable { }).get(); agDepo.agDuyulari(y, e, son) }) { sicak || no != agNo }
+                AgEgitimi.egit(anilar, k, once, haftalik, t, canli, if (haftalik) 2 else 1, { agOrani = it }, ara, fotolar.mapValues { it.value.first }, { y, e, son -> yazan.submit(Runnable { }).get(); agDepo.agDuyulari(y, e, son) }, yumusak) { sicak || no != agNo }
             } catch (e: Throwable) { Log.e("Cinar", "derin ağ", e); null }
             synchronized(this) {
                 agEgitiyor = false
