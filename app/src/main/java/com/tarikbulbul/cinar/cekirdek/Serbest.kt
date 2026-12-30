@@ -324,6 +324,12 @@ class Serbest(val basi: Long) {
         fun fotoKaniti(fotolar: List<Pair<FloatArray, Boolean>>, z: FloatArray): Float {
             var o = Float.MAX_VALUE; var d = Float.MAX_VALUE
             for ((f, dagilma) in fotolar) { val u = Kare.uzaklik2(f, z); if (dagilma) { if (u < d) d = u } else if (u < o) o = u }
+            return kanit(o, d)
+        }
+        /** Çok fotoğrafta da sabit sürelidir: yalnız temsilcilere bakılır. */
+        fun fotoKaniti(f: FotoKumesi, z: FloatArray): Float = kanit(f.enYakin2(z, false, 12f), f.enYakin2(z, true, 12f))
+
+        private fun kanit(o: Float, d: Float): Float {
             if (min(o, d) > Ileri.GRUP2) return Float.NaN
             val f = ((min(o, 12f) - min(d, 12f)) / 2f).coerceIn(-2f, 2f)
             return if (f < 0) f * 0.5f else f

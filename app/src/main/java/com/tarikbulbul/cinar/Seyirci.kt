@@ -6,13 +6,13 @@ import android.util.Log
 import com.tarikbulbul.cinar.cekirdek.Analiz
 import com.tarikbulbul.cinar.cekirdek.Arsiv
 import com.tarikbulbul.cinar.cekirdek.Baz
-import com.tarikbulbul.cinar.cekirdek.Blok
 import com.tarikbulbul.cinar.cekirdek.DakikaOzeti
 import com.tarikbulbul.cinar.cekirdek.DikkatMotoru
 import com.tarikbulbul.cinar.cekirdek.Dilim
 import com.tarikbulbul.cinar.cekirdek.Dizi
 import com.tarikbulbul.cinar.cekirdek.Etiket
 import com.tarikbulbul.cinar.cekirdek.FotoIzi
+import com.tarikbulbul.cinar.cekirdek.FotoKumesi
 import com.tarikbulbul.cinar.cekirdek.Hece
 import com.tarikbulbul.cinar.cekirdek.HeceKaydi
 import com.tarikbulbul.cinar.cekirdek.Istatistik
@@ -103,10 +103,12 @@ internal class Seyirci(
     val ortamNo: Int get() = izleyici.ortam?.id ?: 0
 
     /** Fotoğraf etiketleri değişince: hecelerin fotoğraflara benzerliği. */
-    fun fotoKoy(bloklar: List<Blok>) {
-        val f = bloklar.filter { it.foto }
-        akis.foto = FotoIzi(f.filter { it.dagilma }.flatMap { it.kareler.orEmpty() }, f.filter { !it.dagilma }.flatMap { it.kareler.orEmpty() }).takeIf { !it.bos }
+    fun fotoKoy(f: FotoKumesi) {
+        if (f === fotoKumesi && f.surum == fotoSurum) return
+        fotoKumesi = f; fotoSurum = f.surum
+        akis.foto = if (f.bos) null else FotoIzi(f.temsil(true), f.temsil(false)).takeIf { !it.bos }
     }
+    private var fotoKumesi: FotoKumesi? = null; private var fotoSurum = -1
 
     fun kimlik(o: FloatArray) = kaydedici.kimlik(o)
 

@@ -501,7 +501,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             val b2 = bakis.ile(k[0] / en, k[1] / en, taze)
             if (b2.gozVar) sonGoz = t
             Merkez.yuz(b2, telefonSayac >= 2, ortamSayac >= 2, oyalayan, ekranIzinli)
-            if (Merkez.fotoCekimi) Merkez.fotoKare(b2, jpeg(yuzResmi, 85), if (b2.gozVar) algi.gozbebekleri else null)
+            if (Merkez.fotoCekimi) Merkez.fotoKare(b2, fotoResmi(yuzResmi), if (b2.gozVar) algi.gozbebekleri else null)
             if (Merkez.ileriResimIster) Merkez.ileriResimKoy(kucuk(yuzResmi))
             // Davranış sorusunda eller ve gövde de görünsün diye geniş kesit.
             if (Merkez.ileriAnIster) Merkez.ileriAnKoy(kucuk(if (t - sonBas < 1_500) vucutResmi else yuzResmi))
@@ -537,7 +537,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         if (!gozVar && (b != null || t - sonBasGorulme > 900)) {
             val y = b?.let { Bakis.yalnizBas(bas!!) }
             Merkez.yuz(y, telefonSayac >= 2, ortamSayac >= 2, oyalayan, ekranIzinli)
-            if (y != null && Merkez.fotoCekimi) Merkez.fotoKare(y, jpeg(vucutResmi, 85), null)
+            if (y != null && Merkez.fotoCekimi) Merkez.fotoKare(y, fotoResmi(vucutResmi), null)
             if (y != null && Merkez.ileriResimIster) Merkez.ileriResimKoy(kucuk(vucutResmi))
             if (Merkez.ileriAnIster) Merkez.ileriAnKoy(kucuk(vucutResmi))
         }
@@ -549,6 +549,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     }
 
     private fun kucuk(r: Bitmap): ByteArray = Bitmap.createScaledBitmap(r, 260, 260, true).let { k -> jpeg(k, 75).also { if (k !== r) k.recycle() } }
+    private fun fotoResmi(r: Bitmap): ByteArray = when (Merkez.fotoResmi) { 0 -> ByteArray(0); 1 -> kucuk(r); else -> jpeg(r, 85) }
     private fun jpeg(r: Bitmap, nitelik: Int): ByteArray = ByteArrayOutputStream().also { r.compress(Bitmap.CompressFormat.JPEG, nitelik, it) }.toByteArray()
 
     // ---- Merkez olayları ----

@@ -172,7 +172,7 @@ class AnaEkran : Activity() {
 
     private fun fotoKapat() = Merkez.fotoKapat()
 
-    private val tutulsun get() = (Merkez.ayar.ekranAcik || Merkez.serbestSuruyor) && Merkez.calisiyor
+    private val tutulsun get() = (Merkez.ayar.ekranAcik || Merkez.serbestSuruyor || Merkez.fotoSuruyor) && Merkez.calisiyor
     @Volatile private var tutuluyor = false
     private fun ekraniTut() {
         tutuluyor = tutulsun
@@ -317,6 +317,7 @@ class AnaEkran : Activity() {
         @JavascriptInterface fun dagilmaBasla(): String = Merkez.dagilmaBasla()
 
         @JavascriptInterface fun fotoBasla(adet: Int, gecikme: Int): String = Merkez.fotoBasla(adet, gecikme)
+        @JavascriptInterface fun fotoSeri(dagilma: Boolean, adet: Int, gecikme: Int, ara: Int): String = Merkez.fotoSeri(dagilma, adet, gecikme, ara)
         @JavascriptInterface fun foto(): String = Merkez.fotoJson()
 
         /** İleri eğitim. Ölçüm kapalıysa onu da başlatır. */
@@ -415,6 +416,11 @@ class AnaEkran : Activity() {
                 "agSil" -> Merkez.agSifirla()
                 "fotoGeriAl" -> Merkez.fotoSil(false)
                 "fotoSil" -> Merkez.fotoSil(true)
+                "fotoDur" -> Merkez.fotoDur()
+                "seriEkle" -> Merkez.seriCelisen(true)
+                "seriCikar" -> Merkez.seriCelisen(false)
+                "seriSonGeriAl" -> Merkez.seriGeriAl(false)
+                "seriGeriAl" -> Merkez.seriGeriAl(true)
                 "yerSil" -> if (!Merkez.yerSil(deger)) bilgi("Bu açı şu an kullanılıyor")
                 "alanOgren" -> Merkez.alanOgren(deger)
                 "modelSil" -> { Merkez.modeliSifirla(); bilgi("Yanıtlar silindi") }

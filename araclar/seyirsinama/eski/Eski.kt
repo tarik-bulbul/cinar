@@ -47,3 +47,4 @@ fun egitAnda(l: List<Dizi>, onceki: SeyirModeli?, a: SeyirEgitimi.Ayar, simdi: L
 fun canliYaz(l: List<Dizi>, m: SeyirModeli) = l
 fun baskaDizi(d: Dizi, x: List<FloatArray>) = Dizi(d.z, d.grup, d.y, d.agirlik, d.kaynak, x)
 fun saat() {}
+fun foto() {}

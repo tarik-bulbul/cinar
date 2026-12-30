@@ -32,6 +32,8 @@ import com.tarikbulbul.cinar.cekirdek.Etiket
 import com.tarikbulbul.cinar.cekirdek.Karne
 import com.tarikbulbul.cinar.cekirdek.Kurul
 import com.tarikbulbul.cinar.cekirdek.Rapor
+import com.tarikbulbul.cinar.cekirdek.FotoDeposu
+import com.tarikbulbul.cinar.cekirdek.FotoKumesi
 import com.tarikbulbul.cinar.cekirdek.Gruplar
 import com.tarikbulbul.cinar.cekirdek.Ileri
 import com.tarikbulbul.cinar.cekirdek.Senaryo
@@ -140,7 +142,8 @@ object Merkez {
         depo = Depo(c)
         akislar = AkisDeposu(java.io.File(c.filesDir, "ileri"))
         agDepo = AgDeposu(java.io.File(c.filesDir, "ag"))
-        isler = Isler(ayar, depo, akislar)
+        isler = Isler(ayar, depo, akislar, FotoDeposu(java.io.File(c.filesDir, "foto")))
+        fotoHazirla()
         takip = Takip(ayar.tolerans, ::takipOlayi)
         motor = DikkatMotoru(model, ayar.dikkatAyari(), ::dikkatOlayi)
         seyirci = Seyirci(c, ayar, depo, agDepo, akislar, motor, yazan, agci, this) { sicak }
@@ -193,14 +196,23 @@ object Merkez {
     /** Öğrenme kendi iş parçacığında yapılır, ölçüm beklemez. */
     private val ogrenen = Executors.newSingleThreadExecutor { Thread(it, "ogrenme").apply { priority = Thread.MIN_PRIORITY; isDaemon = true } }
     private var ogreniyor = false
+    /** Son eğitimden beri verilen fotoğraf etiketleri ve sonuncusunun anı. */
+    private var fotoYeni = 0; private var fotoAni = 0L; private var kareSure = 0L; private var kareBitis = 0L
+
+    /** Seçili işin fotoğrafları arka planda okunur, ölçümün ilk karesi beklemez. */
+    private fun fotoHazirla() { val i = isler.secili.id; val y = isler.yerler.map { it.id }; Thread { isler.fotoHazirla(i, y) }.apply { isDaemon = true }.start() }
+
+    /** Etiketler art arda gelirken durulması ya da birikmesi beklenir, uzun süren eğitim sık yinelenmez. Sıcakta ertelenir. */
+    private fun fotoBekle(t: Long): Boolean = fotoYeni > 0 && (sicak || t - kareBitis in 0..kareSure * 4 || t - fotoAni in 0..FOTO_DURULMA && (fotoYeni < FOTO_YIGIN || fotoKotu != null))
 
     private fun kareEgit() {
-        if (ogreniyor) return
+        if (ogreniyor || fotoBekle(simdi())) return
         val i = motor.kareIsi() ?: return
-        ogreniyor = true
+        ogreniyor = true; fotoYeni = 0; val fotolar = motor.hafiza.takeIf { it.fotoYuklu }?.fotolar
         ogrenen.execute {
-            val s = try { i.yap() } catch (e: Exception) { Log.e("Cinar", "kare modeli", e); null }
-            synchronized(this) { ogreniyor = false; if (s != null) motor.kareIsle(i, s); ileriHesaplandi(); haritalariSakla() }
+            val bas = SystemClock.elapsedRealtime(); fotolar?.temsilYenile()
+            val s = try { i.yap { sicak } } catch (e: Exception) { Log.e("Cinar", "kare modeli", e); null }
+            synchronized(this) { ogreniyor = false; kareSure = SystemClock.elapsedRealtime() - bas; kareBitis = simdi(); if (s != null) motor.kareIsle(i, s); ileriHesaplandi(); haritalariSakla() }
         }
     }
 
@@ -680,7 +692,7 @@ object Merkez {
         ogretimBitir(); fotoKapat()
         if (suruyor && motor.alanlar.isNotEmpty()) alanlariSakla()
         if (!isler.sec(id)) return
-        modeliKur()
+        fotoHazirla(); modeliKur()
         if (suruyor) { motor.ara(simdi()); odaklariYaz(); motor.kapat(simdi()); dikkatiKur(true) }
         dinleyici?.degisti()
     }
@@ -775,71 +787,139 @@ object Merkez {
     // ---- Fotoğraflı eğitim ----
 
     /** Etiket bekleyen an. Görüntü yalnız bellekte durur: etiketlenince, silinince ya da pencere kapanınca yok olur. */
-    private class Foto(val id: Int, val resim: ByteArray, val goz: FloatArray?, val an: DikkatMotoru.An)
+    private class Foto(val id: Int, val resim: ByteArray, val goz: FloatArray?, val an: DikkatMotoru.An, val t: Long, val kume: FotoKumesi) { var yargi = false; var model: Any? = this }
     private class FotoKare(val b: Bakis, val resim: ByteArray, val goz: FloatArray?)
     private val fotolar = ArrayList<Foto>(); private val fotoSeri = ArrayList<FotoKare>()
     private var fotoBas = 0L                        // sıradaki çekimin başlangıcı. 0: çekim yok
     private var fotoKalan = 0; private var fotoNo = 0; private var fotoHata = ""; private var fotoSon = 0L
+    /** Seri çekim: etiketi önceden seçilmiş, çekilen doğrudan kaydedilir. null: seri yok. */
+    private var fotoKotu: Boolean? = null; private var fotoAra = 0L; private var seri: Seri? = null
+    /** Son serinin dökümü. Geri almak ve çelişenlere karar vermek için. no'lar: kaydedilenler; celisen: eğitim dışında bekleyenler. */
+    private class Seri(val no: Int, val kotu: Boolean, val kume: FotoKumesi) { val eklenen = ArrayList<Int>(); val celisen = ArrayList<Int>(); var atlanan = 0 }
 
     @Synchronized
     fun fotoBasla(adet: Int, gecikme: Int): String {
-        sartlar()?.let { return it }
-        if (!motor.fotoAc()) return if (motor.ayar.egitim) "Önce konum tanınsın" else "Kendini eğitme kapalı"
-        if (uyari != null) yanitla(2)
-        fotoSon = simdi(); fotoHata = ""; fotoSeri.clear()
-        fotoKalan = adet.coerceIn(1, 8); fotoBas = fotoSon + gecikme.coerceIn(1, 30) * 1000L
+        fotoAcik(gecikme)?.let { return it }
+        if (fotolar.size >= FOTO_BEKLEYEN) { fotoBas = 0; return "Önce bekleyenleri etiketle" }
+        fotoKotu = null; fotoAra = FOTO_ARA; fotoKalan = (if (adet <= 0) FOTO_BEKLEYEN else adet).coerceAtMost(FOTO_BEKLEYEN - fotolar.size)
         return ""
     }
 
+    /** adet 0: durdurulana kadar. */
+    @Synchronized
+    fun fotoSeri(kotu: Boolean, adet: Int, gecikme: Int, ara: Int): String {
+        fotoAcik(gecikme)?.let { return it }
+        fotoKotu = kotu; fotoAra = ara.coerceIn(1, 10) * 1000L; fotoKalan = if (adet <= 0) Int.MAX_VALUE else adet
+        seri = Seri((fotoSon / 1000).toInt(), kotu, motor.hafiza.fotolar)
+        return ""
+    }
+
+    private fun fotoAcik(gecikme: Int): String? {
+        sartlar()?.let { return it }
+        if (!motor.fotoAc()) return if (motor.ayar.egitim) "Önce konum tanınsın" else "Kendini eğitme kapalı"
+        if (uyari != null) yanitla(2)
+        fotoSon = simdi(); fotoHata = ""; fotoSeri.clear(); fotoBas = fotoSon + gecikme.coerceIn(1, 30) * 1000L
+        return null
+    }
+
+    /** Çekim durur. Çekilmiş olanlar kalır. */
+    @Synchronized
+    fun fotoDur() {
+        if (fotoBas == 0L) return
+        fotoSeri.clear(); fotoBas = 0; fotoKalan = 0; fotoSon = simdi()
+        if (fotoKotu != null) { fotoKotu = null; haritalariSakla(); dinleyici?.fotoCekildi() }
+    }
+
+    /** Uzun seride ekran kapanmasın. */
+    val fotoSuruyor: Boolean @Synchronized get() = fotoBas > 0
+
     /** Çekim anında servis, ölçtüğü karenin görüntüsünü de verir. */
     val fotoCekimi: Boolean @Synchronized get() = fotoBas > 0 && simdi() >= fotoBas
+    /** Seride görüntü hiç tutulmaz. Bekleyen çoksa küçüğü yeter. 0: gerekmez, 1: küçük, 2: tam. */
+    val fotoResmi: Int @Synchronized get() = if (fotoKotu != null) 0 else if (fotolar.size > 24) 1 else 2
 
     @Synchronized
     fun fotoKare(b: Bakis, resim: ByteArray, goz: FloatArray?) { if (fotoCekimi) { fotoSeri.add(FotoKare(b, resim, goz)); fotoIlerle(simdi()) } }
 
     private fun fotoIlerle(t: Long) {
-        if (motor.fotoModu && motor.ileri == null && t - fotoSon > FOTO_BEKLEME) { fotoKapat(); return }
-        if (fotoBas == 0L || t < fotoBas + FOTO_SURE || fotoSeri.size < 6 && t < fotoBas + FOTO_SURE * 3) return
-        // Bir saniyelik çekimden, ötekilere en çok benzeyen kare seçilir. Göz kırpma ya da kayma anı böyle elenir.
-        val s = if (motor.fotoModu) motor.fotoSec(fotoSeri.map { it.b }) else null
-        if (s != null) { val k = fotoSeri[s.first]; fotolar.add(Foto(++fotoNo, k.resim, k.goz, s.second)); while (fotolar.size > 12) fotolar.removeAt(0); fotoHata = "" }
-        else fotoHata = if (fotoSeri.size < 3) "Yüz görünmedi" else "Bakış sabit değildi, yeniden çek"
-        fotoSeri.clear(); fotoSon = t; fotoKalan--
-        fotoBas = if (fotoKalan > 0) t + FOTO_ARA else 0
-        dinleyici?.fotoCekildi()
+        // Etiketlenmemiş fotoğraf kendiliğinden silinmez, yalnız ölçüm geri döner.
+        if (motor.fotoModu && motor.ileri == null && fotoBas == 0L && t - fotoSon > FOTO_BEKLEME) { motor.fotoKapat(); return }
+        val s = seri.takeIf { fotoKotu != null }; val sure = if (s != null) SERI_SURE else FOTO_SURE; val enAz = if (s != null) 4 else 6
+        if (fotoBas == 0L || t < fotoBas + sure || fotoSeri.size < enAz && t < fotoBas + sure * 3) return
+        // Kısa çekimden, ötekilere en çok benzeyen kare seçilir. Göz kırpma ya da kayma anı böyle elenir.
+        val q = if (motor.fotoModu) motor.fotoSec(fotoSeri.map { it.b }) else null
+        val hata = if (q != null) "" else if (fotoSeri.size < 3) "Yüz görünmedi" else "Bakış sabit değildi, yeniden çek"
+        if (s != null) {
+            if (motor.hafiza.fotolar !== s.kume || !motor.fotoModu) { fotoDur(); fotoHata = "Konum değişti"; return }
+            if (q == null) s.atlanan++ else {
+                val celiski = motor.fotoCeliski(q.second, s.kotu); val no = motor.fotoEkle(q.second, s.kotu, false, fotoBas, s.no, celiski)
+                (if (celiski) s.celisen else s.eklenen).add(no); fotoYeni++; fotoAni = t
+                if (s.eklenen.size + s.celisen.size == 1 || motor.yer == 0 || hafizaIsi != isler.secili.id || !isler.fotoSakla(motor.yer, motor.hafiza)) haritalariSakla()
+            }
+        } else {
+            if (q != null) { val k = fotoSeri[q.first]; fotolar.add(Foto(++fotoNo, k.resim, k.goz, q.second, fotoBas, motor.hafiza.fotolar)) }
+            fotoHata = hata
+        }
+        val bas = fotoBas; fotoSeri.clear(); fotoSon = t; fotoKalan--
+        if (s == null && fotolar.size >= FOTO_BEKLEYEN) { fotoKalan = 0; fotoHata = "$FOTO_BEKLEYEN etiketsiz fotoğraf doldu" }
+        if (fotoKalan <= 0) { if (s != null) fotoDur() else { fotoBas = 0; dinleyici?.fotoCekildi() }; return }
+        fotoBas = if (s != null) maxOf(t, bas + fotoAra) else t + fotoAra
+        if (s == null || (s.eklenen.size + s.celisen.size + s.atlanan) % 10 == 0) dinleyici?.fotoCekildi()
     }
 
-    /** Sonuç: "" bulunamadı, "?" önceki eğitimle çelişiyor ve onay gerekiyor, yoksa eşleşen kare sayısı. */
+    /** Sonuç: "" bulunamadı, "?" önceki eğitimle çelişiyor ve onay gerekiyor, "!" fotoğraf başka bir konumun, yoksa eşleşen kare sayısı. */
     @Synchronized
     fun fotoEtiketle(id: Int, kotu: Boolean, emin: Boolean): String {
         val f = fotolar.firstOrNull { it.id == id } ?: return ""
         fotoSon = simdi()
+        if (takip.durum == Durum.BOSTA || motor.hafiza.fotolar !== f.kume) return "!"
         val celiski = motor.fotoCeliski(f.an, kotu)
         if (celiski && !emin) return "?"
         val n = motor.hafiza.benzeyen(f.an.z)
-        motor.fotoEkle(f.an, kotu, celiski)
+        motor.fotoEkle(f.an, kotu, celiski, f.t); fotoYeni++; fotoAni = fotoSon
         fotolar.remove(f); haritalariSakla(); kareEgit()
         return n.toString()
     }
 
+    /** Son serinin çelişen fotoğrafları: eğitime alınır ya da silinir. */
+    @Synchronized
+    fun seriCelisen(ekle: Boolean) { val s = seri ?: return; fotoSon = simdi()
+        for (k in s.celisen) if (ekle) s.kume.kat(k) else s.kume.sil(k)
+        if (ekle) s.eklenen.addAll(s.celisen); s.celisen.clear(); fotoDegisti(s) }
+
+    /** Son seriden bir fotoğraf ya da serinin tamamı geri alınır. */
+    @Synchronized
+    fun seriGeriAl(hepsi: Boolean) { val s = seri ?: return; if (hepsi) fotoDur(); fotoSon = simdi()
+        val l = if (hepsi) s.eklenen + s.celisen else listOfNotNull((s.eklenen + s.celisen).maxOrNull())
+        for (k in l) s.kume.sil(k)
+        s.eklenen.removeAll(l.toSet()); s.celisen.removeAll(l.toSet()); if (hepsi) seri = null
+        fotoDegisti(s) }
+
+    private fun fotoDegisti(s: Seri) { if (takip.durum == Durum.BOSTA || motor.hafiza.fotolar !== s.kume) return; motor.fotoDegisti(); fotoYeni++; fotoAni = simdi(); haritalariSakla() }
+
     @Synchronized fun fotoAt(id: Int) { fotolar.removeAll { it.id == id }; fotoSon = simdi() }
 
     @Synchronized
-    fun fotoKapat() { fotolar.clear(); fotoSeri.clear(); fotoBas = 0; fotoKalan = 0; fotoHata = ""; if (hazir && motor.ileri == null) motor.fotoKapat() }
+    fun fotoKapat() { fotoBirak(); fotolar.clear(); seri = null }
+    /** Çekim biter, ölçüm döner. Etiket bekleyenler ve serinin dökümü pencere kapanana dek durur. */
+    private fun fotoBirak() { fotoDur(); fotoHata = ""; if (hazir && motor.ileri == null) motor.fotoKapat() }
 
     /** Fotoğraf etiketlerini siler: sonuncuyu ya da bu konumdakilerin hepsini. */
     @Synchronized
-    fun fotoSil(hepsi: Boolean) { if (takip.durum == Durum.BOSTA) return; motor.fotoSil(hepsi); haritalariSakla(); kareEgit() }
+    fun fotoSil(hepsi: Boolean) { if (takip.durum == Durum.BOSTA) return; fotoDur(); seri = null; motor.fotoSil(hepsi); fotoYeni++; fotoAni = simdi(); haritalariSakla(); kareEgit() }
 
     @Synchronized
     fun fotoResim(id: Int): String = fotolar.firstOrNull { it.id == id }?.let { Base64.encodeToString(it.resim, Base64.NO_WRAP) } ?: ""
 
     @Synchronized
     fun fotoJson(): String {
-        val t = simdi(); val l = if (takip.durum == Durum.BOSTA) emptyList() else motor.hafiza.bloklar.filter { it.foto }
-        return JSONObject().put("acik", motor.fotoModu).put("kalan", if (fotoBas > 0) (fotoBas - t).coerceAtLeast(0) else -1).put("adet", fotoKalan).put("hata", fotoHata)
-            .put("odak", l.count { !it.dagilma }).put("dagilma", l.count { it.dagilma }).put("ogreniyor", ogreniyor || motor.kareEski)
-            .put("liste", JSONArray().also { a -> for (f in fotolar) a.put(JSONObject().put("id", f.id).put("dagilma", motor.fotoYargi(f.an)).put("goz", f.goz?.let { g -> JSONArray(g.map { it.toDouble() }) } ?: JSONObject.NULL)) }).toString()
+        val t = simdi(); val k = if (takip.durum == Durum.BOSTA) null else motor.hafiza.fotolar; val m = motor.kareModeli
+        // Yargı yalnız model değişince yeniden sorulur.
+        for (f in fotolar) if (f.model !== m) { f.model = m; f.yargi = motor.fotoYargi(f.an) }
+        return JSONObject().put("acik", motor.fotoModu).put("kalan", if (fotoBas > 0) (fotoBas - t).coerceAtLeast(0) else -1).put("adet", if (fotoKalan == Int.MAX_VALUE) -1 else fotoKalan).put("hata", fotoHata)
+            .put("odak", k?.odakEtiketi ?: 0).put("dagilma", k?.dagilmaEtiketi ?: 0).put("ayrilan", k?.ayrilan ?: 0).put("ogreniyor", ogreniyor || motor.kareEski)
+            .put("cekiyor", fotoKotu != null).put("seri", seri?.let { s -> JSONObject().put("dagilma", s.kotu).put("eklenen", s.eklenen.size).put("celisen", s.celisen.size).put("atlanan", s.atlanan) } ?: JSONObject.NULL)
+            .put("liste", JSONArray().also { a -> for (f in fotolar) a.put(JSONObject().put("id", f.id).put("dagilma", f.yargi).put("goz", f.goz?.let { g -> JSONArray(g.map { it.toDouble() }) } ?: JSONObject.NULL)) }).toString()
     }
 
     @Synchronized
@@ -1116,7 +1196,7 @@ object Merkez {
         ileriSonuc = IleriSonuc(isi, yer, motor.hafiza, l, once, eski, (e.sureMs / 60_000).toInt(), e.gruplar.size, kabul)
         ileriTemizle(); ileriYarimSil()
         davranisYeri = isi to yer; davranisEski = true; agIste(false); seyirci.agirIste(simdi())
-        haritalariSakla(); kareEgit(); davranisBak()
+        fotoYeni = 0; haritalariSakla(); kareEgit(); davranisBak()
         dinleyici?.degisti()
     }
 
@@ -1714,7 +1794,7 @@ object Merkez {
         }
         seyirci.isi = isler.secili.id; seyirci.yer = motor.konumNo; kurul.ortam = seyirci.ortamNo; kurul.isi = isler.secili.id
         if (motor.konumNo != ekranYeri) { ekranYeri = motor.konumNo; motor.ekranBolgesi = ayar.oku(EKRAN + ekranYeri)?.split(' ')?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 4 }?.toFloatArray() }
-        if (t / 1000 % 30 == 0L) seyirci.fotoKoy(motor.hafiza.bloklar)
+        if (fotoKotu == null || t / 1000 % 30 == 0L) seyirci.fotoKoy(motor.hafiza.fotolar)
         motor.dakikaAl(t)?.let { o ->
             depo.dakikaYaz(o, (an.seri / 60_000).toInt(), isler.secili.id)
             seyirci.dakika(o, derin.surer, isik)
@@ -1840,7 +1920,7 @@ object Merkez {
             }
             Takip.Olay.AYRILDI, Takip.Olay.DURAKLATILDI, Takip.Olay.DURDU, Takip.Olay.BOSLUK -> {
                 takip.kapanan.takeLast(2).forEach { depo.dilimYaz(it) }
-                fotoKapat(); motor.ara(takip.kapanan.lastOrNull()?.s ?: t); odaklariYaz()
+                fotoBirak(); motor.ara(takip.kapanan.lastOrNull()?.s ?: t); odaklariYaz()
                 val son = takip.kapanan.lastOrNull { it.t == 'm' }
                 if (son != null && son.sure >= 20 * 60_000L && oturusN > 600) {
                     degerlendirme = Degerlendirme(son.b, son.s, (oturusPuan / oturusN).toInt(), tipik(oturusKare))
@@ -2069,6 +2149,10 @@ object Merkez {
     private var ekranYeri = -1
     private const val FOTO_SURE = 1_100L             // bir çekimin süresi
     private const val FOTO_ARA = 3_000L              // iki çekimin arası
+    private const val SERI_SURE = 700L               // seride bir çekimin süresi
+    private const val FOTO_BEKLEYEN = 200            // etiket bekleyen en çok fotoğraf. Dolunca çekim durur
+    private const val FOTO_DURULMA = 4_000L          // son etiketten bu kadar sonra eğitilir
+    private const val FOTO_YIGIN = 50                // etiketleme sürse de bu kadar yeni etikette bir eğitilir
     private const val ILERI_YARIM = "ileriYarim"
     private const val ILERI_SORU = 45_000L           // soru bu kadar süre yanıt bekler
     private const val TAM_KAYIT = 12_000              // 40 dakikalık akış
@@ -2080,7 +2164,7 @@ object Merkez {
     private const val KONUM_TAZE = 60 * 60_000L      // bu kadar önce yapılan konum optimizasyonu serbest eğitimde yinelenmez
     private const val SINIR_SAYISI = 8               // sonda her bölümden sorulan sınırdaki an
     private const val ILERI_RESIM = 300              // bellekte en çok bu kadar küçük görüntü
-    private const val FOTO_BEKLEME = 180_000L        // bu kadar süre işlem yapılmazsa fotoğraflar silinir, ölçüm döner
+    private const val FOTO_BEKLEME = 180_000L        // bu kadar süre işlem yapılmazsa ölçüm döner
     private const val NOT = "Not"
     private const val GUN = 86_400_000L
     private val DURAKLAR = intArrayOf(15, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360)

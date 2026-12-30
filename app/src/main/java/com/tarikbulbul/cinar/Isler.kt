@@ -3,10 +3,16 @@ package com.tarikbulbul.cinar
 import com.tarikbulbul.cinar.cekirdek.Alan
 import com.tarikbulbul.cinar.cekirdek.AlanAdi
 import com.tarikbulbul.cinar.cekirdek.Esleme
+import com.tarikbulbul.cinar.cekirdek.FotoDeposu
 import com.tarikbulbul.cinar.cekirdek.Hafiza
 import com.tarikbulbul.cinar.cekirdek.KonumOlcusu
 import com.tarikbulbul.cinar.cekirdek.Taban
 import com.tarikbulbul.cinar.cekirdek.Yerlesim
+import android.util.Base64
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -16,7 +22,7 @@ class Is(val id: Int, var ad: String, val alanlar: ArrayList<AlanAdi>)
 /** Tabletin durduğu yer: önde, solda, sağda. Bütün işlerde ortaktır. */
 class Yer(val id: Int, var ad: String, val govde: Float, /** Optimizasyonda alınan ölçü. */ var olcu: KonumOlcusu? = null)
 
-class Isler(private val ayar: Ayarlar, private val depo: Depo, private val akislar: AkisDeposu) {
+class Isler(private val ayar: Ayarlar, private val depo: Depo, private val akislar: AkisDeposu, private val fotolar: FotoDeposu) {
     val liste = ArrayList<Is>()
     val yerler = ArrayList<Yer>()
     var secili: Is
@@ -34,6 +40,7 @@ class Isler(private val ayar: Ayarlar, private val depo: Depo, private val akisl
         ayar.oku(YERLER)?.let { runCatching { yerleriCoz(JSONArray(it)) } }
         if (ayar.oku(TABAN_SURUM) != TABAN) tabanlariYenile()
         hafizalar.putAll(depo.hafizalar())
+        for ((k, m) in hafizalar.toList()) fotoTasi(k.first, k.second, m)
         if (ayar.oku(HAFIZA_SURUM) == null) eskidenGec()
         if (ayar.oku(DEFTER_SURUM) == null) { kitapDefter(); ayar.sakla(DEFTER_SURUM, "1") }
         secili = liste.firstOrNull { it.id == ayar.oku(SECILI)?.toIntOrNull() } ?: liste[0]
@@ -73,8 +80,20 @@ class Isler(private val ayar: Ayarlar, private val depo: Depo, private val akisl
     }
 
     private fun hafizaYaz(isi: Int, yer: Int, m: String) { if (hafizalar.put(isi to yer, m) != m) depo.hafizaYaz(isi, yer, m) }
-    private fun hafizaSil(isi: Int?, yer: Int?) { hafizalar.keys.removeAll { (isi == null || it.first == isi) && (yer == null || it.second == yer) }; depo.hafizaSil(isi, yer); akislar.sil(isi, yer) }
-    fun hafiza(isi: Int, yer: Int): Hafiza? = hafizalar[isi to yer]?.let { Hafiza.oku(it) }
+    private fun hafizaSil(isi: Int?, yer: Int?) { hafizalar.keys.removeAll { (isi == null || it.first == isi) && (yer == null || it.second == yer) }; depo.hafizaSil(isi, yer); akislar.sil(isi, yer); fotolar.sil(isi, yer) }
+    fun hafiza(isi: Int, yer: Int): Hafiza? = hafizalar[isi to yer]?.let { Hafiza.oku(it) }?.also { it.fotoBagla { fotolar.al(isi, yer) } }
+
+    /** 4.8'e dek fotoğraf etiketleri eğitimin metnindeydi. Kendi dosyalarına geçer; dosya yazılamazsa metin olduğu gibi durur. */
+    private fun fotoTasi(isi: Int, yer: Int, m: String) {
+        if (!FOTO_SATIRI.containsMatchIn(m)) return
+        val h = Hafiza.oku(m) ?: return; h.fotoBagla { fotolar.al(isi, yer) }
+        if (fotolar.yaz(isi, yer, h.fotolar)) hafizaYaz(isi, yer, h.yaz())
+    }
+
+    /** Seçili işin fotoğrafları ölçüm başlamadan okunur. Kendi iş parçacığında çağrılır. */
+    fun fotoHazirla(isi: Int, yerler: List<Int>) = fotolar.hazirla(yerler.map { isi to it })
+    /** Fotoğraf dosyaları geri yüklendi. */
+    fun fotoTazele() = fotolar.tazele()
 
     fun yerAdi(id: Int) = yerler.firstOrNull { it.id == id }?.ad ?: ""
 
@@ -166,7 +185,7 @@ class Isler(private val ayar: Ayarlar, private val depo: Depo, private val akisl
     fun alanSil(id: Int) {
         yerler.forEach { y ->
             ayar.sakla(anahtar(secili.id, y.id, id), null)
-            hafiza(secili.id, y.id)?.let { h -> h.alanSil(id); if (h.bos) { hafizalar.remove(secili.id to y.id); depo.hafizaSil(secili.id, y.id); akislar.ileriSil(secili.id, y.id) } else hafizaYaz(secili.id, y.id, h.yaz()) }
+            hafiza(secili.id, y.id)?.let { h -> h.alanSil(id); if (h.bos) { hafizalar.remove(secili.id to y.id); depo.hafizaSil(secili.id, y.id); akislar.ileriSil(secili.id, y.id); fotolar.sil(secili.id, y.id) } else hafizaYaz(secili.id, y.id, h.yaz()) }
         }
         secili.alanlar.removeAll { it.id == id }; yaz()
     }
@@ -209,8 +228,13 @@ class Isler(private val ayar: Ayarlar, private val depo: Depo, private val akisl
     }
     fun sakla(yer: Int, h: Hafiza) {
         yerler.firstOrNull { it.id == yer }?.let { if (it !== yerler.last()) { yerler.remove(it); yerler.add(it); yerYaz() } }
+        // Yazılamayan fotoğraf metne geçer.
+        if (h.fotoYuklu) fotolar.yaz(secili.id, yer, h.fotolar)
         hafizaYaz(secili.id, yer, h.yaz())
     }
+
+    /** Yalnız yeni fotoğraf etiketleri dosyaya eklenir, eğitimin metni yeniden yazılmaz. false: yazılamadı, [sakla] gerekir. */
+    fun fotoSakla(yer: Int, h: Hafiza): Boolean = (secili.id to yer) in hafizalar && fotolar.yaz(secili.id, yer, h.fotolar)
 
     fun haritalariSil() {
         for (y in yerler) for (i in liste) for (a in i.alanlar) ayar.sakla(anahtar(i.id, y.id, a.id), null)
@@ -228,6 +252,7 @@ class Isler(private val ayar: Ayarlar, private val depo: Depo, private val akisl
 
     fun yedek(): JSONObject = JSONObject().put("taban", TABAN).put("isler", json(true)).put("yerler", yerJson()).put("birincil", birincil).put("defter", 1)
         .put("hafiza", JSONArray().also { a -> for ((k, m) in hafizalar) a.put(JSONObject().put("is", k.first).put("yer", k.second).put("veri", m)) }).put("akis", akislar.yedek())
+        .put("foto", JSONArray().also { a -> for (f in fotolar.dosyalar()) a.put(JSONObject().put("ad", f.name).put("veri", Base64.encodeToString(ByteArrayOutputStream().also { o -> GZIPOutputStream(o).use { z -> f.inputStream().use { it.copyTo(z) } } }.toByteArray(), Base64.NO_WRAP))) })
 
     fun yukle(o: JSONObject) {
         haritalariSil()
@@ -243,7 +268,12 @@ class Isler(private val ayar: Ayarlar, private val depo: Depo, private val akisl
         secili = liste[0]; yaz(); if (!o.has("defter")) kitapDefter()
         if (o.optString("taban") != TABAN) tabanlariYenile()
         val h = o.optJSONArray("hafiza")
-        if (h == null) eskidenGec() else for (i in 0 until h.length()) h.getJSONObject(i).let { q -> q.getString("veri").let { m -> if (Hafiza.oku(m) != null) hafizaYaz(q.getInt("is"), q.getInt("yer"), m) } }
+        if (h == null) eskidenGec() else for (i in 0 until h.length()) h.getJSONObject(i).let { q -> q.getString("veri").let { m -> if (Hafiza.oku(m) != null) { hafizaYaz(q.getInt("is"), q.getInt("yer"), m); fotoTasi(q.getInt("is"), q.getInt("yer"), m) } } }
+        val f = o.optJSONArray("foto")
+        for (i in 0 until (f?.length() ?: 0)) f!!.getJSONObject(i).let { q ->
+            val p = q.getString("ad").split('_'); val isi = p.getOrNull(1)?.toIntOrNull(); val yer = p.getOrNull(2)?.toIntOrNull()
+            if (p.size == 3 && isi != null && yer != null) runCatching { GZIPInputStream(ByteArrayInputStream(Base64.decode(q.getString("veri"), Base64.NO_WRAP))).use { it.readBytes() } }.getOrNull()?.let { fotolar.birlestir(isi, yer, it) }
+        }
         akislar.yukle(o.optJSONArray("akis"))
     }
 
@@ -251,5 +281,5 @@ class Isler(private val ayar: Ayarlar, private val depo: Depo, private val akisl
     private fun anahtar(i: Int, y: Int, a: Int) = "harita_${i}_${y}_$a"
     private fun temiz(m: String) = m.trim().take(24).ifEmpty { "Adsız" }
 
-    private companion object { const val DEFTER = "Defter"; const val DEFTER_SURUM = "defterSurum"; const val BIRINCIL = "birincilYer"; const val AD = "isler"; const val SECILI = "seciliIs"; const val YERLER = "yerler"; const val AYNI = "="; const val SON_NO = "sonIsNo"; const val SON_YER_NO = "sonYerNo"; const val HAFIZA_SURUM = "hafizaSurum"; const val TABAN_SURUM = "tabanSurum"; const val TABAN = "2"; const val EN_COK_YER = 8 }
+    private companion object { /** Tur numarası 4 ya da 5 olan örnek: fotoğraf etiketi. */ val FOTO_SATIRI = Regex("\n[45] [-0-9 ]+\\|"); const val DEFTER = "Defter"; const val DEFTER_SURUM = "defterSurum"; const val BIRINCIL = "birincilYer"; const val AD = "isler"; const val SECILI = "seciliIs"; const val YERLER = "yerler"; const val AYNI = "="; const val SON_NO = "sonIsNo"; const val SON_YER_NO = "sonYerNo"; const val HAFIZA_SURUM = "hafizaSurum"; const val TABAN_SURUM = "tabanSurum"; const val TABAN = "2"; const val EN_COK_YER = 8 }
 }
