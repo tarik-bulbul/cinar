@@ -54,6 +54,8 @@ Her ajan yalnız kendi dosyalarını değiştirir. Ortak sözleşme: `cekirdek/D
 | P15 | Derin çalışma bitince soru, yanıtsız rastgele soruya bir yineleme | ana oturum | `Merkez.kt`, `Seyirci.kt`, `Etiketleyici.kt`, `OgrenciKati.kt`, `uygulama.js` | bitti: 4.9.3, A25 |
 | P16 | Açık kanıtı hiçbir üye örtemez | ana oturum | `DikkatMotoru.kt` | bitti: 4.9.4, A26 |
 | P17 | Eğitimler yinelenebilir | ana oturum | `Merkez.kt`, `AnaEkran.kt`, arayüz | bitti: 4.9.5, A27 |
+| P18 | A kısmı: ayrı oturum sınavı, boşta eğitim, örnek sınırı, ekran kapalı soru | üç yazan ajan, bir inceleyen | `GOREV_PLANI.md` | planlandı: 2 Ocak 2027, 04.10 |
+| P19 | B kısmı: eğitim geçmişi, düzeltme, durum, öneri, geri dönme, araç | beş yazan ajan, bir inceleyen | `GOREV_PLANI.md` | planlandı: 2 Ocak 2027, 09.10 |
 | P7 | Var olan yapay veriyle hızlandırılmış kullanım sınaması, hata raporu | hafif, düşük | kod değiştirmez | ertelendi (kullanıcının isteği), yarıda durduruldu |
 | P8 | Raporu değerlendirme, hata çözüm planı ve düzeltmeler | güçlü, yüksek | rapora göre | P7 ile birlikte ertelendi |
 
