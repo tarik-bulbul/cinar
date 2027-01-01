@@ -12,8 +12,9 @@ Bu dosya görevlerin tek kaynağıdır. Durum tablosu her adımda güncellenir v
 | A3 | Hareket modelinin örnek sınırı | A-1 | ajan ÇEKİRDEK (A1'den sonra, aynı ajan) | bekliyor |
 | A2 | Şarjda ve boştayken eğitim | A-1 | ajan BOŞTA | bekliyor |
 | A4 | Ekran kapalıyken an ayırıp sonra sorma | A-2 | ajan EKRANSIZ | bekliyor |
-| A5 | Bağımsız inceleme, yalnız okuma | A-3 | ajan İNCELEME-A | bekliyor |
-| A6 | Birleştirme, arayüz, belge, 4.10, APK | A-4 | ana oturum | bekliyor |
+| A7 | Serbest mod sessizleşir: görev ve soru yok, sürekli eğitim | A-3 | ajan SERBEST | bekliyor |
+| A5 | Bağımsız inceleme, yalnız okuma | A-4 | ajan İNCELEME-A | bekliyor |
+| A6 | Birleştirme, arayüz, belge, 4.10, APK | A-5 | ana oturum | bekliyor |
 | B0 | Hazırlık, `Merkez.dalgindim()` | - | ana oturum | bekliyor |
 | B5 | Eğitim geçmişi, tek eğitimi silme | B-1 | ajan GEÇMİŞ | bekliyor |
 | B10, B11, B12 | Önceki kopyaya dönme, bildirimde "Dalgındım", hatırlatma ve ana ekran aracı | B-1 | ajan PLATFORM | bekliyor |
@@ -32,19 +33,22 @@ Bu dosya görevlerin tek kaynağıdır. Durum tablosu her adımda güncellenir v
 5. **Derleme kilidi:** Aynı anda tek Gradle çalışır: `flock /tmp/claude-0/s/305295126093/scratchpad/derle.kilit`.
 6. A ile B aynı anda yürümez. B0, A6'nın bittiğini denetler.
 
-| Dosya | A-1 | A-2 | B-1 | B-2 | B-3 | B-4 |
-|---|---|---|---|---|---|---|
-| `Akis.kt`, `AkisDosyasi.kt`, `AkisDeposu.kt` | ÇEKİRDEK | - | GEÇMİŞ | DÜZELTME | - | - |
-| `Davranis.kt`, `AgEgitimi.kt` | ÇEKİRDEK | - | - | - | - | - |
-| `Merkez.kt` | BOŞTA | EKRANSIZ | GEÇMİŞ | DÜZELTME | DURUM | - |
-| `AnaEkran.kt` | - | - | GEÇMİŞ | DÜZELTME | DURUM | - |
-| `Seyirci.kt`, `OgrenciKati.kt` | BOŞTA | - | GEÇMİŞ | DÜZELTME | DURUM | - |
-| `DikkatMotoru.kt` | BOŞTA | EKRANSIZ | GEÇMİŞ | DÜZELTME | - | - |
-| `Hafiza.kt`, `Isler.kt` | - | - | GEÇMİŞ | - | - | - |
-| `AndroidManifest.xml` | BOŞTA | - | PLATFORM | - | - | - |
-| `OlcumServisi.kt`, `Bildirim.kt`, `Hatirlatici.kt`, `Ayarlar.kt`, `EgitimDosyasi.kt`, `SurumKopyasi.kt`, `res/` | - | - | PLATFORM | - | - | - |
-| `Depo.kt`, `Bellek.kt`, `Karne.kt`, `Kurul.kt`, `OyArsivi.kt`, `Etiketleyici.kt`, `AgDeposu.kt` | - | - | - | DÜZELTME | - | - |
-| `index.html`, `uygulama.js`, `stil.css` | - | - | - | - | - | ARAYÜZ |
+| Dosya | A-1 | A-2 | A-3 | B-1 | B-2 | B-3 | B-4 |
+|---|---|---|---|---|---|---|---|
+| `Akis.kt`, `AkisDosyasi.kt`, `AkisDeposu.kt` | ÇEKİRDEK | - | - | GEÇMİŞ | DÜZELTME | - | - |
+| `Davranis.kt`, `AgEgitimi.kt` | ÇEKİRDEK | - | - | - | - | - | - |
+| `Merkez.kt` | BOŞTA | EKRANSIZ | SERBEST | GEÇMİŞ | DÜZELTME | DURUM | - |
+| `AnaEkran.kt` | - | - | SERBEST | GEÇMİŞ | DÜZELTME | DURUM | - |
+| `Seyirci.kt`, `OgrenciKati.kt` | BOŞTA | - | SERBEST | GEÇMİŞ | DÜZELTME | DURUM | - |
+| `DikkatMotoru.kt` | BOŞTA | EKRANSIZ | SERBEST | GEÇMİŞ | DÜZELTME | - | - |
+| `Hafiza.kt`, `Isler.kt` | - | - | - | GEÇMİŞ | - | - | - |
+| `AndroidManifest.xml` | BOŞTA | - | - | PLATFORM | - | - | - |
+| `OlcumServisi.kt`, `Ayarlar.kt` | - | - | SERBEST | PLATFORM | - | - | - |
+| `Bildirim.kt`, `Hatirlatici.kt`, `EgitimDosyasi.kt`, `SurumKopyasi.kt`, `res/` | - | - | - | PLATFORM | - | - | - |
+| `Etiketleyici.kt` | - | - | SERBEST | - | DÜZELTME | - | - |
+| `Depo.kt`, `Bellek.kt`, `Karne.kt`, `Kurul.kt`, `OyArsivi.kt`, `AgDeposu.kt` | - | - | - | - | DÜZELTME | - | - |
+| `index.html`, `uygulama.js`, `stil.css` | - | - | - | - | - | - | ARAYÜZ |
+| `Serbest.kt`, `Yonerge.kt`, `YonergePencere.kt`, `AgTakvim.kt`, yeni `SessizEgitim.kt` | - | - | SERBEST | - | - | - | - |
 
 ## 2. Her ajanın promptunun başına aynen konacak ortak bölüm
 
@@ -145,6 +149,36 @@ Bu dosya görevlerin tek kaynağıdır. Durum tablosu her adımda güncellenir v
 
 **Bitti sayılır:** Derin çalışma sorusu bugünkü gibi; ekran kapalı an sorusu aynı karttan geliyor; `uygulama.js` değişmeden çalışıyor (değişiklik gerekiyorsa bağlantı notu); derleniyor.
 
+### A7. Ajan SERBEST (A4 birleştikten sonra)
+
+**Kullanıcının isteği (1 Ocak 2027):** "Serbest çalışma modu, sürekli görevler verip dikkat dağıtıyor. Etiketlemek istediğimde ayrıca etiketleme seçeneğim var zaten. O görev olayını kaldıracağız. Serbest modun varlığını unutarak çalışacağım ve bu mod, Ağ'ın tüm kapasitesini kullanarak devamlı eğitim sürecinde olacak."
+
+**Dosyaların:** `cekirdek/Serbest.kt`, `cekirdek/Yonerge.kt`, `YonergePencere.kt`, `cekirdek/AgTakvim.kt`, `Etiketleyici.kt`, `Merkez.kt`, `AnaEkran.kt`, `OlcumServisi.kt`, `Ayarlar.kt`, `Seyirci.kt`, `OgrenciKati.kt`, `cekirdek/DikkatMotoru.kt`, yeni `SessizEgitim.kt`. Arayüz dosyaları senin değil: bağlantı notu yaz, A6'da ana oturum yapar. Önce A13, A15, A17, A19'u oku.
+
+**Bugünkü durum:** `SerbestAkisi` tanıma turları, 3-15 dakikada bir yönerge, "Uyarıyı gördün mü?", kararsız ve denetim soruları, biriken sorular üretir; `YonergePencere` bunları başka uygulamanın üstünde gösterir, ses çalar. Başlamadan konum optimizasyonu ister. En çok 3 saattir (`Serbest.EN_COK`). `motor.serbest != null` iken olağan ölçümün etiketleme kaydı (`gunluk`, `gunlukYargi`) ve `ogrenci.bak` **durur**: mod sürerken öğrenci eğitilmez.
+
+**İstenen: sessiz mod**
+1. Yönerge, tanıma turu, "gördün mü", "ne yapıyordun", kararsız, denetim ve biriken soru yok. Üstte pencere, ses, titreşim yok. Mod açıkken olağan kısa soru, A4'ün ekran kapalı sorusu, derin çalışma sonu sorusu, dağılma, yorgunluk ve mola uyarısı da çıkmaz. Yalnız kameranın çalışmaması gibi gerçek bir arıza, var olan sessiz durum satırında görünür.
+2. Başlangıçta konum optimizasyonu **istenmez**. Kullanıcı açar, çalışmaya döner. Yeni açıda ölçümün kendi öğrenmesi beklenir, kullanıcıdan bir şey istenmez.
+3. Süre sınırı yok. Kullanıcı kapatana kadar açık kalır; ölçüm durup yeniden başlayınca da (ayar olarak saklanır, varsayılan kapalı). Masadan kalkma, iş ya da açı değişimi modu bitirmez. Ekranı açık tutmaz, ekran kapalıyken de sürer.
+4. Veri, olağan ölçümün var olan sayısal yollarından akar: hece arşivi, `Bellek`in etiketsiz anları, öğrenci kaydı, `gunluk` etiketleme. Mod bunları **durdurmaz**, ikinci bir kayıt yolu kurulmaz. Gerekirse etiketsiz an alma sıklığı artar; bellek tavanı ve 48 MB sınırı geçerli kalır. Görüntü saklanmaz.
+5. Etiketlemek kullanıcının kendi isteğine kalır: Dikkat penceresindeki Dalgındım/Odaktaydım, fotoğraflı eğitim, ileri eğitim. Mod bunları engellemez, gelen etiketi hemen kullanır.
+
+**İstenen: sürekli eğitim**
+6. Mod açıkken eğitim işleri arka arkaya döner, arada boş bekleme olmaz. Sıra: bekleyen istekler; derin ağın ince ya da tam eğitimi; Seyir'in geçiş alıştırması ve eğitimi; öğrencinin eğitimi; Hareket modeli. Derin ağın etiketsiz ön eğitimi ve Seyir'in etiketsiz alıştırması (`GecisAlistirma`) yeni etiket olmadan da ilerler, asıl sürekli iş budur.
+7. Yalnız mod açıkken `AgTakvim` gün sınırları, `ERTELE` ve alıştırma dilimleri arasındaki beş dakika gevşer. Koşul: son eğitimden beri **yeni veri** ya da bitmemiş ara kayıt olmalı. Aynı veriyle boşa dönen eğitim ve aynı sınava tekrar tekrar girerek kapıyı şansla geçme olmaz: aynı veriyle aday bir kez sınanır. Bunu açık bir kimlikle (veri izi) sağla.
+8. "Tüm kapasite": kullanılabilir çekirdekler ölçümden artan kadarıyla kullanılır. Öncelik her zaman kameranın ve ölçümün: kare hızı ya da gecikme bozulursa iş parçacığı azalır. Isı koruması aynen durur: orta sıcaklıkta eğitim durur, soğuyunca kaldığı yerden sürer. Şarjda değilken pil düşükse eğitim durur, kayıt sürer. A2'nin boşta eğitimiyle aynı kilidi ve aynı sırayı kullan, ikinci bir motor yazma.
+9. Ağın kendi tahmini burada da etiket **değildir**. Etiketçilerin yumuşak etiketi A18 ve A24'teki gibi yalnız öğrenciye ve düşük payla derin ağa gider. Kapı, sınav, Karne ve Kurul yalnız kullanıcının yanıtıyla çalışır. Mod sessizken gelen veri rastgele yanıt sayılmaz.
+
+**Eski veriler ve kod**
+10. Eski `s_` dosyaları, yönergeyle toplanmış etiketler, listeler, silme, yedek ve eğitimdeki yerleri aynen çalışır. Hiçbiri silinmez. Açık kalmış eski oturum ya da birikmiş soru çökme yapmaz.
+11. Kullanılmaz olan kodu (yönerge akışı, üst pencere, soru düğmeleri, `ustIzin` istemi) ancak başka kullananı yoksa kaldır. `araclar/serbestsinama` çekirdek sınıflarını kullanıyorsa o sınıfları bırak. Okuma yolunun ihtiyaç duyduğu hiçbir sınıf kalkmaz.
+12. `serbestJson` sadeleşir: açık mı, iş, süre, şu an ne yapıyor (eğitiliyor ve hangi model, bekliyor, tablet sıcak, pil düşük). `serbestBasla` ve `serbestBitir` köprüleri aynı adla kalır. Biçimi rapora yaz.
+
+**Arayüz notu (A6'da):** Eğitim penceresinde tek satır: "Serbest eğitim", altında kısa durum, Başlat / Bitir. Yönerge, soru, kararsız ve denetim satırları ile konum bölümü kalkar. Mod açıkken pencere kendiliğinden açılmaz.
+
+**Bitti sayılır:** Mod açıkken kullanıcıya hiçbir şey sorulmuyor ve gösterilmiyor; modun kapalı olduğu her durumda davranış bugünkü gibi; öğrenci ve etiketleme mod sırasında da çalışıyor; eski kayıt okunuyor; derleniyor.
+
 ### A5. Ajan İNCELEME-A (yalnız okuma, taze göz, `Explore` ya da `general-purpose`)
 
 > Hiçbir dosyayı değiştirme. A kısmının birleşmiş farkını (`git diff <A0 commit'i>..HEAD`) oku. Amaç hata bulmaktır, övmek değil. Şunları tek tek izle ve her bulguya dosya:satır, somut senaryo ve şiddet yaz (en çok 12 bulgu, emin olmadığını "olası" diye ayır):
@@ -155,12 +189,15 @@ Bu dosya görevlerin tek kaynağıdır. Durum tablosu her adımda güncellenir v
 > 5. Bellek taşması: büyüyen n ile n×n dizi.
 > 6. Aynı yanıtın iki kez yazılması, rastgele ve seçilmiş yanıtın karışması.
 > 7. Boşta iş ölçümle aynı anda çalışırsa ne olur.
+> 8. Serbest mod açıkken kullanıcıya ulaşan bir soru, uyarı, ses ya da pencere kaldı mı; her `motor.serbest` koşulunu izle.
+> 9. Sürekli eğitim aynı veriyle dönüyor, aynı sınava yeniden giriyor ya da ölçümü yavaşlatıyor mu; ısınınca ve pil azalınca gerçekten duruyor mu.
+> 10. Eski serbest eğitim kayıtları hâlâ okunuyor, listeleniyor ve siliniyor mu.
 
 ### A6. Bitiriş (ana oturum)
 
 1. Doğrulanan bulguları düzelt.
-2. Arayüz, açıklama cümlesi eklemeden: ileri eğitim sonucunda "Sınav: N ayrı eğitim" ya da "Sınav: aynı eğitim".
-3. `AJAN_GOREVLERI.md` A28, `IS_AKISI.md`, `KURULUM.md`, bu tablo. `versionCode 28`, `4.10`.
+2. Arayüz, açıklama cümlesi eklemeden: A7'nin "Arayüz notu" ve bağlantı notları; ileri eğitim sonucunda "Sınav: N ayrı eğitim" ya da "Sınav: aynı eğitim".
+3. Serbest modun yeni hâli `KURULUM.md` "Serbest eğitim" bölümüne ve A13/A15'in başına ("4.10'da değişti: A28") yazılır. `AJAN_GOREVLERI.md` A28, `IS_AKISI.md`, `KURULUM.md`, bu tablo. `versionCode 28`, `4.10`.
 4. `node --check`, `assembleRelease`, imza SHA-256 `e687a181…af41be`, `aapt dump badging`. Anahtar ve APK depoya girmez. Commit, `git push -u origin claude/confident-volta-xxv7j4`.
 5. APK'yı `Cinar-4.10.apk` adıyla kullanıcıya gönder. Kısa Türkçe rapor: ne değişti, ne yapılamadı, sınanmadığı, sınav yüzdelerinin düşebileceği ve nedeni, önce yedek, kaldırmadan üstüne kurma.
 
@@ -237,7 +274,7 @@ GEÇMİŞ, sonra PLATFORM. Bağlantı notlarını uygula, derle, gönder. Sonra 
 
 **B8. Eğitim durumu:** beş üye (Belirtiler, Hareket modeli, Derin Ağ, Seyir, Öğrenci) için tek JSON: durum (eğitiliyor ve oranı, bekliyor, hazır, örnek az, kapalı), bekliyorsa **neden** (ölçüm ya da şarj bekliyor, tablet sıcak, başka eğitim sürüyor, vakti gelmedi), son eğitim anı, son sonucu, Kurul'da sözü var mı. Yalnız gerçek bayraklardan okunur, tahmin yazılmaz. Süre tahmini yok. Her saniye çağrılabilir: dosyaya bakmaz, kilidi kısa tutar.
 
-**B9. Sıradaki eğitim önerisi:** en çok üç satır, en eksik önce. Kaynak: iş ve açı başına oturum sayısı, dağılma türlerinin sayısı, düşünme örneği, iki sınıfın yanıt sayısı ile en az örnek koşulları (`EN_AZ_ODAK`, `EN_AZ_DAGILMA`), ikinci oturumu olmadığı için aynı oturumla sınanan açılar. Metin kısa ad biçiminde: "Kitap, masa: 2. eğitim", "Dağılma yanıtı: 4/6". Eksik yoksa boş liste. "Başarı artar" gibi söz verme. Öneri kendiliğinden eğitim başlatmaz, bildirim çıkarmaz.
+**B9. Sıradaki eğitim önerisi:** en çok üç satır, en eksik önce. Kaynak: iş ve açı başına oturum sayısı, dağılma türlerinin sayısı, düşünme örneği, iki sınıfın yanıt sayısı ile en az örnek koşulları (`EN_AZ_ODAK`, `EN_AZ_DAGILMA`), ikinci oturumu olmadığı için aynı oturumla sınanan açılar. Metin kısa ad biçiminde: "Kitap, masa: 2. eğitim", "Dağılma yanıtı: 4/6". Eksik yoksa boş liste. "Başarı artar" gibi söz verme. Öneri kendiliğinden eğitim başlatmaz, bildirim çıkarmaz. Serbest mod açıkken öneri gösterilmez.
 
 **Köprü:** `egitimDurumu()`, `egitimOnerileri()`.
 
@@ -248,6 +285,7 @@ GEÇMİŞ, sonra PLATFORM. Bağlantı notlarını uygula, derle, gönder. Sonra 
 1. Girdi: önceki dalgaların raporlarındaki kesin JSON biçimleri. Ana oturum bunları prompta aynen koyar. Köprüde olmayan bir işlev gerekiyorsa uydurma, bağlantı notu yaz.
 2. Tema, yazı, renk ve pencere düzeni korunur. Var olan `kutuOlustur`, `dugme`, `silDugmesi`, `onayli`, `satir`, `bilgi` kullanılır. Açıklama cümlesi, slogan, simge yağmuru yok. Dokunma alanı en az 44 px, erişilebilir adlar (`aria-label`), klavye sırası.
 3. Yerleşim:
+   - Serbest eğitim penceresi A6'daki sade hâliyle kalır: yönerge ve soru geri gelmez.
    - Eğitim penceresi: üstte "Durum" (B8) ve varsa "Sıradaki" (B9). İleri ve serbest listesindeki alt satırlar artık tek tek eğitimdir (B5), her birinin "Sil" düğmesi iki dokunuşlu.
    - Geçmiş: "Yanıtlar" bölümü (B7). Ana ekrandaki gün çizelgesine dokununca saat aralığı seçen küçük pencere (B6): başlangıç, bitiş, Dalmıştım, Çalışıyordum.
    - Ayarlar: "Önceki kopya" (B10) iki dokunuşlu; "Çalışma hatırlatması" (B12) gün ve saat.
