@@ -116,7 +116,7 @@ object EgitimBirlesimi {
         var n = 0; var hafta = 0
         for (a in d.anilar) {
             val i = e.isi(a.isi) ?: continue; val q = e.yer(a.yer) ?: continue
-            if (listOf(a.z, i.toLong(), q.toLong(), a.etiket.toLong(), a.olay) in var_ || (if (a.etiket != Etiket.YOK) Triple(a.olay, i, q) in olaylar else Triple(a.z, i, q) in etiketli)) continue
+            if (listOf(a.z, i.toLong(), q.toLong(), a.etiket.toLong(), a.olay) in var_ || (if (a.etiket != Etiket.YOK) (Triple(a.olay, i, q) in olaylar || a.olay != a.z && Triple(a.z, i, q) in etiketli) else Triple(a.z, i, q) in etiketli)) continue
             if (a.etiket != Etiket.YOK) bos[Triple(a.z, i, q)]?.let(cikan::add)
             y.ekle(if (i == a.isi && q == a.yer) a else Ani(a.z, i, q, a.etiket, a.olay, a.secili, a.v)); n++; hafta = a.hafta
         }
