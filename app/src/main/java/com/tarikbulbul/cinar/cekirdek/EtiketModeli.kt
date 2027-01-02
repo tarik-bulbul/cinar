@@ -274,7 +274,10 @@ class EtiketDenetimi {
  */
 class EtiketModeli(/** Verildiyse dağılmanın sıklığı yanıtlardan değil buradan gelir. */ private val sabitOncelik: Float? = null) {
     /** Eski oturumların onaylı anı. */
-    class Hafiza(val z: Long, val isi: Int, val aci: Int, val olay: Long, val dagilma: Boolean, val dogal: Boolean, val iz: FloatArray, val gomu: FloatArray?)
+    class Hafiza(val z: Long, val isi: Int, val aci: Int, val olay: Long, val dagilma: Boolean, val dogal: Boolean, val iz: FloatArray, val gomu: FloatArray?) {
+        /** İleri eğitimin gösterisiyse eğitimin numarası ([IleriGosterisi.no]), yoksa null. */
+        val ileri: Long? get() = if (dogal || olay >= 0) null else IleriGosterisi.olaydan(olay)
+    }
 
     /** Eski oturumların onaylı anlarındaki oylar. */
     var sayim = EtiketciPaylari.bosSayim(); private set
@@ -395,14 +398,24 @@ class EtiketModeli(/** Verildiyse dağılmanın sıklığı yanıtlardan değil 
         }
     }
 
-    /** Onaylı anlar. Taşınca en kalabalık öbeğin en eskisi çıkar, önce gösteriler. */
+    /** Onaylı anlar. Taşınca en kalabalık öbeğin en eskisi çıkar, önce gösteriler. İleri eğitimin gösterilerinin payı ayrıdır, yanıtların anlarını çıkarmazlar. */
     @Synchronized fun hafizaEkle(anlar: List<Hafiza>) {
-        val l = ArrayList(hafiza + anlar)
+        val (ileri, oteki) = (hafiza + anlar).partition { it.ileri != null }; val l = ArrayList(oteki)
         while (l.size > EN_COK_HAFIZA) {
             val obek = l.groupBy { Triple(it.isi, it.aci, it.dagilma) }.values.maxByOrNull { it.size }!!
             l.remove(obek.minWithOrNull(compareBy({ it.dogal }, { it.z }))!!)
         }
-        hafiza = l
+        hafiza = l + IleriGosterisi.sigan(ileri, IleriGosterisi.EN_COK)
+    }
+
+    /**
+     * İleri eğitimlerin gösterilerini kayıtlarla eşitler: kalan dışındakiler çıkar, hafızada olmayan yeniler girer. Yalnız benzerlik örneğidirler.
+     * Etiketçilerin [sayim]ına girmezler: bilerek dağılma abartılıdır, geri alınan eğitim sayımdan da çıkarılamaz. Yinelenirse bir şey değişmez. Dönüş: değişen var mı.
+     */
+    @Synchronized fun ileriKoy(yeni: List<Hafiza>, kalan: (Hafiza) -> Boolean): Boolean {
+        val l = hafiza.filter { it.ileri == null || kalan(it) }; val var_ = l.map { Triple(it.isi, it.aci, it.olay) }.toHashSet(); val e = yeni.filter { Triple(it.isi, it.aci, it.olay) !in var_ }
+        if (e.isEmpty() && l.size == hafiza.size) return false
+        hafiza = l; if (e.isNotEmpty()) hafizaEkle(e); return true
     }
 
     /**
@@ -450,6 +463,87 @@ class EtiketModeli(/** Verildiyse dağılmanın sıklığı yanıtlardan değil 
                 e.hafiza = List(c.readInt()) { Hafiza(c.readLong(), c.readInt(), c.readInt(), c.readLong(), c.readBoolean(), c.readBoolean(), IzDosyasi.dizi(c, AnIzi.BOY)!!, IzDosyasi.dizi(c, Duyu.GOMU)) }
             }
         }
+    }
+}
+
+/**
+ * İleri eğitimin kaydından etiketçilerin benzerlik örnekleri: çalışmadan ve dağılmadan seyrek, birbirinden farklı anlar. Kullanıcının onayladığı
+ * gösteridir, doğal davranış değildir: yalnız [EtiketModeli.hafiza]ya düşük payla girer, yanıt ya da denetim sayılmaz.
+ *
+ * Numaraları eğitimin anından çıkar, eksidir: kayıt silinince bulunup çıkarılır, yeniden aktarılınca ikinci kez girmez.
+ */
+object IleriGosterisi {
+    /** Hafızada gösterisi duran eğitim. */
+    const val EN_COK_OTURUM = 4
+    /** Her sınıf zamana göre bu kadar olaya bölünür, olay başına bu kadar an. Benzerlik etiketçileri sınıf başına en az iki ayrı olay ister. */
+    private const val BOLUM = 3; private const val BASINA = 2
+    const val EN_COK = EN_COK_OTURUM * 2 * BOLUM * BASINA
+    /** Bölümün iki ucundan alınmayan satır: beş saniye. */
+    private const val KENAR = 25
+    private const val OLAY = 8L
+
+    /** Eğitimin hafızadaki numarası: anı. Anı bilinmeyen eski kayıtta içeriğinin izi; o her zaman bir andan küçüktür. */
+    fun no(o: EgitimOturumu): Long = if (o.an > 0) o.an else o.iz.toLong() and 0xffffffffL
+    private fun olay(no: Long, k: Int) = -(no * OLAY + k) - 1
+    internal fun olaydan(olay: Long): Long = -(olay + 1) / OLAY
+
+    /** İki sınıftan da yeterli süresi var mı. Yalnız başlığa bakar. */
+    fun uygun(o: EgitimOturumu): Boolean = o.n - o.dagilma >= GunlukParca.EN_AZ && o.dagilma >= Akis.PENCERE + 2 * KENAR
+
+    /** En yeni eğitimlerden yer kadar an. Eğitim bölünmez. */
+    fun sigan(l: List<EtiketModeli.Hafiza>, yer: Int): List<EtiketModeli.Hafiza> {
+        if (l.size <= yer) return l
+        val al = HashSet<Long>(); var n = 0
+        for ((k, q) in l.groupBy { it.ileri!! }.toList().sortedByDescending { it.first }) { n += q.size; if (n > yer) break; al.add(k) }
+        return l.filter { it.ileri in al }
+    }
+
+    /**
+     * Gösteri, gorulmez günleri saklanan üyeye gösterilebilir mi. Eğitimin günü bilinmiyorsa hiçbir üyeye gösterilmez: sınandığı günde yapılmış olabilir.
+     * Gece yarısını aşan eğitimin önceki günü de sayılır.
+     */
+    internal fun gorunur(h: EtiketModeli.Hafiza, gorulmez: (Long) -> Boolean): Boolean {
+        val no = h.ileri ?: return !gorulmez(Arsiv.gunu(h.z))
+        return h.z > 0 && longArrayOf(h.z, no, no - 2 * 3_600_000L).none { gorulmez(Arsiv.gunu(it)) }
+    }
+
+    private class Aday(val b: Int, val iz: FloatArray) { var z = iz }
+
+    /** a: açının kaydı, seyreltilmiş olabilir. o: içindeki eğitim. İki sınıftan da yeterli an çıkmıyorsa boş. */
+    fun kur(a: Akis, o: EgitimOturumu, isi: Int, aci: Int): List<EtiketModeli.Hafiza> {
+        val l = a.oturumListesi; val k = l.indexOfFirst { it.sira == o.sira }; if (k < 0) return emptyList()
+        val bas = l[k].b; val son = l.getOrNull(k + 1)?.b ?: a.n
+        val dag = java.util.BitSet(); for (r in a.araliklar) if (r.dagilma && !r.etiketli) dag.set(r.b, r.s)
+        // Kullanıcının, içinde bulunduğu bölümün tersini söylediği satırlar.
+        val ters = java.util.BitSet(); for (r in a.araliklar) if (r.etiketli) for (i in max(r.b, bas) until min(r.s, son)) if (dag[i] != (r.dagilma || r.ad == Ad.DAGILMA)) ters.set(i)
+        val bolumler = ArrayList<IntRange>(); var b = bas
+        for (i in bas + 1..son) if (i == son || dag[i] != dag[b]) { bolumler.add(b until i); b = i }
+        val (d, c) = bolumler.partition { dag[it.first] }
+        if (c.sumOf { it.count() } < GunlukParca.EN_AZ) return emptyList()
+        // Olağan yer yalnız çalışmadan: dağılmadaki oturuş sıfır sayılmasın.
+        val orta = AnIzi.ortancalar(c.map { a.pencere(it.first, it.count()) })
+        fun adaylar(q: List<IntRange>) = q.flatMap { r -> a.baslar(EtiketOturumu.ADIM, r.first + KENAR, r.last + 1 - KENAR) }
+            .filter { i -> ters.nextSetBit(i).let { it < 0 || it >= i + Akis.PENCERE } && (i until i + Akis.PENCERE).count { a[it, Akis.YOK] > 0.5f } * 2 <= Akis.PENCERE }
+            .map { Aday(it, AnIzi.kur(a.pencere(it), orta, emptyList())) }
+        val calisma = adaylar(c); val dagilma = adaylar(d); if (calisma.size < BOLUM || dagilma.size < BOLUM) return emptyList()
+        val olcek = IzOlcegi((calisma + dagilma).map { it.iz }); for (q in calisma + dagilma) q.z = olcek.uygula(q.iz)
+        // Çalışmaya kendi sınıfından daha çok benzeyen dağılma anı belirsizdir. Çalışma çoktur, eşit sayıda anla karşılaştırılır.
+        val es = if (calisma.size <= dagilma.size) calisma else List(dagilma.size) { calisma[(it.toLong() * calisma.size / dagilma.size).toInt()] }
+        fun yakin(q: Aday, w: List<Aday>) = w.map { AnIzi.uzaklik(q.z, it.z) }.sorted().take(2).let { if (it.isEmpty()) AnIzi.UZAK else it.average().toFloat() }
+        val net = dagilma.filter { q -> yakin(q, dagilma.filter { abs(it.b - q.b) >= Akis.PENCERE }) < yakin(q, es) }; if (net.size < BOLUM) return emptyList()
+        fun an(q: Aday, no: Int, dagilma: Boolean) = EtiketModeli.Hafiza(if (o.an > 0) o.an - (o.n - (a.asil(q.b) - o.b)) * Akis.ADIM else 0L, isi, aci, olay(no(o), no), dagilma, false, q.iz, null)
+        return sec(calisma).map { (n, q) -> an(q, n, false) } + sec(net).map { (n, q) -> an(q, BOLUM + n, true) }
+    }
+
+    /** Her üçte birden önce en olağan an, sonra seçilmişlere en az benzeyen. Olağandan en uzak dörtte bir alınmaz: aykırı an örnek olmasın. */
+    private fun sec(l: List<Aday>): List<Pair<Int, Aday>> {
+        val s = ArrayList<Pair<Int, Aday>>()
+        for (n in 0 until BOLUM) {
+            val g = l.subList(n * l.size / BOLUM, (n + 1) * l.size / BOLUM); val m = g.minByOrNull { q -> g.sumOf { AnIzi.uzaklik(q.z, it.z).toDouble() } } ?: continue; s.add(n to m)
+            val ic = g.sortedBy { AnIzi.uzaklik(it.z, m.z) }.take((g.size * 3 + 3) / 4)
+            repeat(BASINA - 1) { ic.filter { q -> s.none { abs(it.second.b - q.b) < Akis.PENCERE } }.maxByOrNull { q -> s.minOf { AnIzi.uzaklik(q.z, it.second.z) } }?.let { s.add(n to it) } }
+        }
+        return s
     }
 }
 
@@ -552,7 +646,7 @@ class EtiketOturumu(val model: EtiketModeli, private val basi: Long, private val
         val capalar = (yon + yan).filter { it.dagilma != null && it.b >= 0 && it.s - it.b >= Akis.PENCERE && it.s <= akis.n }
             .mapIndexed { i, c -> Capa(c, i, akis.baslar(ADIM, c.b, c.s).map { an(it, false) }) }.filter { it.anlar.isNotEmpty() }
         val onayli = capalar.flatMap { c -> c.anlar.map { OnayliAn(it.iz, it.gomu, c.olay, c.c.dagilma!!, c.c.tur.agirlik) } }
-        val eskiler = eskiOnaylilar(capalar.size)
+        val eskiler = eskiOnaylilar(capalar.size, onayli.size)
 
         val olagan = olagan(capalar.filter { it.c.dagilma == false }.map { c -> c.anlar.map { it.iz } }, anlar)
         val komsuluk = Komsuluk(onayli + eskiler, anlar, model.oncelik)
@@ -580,9 +674,9 @@ class EtiketOturumu(val model: EtiketModeli, private val basi: Long, private val
     }
 
     /** Eski oturumların onaylı anları: daha az, başka açıdaysa daha da az sayılır. */
-    private fun eskiOnaylilar(ilkOlay: Int): List<OnayliAn> {
-        val no = HashMap<Long, Int>()
-        return model.hafiza.map { h -> OnayliAn(h.iz, h.gomu, ilkOlay + no.getOrPut(h.olay) { no.size }, h.dagilma, (if (h.dogal) 1f else EtiketCapasi.Tur.YONERGE.agirlik) * ESKI_PAY * if (h.aci == aci && h.isi == isi) 1f else BASKA_YER) }
+    private fun eskiOnaylilar(ilkOlay: Int, dolu: Int): List<OnayliAn> {
+        val no = HashMap<Long, Int>(); val (ileri, oteki) = model.hafiza.partition { it.ileri != null }
+        return (oteki + IleriGosterisi.sigan(ileri, Komsuluk.EN_COK_ONAYLI - dolu - oteki.size)).map { h -> OnayliAn(h.iz, h.gomu, ilkOlay + no.getOrPut(h.olay) { no.size }, h.dagilma, (if (h.dogal) 1f else EtiketCapasi.Tur.YONERGE.agirlik) * ESKI_PAY * if (h.aci == aci && h.isi == isi) 1f else BASKA_YER) }
     }
 
     /** Kişinin olağan çalışması: bu oturumun onaylı odak anları. En az iki bölüm ve sekiz an yoksa bütün oturum. */
