@@ -199,6 +199,16 @@ internal class OgrenciKati(private val c: Context, private val ayar: Ayarlar, pr
     fun bekliyor(t: Long, serbest: Boolean = false): Boolean { if (!hazir) return false; val son = ayar.oku(SON)?.toLongOrNull() ?: 0L
         return ayar.oku(ISTEK) != null || serbest && yeni > 0 || yeni >= 3 && (Analiz.gunBasi(son) != Analiz.gunBasi(t) || yeni >= COK_YANIT && t - son !in 0..COK_ARA) }
 
+    /** Hiçbir eğitimin görmediği yanıt var. */
+    val yeniVar: Boolean get() = hazir && yeni > 0
+    /** Isı ya da hata yüzünden ertelendi. */
+    fun ertelendi(t: Long): Boolean = bekle - t in 1..ERTELE
+    /** Sonuna varan son eğitimin anı, 0: yok. Adayı kabul edilmediyse [sonuc]unkinden yenidir. */
+    val sonDeneme: Long get() = ayar.oku(SON)?.toLongOrNull() ?: 0L
+    val sonuc: OgrenciModeli.Sonuc? get() = yargici?.model?.sonuc
+    /** Kullanıcının kesin yanıtları; sınav yalnız bunlardandır. */
+    fun yanitSayisi(dagilma: Boolean): Int = olaylar.count { it.yanit && it.p == (if (dagilma) 1f else 0f) }
+
     /** Saniyede bir. mesgul: başka bir model eğitiliyor. dur: eğitimi başlatanın durdurma isteği; kaldığı yer saklanır, eğitim ertelenmiş sayılmaz.
      * iplik: serbest eğitimin iş parçacığı sayısı, 0: olağan. */
     fun bak(t: Long, mesgul: Boolean, iplik: Int = 0, dur: () -> Boolean = { false }) {

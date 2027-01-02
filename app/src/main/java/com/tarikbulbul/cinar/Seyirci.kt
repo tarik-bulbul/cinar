@@ -248,6 +248,12 @@ internal class Seyirci(
     private fun iz() = etiketler!!.let { "${it.size} ${it.lastOrNull()?.z ?: 0L}" }
     private fun tamVakti(t: Long) = yeniEtiket > 0 && Analiz.gunBasi(t) != Analiz.gunBasi(sonTam) && t - sonEgitim > 3_600_000L && iz() != eksikIz
     fun bekliyor(t: Long): Boolean = hazir && (istek != 0 || tamVakti(t))
+    /** Tam eğitimin görmediği yanıt var ve bu etiketler yetersiz bulunmadı. */
+    val yeniVar: Boolean get() = hazir && yeniEtiket > 0 && iz() != eksikIz
+    /** Bekleyen eğitim, [bak]taki beklemelerden birinde. serbest: serbest eğitim sürüyor. */
+    fun ertelendi(t: Long, serbest: Boolean): Boolean = istek == KISA && !serbest && (t - istekAni < 120_000 || t - sonEgitim < 20 * 60_000L) || (istek == AGIR || serbest) && bekle - t in 1..BEKLEME
+    /** Sonuna varan son eğitimin günlük satırı: an, tür, [SeyirEgitimi.Neden] sırası, odakta doğru ve sayı, dağılmada doğru ve sayı. Yoksa null. */
+    val sonDeneme: List<Long>? get() = ayar.oku(GUNLUK)?.trimEnd()?.substringAfterLast('\n')?.split(' ')?.mapNotNull { it.toLongOrNull() }?.takeIf { it.size == 7 }
     /** Etiketsiz alıştırma hedefine varmadı, sıradaki dilimin vakti birkaç dakika içinde gelecek. */
     fun alistirmaArasi(t: Long): Boolean = istek == 0 && alistirmaYarim && alistirmaAni - t <= ALISTIRMA_ARASI
 
