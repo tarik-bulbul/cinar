@@ -8,6 +8,7 @@ import com.tarikbulbul.cinar.cekirdek.FotoKumesi
 import com.tarikbulbul.cinar.cekirdek.GunlukParca
 import com.tarikbulbul.cinar.cekirdek.OyArsivi
 import com.tarikbulbul.cinar.cekirdek.UcHavuzu
+import com.tarikbulbul.cinar.cekirdek.YasananAn
 import java.util.concurrent.ExecutorService
 
 /**
@@ -23,6 +24,27 @@ internal class Etiketleyici(private val depo: AgDeposu, private val ogrenen: Exe
     /** Kullanıcının yanıtladığı bir uca benzeyen uçlar. Öğrencinin eğitimi okur. */
     @Volatile var benzerler: List<UcHavuzu.Uc> = emptyList(); private set
     private fun havuzYaz() { benzerler = havuz.uclar.filter { it.durum == UcHavuzu.Durum.KATILDI && it.kaynak != 0L }; depo.uclarYaz(havuz) }
+
+    /** Süren parçanın kopyası. Parça bitince, yenisi başlayana dek durur: ayrılan anın yanıtı sonradan gelebilir. */
+    private var canli: YasananAn? = null
+    /** Yaşanan anın uca benzediği son saat ve son bakılan saat. */
+    private var ucAni = 0L; private var ucBakilan = 0L; private var ucBakiliyor = false
+    private fun canliSatir(p: GunlukParca, t: Long, v: FloatArray, kopuk: Boolean) { val k = canli?.takeIf { it.basi == p.basi && it.isi == p.isi && it.aci == p.aci } ?: YasananAn(p.basi, p.isi, p.aci).also { canli = it }; k.satir(t, v, kopuk) }
+    /** Yaşanan an, havuzda yineleyen bir uca benziyor mu. Yalnız soru sorulabilecekken çağrılır; dakikada bir, tablet serinken hesaplanır, sonucu sonraki çağrılar görür. */
+    fun ucaBenzer(t: Long): Boolean {
+        if (t - ucAni in 0..UC_TAZE) { ucAni = 0L; return true }
+        if (ucBakiliyor || t - ucBakilan in 0 until UC_ARASI || sicak()) return false
+        ucBakilan = t; val an = canli?.al(t) ?: return false; val n = no; ucBakiliyor = true
+        ogrenen.execute { val b = dene { n == no && havuz.benzer(an()) } == true; synchronized(kilit) { ucBakiliyor = false; if (b && n == no) ucAni = t } }
+        return false
+    }
+    /** z saatindeki yanıt, o ana benzeyen uçları da adlandırır. Yalnız öğrenciyi, o yanıtı gören üyelerde besler: sınava, kapıya, Karne'ye, Kurul'a girmez. */
+    fun ucYanit(z: Long, etiket: Int, isi: Int, yer: Int) { val an = canli?.takeIf { it.isi == isi && it.aci == yer }?.al(z) ?: return; val n = no
+        ogrenen.execute { dene { if (n == no && havuz.yasanan(an(), etiket)) havuzYaz() } } }
+    /** Yanıt düzeltildi ya da silindi. Eski sözü taşıyan uçlar, sırası gelene dek öğrenciye verilmez. */
+    private fun ucDuzelt(z: Long, eski: Int, yeni: Int) { benzerler = benzerler.filter { it.kaynak != UcHavuzu.kaynagi(z) }; val n = no
+        ogrenen.execute { dene { if (n == no && havuz.duzelt(z, eski, yeni)) havuzYaz() } } }
+
     /** Kayıtlar silindi ya da yedekten geldi: sıradaki eski işler sonucunu yazmaz. */
     @Volatile private var no = 0
 
@@ -35,16 +57,18 @@ internal class Etiketleyici(private val depo: AgDeposu, private val ogrenen: Exe
         val p = parca?.takeIf { it.isi == isi && it.aci == yer && !it.dolu } ?: run { gunlukKes(); GunlukParca(t, isi, yer).also { parca = it } }
         if (fotolar != null) p.fotolar = fotolar
         p.satir(t, v, kopuk)
+        canliSatir(p, t, v, kopuk)
     }
     /** Fotoğraf silindi. gunler: fotoğrafı duran günler. */
     fun fotoKalan(isi: Int, yer: Int, gunler: Set<Long>) { val n = no; ogrenen.execute { dene { if (n == no && arsiv.fotoKalan(isi, yer, gunler)) depo.oylarYaz(arsiv) } } }
-    fun gunlukDuyu(q: Duyu.Satir) { parca?.duyu(q) }
+    fun gunlukDuyu(q: Duyu.Satir) { parca?.duyu(q); canli?.duyu(q) }
     fun gunlukYargi(t: Long, y: FloatArray) { parca?.yargi(t, y) }
     /** z saatindeki yanıt bu kadar süreyi kapsar, ms. Parça bu arada bittiyse sıradadır. */
     fun gunlukUzat(z: Long, sure: Long) { parca?.uzat(z, sure); siradaki.forEach { it.uzat(z, sure) } }
     /** Yanıt düzeltildi ya da silindi: etiketlenmeyi bekleyen parçada ve öğrenilmiş anlarda. rastgele: olağan sıklık da düzelsin, işin yinelenmesinde verilmez. */
     fun duzelt(z: Long, isi: Int, yer: Int, eski: Int, yeni: Int, rastgele: Boolean) { (siradaki + listOfNotNull(parca)).forEach { it.duzelt(z, eski, yeni) }; val n = no
-        ogrenen.execute { dene { if (n == no) { if (rastgele) model.rastgeleDuzelt(eski, yeni); if (model.duzelt(z, isi, yer, eski, yeni) || rastgele) depo.etiketciYaz(model) } } } }
+        ogrenen.execute { dene { if (n == no) { if (rastgele) model.rastgeleDuzelt(eski, yeni); if (model.duzelt(z, isi, yer, eski, yeni) || rastgele) depo.etiketciYaz(model) } } }
+        ucDuzelt(z, eski, yeni) }
     /** Ölçümün sorusuna ya da uyarısına yanıt. z: sorunun saati. */
     fun gunlukYanit(z: Long, etiket: Int, rastgele: Boolean) { parca?.yanit(z, etiket, rastgele) }
     /** Sonradan yanıtlanan an: parçası bitmiş, sırada bekliyor olabilir. Etiketlenmişse yanıt yalnız öteki yerlere yazılır. */
@@ -62,7 +86,7 @@ internal class Etiketleyici(private val depo: AgDeposu, private val ogrenen: Exe
     private fun gunlukIsle(p: GunlukParca, n: Int) {
         val s = p.isle(model); if (n != no) return
         s.oylar?.let { arsiv.ekle(it); depo.oylarYaz(arsiv) }; if (s.ogrendi) depo.etiketciYaz(model)
-        // Görüntü yoktur, uç sorulmaz.
+        // Görüntü yoktur, eski uç sorulmaz: benzeri yaşanınca sorulur.
         if (s.uclar.isNotEmpty()) { havuz.oturumSonu(s.uclar, model.hafiza) { false }; havuzYaz() }
     }
     private fun gunlukSil(isi: Int?, yer: Int?) {
@@ -83,5 +107,7 @@ internal class Etiketleyici(private val depo: AgDeposu, private val ogrenen: Exe
 
     private fun <T> dene(f: () -> T): T? = try { f() } catch (e: Exception) { Log.e("Cinar", "etiketçi", e); null }
 
-    private companion object { const val EN_COK_SIRA = 3 }
+    private companion object { const val EN_COK_SIRA = 3
+        /** Yaşanan ana bakma aralığı ve sonucun geçerli kaldığı süre, ms. */
+        const val UC_ARASI = 60_000L; const val UC_TAZE = 10_000L }
 }
