@@ -23,7 +23,8 @@ class Baglam(val orta: FloatArray, val yayilma: FloatArray, val n: Int) {
 
 /**
  * Yaşanmış 24 saniye, sayı olarak: 60 adım, adımda yirmi ölçü. Görüntü içermez.
- * olay: aynı yanıttan gelen parçaların ortak numarası. secili: modelin emin olamadığı için sorduğu an.
+ * olay: aynı yanıttan gelen parçaların ortak numarası, yanıtın z'sidir. Aynı numarayı taşıyan, z'si başka an yanıta ektir ([Bellek.uzat]); numarasında hiç
+ * parça yoksa olay geçmişte etiketlenen aralıktır ([Bellek.aralikla]): onun numarası bir yanıtın ya da kendi anlarından birinin z'si olamaz. secili: modelin emin olamadığı için sorduğu an.
  */
 class Ani private constructor(val z: Long, val isi: Int, val yer: Int, val etiket: Int, val olay: Long, val secili: Boolean, private val dizi: ShortArray?, private val dosya: ByteBuffer?, private val bas: Int) {
     constructor(z: Long, isi: Int, yer: Int, etiket: Int, olay: Long, secili: Boolean, v: ShortArray) : this(z, isi, yer, etiket, olay, secili, v, null, 0)
@@ -33,6 +34,8 @@ class Ani private constructor(val z: Long, val isi: Int, val yer: Int, val etike
     /** Ölçüler. Dosyadaki anda her çağrı yeni dizi açar, döngüden önce alınmalıdır. */
     val v: ShortArray get() = dizi ?: ShortArray(Ag.T * Ag.OLCU).also { d -> for (k in d.indices) d[k] = dosya!!.getShort(bas + 2 * k).let { if (VucutHesabi.eskiYok(k % Ag.OLCU, it)) BOS else it } }
     val hafta: Int get() = haftasi(z)
+    /** Yanıtın kendi parçası. Ekte ve aralıkta değil. */
+    val asil: Boolean get() = etiket != Etiket.YOK && z == olay
     /** Aynı an, başka etiketle. Ölçüler kopyalanmaz. */
     fun etiketle(etiket: Int, olay: Long = this.olay, secili: Boolean = this.secili) = Ani(z, isi, yer, etiket, olay, secili, dizi, dosya, bas)
 
@@ -111,11 +114,28 @@ class Bellek {
         return n
     }
 
-    /** Yanıtın bütün parçalarının etiketi değişir, [Etiket.YOK]: parçalar çıkar. Etiketi [eski] değilse dokunulmaz. Dönüş: değişen an sayısı. */
+    /**
+     * Yanıtın bütün parçalarının etiketi değişir, [Etiket.YOK]: parçalar çıkar. Ekler de değişir; silinen ve kısmene dönen yanıtta yeniden etiketsiz olur, silinmez.
+     * Etiketi [eski] değilse dokunulmaz: yarıda kalan düzeltme yinelenebilir. Dönüş: değişen an sayısı.
+     */
     fun duzelt(olay: Long, eski: Int, yeni: Int): Int { val l = anilar.filter { it.olay == olay && it.etiket == eski }; if (l.isEmpty() || eski == Etiket.YOK) return 0
-        if (yeni == Etiket.YOK) cikar(l) else for (i in anilar.indices) { val a = anilar[i]; if (a.olay == olay && a.etiket == eski) { anilar[i] = a.etiketle(yeni); degisen.add(a.hafta) } }
+        if (yeni == Etiket.YOK || yeni == Etiket.KISMEN) aralikBirak(olay, eski)
+        if (yeni == Etiket.YOK) cikar(l.filter { it.asil }) else for (i in anilar.indices) { val a = anilar[i]; if (a.olay == olay && a.etiket == eski) { anilar[i] = a.etiketle(yeni); degisen.add(a.hafta) } }
         // İkisi de değişikliği boydan ve son andan anlar.
         sayim = null; tarama = null; return l.size }
+
+    /**
+     * "Ne zamandır böyleydin?": yanıtın söylenen süresi içindeki etiketsiz anlar yanıta eklenir. bas: sürenin, önceki yanıtın ve kopukluğun sınırı; anın bütünü ondan sonra
+     * olmalı. Ek yeni yanıt değildir: sayılmaz, sınanmaz, yalnız öğretir. Yanıtın gününde kalır: sınama bölümü güne bağlıdır, ek başka bölümün ağına sızmasın.
+     * Kısmende yapılmaz, yinelenirse bir şey değişmez. Dönüş: eklenen an sayısı.
+     */
+    fun uzat(z: Long, bas: Long, isi: Int, yer: Int): Int { val y = anilar.firstOrNull { it.asil && it.z == z && it.isi == isi && it.yer == yer && (it.etiket == Etiket.ODAK || it.etiket == Etiket.DAGILMA) } ?: return 0
+        if (anilar.any { it.olay == z && it.etiket != Etiket.YOK && !it.asil }) return 0
+        // Başka bir yanıt ya da aralık, çağıran bilmese de aşılmaz. Son dakika yanıtın kendi parçalarıdır.
+        val b = maxOf(bas, (anilar.filter { it.etiket != Etiket.YOK && it.olay != z && it.z < z }.maxOfOrNull { it.z } ?: -1L) + 1, Math.floorDiv(z, GUN) * GUN)
+        val l = seyrek(anilar.filter { it.etiket == Etiket.YOK && it.isi == isi && it.yer == yer && it.z - AN_BOYU >= b && it.z <= z - YANIT_BOYU }.sortedBy { it.z }, EN_COK_EK).toHashSet()
+        if (l.isNotEmpty()) for (i in anilar.indices) { val a = anilar[i]; if (a in l) { anilar[i] = a.etiketle(y.etiket, z, y.secili); degisen.add(a.hafta) } }
+        return l.size }
 
     /** Kullanıcı geçmiş bir aralığı etiketledi: o anlardan yalnız etiketsiz olanlar, hepsi tek bir seçilmiş olay olur. Dönüş: etiketlenen an sayısı. */
     fun aralikla(no: Long, isi: Int, yer: Int, anlar: Set<Long>, etiket: Int): Int { var n = 0
@@ -153,7 +173,7 @@ class Bellek {
     fun yenilik(isi: Int, yer: Int, p: FloatArray): Float? {
         val n = anilar.size
         val t = tarama?.takeIf { it.isi == isi && it.yer == yer && n - it.sayi in 0..11 } ?: run {
-            val h = anilar.filter { it.isi == isi && it.yer == yer }; val l = seyrek(h, EN_COK_BAGLAM); val e = temsil(seyrek(h.filter { it.etiket != Etiket.YOK }.distinctBy { it.olay }, EN_COK_BAGLAM).map { it.ozet }, EN_COK_IZ)
+            val h = anilar.filter { it.isi == isi && it.yer == yer }; val l = seyrek(h, EN_COK_BAGLAM); val e = temsil(seyrek(h.filter { it.etiket != Etiket.YOK }.groupBy { it.olay }.values.map(::yanitin), EN_COK_BAGLAM).map { it.ozet }, EN_COK_IZ)
             if (e.size < 6 || l.size < 20) return null
             val olcek = FloatArray(Ani.OZET) { k -> val s = l.map { it.ozet[k] }.sorted(); max(0.15f, (s[s.size * 9 / 10] - s[s.size / 10]) / 2.56f) }
             val u = e.indices.map { i -> e.indices.filter { it != i }.minOf { fark(e[i], e[it], olcek) } }.sorted()
@@ -184,6 +204,13 @@ class Bellek {
         private const val SURUM = 1
         private const val BASLIK = 26; private const val KAYIT = BASLIK + Ag.T * Ag.OLCU * 2
         private const val EN_COK_PARCA = 4
+        private const val GUN = 86_400_000L
+        /** Bir anın ve bir yanıtın bütün parçalarının kapsadığı süre, ms. */
+        private const val AN_BOYU = Akis.PENCERE * Akis.ADIM; private const val YANIT_BOYU = AN_BOYU + (EN_COK_PARCA - 1) * (Akis.PENCERE / 2) * Akis.ADIM
+        /** Söylenen süreden en çok kaç an. */
+        private const val EN_COK_EK = 6
+        /** Olayı temsil eden an: yanıtın kendisi, aralıkta ilki. Ek anlar bellekte yanıttan önce durur. */
+        internal fun yanitin(g: List<Ani>): Ani = g.firstOrNull { it.asil } ?: g[0]
         /** Etiketsiz, odak, kısmen, dağılma: en çok kaç an. Yanıtın sınırı yalnız güvenlik içindir. */
         private val SINIR = intArrayOf(20_000, 50_000, 50_000, 50_000)
         /** Olağan hâl ve yenilik ölçeği en çok bu kadar andan çıkar, çoğunda eşit aralıklısı alınır. */
@@ -211,7 +238,7 @@ class Bellek {
         internal fun fazla(l: List<Ani>, sinirlar: IntArray = SINIR): Set<Ani> { val cikan = HashSet<Ani>()
             for (e in intArrayOf(Etiket.YOK, Etiket.ODAK, Etiket.KISMEN, Etiket.DAGILMA)) { val sinir = sinirlar[e + 1]
                 val g = l.filter { it.etiket == e }.groupBy { if (e == Etiket.YOK) it.z else it.olay }.values.toList(); val n = g.size; if (n <= sinir) continue
-                val f = g.map { it[0].ozet }; val dizi = IntArray(n) { it }; val obek = IntArray(n); val sinirOb = ArrayList<IntArray>()
+                val f = g.map { yanitin(it).ozet }; val dizi = IntArray(n) { it }; val obek = IntArray(n); val sinirOb = ArrayList<IntArray>()
                 fun bol(b: Int, s: Int) { if (s - b <= YAPRAK) { for (i in b until s) obek[dizi[i]] = sinirOb.size; sinirOb.add(intArrayOf(b, s)); return }
                     var en = 0; var ev = -1.0; for (k in 0 until Ani.OZET) { var t = 0.0; var t2 = 0.0; for (i in b until s) { val x = f[dizi[i]][k].toDouble(); t += x; t2 += x * x }; val v = t2 / (s - b) - (t / (s - b)) * (t / (s - b)); if (v > ev) { ev = v; en = k } }
                     val q = dizi.copyOfRange(b, s).sortedBy { f[it][en] }; for (i in q.indices) dizi[b + i] = q[i]
