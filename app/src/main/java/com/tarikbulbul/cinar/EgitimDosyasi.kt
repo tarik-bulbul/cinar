@@ -48,7 +48,7 @@ object EgitimDosyasi {
     }
 
     /** "Kayıtları sil": silinen, kopyada da kalmaz. */
-    fun kopyalariSil(c: Context) { SurumKopyasi.hepsiniSil(c.noBackupFilesDir); donusum(c).temizle(); geriYukleme(c).temizle() }
+    fun kopyalariSil(c: Context) { SurumKopyasi.hepsiniSil(c.noBackupFilesDir); donusum(c).temizle(); geriYukleme(c).temizle(); OdakAraci.yenile(c) }
 
     // ---- Kopyaya dönme ----
 
@@ -153,6 +153,7 @@ object EgitimDosyasi {
                 e.putString(SURUM_KODU, "${surumKodu(c)}").commit()
                 // Veritabanının günlük kopyası bırakılan hâlindir: bozulmada eski kayıtlarla karışırdı. Açılışta yenisi alınır.
                 listOf("cinar-kopya.db", "cinar-kopya.db.yeni").forEach { File(c.noBackupFilesDir, it).delete() }
+                OdakAraci.unut(c)
             } catch (e: Exception) { Log.e("Cinar", "kopyaya dönüş, ayarlar", e) }
         }
         donusSonucu = if (oldu) "Kopyaya dönüldü" else "Kopyaya dönülemedi"
@@ -224,6 +225,7 @@ object EgitimDosyasi {
         } finally {
             if (!g.bekliyor) g.temizle()
             Merkez.aktariliyor = false
+            OdakAraci.yenile(c)
         }
     }
 }

@@ -209,7 +209,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             topla()
         }
         basladi = true
-        bildirim.uyariyiKapat()
+        bildirim.uyariyiKapat(); bildirim.calismaKapat()
         kilitle()
         Merkez.sorun = null
         Merkez.hazirlik = true
@@ -279,6 +279,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
                 if (sayac % 20 == 0) { sicak = guc.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE; Merkez.sicak = sicak }
                 if (sayac % (if (SystemClock.uptimeMillis() - sonInsan > 120_000) 60 else 15) == 0) bildirimYenile()
                 if (duyuAcik && Merkez.durum != Durum.DURAKLATILDI) duyuTik()
+                if (sayac % 60 == 59) OdakAraci.ara(this@OlcumServisi)
                 sayac++
             } catch (e: Exception) {
                 Log.e(ETIKET, "tik", e)
@@ -601,6 +602,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
 
     private fun bitir() {
         topla()
+        OdakAraci.yenile(this)
         OtoYedek.bak(this)
         stopForeground(STOP_FOREGROUND_REMOVE)
         // Bu arada yeni bir başlatma geldiyse servis kapanmaz.
@@ -636,7 +638,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         unregisterReceiver(kulaklikAlici)
         yonuDinle(false)
         if (Merkez.dinleyici === this) Merkez.dinleyici = null
-        if (Merkez.calisiyor) Merkez.durdur() else Merkez.derinBitir()
+        if (Merkez.calisiyor) { Merkez.durdur(); OdakAraci.yenile(this) } else Merkez.derinBitir()
         isci.post { kamera.kapat(); algi.kapat() }
         is_.quitSafely(); derinIs.quitSafely()
         birakKilit()

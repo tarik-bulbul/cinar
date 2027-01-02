@@ -22,6 +22,8 @@ class Bildirim(private val c: Context) {
         )
         acikKanal()
         y.createNotificationChannel(NotificationChannel(OZET, "Haftalık özet", NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null) })
+        // Saatini kullanıcı seçer: tabletin olağan bildirim sesiyle gelir, sesi kanaldan kapatılabilir.
+        y.createNotificationChannel(NotificationChannel(CALISMA, "Çalışma saati", NotificationManager.IMPORTANCE_DEFAULT).apply { setShowBadge(false) })
     }
 
     /** Rahatsız Etme açıkken de görünen kanal. Ancak izin verildikten sonra kurulursa geçerlidir, izin sonradan da gelebilir. */
@@ -106,6 +108,21 @@ class Bildirim(private val c: Context) {
             .setContentText(m.substringBefore('\n')).setStyle(Notification.BigTextStyle().bigText(m)).setContentIntent(ac()).setAutoCancel(true).build(),
     )
 
+    /** Görülmezse kendiliğinden kalkar. */
+    fun calisma() = y.notify(
+        CALISMA_NO,
+        Notification.Builder(c, CALISMA).setSmallIcon(R.drawable.bildirim).setColor(RENK).setContentTitle("Çalışma saati").setContentIntent(ac())
+            .setAutoCancel(true).setTimeoutAfter(3_600_000).setCategory(Notification.CATEGORY_REMINDER)
+            .addAction(
+                Notification.Action.Builder(
+                    Icon.createWithResource(c, R.drawable.bildirim), c.getString(R.string.baslat),
+                    PendingIntent.getActivity(c, 6, Intent(c, AnaEkran::class.java).setAction(AnaEkran.BASLA).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE),
+                ).build(),
+            ).build(),
+    )
+
+    fun calismaKapat() = y.cancel(CALISMA_NO)
+
     fun molaBitti() = y.notify(
         UYARI_NO,
         Notification.Builder(c, uyariKanali).setSmallIcon(R.drawable.bildirim).setColor(RENK).setContentTitle("Mola bitti")
@@ -134,6 +151,7 @@ class Bildirim(private val c: Context) {
         const val NOT_SURE = 4_000L
         private const val UYARI_NO = 2
         private const val OZET_NO = 3
+        private const val CALISMA_NO = 4; private const val CALISMA = "calisma"
         private const val UYARI_ACIK = "uyariAcik"; private const val OZET = "ozet"
         private const val OLCUM = "olcum"; private const val UYARI = "uyari"
         private const val RENK = 0xFF88A84A.toInt()

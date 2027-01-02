@@ -33,6 +33,12 @@ class Ayarlar(context: Context) {
     val gunHedef get() = j.getInt("gunHedef") * 60_000L
     val otoYedek get() = j.getBoolean("otoYedek")
     val haftalik get() = j.getBoolean("haftalik")
+    /** Çalışma saati hatırlatması. */
+    val hatirlat get() = j.getBoolean("hatirlat")
+    /** Günler, bit başına bir gün: 1 pazartesi, 2 salı, 4 çarşamba ... 64 pazar. */
+    val hatirlatGun get() = j.getInt("hatirlatGun") and 127
+    /** Gün içindeki dakika. */
+    val hatirlatDk get() = j.getInt("hatirlatDk").coerceIn(0, 1439)
     val ortam: String get() = j.getString("ortam")
     val ortamDuzeyi get() = j.getInt("ortamDuzeyi") / 100f
 
@@ -72,7 +78,7 @@ class Ayarlar(context: Context) {
             "yon":"user","sakin":false,"onizleme":false,"dikkat":true,"ekranUyari":true,"sesUyari":false,"sesTuru":"yaprak",
             "sesDuzeyi":40,"uyariArasi":15,"ogrenme":10,"duyarlilik":1,"telefon":true,"yakinlik":false,"yuzen":false,"ekranAcik":true,
             "sor":60,"uygulamaTani":false,"rahatsiz":false,"haftalik":true,"otoYedek":true,"gunHedef":0,"derinHedef":120,"ortam":"sessiz","ortamDuzeyi":50,
-            "egitim":true,"bakisSn":0,"dusunmeSn":0,"sabirSn":0}""",
+            "egitim":true,"bakisSn":0,"dusunmeSn":0,"sabirSn":0,"hatirlat":false,"hatirlatGun":31,"hatirlatDk":1140}""",
         )
     }
 }

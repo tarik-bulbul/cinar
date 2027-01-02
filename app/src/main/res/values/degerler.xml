@@ -2,7 +2,15 @@
 <resources>
     <string name="ad">Çınar</string>
     <string name="baslat">Başlat</string>
+    <string name="arac_ad">Bugünkü odak</string>
+    <string name="arac_odak">Odak</string>
+    <string name="arac_sifir">0 dk</string>
+    <!-- Arayüzün renkleri: stil.css. -->
     <color name="gece">#0E1A2C</color>
+    <color name="ay">#F1F3EA</color>
+    <color name="ay_soluk">#C9D3D0</color>
+    <color name="yaprak">#9DB865</color>
+    <dimen name="arac_kose">16dp</dimen>
     <style name="Cinar" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/gece</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
