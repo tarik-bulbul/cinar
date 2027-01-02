@@ -90,7 +90,7 @@ internal class Etiketleyici(private val depo: AgDeposu, private val ogrenen: Exe
         val s = p.isle(model); if (n != no) return
         s.oylar?.let { arsiv.ekle(it); depo.oylarYaz(arsiv) }; if (s.ogrendi) depo.etiketciYaz(model)
         // Görüntü yoktur, eski uç sorulmaz: benzeri yaşanınca sorulur.
-        if (s.uclar.isNotEmpty()) { havuz.oturumSonu(s.uclar, model.hafiza) { false }; havuzYaz() }
+        if (s.uclar.isNotEmpty()) { havuz.oturumSonu(s.uclar, model.hafiza.filter { it.ileri == null }) { false }; havuzYaz() }
     }
 
     // ---- İleri eğitimin gösterileri ----
@@ -129,6 +129,7 @@ internal class Etiketleyici(private val depo: AgDeposu, private val ogrenen: Exe
         val gider = { p: GunlukParca -> (isi == null || p.isi == isi) && (yer == null || p.aci == yer) }
         if (parca?.let(gider) == true) parca = null
         siradaki.removeAll(gider)
+        if (canli?.let { (isi == null || it.isi == isi) && (yer == null || it.aci == yer) } == true) { canli = null; ucAni = 0L }
     }
 
     /** Rastgele soruya yanıt: dağılmanın olağan sıklığı bundan çıkar. */
