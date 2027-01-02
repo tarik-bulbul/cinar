@@ -38,10 +38,12 @@ class AgDeposu(private val kok: File) {
     private val ogrenciKok = File(kok, "o")
     init { kok.mkdirs(); arsivKok.mkdirs(); ogrenciKok.mkdirs() }
 
+    /** Yazılamayan dosya sayısı, süreç açıldığından beri: bir işin bütün yazmaları tuttu mu, bundan anlaşılır. */
+    @Volatile var hata = 0; private set
     /** Yazarken kapanırsa eski dosya bozulmadan kalır. */
     private fun yaz(ad: String, m: ByteArray?, k: File = kok) {
         val f = File(k, ad)
-        try { if (m == null) { f.delete(); return }; val g = File(k, "$ad.yeni"); g.writeBytes(Saglama.koy(m)); if (!g.renameTo(f)) { f.delete(); g.renameTo(f) } } catch (e: Exception) { Log.e("Cinar", "derin öğrenme yazılamadı", e) }
+        try { if (m == null) { f.delete(); return }; val g = File(k, "$ad.yeni"); g.writeBytes(Saglama.koy(m)); if (!g.renameTo(f)) { f.delete(); g.renameTo(f) } } catch (e: Exception) { hata++; Log.e("Cinar", "derin öğrenme yazılamadı", e) }
     }
     private fun oku(ad: String, k: File = kok): ByteArray? = try { File(k, ad).takeIf { it.exists() }?.readBytes()?.let(Saglama::al) } catch (e: Exception) { null }
 
@@ -101,6 +103,9 @@ class AgDeposu(private val kok: File) {
         while (i < l.size && al(i, if (hepsi) enCok else enCok / 2)) i++
         if (!hepsi && i < l.size) { val n = l.size - i; val ort = (t / c.size.coerceAtLeast(1)).coerceAtLeast(1); val k = ((enCok - t) / ort).coerceIn(1, n); for (j in 0 until k) if (!al(i + (j * n.toLong() / k).toInt(), enCok)) break }
         return c.values.toList() }
+    /** [bas, son] aralığına değen sürekli ölçüm kayıtları. Kayıt en çok bir saatlik satır taşır, araları olabilir. */
+    fun ogrenciKayitlari(bas: Long, son: Long, isi: Int, yer: Int): List<OgrenciKaydi> = "gk".flatMap { tur -> synchronized(this) { kayitlar(tur) } }.filter { it[2] == "$isi" && it[3] == "$yer" && it[1].toLongOrNull()?.let { z -> z in bas..son + 2 * 3_600_000L } == true }
+        .mapNotNull { p -> synchronized(this) { oku(p.joinToString("_"), ogrenciKok) }?.let(OgrenciKaydi::oku)?.takeIf { it.n > 0 && it.zaman(0) < son } }
     /** Verilen anların kayıtları: bitiş saati, iş, açı. */
     fun ogrenciYanitlari(l: List<Triple<Long, Int, Int>>): List<OgrenciKaydi> = l.distinct().mapNotNull { (z, i, y) -> synchronized(this) { oku("y_${z}_${i}_$y", ogrenciKok) }?.let(OgrenciKaydi::oku)?.takeIf { it.n > 0 } }
     /** Derin ağın anlarının zengin ölçüleri. Yanıtınki yanıt kaydında, etiketsiz anınki olağan ölçümün kaydındadır. Dosyalar tek tek açılır, bellekte yalnız istenen pencereler kalır. */

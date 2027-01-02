@@ -358,6 +358,13 @@ class AnaEkran : Activity() {
         @JavascriptInterface fun egitimGecmisi(): String = Merkez.egitimGecmisi()
         /** Tek bir eğitim. kimlik: listedeki satırınki; liste eskidiyse hiçbir şey silinmez. */
         @JavascriptInterface fun egitimSatiriSil(isi: Int, yer: Int, tur: String, kimlik: String): String = Merkez.egitimSatiriSil(isi, yer, tur, kimlik)
+        /** Verilen yanıtlar, en yeni üstte. sayfa: 0'dan başlar. */
+        @JavascriptInterface fun yanitListesi(sayfa: Int): String = Merkez.yanitListesi(sayfa)
+        /** etiket: 0 çalışıyordum, 1 kısmen, 2 dalmıştım. Boş metin: oldu. kimlik listedekidir; liste eskidiyse hiçbir şey değişmez. */
+        @JavascriptInterface fun yanitDuzelt(kimlik: String, etiket: Int): String = Merkez.yanitDuzelt(kimlik, etiket)
+        @JavascriptInterface fun yanitSil(kimlik: String): String = Merkez.yanitSil(kimlik)
+        /** Son yedi günün 1-30 dakikalık bir aralığı. etiket: 0 çalışıyordum, 2 dalmıştım. Saatler ms, metin olarak. */
+        @JavascriptInterface fun araligaEtiket(bas: String, son: String, etiket: Int): String = Merkez.araligaEtiket(bas.toDoubleOrNull()?.toLong() ?: 0L, son.toDoubleOrNull()?.toLong() ?: 0L, etiket)
         @JavascriptInterface fun fotoResim(id: Int): String = Merkez.fotoResim(id)
         @JavascriptInterface fun fotoEtiketle(id: Int, dagilma: Boolean, emin: Boolean): String = Merkez.fotoEtiketle(id, dagilma, emin)
         @JavascriptInterface fun fotoAt(id: Int) = Merkez.fotoAt(id)

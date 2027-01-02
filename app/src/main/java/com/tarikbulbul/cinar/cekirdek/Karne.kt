@@ -22,6 +22,11 @@ class Karne {
 
     fun ekle(n: Not) { notlar.add(n); while (notlar.size > EN_COK) notlar.removeAt(0) }
 
+    /** Kullanıcı yanıtını düzeltti, [Etiket.YOK]: sildi. Yargılar ve sorunun rastgele seçilmiş olması değişmez. Dönüş: değişen var mı. */
+    fun duzelt(z: Long, eski: Int, yeni: Int): Boolean { var d = false
+        for (i in notlar.indices.reversed()) { val n = notlar[i]; if (n.z == z && n.etiket == eski) { d = true; if (yeni == Etiket.YOK) notlar.removeAt(i) else notlar[i] = Not(n.z, n.rastgele, yeni, n.eski, n.hareket, n.derin, n.son, n.dalgin) } }
+        return d }
+
     private fun esk(z: Long, simdi: Long) = exp(-(simdi - z).coerceAtLeast(0) / (YARI_OMUR / 0.6931f))
     private fun kayip(l: Float, dagilma: Boolean): Float { val p = OdakModeli.sigmoid(if (dagilma) l else -l); return -ln(p.coerceAtLeast(0.02f)) }
 

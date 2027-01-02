@@ -131,6 +131,11 @@ class Kurul {
         for (i in notlar.indices) { val n = notlar[i]; if (n.b[boyut] == eski) { d = true; notlar[i] = Not(n.z, n.rastgele, n.etiket, n.l, n.w0, n.son, n.k, n.b.copyOf().also { it[boyut] = yeni }, n.oturum, n.denge) } }
         return d }
 
+    /** Kullanıcı yanıtını düzeltti, [Etiket.YOK]: sildi. Serbest eğitimin notlarına dokunulmaz. Dönüş: değişen var mı. */
+    fun duzelt(z: Long, eski: Int, yeni: Int): Boolean { var d = false
+        for (i in notlar.indices.reversed()) { val n = notlar[i]; if (n.z == z && n.etiket == eski && n.oturum == 0L) { d = true; if (yeni == Etiket.YOK) notlar.removeAt(i) else notlar[i] = Not(n.z, n.rastgele, yeni, n.l, n.w0, n.son, n.k, n.b, n.oturum, n.denge) } }
+        return d }
+
     /** ortam, isi: soru sorulduğu andaki; verilmezse şimdiki. */
     fun baglam(z: Long, goz: Float, tanidik: Float, ortam: Int = this.ortam, isi: Int = this.isi): IntArray = intArrayOf(if (goz.isNaN()) -1 else if (goz >= 0.5f) 1 else 0,
         if (ortam > 0) ortam else -1, saatDilimi(z), if (isi > 0) isi else -1, if (tanidik.isNaN()) -1 else if (tanidik < TANIDIK) 0 else 1)

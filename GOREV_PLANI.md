@@ -20,8 +20,8 @@ Bu dosya görevlerin tek kaynağıdır. Durum tablosu her adımda güncellenir v
 | B0 | Hazırlık, `Merkez.dalgindim()` | - | ana oturum | bitti |
 | B5 | Eğitim geçmişi, tek eğitimi silme | B-1 | ajan GEÇMİŞ | birleşti, derlendi |
 | B10, B11, B12 | Önceki kopyaya dönme, bildirimde "Dalgındım", hatırlatma ve ana ekran aracı | B-1 | ajan PLATFORM | birleşti, derlendi |
-| B6, B7 | Geçmişi düzeltme, yanıtları gözden geçirme | B-2 | ajan DÜZELTME | sürüyor |
-| B8, B9 | Eğitim durumu, sıradaki eğitim önerisi | B-3 | ajan DURUM | bekliyor |
+| B6, B7 | Geçmişi düzeltme, yanıtları gözden geçirme | B-2 | ajan DÜZELTME | birleşti, derlendi |
+| B8, B9 | Eğitim durumu, sıradaki eğitim önerisi | B-3 | ajan DURUM | sürüyor |
 | B13 | Bütün arayüz | B-4 | ajan ARAYÜZ | bekliyor |
 | B14 | Bağımsız inceleme, yalnız okuma | B-5 | ajan İNCELEME-B | bekliyor |
 | B15 | Birleştirme, belge, 4.11, APK | B-6 | ana oturum | bekliyor |

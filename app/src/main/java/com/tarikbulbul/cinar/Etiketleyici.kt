@@ -38,6 +38,9 @@ internal class Etiketleyici(private val depo: AgDeposu, private val ogrenen: Exe
     fun gunlukYargi(t: Long, y: FloatArray) { parca?.yargi(t, y) }
     /** z saatindeki yanıt bu kadar süreyi kapsar, ms. Parça bu arada bittiyse sıradadır. */
     fun gunlukUzat(z: Long, sure: Long) { parca?.uzat(z, sure); siradaki.forEach { it.uzat(z, sure) } }
+    /** Yanıt düzeltildi ya da silindi: etiketlenmeyi bekleyen parçada ve öğrenilmiş anlarda. rastgele: olağan sıklık da düzelsin, işin yinelenmesinde verilmez. */
+    fun duzelt(z: Long, isi: Int, yer: Int, eski: Int, yeni: Int, rastgele: Boolean) { (siradaki + listOfNotNull(parca)).forEach { it.duzelt(z, eski, yeni) }; val n = no
+        ogrenen.execute { dene { if (n == no) { if (rastgele) model.rastgeleDuzelt(eski, yeni); if (model.duzelt(z, isi, yer, eski, yeni) || rastgele) depo.etiketciYaz(model) } } } }
     /** Ölçümün sorusuna ya da uyarısına yanıt. z: sorunun saati. */
     fun gunlukYanit(z: Long, etiket: Int, rastgele: Boolean) { parca?.yanit(z, etiket, rastgele) }
     /** Sonradan yanıtlanan an: parçası bitmiş, sırada bekliyor olabilir. Etiketlenmişse yanıt yalnız öteki yerlere yazılır. */

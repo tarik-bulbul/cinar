@@ -46,6 +46,21 @@ class AkisDeposu(private val kok: File) {
     @Synchronized fun yanit(isi: Int, yer: Int): Akis? = AkisDosyasi.oku(dosya('y', isi, yer), AkisDosyasi.EGITIM)
     @Synchronized fun yanitEkle(isi: Int, yer: Int, a: Akis, an: Long = System.currentTimeMillis()) { val f = dosya('y', isi, yer); ekle(f, AkisDosyasi.son(f), a, an); dosya('m', isi, yer).delete() }
 
+    @Synchronized fun yanitVar(isi: Int, yer: Int) = dosya('y', isi, yer).exists()
+    /** Yanıtın kayıttaki yeri tek mi: [AkisDosyasi.yanitSay]. Uzun sürebilir, kilit almaz. */
+    fun yanitSay(isi: Int, yer: Int, dagilma: Boolean, izler: List<ShortArray>): Int = AkisDosyasi.yanitSay(dosya('y', isi, yer), dagilma, izler)
+    /**
+     * Yanıtın etiketi kayıtta değişir, yeni null: bölümü çıkar. Dosya yanda hazırlanır, kilit almaz; yanıt ekleyen iş parçacığında çağrılır.
+     * Dönüş: değişti mi. Yerine konamadıysa hata verir.
+     */
+    fun yanitDuzelt(isi: Int, yer: Int, dagilma: Boolean, izler: List<ShortArray>, yeni: Boolean?): Boolean { val f = dosya('y', isi, yer); val g = File(kok, "duzeltme.yeni"); val boy = f.length(); val ani = f.lastModified()
+        try { val kalan = AkisDosyasi.yanitDegistir(f, g, dagilma, izler, yeni) ?: return false
+            synchronized(this) { // Açının kaydı bu arada silindiyse geri gelmez.
+                if (!f.exists()) return false
+                check(f.length() == boy && f.lastModified() == ani) { "yanıt kaydı değişti" }
+                check(if (kalan == 0) f.delete() else g.renameTo(f)) { "yanıt kaydı yerine konamadı" }; dosya('m', isi, yer).delete() }
+            return true } finally { g.delete() } }
+
     /** Eğitime yetecek kayıt var mı: ileri ya da serbest eğitim. */
     @Synchronized fun veriVar(isi: Int, yer: Int) = varMi(isi, yer) || dosya('s', isi, yer).exists()
     @Synchronized fun serbestVar(isi: Int, yer: Int) = dosya('s', isi, yer).exists()

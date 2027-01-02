@@ -110,10 +110,12 @@ object EgitimBirlesimi {
         val y = Bellek(); if (h.exists()) require(ic(h)?.let(y::oku) == true)
         // Bir yanıtın örtüşen parçaları aynı anahtarı taşır: eldekinde anahtar varsa bütün parçalar oradadır.
         val var_ = y.anilar.map { listOf(it.z, it.isi.toLong(), it.yer.toLong(), it.etiket.toLong(), it.olay) }.toHashSet()
+        // Eldeki yanıt düzeltilmiş, an sonradan etiketlenmiş olabilir: dosyadaki eski hâli yanına eklenmez.
+        val olaylar = y.anilar.filter { it.etiket != Etiket.YOK }.map { Triple(it.olay, it.isi, it.yer) }.toHashSet(); val etiketli = y.anilar.filter { it.etiket != Etiket.YOK && it.olay != it.z }.map { Triple(it.z, it.isi, it.yer) }.toHashSet()
         var n = 0; var hafta = 0
         for (a in d.anilar) {
             val i = e.isi(a.isi) ?: continue; val q = e.yer(a.yer) ?: continue
-            if (listOf(a.z, i.toLong(), q.toLong(), a.etiket.toLong(), a.olay) in var_) continue
+            if (listOf(a.z, i.toLong(), q.toLong(), a.etiket.toLong(), a.olay) in var_ || (if (a.etiket != Etiket.YOK) Triple(a.olay, i, q) in olaylar else Triple(a.z, i, q) in etiketli)) continue
             y.ekle(if (i == a.isi && q == a.yer) a else Ani(a.z, i, q, a.etiket, a.olay, a.secili, a.v)); n++; hafta = a.hafta
         }
         if (n == 0) return
@@ -130,8 +132,9 @@ object EgitimBirlesimi {
 
     private fun etiketler(f: File, h: File, e: KimlikEsleme, s: BirlesimSonucu) {
         val d = SeyirEtiketi.oku(String(ic(f)!!)); val y = if (h.exists()) SeyirEtiketi.oku(String(ic(h)!!)) else emptyList()
-        val var_ = y.map { Triple(it.z, it.etiket, it.kaynak) }.toHashSet()
-        val yeni = d.filter { Triple(it.z, it.etiket, it.kaynak) !in var_ }.map { SeyirEtiketi(it.z, it.etiket, it.kaynak, it.oturum, e.isi(it.isi) ?: 0, e.yer(it.yer) ?: 0, e.ortam(it.ortam), it.kisiFarkli, it.sure) }
+        // Aynı anın yanıtı eldekinde düzeltilmiş olabilir: eldeki üstündür.
+        val var_ = y.map { it.z to it.kaynak }.toHashSet()
+        val yeni = d.filter { (it.z to it.kaynak) !in var_ }.map { SeyirEtiketi(it.z, it.etiket, it.kaynak, it.oturum, e.isi(it.isi) ?: 0, e.yer(it.yer) ?: 0, e.ortam(it.ortam), it.kisiFarkli, it.sure) }
         if (yeni.isEmpty()) return
         sar(h, SeyirEtiketi.yaz((y + yeni).sortedBy { it.z }.takeLast(5_000)).toByteArray()); s.eklenen += yeni.size
     }
@@ -149,10 +152,12 @@ object EgitimBirlesimi {
         fun cevir(n: Kurul.Not) = Kurul.Not(n.z, n.rastgele, n.etiket, n.l, n.w0, n.son, n.k, n.b.copyOf().also { b ->
             if (b[Kurul.ORTAM] > 0) b[Kurul.ORTAM] = e.ortam(b[Kurul.ORTAM]).takeIf { it > 0 } ?: -1
             if (b[Kurul.IS] > 0) b[Kurul.IS] = e.isi(b[Kurul.IS]) ?: -1 }, n.oturum, n.denge)
+        /** Ölçümün yanıtı düzeltilmiş olabilir, etiketi ayırt etmez. */
+        fun anahtar(n: Kurul.Not) = n.z to if (n.oturum == 0L) Int.MIN_VALUE else n.etiket
         // Eldeki kurul yoksa sınav belgeleriyle birlikte alınır.
         val t = if (vardi) y else d
-        val var_ = if (vardi) y.notlar.map { it.z to it.etiket }.toHashSet() else HashSet()
-        val yeni = d.notlar.filter { (it.z to it.etiket) !in var_ }.map(::cevir)
+        val var_ = if (vardi) y.notlar.map(::anahtar).toHashSet() else HashSet()
+        val yeni = d.notlar.filter { anahtar(it) !in var_ }.map(::cevir)
         val l = ((if (vardi) y.notlar else emptyList()) + yeni).sortedBy { it.z }
         if (vardi && yeni.isEmpty()) return
         t.notlar.clear(); l.forEach(t::ekle); sar(h, t.yaz().toByteArray())

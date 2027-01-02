@@ -214,9 +214,12 @@ class EtiketDenetimi {
     /** etiket: [Etiket] numarası. */
     @Synchronized fun ekle(z: Long, dagilma: Boolean, etiket: Int) {
         if (etiket == Etiket.YOK) return
-        val dogru = if (etiket == Etiket.KISMEN) 0.5f else if ((etiket == Etiket.DAGILMA) == dagilma) 1f else 0f
-        notlar = (notlar + Not(z, dagilma, dogru)).takeLast(EN_COK)
+        notlar = (notlar + Not(z, dagilma, dogru(dagilma, etiket))).takeLast(EN_COK)
     }
+
+    private fun dogru(dagilma: Boolean, etiket: Int) = if (etiket == Etiket.KISMEN) 0.5f else if ((etiket == Etiket.DAGILMA) == dagilma) 1f else 0f
+    @Synchronized fun duzelt(an: LongRange, eski: Int, yeni: Int): Boolean { val n = notlar.filter { it.z in an }.singleOrNull()?.takeIf { it.dogru == dogru(it.dagilma, eski) } ?: return false
+        notlar = notlar.mapNotNull { if (it !== n) it else if (yeni == Etiket.YOK) null else Not(n.z, n.dagilma, dogru(n.dagilma, yeni)) }; return true }
 
     /** Programın bu sınıfı söylediği anlarda isabeti ve %80 aralığı (Wilson). Hiç yoksa null. */
     fun isabet(dagilma: Boolean): Isabet? {
@@ -288,6 +291,18 @@ class EtiketModeli(/** Verildiyse dağılmanın sıklığı yanıtlardan değil 
     private val golge = IntArray(3)
 
     fun rastgeleYanit(dagilma: Boolean) { rastgele[if (dagilma) 1 else 0]++ }
+    /** Rastgele sorunun yanıtı düzeltildi, yeni [Etiket.YOK]: silindi. */
+    fun rastgeleDuzelt(eski: Int, yeni: Int) { fun yer(e: Int) = when (e) { Etiket.ODAK -> 0; Etiket.DAGILMA -> 1; else -> -1 }
+        yer(eski).let { if (it >= 0 && rastgele[it] > 0) rastgele[it]-- }; yer(yeni).let { if (it >= 0) rastgele[it]++ } }
+
+    /**
+     * Kullanıcı z saatindeki yanıtını düzeltti ya da sildi. Onaylı anları ve denetim notu değişir; yeri tek değilse dokunulmaz. Etiketçilerin sayımından
+     * tek bir yanıt çıkarılamaz, o kendiliğinden söner. Yinelenirse bir şey değişmez. Dönüş: değişen var mı.
+     */
+    @Synchronized fun duzelt(z: Long, isi: Int, aci: Int, eski: Int, yeni: Int): Boolean { var d = false; val an = z - YANIT_ONCE..z
+        if (eski == Etiket.ODAK || eski == Etiket.DAGILMA) hafiza.filter { it.dogal && it.isi == isi && it.aci == aci && it.z in an && it.dagilma == (eski == Etiket.DAGILMA) }.map { it.olay }.distinct().singleOrNull()?.let { o ->
+            d = true; hafiza = hafiza.mapNotNull { h -> if (h.olay != o || h.isi != isi || h.aci != aci) h else if (yeni != Etiket.ODAK && yeni != Etiket.DAGILMA) null else Hafiza(h.z, h.isi, h.aci, h.olay, yeni == Etiket.DAGILMA, h.dogal, h.iz, h.gomu) } }
+        return denetim.duzelt(an, eski, yeni) || d }
     /** Dağılmanın olağan sıklığı. Yanıt yokken dörtte bir. */
     val oncelik: Float get() = sabitOncelik ?: ((rastgele[1] + 1f) / (rastgele[0] + rastgele[1] + 4f)).coerceIn(0.08f, 0.5f)
 
@@ -419,7 +434,7 @@ class EtiketModeli(/** Verildiyse dağılmanın sıklığı yanıtlardan değil 
         /** Anlar yarı yarıya örtüşür: her birinin kanıtı yarım sayılır. */
         const val ORTUSME = 0.5f
         private const val EM_TUR = 40; private const val EM_EN_AZ = 20; private const val CAPA_PAYI = 0.1f
-        private const val ESKIME = 0.9f; /** Bir serbest eğitim kadar eskiten yanıt sayısı. */ private const val ESKITEN = 10f; private const val EN_COK_HAFIZA = 240
+        private const val ESKIME = 0.9f; /** Bir serbest eğitim kadar eskiten yanıt sayısı. */ private const val ESKITEN = 10f; private const val EN_COK_HAFIZA = 240; /** Yanıtın penceresi sorudan en çok bu kadar önce başlar. */ private const val YANIT_ONCE = 30_000L
         const val KISISEL_YANIT = 6; const val DERIN_DENE = 20; const val DERIN_YANIT = 30
 
         /** Bozuk ya da başka sürümse null. */

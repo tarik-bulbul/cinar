@@ -135,7 +135,10 @@ class DikkatMotoru(
     private var uyariSatirlari: List<FloatArray>? = null; private var uyariAni = 0L
     /** Kullanıcının yanıtından çıkan etiketli davranış. Alınınca boşalır. */
     private var yanitAkisi: Akis? = null
+    private var yanitAkisiAni = 0L
     fun yanitAkisiAl(): Akis? = yanitAkisi.also { yanitAkisi = null }
+    /** z saatinde sorulan yanıtın davranışı daha kayda geçmemiş olabilir. */
+    fun yanitBekler(z: Long): Boolean = yanitlanan != null || yanitAkisi != null && z >= yanitAkisiAni - 600_000L
 
     private var vucut: FloatArray? = null; private var vucutAni = 0L
     /** Son iki dakikanın kareleri, saniyede bir. Yanıt gelince ders olur. */
@@ -1325,7 +1328,7 @@ class DikkatMotoru(
         if (l.size < Akis.PENCERE + 10) return
         yanitlanan = Yanitlanan(if (kismen) Etiket.KISMEN else if (dagilma) Etiket.DAGILMA else Etiket.ODAK, l.takeLast(YANIT_SATIR))
         if (kismen) return
-        val a = yanitAkisi ?: Akis().also { yanitAkisi = it }; val b = a.n
+        val a = yanitAkisi ?: Akis().also { yanitAkisi = it; yanitAkisiAni = sonKare }; val b = a.n
         l.takeLast(YANIT_SATIR).forEachIndexed { i, v -> a.ekle(v, i == 0) }
         a.araliklar.add(Akis.Aralik(b, a.n, dagilma, if (dagilma) Ad.DAGILMA else Ad.ADSIZ, true))
     }

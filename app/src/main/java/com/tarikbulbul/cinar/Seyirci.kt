@@ -184,6 +184,25 @@ internal class Seyirci(
         l[i] = l[i].sureli(sure); val k = ArrayList(l); yazan.execute { agDepo.etiketYaz(k) }
     }
 
+    /** Kullanıcının yanıtları, yeniden kurulamayan kaynaklarıyla. */
+    fun yanitlar(): List<SeyirEtiketi> = etiketler.orEmpty().toList()
+
+    /** Geçmişte etiketlenen aralığın etiketi. Yeni yanıt sayılmaz; kısa ince ayar yalnız son yanıtlara baktığı için tam eğitim istenir. */
+    fun aralikEkle(e: SeyirEtiketi, t: Long): Boolean {
+        val l = etiketler ?: return false; if (l.any { it.z == e.z }) return false
+        l.add(l.indexOfFirst { it.z > e.z }.let { if (it < 0) l.size else it }, e); val k = ArrayList(l); yazan.execute { agDepo.etiketYaz(k) }; eksikIz = null
+        agirIste(t); return true
+    }
+
+    /** Kullanıcı yanıtını düzeltti ya da sildi (YOK). Silinen yanıtı bilen model kalmaz, düzeltilende yenisi gelene dek eldeki durur. */
+    fun duzelt(z: Long, eski: Int, yeni: Int, t: Long): Boolean {
+        val l = etiketler ?: return false; if (l.none { it.z == z && it.etiket == eski }) return false
+        if (yeni == Etiket.YOK) l.removeAll { it.z == z && it.etiket == eski } else for (i in l.indices) { val e = l[i]; if (e.z == z && e.etiket == eski) l[i] = SeyirEtiketi(e.z, yeni, e.kaynak, e.oturum, e.isi, e.yer, e.ortam, e.kisiFarkli, e.sure) }
+        val k = ArrayList(l); yazan.execute { agDepo.etiketYaz(k) }; eksikIz = null
+        if (yeni == Etiket.YOK) unut(t) else agirIste(t)
+        return true
+    }
+
     /** İleri eğitim bitti: kullanıcı bekliyor, bütün çekirdeklerle eğitilir. */
     fun agirIste(t: Long) { denemeYaz(0); bekle = 0; iste(AGIR, t) }
 

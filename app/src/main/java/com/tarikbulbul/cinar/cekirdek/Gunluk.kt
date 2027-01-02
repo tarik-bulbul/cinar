@@ -32,6 +32,8 @@ class GunlukParca(val basi: Long, val isi: Int, val aci: Int) {
     fun uzat(z: Long, sure: Long) { yanitlar.lastOrNull { it.z == z }?.sure = sure }
     fun yanit(z: Long, etiket: Int, rastgele: Boolean) { if (etiket != Etiket.YOK && n > 0 && z >= basi) yanitlar.add(Yanit(z, etiket, rastgele)) }
 
+    fun duzelt(z: Long, eski: Int, yeni: Int) { for (i in yanitlar.indices.reversed()) { val y = yanitlar[i]; if (y.z == z && y.etiket == eski) { if (yeni == Etiket.YOK) yanitlar.removeAt(i) else yanitlar[i] = Yanit(z, yeni, y.rastgele, y.sure) } } }
+
     /** Sorudan önceki son pencerenin ilk satırı. Soru anında kayıt yoksa -1. */
     private fun penceresi(y: Yanit): Int {
         var a = 0; var s = n; while (a < s) { val o = (a + s) ushr 1; if (zaman[o] <= y.z) a = o + 1 else s = o }
