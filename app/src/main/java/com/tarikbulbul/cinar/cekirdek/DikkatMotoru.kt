@@ -1381,7 +1381,14 @@ class DikkatMotoru(
     }
 
     /** Şimdiki bakış haritasının yargısı, başka iş parçacığında kullanılabilir: bu bakış çalışma yerinin dışında mı. */
-    fun haritaYargisi(): ((Boolean, Float, Float) -> Boolean)? = kume?.let { k -> { goz, x, y -> k.konum(if (goz) Uzay.GOZ else Uzay.BAS, x, y) != Konum.ICERIDE } }
+    fun haritaYargisi(): ((Boolean, Float, Float) -> Boolean)? = kume?.let(::yargisi)
+    private fun yargisi(k: AlanKumesi): (Boolean, Float, Float) -> Boolean = { goz, x, y -> k.konum(if (goz) Uzay.GOZ else Uzay.BAS, x, y) != Konum.ICERIDE }
+    /**
+     * Ölçüm başlatılmadan, kayıtlı bir eğitimin haritasının yargısı: [basla]nın o açıda ilk kurduğu haritadır. Motorun durumunu okumaz ve
+     * değiştirmez, başka iş parçacığında çağrılabilir; [h] canlı hafıza değil, dosyadan okunmuş ayrı bir kopya olmalıdır. null: harita yok.
+     */
+    fun kayitliYargi(h: Hafiza, adlar: List<AlanAdi>, ortak: List<Alan>): ((Boolean, Float, Float) -> Boolean)? =
+        if (h.bos) null else AlanKumesi(h.alanlar(adlar, gozPay, BAS_PAY) + ortak, List(2) { h.yasak(it, null) }).takeIf { it.varMi(Uzay.GOZ) || it.varMi(Uzay.BAS) }?.let(::yargisi)
 
     /** Yapılacak eğitim varsa verir. Sonuç kareIsle() ile geri konur. */
     fun kareIsi(): KareIsi? {

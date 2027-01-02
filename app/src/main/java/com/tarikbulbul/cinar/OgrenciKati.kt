@@ -55,6 +55,8 @@ internal class OgrenciKati(private val c: Context, private val ayar: Ayarlar, pr
     var hazir = false; private set
     @Volatile private var no = 0; private var bekle = 0L
     var egitiyor = false; private set
+    /** Süreç açıldığından beri sonuna varan eğitimler. */
+    var bitirilen = 0; private set
 
     /** Söz hakkı olan öğrenci. */
     val konusan: OgrenciYargici? get() = yargici?.takeIf { it.belge != null }
@@ -172,29 +174,34 @@ internal class OgrenciKati(private val c: Context, private val ayar: Ayarlar, pr
     /** İstek eğitim bitince silinir: uygulama yarıda kapanırsa unutulmaz. geri: veri silindi, eski model yenisi çıkmasa da kalmaz. */
     private fun iste(geri: Boolean = false) { ayar.sakla(ISTEK, (if (geri || ayar.oku(ISTEK)?.startsWith(GERI) == true) GERI else "") + System.nanoTime()); bekle = 0L }
 
-    /** Saniyede bir. Serbest eğitimden sonra hemen. Onun dışında üç yeni yanıtla günde bir, on yeni yanıt birikince iki saatte bir. mesgul: başka bir model eğitiliyor. */
-    fun bak(t: Long, mesgul: Boolean) {
-        if (!hazir || egitiyor || mesgul || sicak() || bekle - t in 1..ERTELE) return
-        val son = ayar.oku(SON)?.toLongOrNull() ?: 0L
-        if (ayar.oku(ISTEK) == null && (yeni < 3 || Analiz.gunBasi(son) == Analiz.gunBasi(t) && (yeni < COK_YANIT || t - son in 0..COK_ARA))) return
-        egitiyor = true; val n = no; val l = olaylar; val uclar = etiketleyici.benzerler; val arsiv = etiketleyici.arsiv; val etiketci = etiketleyici.model; val ileriler = l.filter { it.ileri }.map { it.isi to it.yer }.distinct().filter { ileriVar(it.first, it.second) }.toSet(); val im = ayar.oku(ISTEK); val once = yeni
+    /** Eğitimin vakti geldi: serbest eğitimden sonra hemen, onun dışında üç yeni yanıtla günde bir, on yeni yanıt birikince iki saatte bir. */
+    fun bekliyor(t: Long): Boolean { if (!hazir) return false; val son = ayar.oku(SON)?.toLongOrNull() ?: 0L
+        return ayar.oku(ISTEK) != null || yeni >= 3 && (Analiz.gunBasi(son) != Analiz.gunBasi(t) || yeni >= COK_YANIT && t - son !in 0..COK_ARA) }
+
+    /** Saniyede bir. mesgul: başka bir model eğitiliyor. dur: eğitimi başlatanın durdurma isteği; kaldığı yer saklanır, eğitim ertelenmiş sayılmaz. */
+    fun bak(t: Long, mesgul: Boolean, dur: () -> Boolean = { false }) {
+        if (egitiyor || mesgul || sicak() || bekle - t in 1..ERTELE || !bekliyor(t)) return
+        val n = no; val l = olaylar; val uclar = etiketleyici.benzerler; val arsiv = etiketleyici.arsiv; val etiketci = etiketleyici.model; val ileriler = l.filter { it.ileri }.map { it.isi to it.yer }.distinct().filter { ileriVar(it.first, it.second) }.toSet(); val im = ayar.oku(ISTEK); val once = yeni
         // Ağ, uygulamayı arka arkaya kapattıysa bu kez yalnız baş kurulur.
         val deneme = ayar.oku(DENEME)?.toIntOrNull() ?: 0; ayar.sakla(DENEME, "${deneme + 1}")
+        egitiyor = true
         agci.execute {
             var ag: OgrenciAgi? = null
             val s = try {
                 yazan.submit(Runnable { }).get()
                 if (deneme < 3) ag = OgrenciAgi.ac(c, 2)
                 val ara = OgrenciEgitimi.Ara(depo.ogrenciAra()) { m -> ayar.sakla(DENEME, null); yazan.execute { if (n == no) depo.ogrenciAraYaz(m) } }
-                OgrenciEgitimi.egit(girdi(l.filter { !it.ileri || it.isi to it.yer in ileriler }, uclar, etiketci.denetim.pay(etiketci.oncelik), { y, gizli -> arsiv.yumusak(y, etiketci.denetim, etiketci.oncelik, etiketci.hafiza, gizli) }), t, ag, ara) { sicak() || n != no }
-            } catch (e: Throwable) { Log.e("Cinar", "öğrenci eğitimi", e); null } finally { ag?.close() }
+                OgrenciEgitimi.egit(girdi(l.filter { !it.ileri || it.isi to it.yer in ileriler }, uclar, etiketci.denetim.pay(etiketci.oncelik), { y, gizli -> arsiv.yumusak(y, etiketci.denetim, etiketci.oncelik, etiketci.hafiza, gizli) }), t, ag, ara) { sicak() || n != no || dur() }
+            } catch (e: Throwable) { Log.e("Cinar", "öğrenci eğitimi", e); null } finally { runCatching { ag?.close() } }
             val y = s?.model?.let(::ac)
             synchronized(kilit) {
                 egitiyor = false
                 if (n != no) { y?.close(); return@synchronized }
                 // Arka arkaya hata veren eğitim bırakılır, yeni yanıtlarla yeniden denenir.
                 val birak = s == null && deneme >= EN_COK_DENEME; if (s != null || birak) ayar.sakla(DENEME, null)
+                if (s?.durdu == true && dur() && !sicak()) return@synchronized
                 if (s == null && !birak || s?.durdu == true) { bekle = t + ERTELE; return@synchronized }
+                if (s != null) bitirilen++
                 if (ayar.oku(ISTEK) == im) ayar.sakla(ISTEK, null)
                 ayar.sakla(SON, "$t"); ayar.sakla(YENI, "${(yeni - once).coerceAtLeast(0)}"); yazan.execute { if (n == no) depo.ogrenciAraYaz(null) }
                 // Sözü olan ya da en az eskisi kadar yanıtla sınanan yeni model, sözü olmasa da eskisinin yerine geçer. Yedekten gelen model az veriyle ezilmez.
