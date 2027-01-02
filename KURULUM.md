@@ -93,7 +93,7 @@ Eğitim > **Derin öğrenme**. Kendiliğinden çalışır, başlatmak gerekmez. 
 **Günlük akış**
 
 1. Ölçüm sürerken 4-5 dakikada bir 24 saniyelik an belleğe yazılır. Yalnız sayı, görüntü yok.
-2. Ara ara "Şu an odakta mıydın?" sorulur: **Odaktaydım**, **Kısmen**, **Dalmıştım**. Aralık Ayarlar > Kısa soru'dan seçilir. Görülmeyen soru 15-25 dakika sonra bir kez yinelenir. Derin çalışma bölünmez, bitince son 12 dakikasından bir an sorulur. Ağın tanımadığı ya da yanıtladıklarına hiç benzemeyen an ayrıca sorulur, günde en çok dört kez. Bu tarama etiket istemez, model yokken de çalışır. Derin çalışma bölünmez.
+2. Ara ara "Şu an odakta mıydın?" sorulur: **Odaktaydım**, **Kısmen**, **Dalmıştım**. Aralık Ayarlar > Kısa soru'dan seçilir. Görülmeyen soru 15-25 dakika sonra bir kez yinelenir. Derin çalışma bölünmez, bitince son 12 dakikasından bir an sorulur. Ağın tanımadığı ya da yanıtladıklarına hiç benzemeyen an ayrıca sorulur, günde en çok dört kez. Bu tarama etiket istemez, model yokken de çalışır. Derin çalışma bölünmez. Ekran kapalıyken çalıştıysan, ekranı açtığında "şu an" değil, saati yazan o süreden bir an sorulur: tablete uzandığın an yanıltırdı.
 3. Günde bir kez, en az üç yeni yanıt varsa, ağ küçük adımlarla güncellenir.
 4. Haftada bir, bütün bellekle baştan eğitilir. İleri eğitimden sonra da hemen eğitilir. Uygulama kapanırsa eğitim biten son bölümden sürer.
 
@@ -171,8 +171,6 @@ Deneyimin payı yanıt sayısıyla büyür: 20 yanıtta yarı yarıya. Öğrenil
 
 Geçmiş penceresinde **Yöntemlerin isabeti** tablosu ve bulunan örüntüler görünür. Aynı bölüm dışa aktarılan rapora da girer. Kayıtlar `files/ag/kurul` dosyasındadır, yedeğe girer, tabletten çıkmaz.
 
-Serbest eğitimde sorulan anların yanıtları da buraya girer, o anın kendi yargısıyla. Bir serbest eğitim en çok 5 yanıt sayılır. Yönerge bölümleri girmez. Kurul'un susturduğu yöntem serbest eğitimin karşılaştırmasında da oy kullanmaz.
-
 ### İleri eğitim
 
 Eğitim > **İleri eğitim**. Sıra: önce Defter (yazma ve defterle çalışma), sonra Genel (tablet), en son Ders (ikisi birlikte). Ders, o kamera açısında ilk ikisi yapılmadan başlamaz ve onların üstüne kurulur.
@@ -192,7 +190,7 @@ Eğitim > **İleri eğitim**. Sıra: önce Defter (yazma ve defterle çalışma)
 
 - Sürenin tamamı sayı olarak saklanır: saniyede 5 satır, satırda 20 ölçü (göz, baş, boyun, gövde, bilekler, yakınlık), saatte yaklaşık 700 KB. Görüntü saklanmaz, soru görüntüleri yalnız bellekte durur.
 - Model son 24 saniyenin davranışına bakar. Kararda en çok %85 pay alır; pay, sınamadaki başarısı ve şimdiki davranışı tanımasıyla değişir. Tanımadığı duruşta bakış haritası ve kare modeli karar verir.
-- Sonuçtaki yüzdeler aynı günün saklanan bölümleriyle ölçülür. Başka günlerde daha düşük çıkabilir.
+- Her eğitim ayrı bir oturumdur. İki ve daha çok eğitim varsa model, hiç görmediği eğitimle sınanır ve sonuçta "Sınav: 3 ayrı eğitim" yazar. Tek eğitim varsa onun saklanan bölümleriyle sınanır, yüzde gerçekte olandan yüksek çıkabilir. Sınav zorlaştığı için yüzdenin 4.9'dakinden düşmesi beklenir; bu, modelin kötüleştiği anlamına gelmez.
 - Düşünme en az 10 dakika dağılma sayılmaz. Eğitimde daha uzun düşünüldüyse pay da uzar, en çok 20 dakika.
 - Uyarıya verilen "Çalışıyordum" ve "Dalmıştım" yanıtları ile modelin emin olamadığında sorduğu soruların yanıtları eğitime katılır.
 - Aynı açıda yeniden yapılırsa öncekinin üstüne eklenir. Yeni açıda önceki eğitimle eşleşme yüzdesi görünür; %85 olunca 10 dakika yeter.
@@ -200,21 +198,21 @@ Eğitim > **İleri eğitim**. Sıra: önce Defter (yazma ve defterle çalışma)
 
 ### Serbest eğitim
 
-Eğitim > **Serbest eğitim** > iş > **Başlat**. Bir etiketleme kipidir: amacı çeşitli davranışlardan bol ve doğru etiketli veri toplamaktır. İleri eğitimin amacı ise modeli eğitmektir. Süreyi sen belirlersin, en çok 3 saat. **Bitir** ile biter. Bu sırada dağılma uyarısı gelmez.
+Eğitim > **Serbest eğitim** > **Başlat**. Açar, unutur, çalışırsın. **Bitir** deyene dek açık kalır: masadan kalksan, işi ya da açıyı değiştirsen, ölçümü durdurup yeniden başlatsan da. Ekran kapalıyken de sürer, ekranı açık tutmaz.
 
-0. **Kalibrasyon.** Önce konum optimizasyonu istenir. Aynı konumda son bir saat içinde yaptıysan yinelenmez. Başka bir masada yapacaksan orada bir kez çalışıp konumu tanıtman yeterlidir.
-1. **Tanıma.** Program önce seni öğrenir. Ekranda kısa bir söz ve geri sayım çıkar: **Odaklan**, **Kitaba bak**, **Yaz**, **Bir soruyu düşün**, **Dağıl**, **Pencereye bak**, **Boşluğa dal**... Her bölümden sonra sana danışır. Odağını ve dağılmanı ayırabilince biter: 8-12 bölüm, 7-13 dakika. Aynı iş ve açıda eski eğitim varsa 4 bölüm yeter. 20 yönerge vardır, işine uymayan çıkmaz, her biri 15-45 saniye sürer. Kulaklık takılıysa ses de çalar.
-   **Salıverme.** Sonra kendi hâlindesin. Arada bir iki kısa yönerge gelir, en az örnek toplanan davranışlardan. Aradaki süre 3 dakikadan 15 dakikaya kadar uzar. Yanıtların programı yalanlıyorsa süre kısalır, program daha sık sorar.
-2. **Başka uygulamanın üstünde.** Çınar arkadayken aynı söz küçük bir pencerede görünür, sorular orada yanıtlanır. Parmakla taşınır. Pencere açıkken ekran kapanmaz. **Başka uygulamaların üstünde göster** izni gerekir.
-3. **Uyarıyı gördün mü?** **Gördüm, yaptım**: bölüm etiketlenir. **Geç gördüm**: yalnız ikinci yarısı sayılır. **Görmedim**: ne yaptığın sorulur, söylediğin geçerli olur. Tanımada her bölümden sonra, sonra bölüm ötekilere benzemiyorsa ve arada bir sorulur. Yanıtlamazsan bölüm etiketlenmez, sonra yeniden sorulur.
-4. **Gruplama.** Oturumun bölümleri birbirine bakar. Karşı gruba kendi grubundan çok benzeyen ya da kendi grubundan çok ayrılan bölüm mutlaka sorulur.
-5. **Serbest süre.** Kendi hâlindeki anları bakış haritası, hareket modeli, derin ağ, seyir, fotoğrafların ve bu oturumun etiketli bölümleri ayrı ayrı değerlendirir. Ayrılırlarsa an kararsızdır ve sorulur: **Odak**, **Kısmen**, **Dağılma**. İsabetine göre 1,5-4 dakikada bir danışır. Dört sorudan biri denetimdir: programın emin olduğu rastgele bir an. **Kendi etiketi** satırı bunlardaki doğruyu gösterir.
-6. **Birikenler.** Yanıtlanmayan soru düşmez, birikir. Bir soruyu yanıtladığında arkasından gelir. Bitirince kararsız kalanların hepsi sorulur; istemezsen **Kalan soruları bırak**.
-7. **Öğrenme.** Bitince uyduğun yönergeler ve yanıtların hareket modeline, derin ağa, seyir modeline ve öğrenciye gider.
+- **Hiçbir şey istemez.** Yönerge, soru, konum optimizasyonu yoktur. Açıkken dağılma uyarısı, kısa soru, yorgunluk ve mola önerisi de gelmez. Odak puanı ve süreler tutulur. Kapatınca uyarılar geri döner.
+- **Sürekli eğitir.** Sırası gelen etiketli eğitimler gün sınırı beklemeden yapılır. Kalan zamanda derin ağ ve Seyir, yeni ölçümlerden etiketsiz öğrenir: kapatılan saniyeleri ve sonraki hareketi tahmin eder. Yeni veri kalmayınca bekler, aynı veriyle dönmez.
+- **Gücü.** İki çekirdek kameraya kalır, gerisini kullanır. Ölçüm yavaşlarsa kendini azaltır. Tablet ısınınca ve şarjda değilken pil %30'un altına inince durur, sonra sürer.
+- **Etiketlemek** senin elinde: Dikkat penceresi, fotoğraflı eğitim, ileri eğitim. İleri ve fotoğraflı eğitim sürerken bekler.
+- Hangi anın dağılma olduğunu kendi başına bilemez. Ağın tahmini etiket sayılmaz, sınavı ve kararı yalnız senin yanıtların belirler.
 
-**Etiketçiler.** On altı küçük kural göze, başa, ele, eşyalara, ekrana ve benzerliğe ayrı ayrı bakar, emin değilse susar. Hangisine ne kadar güvenileceği yanıtlarından öğrenilir. Bütün serbest süreyi dakikada bir yeniden etiketler, karışık bulduğu anı sorar. Hiçbir gruba benzemeyen an atılmaz: bekler, sonraki eğitimlerle karşılaştırılır, yinelerse sorulur. Az gördüğü davranışın yönergesi öne geçer. Bu etiketler yalnız öğrenciyi eğitir, kararı ve sonuçları değiştirmez. Odak ve dağılma için en az beşer denetim yanıtı gelmeden kullanılmaz.
+4.9 ve öncesinde yönergeyle toplanmış etiketler durur, eğitimde kullanılır. Eğitim penceresinde iş ve açı başına görünür, oradan silinir.
 
-Yönerge sırasında yaptıkların gösteridir: odak puanına, haritaya ve uyarılara girmez. Yalnız odak yönergelerinin süresi günün odağına eklenir. Toplanan etiketler iş ve konum başına listede görünür, oradan silinir; yedeğe girer. Görüntüler yalnız bellekte durur.
+**Etiketçiler.** On altı küçük kural göze, başa, ele, eşyalara, ekrana ve benzerliğe ayrı ayrı bakar, emin değilse susar. Hangisine ne kadar güvenileceği yanıtlarından öğrenilir. Bu etiketler öğrenciyi eğitir, düşük payla derin ağa girer; sınava, karara ve sonuçlara girmez. Odak ve dağılma için en az beşer denetim yanıtı gelmeden kullanılmaz.
+
+### Şarjda ve boştayken eğitim
+
+Tablet şarjdayken, kullanılmıyorken ve serinken bekleyen eğitimler ölçüm olmadan da yapılır. Kamera açılmaz, bildirim çıkmaz. Ne zaman çalışacağına Android karar verir, genellikle gece. Hareket modeli burada daha çok örnekle kurulur: sınırı tabletin belleği ve hızı belirler.
 
 Nasıl işler:
 
@@ -268,9 +266,11 @@ Web sürümünde Ayarlar > Yedek indir. Android sürümünde Ayarlar > Yedek yü
 | `cekirdek/Kare.kt` | Bir anın bütün ölçüleri, benzerlik, örnek seçimi |
 | `cekirdek/KareModeli.kt` | Etiketli karelerden öğrenen model ve sınaması |
 | `cekirdek/Ileri.kt` | İleri eğitim: bölümler, kare grupları, soru ve seçim |
-| `cekirdek/Serbest.kt` | Serbest eğitim: karşılaştırma, gruplama, sorular |
-| `cekirdek/Yonerge.kt` | Serbest eğitimin yönergeleri ve akışı |
-| `YonergePencere.kt` | Yönergenin başka uygulama üstündeki penceresi |
+| `cekirdek/Serbest.kt` | 4.9'a dek serbest eğitimin akışı, `araclar/` kullanır |
+| `cekirdek/Yonerge.kt` | Eski yönergeler, `araclar/` kullanır |
+| `SessizEgitim.kt` | Serbest eğitimin anahtarı, pili, işlemci payı |
+| `BostaEgitim.kt` | Şarjda ve boştayken eğitim |
+| `cekirdek/EkransizAnlar.kt` | Sonradan sorulan anlar |
 | `cekirdek/Akis.kt` | Hareket akışı: saniyede beş satır, yirmi ölçü |
 | `cekirdek/Hareket.kt` | 24 saniyelik pencerenin özellikleri, MiniRocket |
 | `cekirdek/Kume.kt` | Davranış kümeleme: k-medoids, siluet, sorulacak an |
@@ -283,7 +283,7 @@ Web sürümünde Ayarlar > Yedek indir. Android sürümünde Ayarlar > Yedek yü
 | `cekirdek/Duyu.kt`, `DuyuKurucu.kt` | Algının saniyelik geniş kaydı |
 | `cekirdek/Etiketci.kt`, `EtiketModeli.kt` | Etiketçiler, güvenleri, yumuşak etiket |
 | `cekirdek/UcHavuzu.kt`, `OyArsivi.kt` | Gruba oturmayan anlar, eski oturumların oyları |
-| `Etiketleyici.kt` | Etiketçilerin serbest eğitime bağlanması |
+| `Etiketleyici.kt` | Etiketçilerin ölçüme bağlanması |
 | `cekirdek/Ogrenci.kt`, `OgrenciAgi.kt`, `OgrenciKati.kt` | Öğrenci: eğitim ve sınav, LiteRT ağı, uygulamaya bağlanması |
 | `cekirdek/Kurul.kt` | Dört yöntemin yanıtlardaki isabeti ve karardaki payları |
 | `cekirdek/Karne.kt` | Yanıttan önceki yargılar, denge, haftalık sonuç |

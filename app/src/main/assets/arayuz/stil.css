@@ -320,7 +320,6 @@ input[type="text"]::placeholder { color: var(--kum-soluk); }
 .ogretim[hidden] { display: none; }
 .ogretim strong { font-size: 44px; line-height: 1.05; }
 .ogretim strong.orta { font-size: 30px; line-height: 1.15; }
-#s-sure.dagil { color: var(--kehribar, #E0A458); }
 .ogretim small { font-size: 16px; color: var(--kum-soluk); }
 .ogretim .odak-cubuk { background: var(--toprak-cizgi); }
 .ogretim .odak-cubuk i { background: var(--yaprak); }
@@ -342,7 +341,7 @@ input[type="text"]::placeholder { color: var(--kum-soluk); }
 .fotolar .ikili { flex-wrap: wrap; align-content: start; }
 .fotolar [aria-pressed="true"] { border-color: var(--yaprak); background: rgba(157, 184, 101, .22); }
 .satir.alt { margin-left: 18px; }
-#ileri section[hidden], #i-liste[hidden], #serbest section[hidden], #s-liste[hidden] { display: none; }
+#ileri section[hidden], #i-liste[hidden] { display: none; }
 #ileri h3 { margin: 18px 0 0; font-size: 18px; }
 .ogretim .i-birak { margin-top: 0; }
 /* Bir anın görüntüleri. Adı, ana ekrandaki gün çizgisinden (.serit) ayrıdır: çizginin yüksekliği görüntüyü kesmesin. */

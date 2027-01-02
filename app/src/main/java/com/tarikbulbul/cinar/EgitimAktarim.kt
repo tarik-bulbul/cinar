@@ -29,7 +29,7 @@ object EgitimAktarim {
 
     /** Bu tablete ya da o ana bağlı ayarlar: dosyaya girmez. */
     fun tercihGirer(ad: String): Boolean = ad !in CIHAZDA && CIHAZ_ON.none { ad.startsWith(it) } && !ad.startsWith("harita_") && ad !in ISLERIN
-    private val CIHAZDA = setOf("acik", "acikOdak", "derinAcik", "otoYedekler", "otoYedekAni", "surumKodu", "bildirimSoruldu", "ileriYarim", "agYarim", "agHemen", "ogrenciIstek", "seyirIstek", "agYarimBosta", "davranisDeneme", "bostaSon")
+    private val CIHAZDA = setOf("acik", "acikOdak", "derinAcik", "otoYedekler", "otoYedekAni", "surumKodu", "bildirimSoruldu", "ileriYarim", "agYarim", "agHemen", "ogrenciIstek", "seyirIstek", "agYarimBosta", "davranisDeneme", "bostaSon", "serbestAcik", "agIz", "seyirIz", "davranisGenis")
     private val CIHAZ_ON = listOf("hapX", "hapY", "hapKucuk", "yonergeX", "yonergeY", "yuzenX", "yuzenY")
     /** İş ve açılarla birlikte "isler" bölümünde taşınır. */
     private val ISLERIN = setOf("isler", "yerler", "seciliIs", "birincilYer", "sonIsNo", "sonYerNo", "hafizaSurum", "tabanSurum", "defterSurum")
