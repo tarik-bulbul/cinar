@@ -1125,6 +1125,18 @@ Kullanıcının isteği. Kod yazıldı ve derlendi, sınanmadı, isabeti ölçü
 - **Sızıntı.** Benzerlik çekim gününe ayrı saklanır. Anın kendi gününün ve öğrenen üyeden saklanan günlerin fotoğrafları sayılmaz.
 - **Dosya.** `OyArsivi` 4, `EtiketModeli` 3. Eskileri okunur. 4.12'den önce etiketlenmiş anlarda fotoğraf oyu yoktur.
 
+### A31. Üyeler arasındaki eksik bağlantılar (4.13)
+
+Kullanıcının isteği. Kod okundu ve derlendi. Sınanmadı, tablette denenmedi, kazancı ölçülmedi.
+
+- **Çelişki sorusu.** `Kurul.celiski`: söz hakkı olan iki üye belirgin ve ters konuşursa sorulur, günde en çok 2. Seyir'in kararsızlığı da sorulur. Derin ağ, uç ve az dağılma sorularıyla ortak sınır günde 4, ara 25 dakika. Hareket modelinin sorusu bu sayaca girmez, eskisi gibi 15 dakika aralıklıdır.
+- **Uç havuzu.** Görüntü saklanmadığı için eski an sorulamaz. Yaşanan an bir uca benziyorsa sorulur (`YasananAn`), yanıt benzerlerine yayılır.
+- **Söylenen süre derin ağa.** `Bellek.uzat`, `Merkez.derinUzat`: o süredeki etiketsiz anlar yanıtın payı içinden, en çok 0,4 ile öğretir. Yanıt parçasında `z == olay`, ekte değildir; aralıkta hiçbir anda `z == olay` yoktur. Dosya biçimi değişmedi.
+- **Dağılma örneği.** `s` akışına ayrı oturum olarak eklenir, ilk 5 dakikası alınır (`Akis.Oturum.gosteri`). Hareket modeli, derin ağ, Seyir ve öğrenciye öğretir; sınava, kapıya, en az örneğe girmez. Yapıldığı günü sınayan ağa gösterilmez. Silinince kare modelindeki payı kalır.
+- **İleri eğitim etiketçilere.** `IleriGosterisi`: en çok 4 eğitimden 48 an, 240'lık sınırın dışında. Güven sayımına girmez. Derin ağın ve Seyir'in yumuşak etiketinde kullanılmaz.
+- **Etiketçiler Seyir'e.** Yalnız tam eğitimde, denetim yetince, en az 40 kesin yanıtla. Toplamı her sınıfta yanıtların en çok dörtte biri. Sınavı, durmayı, kapıyı görmez.
+- **Kalan.** Geçmiş aralık etiketi Seyir'in sınavına ve en az sayısına giriyor, derin ağınkine girmiyor. Aynı gün dağılma örneğinden sonra ileri eğitim yapılır ve ince ayar çalışırsa o oturumu sınayan derin ağ örneği görmüş olabilir.
+
 ### Eğitim ile Kurul'un uyumu, 4.8 kod incelemesi
 
 Yalnız kod okundu, ölçülmedi. Yanıt her modele kendi yolundan gider; Kurul'a o yanıt daha öğrenilmeden söylenen görüş yazılır. Her üyenin sözü kendi sınavından başlar ve yanıtlarla değişir. İncelemede bulunup düzeltilen: sessiz öğrenci, benzer yanılan derin ağı susturabiliyordu. Kalan sınırlar: serbest eğitimin bütün yanıtları Kurul'da en çok 5 yanıt sayılır (tek oturum kararı ele geçirmesin diye); öğrencinin eğitimi serbest eğitim bitince başlar, süren oturumda öğrenci değişmez.
