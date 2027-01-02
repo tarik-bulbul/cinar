@@ -1502,6 +1502,8 @@ class DikkatMotoru(
         val h = kx + ky; if (a.n == 0) { ornekYeri = yer; ornekHiza = h; ornekSuruyor = true }
         // Dağınık bakışla yapılan hizalamaya güvenilmez: sonrası alınmaz.
         if (!ornekSuruyor || ornekYeri != 0 && yer != ornekYeri || !h.contentEquals(ornekHiza)) { ornekSuruyor = false; return }
+        // Uzun örnek öteki dağılma kayıtlarını bastırmasın: ilk dakikaları yeter.
+        if (a.n >= ORNEK_EN_COK) { ornekSuruyor = false; return }
         a.ekle(v, kopuk || a.n == 0); ornekSaat.add(satirAni) }
     /** Sonundaki kenar kırpılır, ileri eğitimdeki gibi birer dakikalık dilimlere ayrılır. */
     private fun ornekBitir() { val a = ornek; ornek = null; ornekSuruyor = false; bitenOrnek = null; if (a == null || a.n == 0) return
@@ -1951,6 +1953,7 @@ class DikkatMotoru(
         const val BLOK_MS = 300_000L                    // bir eğitim örneğinin süresi
         const val BLOK_KOTU_MS = 60_000L                // bir dağılma örneğinin süresi
         const val KOTU_KENAR = 4_000L                   // dağılma örneğinin başından ve sonundan atılan süre
+        const val ORNEK_EN_COK = (5 * 60_000L / Akis.ADIM).toInt() // dağılma örneğinden alınan en çok satır
         const val KARE_SAYISI = 40                      // bir örnekten kare modeline giden en çok kare
         const val BENZEMEZ2 = 2.5f                      // çalışma karelerinden bu kadar uzak kare, başka bir hâldir
         const val BAKIM_ARASI = 20 * 60_000L            // ilk dakikalardan sonra örnek alma aralığı
