@@ -223,7 +223,7 @@ internal class OgrenciKati(private val c: Context, private val ayar: Ayarlar, pr
                 yazan.submit(Runnable { }).get()
                 if (deneme < 3) ag = OgrenciAgi.ac(c, if (iplik > 0) minOf(iplik, EN_COK_IPLIK) else 2)
                 val ara = OgrenciEgitimi.Ara(depo.ogrenciAra()) { m -> ayar.sakla(DENEME, null); yazan.execute { if (n == no) depo.ogrenciAraYaz(m) } }
-                OgrenciEgitimi.egit(girdi(l.filter { !it.ileri || it.isi to it.yer in ileriler }, uclar, etiketci.denetim.pay(etiketci.oncelik), { y, gizli -> arsiv.yumusak(y, etiketci.denetim, etiketci.oncelik, etiketci.hafiza, gizli) }), t, ag, ara) { sicak() || n != no || dur() }
+                OgrenciEgitimi.egit(girdi(l.filter { !it.ileri || it.isi to it.yer in ileriler }, uclar, etiketci.denetim.pay(etiketci.oncelik), { y, gizli, gunler -> arsiv.yumusak(y, etiketci.denetim, etiketci.oncelik, etiketci.hafiza, gizli) { it in gunler } }), t, ag, ara) { sicak() || n != no || dur() }
             } catch (e: Throwable) { Log.e("Cinar", "öğrenci eğitimi", e); null } finally { runCatching { ag?.close() } }
             val y = s?.model?.let(::ac)
             synchronized(kilit) {
@@ -244,7 +244,7 @@ internal class OgrenciKati(private val c: Context, private val ayar: Ayarlar, pr
         }
     }
 
-    private fun girdi(l: List<Olay>, uclar: List<UcHavuzu.Uc>, pay: Float, etiketle: (List<OyArsivi.Yanit>, Long) -> List<OyArsivi.Etiketi>): OgrenciEgitimi.Girdi {
+    private fun girdi(l: List<Olay>, uclar: List<UcHavuzu.Uc>, pay: Float, etiketle: (List<OyArsivi.Yanit>, Long, Set<Long>) -> List<OyArsivi.Etiketi>): OgrenciEgitimi.Girdi {
         // Bellek yetmiyorsa eğitim dengeli bir örnek alır: iki yanıttan eşit, yarısı en yeniler, kalanı bütün geçmişten.
         val yer = Runtime.getRuntime().maxMemory(); val sorulan = OgrenciSecimi.dengeli(l.filter { it.yanit }, OgrenciSecimi.yanit(yer)) { it.p > 0.5f }
         val oturumlar = depo.ogrenciOturumlari(OgrenciSecimi.satir(yer), ileriVar); val anlar = depo.ogrenciYanitlari(sorulan.map { Triple(it.z1, it.isi, it.yer) })
@@ -257,9 +257,9 @@ internal class OgrenciKati(private val c: Context, private val ayar: Ayarlar, pr
         return OgrenciEgitimi.Girdi(yanitlar + gosteriler, oturumlar) { y ->
             // Yönerge kullanıcının onayladığı gösteridir, sınava girmez. Etiketçilerin etiketi denetimi yetince tam, yetene dek az ağırlıkla katılır. Uç an denetim yetince ve benzerinin
             // yanıtı bu üyenin eğitimindeyse katılır.
-            val gorunen = y.map { it.id }.toSet(); val gizli = yanitlar.filter { it.id !in gorunen }.minOfOrNull { it.bas } ?: Long.MAX_VALUE
+            val gorunen = y.map { it.id }.toSet(); val saklanan = yanitlar.filter { it.id !in gorunen }; val gizli = saklanan.minOfOrNull { it.bas } ?: Long.MAX_VALUE; val gunler = saklanan.flatMap { listOf(it.bas / GUN, it.son / GUN) }.toSet()
             yonergeler + (if (pay < 1f) emptyList() else uclar.filter { u -> y.any { kotlin.math.abs(it.son - SURE - u.kaynak) < 3_000 } }.mapNotNull { u ->
-                yeri(oturumlar, u.isi, u.aci, u.z, u.z + SURE)?.let { olay(it, u.z, u.z + SURE, if (u.dagilma == true) UC_P else 1 - UC_P, u.agirlik, false) } }) + (if (pay == 0f) emptyList() else etiketle(y.filter { it.kesin }.map { OyArsivi.Yanit(it.son, it.dagilma, if (it.son - it.bas > UZUN) it.bas else it.son) }, gizli)).mapNotNull { e ->
+                yeri(oturumlar, u.isi, u.aci, u.z, u.z + SURE)?.let { olay(it, u.z, u.z + SURE, if (u.dagilma == true) UC_P else 1 - UC_P, u.agirlik, false) } }) + (if (pay == 0f) emptyList() else etiketle(y.filter { it.kesin }.map { OyArsivi.Yanit(it.son, it.dagilma, if (it.son - it.bas > UZUN) it.bas else it.son) }, gizli, gunler)).mapNotNull { e ->
                 val son = e.z + SURE; yeri(oturumlar, e.oturum.isi, e.oturum.aci, e.z, son)?.let { olay(it, e.z, son, e.p, e.agirlik * pay, false) } }
         }
     }
@@ -270,7 +270,7 @@ internal class OgrenciKati(private val c: Context, private val ayar: Ayarlar, pr
 
     private companion object {
         const val ISTEK = "ogrenciIstek"; const val YENI = "ogrenciYeni"; const val SON = "ogrenciSon"; const val DENEME = "ogrenciDeneme"; const val GERI = "geri "
-        /** Bir anın ilk satırından son satırına. */ const val SURE = (OgrenciGirisi.T - 1) * Duyu.ADIM; const val UC_P = 0.8f
+        /** Bir anın ilk satırından son satırına. */ const val SURE = (OgrenciGirisi.T - 1) * Duyu.ADIM; const val UC_P = 0.8f; const val GUN = 86_400_000L
         const val EN_COK_DENEME = 5; const val EN_UZUN = 3_600; const val EN_KISA = 180; const val YANIT_BOY = 60; const val UZUN_BOY = 300; /** Bundan uzun olayda kullanıcı süreyi söylemiştir. */ const val UZUN = 90_000L; const val COK_YANIT = 10; const val COK_ARA = 2 * 3_600_000L; const val EN_COK_OLAY = 50_000
         const val ERTELE = 3_600_000L; /** Serbest eğitimde ısınınca verilen ara. */ const val SOGUMA = 300_000L; const val EN_COK_IPLIK = 4; const val YONERGE_AGIRLIK = 0.6f
     }

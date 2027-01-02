@@ -180,7 +180,7 @@ object EgitimBirlesimi {
         val d = gelen(f, OyArsivi::oku); val y = if (h.exists()) eldeki(h, OyArsivi::oku)!! else OyArsivi()
         val var_ = y.oturumlar.map { it.basi }.toHashSet(); var n = 0
         for (o in d.oturumlar) { if (o.basi in var_) continue; val i = e.isi(o.isi) ?: continue; val a = e.yer(o.aci) ?: continue
-            y.ekle(OyArsivi.Oturum(o.basi, i, a, o.anlar, o.gunluk)); n++ }
+            y.ekle(OyArsivi.Oturum(o.basi, i, a, o.anlar, o.gunluk, o.fotoGunleri)); n++ }
         if (n > 0) { sar(h, y.yaz()); s.eklenen += n }
     }
 

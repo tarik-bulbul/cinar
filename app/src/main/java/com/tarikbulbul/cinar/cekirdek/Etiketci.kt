@@ -205,7 +205,7 @@ class DuyuTamponu {
 }
 
 /** Etiketlenen an. b: akıştaki ilk satırı. bagli: önceki anla arasında kopukluk ya da yönerge sınırı yok. */
-class EtiketAni(val b: Int, val z: Long, val iz: FloatArray, val gomu: FloatArray?, val bagli: Boolean, /** [AgGorusu.pencere]. */ val ag: FloatArray? = null) { val s: Int get() = b + Akis.PENCERE }
+class EtiketAni(val b: Int, val z: Long, val iz: FloatArray, val gomu: FloatArray?, val bagli: Boolean, /** [AgGorusu.pencere]. */ val ag: FloatArray? = null, /** [FotoTanigi.olc]. */ val foto: FloatArray? = null) { val s: Int get() = b + Akis.PENCERE }
 
 /**
  * Karar veren ağların saniyelik görüşü, o andaki hâliyle. Hareket modeli, derin ağ ve seyir etiketçi olarak oy verir, güvenlerini yanıtlar
@@ -265,7 +265,7 @@ class Etiketci(
     private val kural: ((FloatArray, Olagan) -> Float)?,
 ) {
     /** Aynı aileden etiketçiler aynı şeyi görür, kanıtları toplanırken söndürülür. */
-    enum class Aile { GOZ, BAS, EL, NESNE, EKRAN, KUME, GOMU, AG }
+    enum class Aile { GOZ, BAS, EL, NESNE, EKRAN, KUME, GOMU, AG, FOTO }
 
     fun oy(iz: FloatArray, o: Olagan): Float = kural?.invoke(iz, o) ?: Float.NaN
 
@@ -280,6 +280,8 @@ class Etiketci(
         const val DERIN = 16
         /** Karar veren ağlar: hareket modeli, derin ağ, seyir. [AgGorusu]. */
         const val AG = 17
+        /** Kullanıcının fotoğraf etiketlerine benzerlik, [FotoTanigi]. */
+        const val FOTO = 20
 
         /** Sapma eşiği aşınca konuşulur; ne kadar aşıldıysa o kadar güçlü, en çok 3. */
         private fun dagilma(sapma: Float, esik: Float) = if (sapma.isNaN()) Float.NaN else if (sapma < esik) CEKIMSER else (sapma - esik + 1).coerceAtMost(3f)
@@ -365,8 +367,11 @@ class Etiketci(
             Etiketci(AG, "hareket modeli", Aile.AG, emptyList(), onOdak = AG_O, onDagilma = AG_D, kural = null),
             Etiketci(AG + 1, "derin ağ", Aile.AG, emptyList(), onOdak = AG_O, onDagilma = AG_D, kural = null),
             Etiketci(AG + 2, "seyir", Aile.AG, emptyList(), onOdak = AG_O, onDagilma = AG_D, kural = null),
+            Etiketci(FOTO, "fotoğrafa benzerlik", Aile.FOTO, emptyList(), onOdak = IKI_O, onDagilma = IKI_D, kural = null),
         )
         val ADET = HEPSI.size
+        /** Dosyadaki etiketçi sayısı: ağlar yokken, fotoğraf yokken, bugün. Eskide olmayan NaN ya da başlangıç inancıdır. */
+        fun adetUygun(n: Int) = n == AG || n == FOTO || n == ADET
     }
 }
 

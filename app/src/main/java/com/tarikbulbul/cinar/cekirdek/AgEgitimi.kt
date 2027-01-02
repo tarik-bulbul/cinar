@@ -327,9 +327,9 @@ object AgEgitimi {
      * gördüğü yanıtlarla ayarlanır, o bölümün günleri hiç girmez. Payları düşüktür: biri bir yanıtın en çok YUMUSAK_PAY katı, hepsi birden
      * YUMUSAK_TOPLAM. Dağılma seyrektir, iki yanıtın payı burada da eşitlenir.
      */
-    private fun yumusakKur(l: List<Olay>, bos: List<Parca>, b: Int, etiketle: (List<OyArsivi.Yanit>) -> List<OyArsivi.Etiketi>): List<Olay> {
+    private fun yumusakKur(l: List<Olay>, bos: List<Parca>, b: Int, etiketle: (List<OyArsivi.Yanit>, Int) -> List<OyArsivi.Etiketi>): List<Olay> {
         val kesin = l.filter { it.kesin }; val y = kesin.filter { o -> o.bolum != b && o.parcalar.any { it.son > 0L } }.map { OyArsivi.Yanit(it.z, it.y == 1f) }; if (y.isEmpty()) return emptyList()
-        val e = etiketle(y).filter { it.agirlik > 0f && it.p.isFinite() }.groupBy { it.oturum.isi to it.oturum.aci }.mapValues { (_, q) -> java.util.TreeMap<Long, OyArsivi.Etiketi>().also { m -> for (x in q) m[x.z] = x } }
+        val e = etiketle(y, b).filter { it.agirlik > 0f && it.p.isFinite() }.groupBy { it.oturum.isi to it.oturum.aci }.mapValues { (_, q) -> java.util.TreeMap<Long, OyArsivi.Etiketi>().also { m -> for (x in q) m[x.z] = x } }
         val s = bos.filter { bolumu(it.son) != b }.mapNotNull { p -> val m = e[p.isi to p.yer] ?: return@mapNotNull null; val z = p.son - Akis.PENCERE * Akis.ADIM
             listOfNotNull(m.floorEntry(z), m.ceilingEntry(z)).minByOrNull { abs(it.key - z) }?.takeIf { abs(it.key - z) <= YUMUSAK_UZAK }?.let { p to it.value } }
             .sortedByDescending { (_, q) -> q.agirlik * abs(q.p - 0.5f) }.take(YUMUSAK_EN_COK); if (s.isEmpty()) return emptyList()
@@ -518,7 +518,7 @@ object AgEgitimi {
      * ilerle: 0-1. dur: true dönerse eğitim yarıda bırakılır, eldeki model kalır. ara: haftalık eğitimin biten bölümleri.
      * on: baştan eğitimin başlangıç ağları. Açıyı dışarıda bırakan sınamaya girmez: o açıyı görmüştür.
      */
-    fun egit(anilar: List<Ani>, kayitlar: List<Kayit>, onceki: AgModeli?, haftalik: Boolean, simdi: Long, canli: Map<Long, Float> = emptyMap(), isParcacigi: Int = 1, ilerle: (Float) -> Unit = {}, ara: Ara? = null, /** İş ve açı başına, kullanıcının etiketlediği fotoğraflar. */ fotolar: Map<Pair<Int, Int>, List<AgFoto>> = emptyMap(), /** Anların zengin ölçüleri. */ zengin: AgDuyu.Kaynak? = null, /** Yalnız verilen yanıtlarla ayarlanmış etiketçilerin tahmini etiketleri. Ağların oyu bunlara girmemelidir: ağ kendi tahminini öğrenmesin. */ yumusak: ((List<OyArsivi.Yanit>) -> List<OyArsivi.Etiketi>)? = null, on: OnAlistirma.Baslangic? = null, dur: () -> Boolean = { false }): Cevap {
+    fun egit(anilar: List<Ani>, kayitlar: List<Kayit>, onceki: AgModeli?, haftalik: Boolean, simdi: Long, canli: Map<Long, Float> = emptyMap(), isParcacigi: Int = 1, ilerle: (Float) -> Unit = {}, ara: Ara? = null, /** İş ve açı başına, kullanıcının etiketlediği fotoğraflar. */ fotolar: Map<Pair<Int, Int>, List<AgFoto>> = emptyMap(), /** Anların zengin ölçüleri. */ zengin: AgDuyu.Kaynak? = null, /** Yalnız verilen yanıtlarla ayarlanmış etiketçilerin tahmini etiketleri. Ağların oyu bunlara girmemelidir: ağ kendi tahminini öğrenmesin. İkinci değer ağın görmediği bölüm: o günlerin ([bolumu]) fotoğrafları da etikete girmez. */ yumusak: ((List<OyArsivi.Yanit>, Int) -> List<OyArsivi.Etiketi>)? = null, on: OnAlistirma.Baslangic? = null, dur: () -> Boolean = { false }): Cevap {
         // Dosyadan okunan sıra ile bellekteki sıra aynı olsun: aynı veri hep aynı modeli verir.
         val a = ara ?: Ara(null) {}; val l = a.basla(anilar.sortedBy { it.z }, kayitlar, simdi, fotolar, on?.iz ?: 0L)
         val f = fotolar.mapValues { (_, q) -> AgFoto.sec(q.filter { it.z <= a.z }) }.filterValues { it.isNotEmpty() }
@@ -527,7 +527,7 @@ object AgEgitimi {
         return hesapla(l, kayitlar, f, onceki, haftalik, a.z, canli, isParcacigi, ilerle, a, zengin, yumusak, on) { if (!durdu.get() && dur()) durdu.set(true); durdu.get() }.also { it.sure = a.gecen }
     }
 
-    private fun hesapla(anilar: List<Ani>, kayitlar: List<Kayit>, fotolar: Map<Pair<Int, Int>, List<AgFoto>>, onceki: AgModeli?, haftalik: Boolean, simdi: Long, canli: Map<Long, Float>, isParcacigi: Int, ilerle: (Float) -> Unit, ara: Ara, zengin: AgDuyu.Kaynak?, yumusak: ((List<OyArsivi.Yanit>) -> List<OyArsivi.Etiketi>)?, on: OnAlistirma.Baslangic?, dur: () -> Boolean): Cevap {
+    private fun hesapla(anilar: List<Ani>, kayitlar: List<Kayit>, fotolar: Map<Pair<Int, Int>, List<AgFoto>>, onceki: AgModeli?, haftalik: Boolean, simdi: Long, canli: Map<Long, Float>, isParcacigi: Int, ilerle: (Float) -> Unit, ara: Ara, zengin: AgDuyu.Kaynak?, yumusak: ((List<OyArsivi.Yanit>, Int) -> List<OyArsivi.Etiketi>)?, on: OnAlistirma.Baslangic?, dur: () -> Boolean): Cevap {
         /** Bölüm daha önce bittiyse sonucu kayıttan gelir. */
         fun adim(ad: String, f: () -> FloatArray?): FloatArray? = ara.al(ad) ?: f()?.also { if (!dur()) ara.koy(ad, it) }
         val ince = !haftalik && onceki != null && onceki.aglar.size == BOLUM

@@ -429,8 +429,8 @@ class EtiketModeli(/** Verildiyse dağılmanın sıklığı yanıtlardan değil 
     }
 
     companion object {
-        /** 2: ağlar da etiketçidir. */
-        const val SURUM = 2; private const val IM = 0x4554_4b31
+        /** 2: ağlar da etiketçidir. 3: fotoğraflar da. */
+        const val SURUM = 3; private const val IM = 0x4554_4b31
         /** Anlar yarı yarıya örtüşür: her birinin kanıtı yarım sayılır. */
         const val ORTUSME = 0.5f
         private const val EM_TUR = 40; private const val EM_EN_AZ = 20; private const val CAPA_PAYI = 0.1f
@@ -438,11 +438,11 @@ class EtiketModeli(/** Verildiyse dağılmanın sıklığı yanıtlardan değil 
         const val KISISEL_YANIT = 6; const val DERIN_DENE = 20; const val DERIN_YANIT = 30
 
         /** Bozuk ya da başka sürümse null. */
-        fun oku(m: ByteArray): EtiketModeli? = IzDosyasi.oku(m, IM, SURUM, ::oku) ?: IzDosyasi.oku(m, IM, 1, ::oku)
+        fun oku(m: ByteArray): EtiketModeli? = IzDosyasi.oku(m, IM, SURUM, ::oku) ?: IzDosyasi.oku(m, IM, 2, ::oku) ?: IzDosyasi.oku(m, IM, 1, ::oku)
         private fun oku(c: DataInputStream): EtiketModeli {
             return EtiketModeli().also { e ->
                 // Eski dosyada ağlar yoktur, başlangıç inancıyla kalırlar.
-                val adet = c.readInt(); require(adet == Etiketci.AG || adet == Etiketci.ADET)
+                val adet = c.readInt(); require(Etiketci.adetUygun(adet))
                 for (a in 0 until adet) for (s in e.sayim[a]) for (v in s.indices) s[v] = c.readFloat()
                 for (i in e.rastgele.indices) e.rastgele[i] = c.readInt(); for (i in e.golge.indices) e.golge[i] = c.readInt(); e.dogalYanit = c.readInt()
                 repeat(c.readInt()) { val k = c.readInt(); e.yonergeSayisi[k] = c.readInt() }
@@ -489,7 +489,7 @@ class EtiketOturumu(val model: EtiketModeli, private val basi: Long, private val
         val anlar: List<EtiketAni>, /** Dağılma olasılığı. */ val p: FloatArray, internal val toplam: List<EtiketciPaylari.Toplam>,
         internal val sonuc: EtiketModeli.Sonuc, internal val komsuluk: Komsuluk, internal val olcekli: List<FloatArray>, internal val derin: FloatArray?,
         val etiketler: List<YumusakEtiket>, internal val capaOylari: List<EtiketModeli.CapaOyu>, internal val capaAnlari: List<EtiketModeli.Hafiza>,
-        /** Ağların oyu olmadan dağılma olasılığı. Denetim bununla yapılır: öğrencinin sınavına sızmasın diye ona giden etiketlerin çoğunda ağlar yoktur. */ val saf: FloatArray,
+        /** Ağların oyu olmadan dağılma olasılığı. Denetim bununla yapılır: öğrencinin sınavına sızmasın diye ona giden etiketlerin çoğunda ağlar yoktur. */ val saf: FloatArray, /** [FotoTanigi.gunler]. */ internal val fotoGunleri: LongArray,
     ) {
         val em: Boolean get() = sonuc.em
         fun yeri(b: Int) = anlar.indices.minByOrNull { abs(anlar[it].b - b) }?.takeIf { abs(anlar[it].b - b) < Akis.PENCERE / 2 }
@@ -530,14 +530,15 @@ class EtiketOturumu(val model: EtiketModeli, private val basi: Long, private val
     @Synchronized fun denetle(b: Int, z: Long, etiket: Int) { val d = durum ?: return; val i = d.yeri(b) ?: return
         if (emin(d.saf[i]) && !d.komsuluk.uc[i]) model.denetim.ekle(z, d.saf[i] > 0.5f, etiket) }
 
-    /** akis: oturumun kaydı ya da kopyası. zaman: satırın saati. duyu: algının geniş kaydı, ag: ağların görüşü, yoksa null. */
-    fun hesapla(akis: Akis, zaman: (Int) -> Long, duyu: DuyuTamponu?, ag: AgGorusu? = null) {
+    /** akis: oturumun kaydı ya da kopyası. zaman: satırın saati. duyu: algının geniş kaydı, ag: ağların görüşü, foto: fotoğraf etiketleri; yoksa null. */
+    fun hesapla(akis: Akis, zaman: (Int) -> Long, duyu: DuyuTamponu?, ag: AgGorusu? = null, foto: FotoTanigi? = null) {
         val (yon, yan) = synchronized(this) { yonergeler to ArrayList(yanitlar) }
         if (akis.n < Akis.PENCERE) return
         val orta = AnIzi.ortancalar(akis)
         fun an(b: Int, bagli: Boolean): EtiketAni {
             val z = zaman(b); val l = duyu?.aralik(z, z + Akis.PENCERE * Akis.ADIM) ?: emptyList()
-            return EtiketAni(b, z, AnIzi.kur(akis.pencere(b), orta, l.map { it.v }), AnIzi.gomu(l.mapNotNull { it.gomu }), bagli, ag?.pencere(z, z + Akis.PENCERE * Akis.ADIM))
+            val p = akis.pencere(b)
+            return EtiketAni(b, z, AnIzi.kur(p, orta, l.map { it.v }), AnIzi.gomu(l.mapNotNull { it.gomu }), bagli, ag?.pencere(z, z + Akis.PENCERE * Akis.ADIM), foto?.olc(p))
         }
 
         // Yönergesiz anlar. Gösteriye geçiş ve ondan çıkış alınmaz.
@@ -557,9 +558,10 @@ class EtiketOturumu(val model: EtiketModeli, private val basi: Long, private val
         val komsuluk = Komsuluk(onayli + eskiler, anlar, model.oncelik)
         val derin = if (model.derinDenenir) DerinKume.kur(anlar.map { it.gomu }, onayli + eskiler, model.oncelik) else null
         val oylar = Oylar(komsuluk, olagan, derin, yan.count { it.dagilma != null })
-        val serbestOy = anlar.indices.map { oylar.serbest(it, anlar[it].iz).also { o -> AgGorusu.oyla(anlar[it].ag, o) } }
+        val fg = foto?.gunler ?: LongArray(0); fun disOy(a: EtiketAni, o: FloatArray) { AgGorusu.oyla(a.ag, o); o[Etiketci.FOTO] = FotoTanigi.oy(a.foto, fg) }
+        val serbestOy = anlar.indices.map { oylar.serbest(it, anlar[it].iz).also { o -> disOy(anlar[it], o) } }
         val capaOy = ArrayList<EtiketModeli.CapaOyu>()
-        for (c in capalar) for (a in c.anlar) capaOy.add(EtiketModeli.CapaOyu(oylar.onayli(capaOy.size, a.iz).also { AgGorusu.oyla(a.ag, it) }, c.c.dagilma!!, c.c.tur.agirlik / c.anlar.size))
+        for (c in capalar) for (a in c.anlar) capaOy.add(EtiketModeli.CapaOyu(oylar.onayli(capaOy.size, a.iz).also { disOy(a, it) }, c.c.dagilma!!, c.c.tur.agirlik / c.anlar.size))
 
         // Yanıtın kendisi ve bölümü.
         val olcek = IzOlcegi(anlar.map { it.iz }); val z = anlar.map { olcek.uygula(it.iz) }
@@ -574,7 +576,7 @@ class EtiketOturumu(val model: EtiketModeli, private val basi: Long, private val
         val toplam = serbestOy.map { s.paylar.topla(it) }
         val etiketler = yonergeEtiketleri(capalar.filter { !it.c.dogal }.map { c -> c.anlar.map { it.b } to c.c.dagilma!! }) + anlar.indices.mapNotNull { i -> etiket(anlar[i], s.p[i], toplam[i], ek[i], yanitlanan[i], komsuluk.uc[i]) }
         val saklanacak = capalar.flatMap { c -> c.anlar.filterIndexed { i, _ -> i % 3 == 0 }.map { EtiketModeli.Hafiza(it.z, isi, aci, basi + c.c.b, c.c.dagilma!!, c.c.dogal, it.iz, it.gomu) } }
-        durum = Durum(anlar, s.p, toplam, s, komsuluk, z, derin, etiketler.sortedBy { it.b }, capaOy, saklanacak, saf)
+        durum = Durum(anlar, s.p, toplam, s, komsuluk, z, derin, etiketler.sortedBy { it.b }, capaOy, saklanacak, saf, fg)
     }
 
     /** Eski oturumların onaylı anları: daha az, başka açıdaysa daha da az sayılır. */
@@ -662,8 +664,8 @@ class EtiketOturumu(val model: EtiketModeli, private val basi: Long, private val
     /** Son hesaptaki anların kural oyları ve izleri. Hiçbir gruba oturmayan an yazılmaz, havuzda bekler. Olağan, yanıtlardan değil bütün oturumdan çıkar: yanıtın izi kalmaz. */
     fun oylar(gunluk: Boolean = false): OyArsivi.Oturum? { val d = durum ?: return null; val o = Olagan(d.anlar.map { it.iz })
         var bag = true; val l = ArrayList<OyArsivi.An>()
-        for ((i, a) in d.anlar.withIndex()) { bag = bag && a.bagli; if (d.komsuluk.uc[i]) continue; l.add(OyArsivi.An(a.z, bag, FloatArray(Etiketci.ADET) { Etiketci.HEPSI[it].oy(a.iz, o) }.also { AgGorusu.oyla(a.ag, it) }, a.iz, a.gomu)); bag = true }
-        return OyArsivi.Oturum(basi, isi, aci, l, gunluk) }
+        for ((i, a) in d.anlar.withIndex()) { bag = bag && a.bagli; if (d.komsuluk.uc[i]) continue; l.add(OyArsivi.An(a.z, bag, FloatArray(Etiketci.ADET) { Etiketci.HEPSI[it].oy(a.iz, o) }.also { AgGorusu.oyla(a.ag, it) }, a.iz, a.gomu, a.foto)); bag = true }
+        return OyArsivi.Oturum(basi, isi, aci, l, gunluk, d.fotoGunleri) }
 
     /** Hiçbir gruba oturmayan anlar: [UcHavuzu]'nda bekler. Kullanıcının yanıtladığı an uç değildir. */
     fun uclar(): List<UcHavuzu.Uc> {

@@ -14,9 +14,9 @@ import kotlin.math.roundToInt
  */
 class OyArsivi {
     /** iz, gomu: yalnız yakın geçmişte durur, eskiyince yalnız oylar kalır. */
-    class An(val z: Long, val bagli: Boolean, val oylar: FloatArray, val iz: FloatArray? = null, val gomu: FloatArray? = null)
+    class An(val z: Long, val bagli: Boolean, val oylar: FloatArray, val iz: FloatArray? = null, val gomu: FloatArray? = null, /** [FotoTanigi.olc], oturumun [Oturum.fotoGunleri] sırasıyla. Oya eğitimde, üyenin görebildiği günlerden çevrilir. */ val foto: FloatArray? = null)
     /** gunluk: serbest eğitim değil, olağan ölçüm. */
-    class Oturum(val basi: Long, val isi: Int, val aci: Int, val anlar: List<An>, val gunluk: Boolean = false)
+    class Oturum(val basi: Long, val isi: Int, val aci: Int, val anlar: List<An>, val gunluk: Boolean = false, val fotoGunleri: LongArray = LongArray(0))
     /** Kullanıcının yanıtladığı an. z: son satırının saati. z0: ne zamandır öyle olduğunu söylediyse başı. */
     class Yanit(val z: Long, val dagilma: Boolean, val z0: Long = z)
     /** Bir anın yumuşak etiketi. z: ilk satırının saati. */
@@ -31,11 +31,16 @@ class OyArsivi {
         var izli = 0
         // Günlük kayıtlar serbest eğitimi arşivden çıkarmaz. İzler en yeniden geriye doğru, sınır dolana dek durur.
         oturumlar = (s.takeLast(EN_COK) + g.takeLast(EN_COK)).sortedByDescending { it.basi }.map { q ->
-            if (q.anlar.none { it.iz != null }) q else { izli += q.anlar.size; if (izli <= EN_COK_IZ || izli == q.anlar.size) q else Oturum(q.basi, q.isi, q.aci, q.anlar.map { An(it.z, it.bagli, it.oylar) }, q.gunluk) }
+            if (q.anlar.none { it.iz != null }) q else { izli += q.anlar.size; if (izli <= EN_COK_IZ || izli == q.anlar.size) q else Oturum(q.basi, q.isi, q.aci, q.anlar.map { An(it.z, it.bagli, it.oylar, foto = it.foto) }, q.gunluk, q.fotoGunleri) }
         }.reversed()
     }
     /** null: hepsi. */
     @Synchronized fun sil(isi: Int?, aci: Int?) { oturumlar = oturumlar.filterNot { (isi == null || it.isi == isi) && (aci == null || it.aci == aci) } }
+
+    /** Bu işin ve açının bütün fotoğrafları silinen günleri artık konuşmaz. kalan: fotoğrafı duran günler. Dönüş: değişen var mı. */
+    @Synchronized fun fotoKalan(isi: Int, aci: Int, kalan: Set<Long>): Boolean { var oldu = false
+        oturumlar = oturumlar.map { o -> if (o.isi != isi || o.aci != aci || o.fotoGunleri.all { it in kalan }) o else { oldu = true; val k = o.fotoGunleri.indices.filter { o.fotoGunleri[it] in kalan }
+            Oturum(o.basi, o.isi, o.aci, o.anlar.map { a -> An(a.z, a.bagli, a.oylar, a.iz, a.gomu, a.foto?.takeIf { k.isNotEmpty() }?.let { f -> FloatArray(k.size * 2) { f[k[it / 2] * 2 + it % 2] } }) }, o.gunluk, LongArray(k.size) { o.fotoGunleri[k[it]] }) } }; return oldu }
 
     /**
      * Verilen yanıtlarla ayarlanmış yumuşak etiketler. Kuralların güveni, benzerlik ve yanıtın kendi bölümüne yayılması yalnız bu yanıtlardan
@@ -44,8 +49,9 @@ class OyArsivi {
      *
      * gizli: üyeden saklanan ilk yanıtın saati. Ağların oyu yalnız ondan önceki anlarda sayılır: sonrakinde ağ o yanıtı öğrenmiş olabilir,
      * oyu onu üyeye taşırdı. Verilmezse ağlar hiç konuşmaz.
+     * gorulmez: üyenin sınandığı günler. O gün çekilmiş fotoğraf, sınavdaki yanıtın oturuşunu ele verirdi, oya katılmaz.
      */
-    fun yumusak(yanitlar: List<Yanit>, denetim: EtiketDenetimi, oncelik: Float, hafiza: List<EtiketModeli.Hafiza> = emptyList(), gizli: Long = Long.MIN_VALUE): List<Etiketi> {
+    fun yumusak(yanitlar: List<Yanit>, denetim: EtiketDenetimi, oncelik: Float, hafiza: List<EtiketModeli.Hafiza> = emptyList(), gizli: Long = Long.MIN_VALUE, gorulmez: (Long) -> Boolean = { false }): List<Etiketi> {
         if (listOf(true, false).any { c -> yanitlar.none { it.dagilma == c } }) return emptyList()
         fun yaniti(z: Long): Int { val i = yanitlar.indexOfFirst { abs(z + SURE - it.z) < SURE / 2 }; return if (i >= 0) i else yanitlar.indexOfFirst { z >= it.z0 && z + SURE <= it.z } }
         val m = EtiketModeli(oncelik); val capalar = ArrayList<EtiketModeli.CapaOyu>()
@@ -54,7 +60,7 @@ class OyArsivi {
         val isler = oturumlar.map { o ->
             val izli = o.anlar.all { it.iz != null }
             val anlar = o.anlar.map { EtiketAni(sira(it.z, o), it.z, it.iz ?: BOS, it.gomu, it.bagli) }; val yanit = o.anlar.map { yaniti(it.z) }
-            val oylar = o.anlar.map { if (it.z + SURE < gizli) it.oylar.copyOf() else AgGorusu.agsiz(it.oylar) }; val capa = oylar.map { it.copyOf() }; var ek = FloatArray(anlar.size)
+            val oylar = o.anlar.map { if (it.z + SURE < gizli) it.oylar.copyOf() else AgGorusu.agsiz(it.oylar) }.onEachIndexed { i, q -> q[Etiketci.FOTO] = FotoTanigi.oy(o.anlar[i].foto, o.fotoGunleri, gorulmez) }; val capa = oylar.map { it.copyOf() }; var ek = FloatArray(anlar.size)
             if (izli) {
                 val k = Komsuluk(onaylilar.map { q -> OnayliAn(q.iz, q.gomu, q.olay, q.dagilma, q.agirlik * if (q.oturum == o.basi) 1f else EtiketOturumu.ESKI_PAY * if (q.isi == o.isi && q.aci == o.aci) 1f else EtiketOturumu.BASKA_YER) }, anlar, oncelik)
                 val b = BenzerlikOylari(k, oncelik, yanitlar.size >= EtiketModeli.KISISEL_YANIT)
@@ -92,13 +98,13 @@ class OyArsivi {
     fun yaz(izli: Boolean = true): ByteArray = IzDosyasi.yaz(IM, SURUM) { c ->
         val l = oturumlar
         c.writeInt(Etiketci.ADET); c.writeInt(l.size)
-        for (o in l) { c.writeLong(o.basi); c.writeInt(o.isi); c.writeInt(o.aci); c.writeBoolean(o.gunluk); c.writeInt(o.anlar.size)
-            for (a in o.anlar) { c.writeLong(a.z); c.writeBoolean(a.bagli); for (v in a.oylar) c.writeByte(if (v.isNaN()) YOK else (v * 10).roundToInt().coerceIn(-100, 100)); IzDosyasi.dizi(c, a.iz.takeIf { izli }); IzDosyasi.dizi(c, a.gomu.takeIf { izli }) } }
+        for (o in l) { c.writeLong(o.basi); c.writeInt(o.isi); c.writeInt(o.aci); c.writeBoolean(o.gunluk); c.writeInt(o.anlar.size); c.writeInt(o.fotoGunleri.size); for (g in o.fotoGunleri) c.writeLong(g)
+            for (a in o.anlar) { c.writeLong(a.z); c.writeBoolean(a.bagli); for (v in a.oylar) c.writeByte(if (v.isNaN()) YOK else (v * 10).roundToInt().coerceIn(-100, 100)); IzDosyasi.dizi(c, a.iz.takeIf { izli }); IzDosyasi.dizi(c, a.gomu.takeIf { izli }); IzDosyasi.dizi(c, a.foto) } }
     }
 
     companion object {
-        /** 2: günlük kayıtlar ve izler. 3: ağların oyları. */
-        const val SURUM = 3; private const val IM = 0x4f59_4c31
+        /** 2: günlük kayıtlar ve izler. 3: ağların oyları. 4: fotoğraflara benzerlik. */
+        const val SURUM = 4; private const val IM = 0x4f59_4c31
         /** Serbest eğitim ve günlük kayıt, ayrı ayrı. */
         const val EN_COK = 60
         /** İzi duran an: yaklaşık 13 saat, 2 MB. */
@@ -108,11 +114,12 @@ class OyArsivi {
         private fun sira(z: Long, o: Oturum) = ((z - o.basi) / Akis.ADIM).toInt()
 
         /** Bozuk ya da tanınmayan sürümse null. */
-        fun oku(m: ByteArray): OyArsivi? = IzDosyasi.oku(m, IM, SURUM) { oku(it, true) } ?: IzDosyasi.oku(m, IM, 2) { oku(it, true) } ?: IzDosyasi.oku(m, IM, 1) { oku(it, false) }
-        private fun oku(c: DataInputStream, yeni: Boolean): OyArsivi {
-            val adet = c.readInt(); require(adet == Etiketci.AG || adet == Etiketci.ADET)
+        fun oku(m: ByteArray): OyArsivi? = IzDosyasi.oku(m, IM, SURUM) { oku(it, true, true) } ?: IzDosyasi.oku(m, IM, 3) { oku(it, true) } ?: IzDosyasi.oku(m, IM, 2) { oku(it, true) } ?: IzDosyasi.oku(m, IM, 1) { oku(it, false) }
+        private fun oku(c: DataInputStream, yeni: Boolean, fotolu: Boolean = false): OyArsivi {
+            val adet = c.readInt(); require(Etiketci.adetUygun(adet))
             return OyArsivi().also { a -> a.oturumlar = List(c.readInt()) { val b = c.readLong(); val i = c.readInt(); val y = c.readInt(); val g = yeni && c.readBoolean()
-                Oturum(b, i, y, List(c.readInt()) { An(c.readLong(), c.readBoolean(), FloatArray(Etiketci.ADET) { if (it >= adet) Float.NaN else c.readByte().toInt().let { v -> if (v == YOK) Float.NaN else v / 10f } }, if (yeni) IzDosyasi.dizi(c, AnIzi.BOY) else null, if (yeni) IzDosyasi.dizi(c, Duyu.GOMU) else null) }, g) } }
+                val n = c.readInt(); val fg = LongArray(if (fotolu) c.readInt().also { require(it in 0..FotoTanigi.EN_COK_GUN) } else 0) { c.readLong() }
+                Oturum(b, i, y, List(n) { An(c.readLong(), c.readBoolean(), FloatArray(Etiketci.ADET) { if (it >= adet) Float.NaN else c.readByte().toInt().let { v -> if (v == YOK) Float.NaN else v / 10f } }, if (yeni) IzDosyasi.dizi(c, AnIzi.BOY) else null, if (yeni) IzDosyasi.dizi(c, Duyu.GOMU) else null, if (fotolu) IzDosyasi.dizi(c, fg.size * 2) else null) }, g, fg) } }
         }
     }
 }

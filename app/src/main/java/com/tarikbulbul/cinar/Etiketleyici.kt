@@ -4,6 +4,7 @@ import android.util.Log
 import com.tarikbulbul.cinar.cekirdek.Duyu
 import com.tarikbulbul.cinar.cekirdek.Etiket
 import com.tarikbulbul.cinar.cekirdek.EtiketModeli
+import com.tarikbulbul.cinar.cekirdek.FotoKumesi
 import com.tarikbulbul.cinar.cekirdek.GunlukParca
 import com.tarikbulbul.cinar.cekirdek.OyArsivi
 import com.tarikbulbul.cinar.cekirdek.UcHavuzu
@@ -30,10 +31,13 @@ internal class Etiketleyici(private val depo: AgDeposu, private val ogrenen: Exe
     private val siradaki = ArrayDeque<GunlukParca>(); private var isleniyor = false
 
     /** Hareket satırı. İş ya da açı değişince ve saat dolunca yeni parça başlar. */
-    fun gunlukSatir(t: Long, v: FloatArray, kopuk: Boolean, isi: Int, yer: Int) {
+    fun gunlukSatir(t: Long, v: FloatArray, kopuk: Boolean, isi: Int, yer: Int, fotolar: FotoKumesi?) {
         val p = parca?.takeIf { it.isi == isi && it.aci == yer && !it.dolu } ?: run { gunlukKes(); GunlukParca(t, isi, yer).also { parca = it } }
+        if (fotolar != null) p.fotolar = fotolar
         p.satir(t, v, kopuk)
     }
+    /** Fotoğraf silindi. gunler: fotoğrafı duran günler. */
+    fun fotoKalan(isi: Int, yer: Int, gunler: Set<Long>) { val n = no; ogrenen.execute { dene { if (n == no && arsiv.fotoKalan(isi, yer, gunler)) depo.oylarYaz(arsiv) } } }
     fun gunlukDuyu(q: Duyu.Satir) { parca?.duyu(q) }
     fun gunlukYargi(t: Long, y: FloatArray) { parca?.yargi(t, y) }
     /** z saatindeki yanıt bu kadar süreyi kapsar, ms. Parça bu arada bittiyse sıradadır. */

@@ -219,7 +219,7 @@ Eğitim > **Serbest eğitim** > **Başlat**. Açar, unutur, çalışırsın. **B
 
 4.9 ve öncesinde yönergeyle toplanmış etiketler durur, eğitimde kullanılır. Eğitim penceresinde iş ve açı başına görünür, oradan silinir.
 
-**Etiketçiler.** On altı küçük kural göze, başa, ele, eşyalara, ekrana ve benzerliğe ayrı ayrı bakar, emin değilse susar. Hangisine ne kadar güvenileceği yanıtlarından öğrenilir. Bu etiketler öğrenciyi eğitir, düşük payla derin ağa girer; sınava, karara ve sonuçlara girmez. Odak ve dağılma için en az beşer denetim yanıtı gelmeden kullanılmaz.
+**Etiketçiler.** On yedi küçük kural göze, başa, ele, eşyalara, ekrana, benzerliğe ve fotoğraf etiketlerine ayrı ayrı bakar, emin değilse susar. Hangisine ne kadar güvenileceği yanıtlarından öğrenilir. Fotoğrafların çekildiği gün sayılmaz, sonraki günlerin ölçümünde kullanılır; hem odak hem dağılma fotoğrafı gerekir. Bu etiketler öğrenciyi eğitir, düşük payla derin ağa girer; sınava, karara ve sonuçlara girmez. Odak ve dağılma için en az beşer denetim yanıtı gelmeden kullanılmaz.
 
 ### Şarjda ve boştayken eğitim
 

@@ -13,6 +13,8 @@ class GunlukParca(val basi: Long, val isi: Int, val aci: Int) {
     class Sonuc(val oylar: OyArsivi.Oturum?, val uclar: List<UcHavuzu.Uc>, val ogrendi: Boolean)
 
     private val akis = Akis(); private var zaman = LongArray(4096); private val duyu = DuyuTamponu(); private val ag = AgGorusu(); private val yanitlar = ArrayList<Yanit>()
+    /** Bu işin ve açının fotoğraf etiketleri. Etiketlenirken okunur. */
+    @Volatile var fotolar: FotoKumesi? = null
     val n: Int get() = akis.n
     val dolu: Boolean get() = n >= EN_COK
     /** Hesaplanmaya değer: bir yanıt ya da birkaç dakika var. */
@@ -48,7 +50,9 @@ class GunlukParca(val basi: Long, val isi: Int, val aci: Int) {
     fun isle(model: EtiketModeli): Sonuc {
         if (n < Akis.PENCERE) return Sonuc(null, emptyList(), false)
         val o = EtiketOturumu(model, basi, isi, aci); val l = yanitlar.map { it to penceresi(it) }.filter { it.second >= 0 }
-        fun hesapla() = o.hesapla(akis, { zaman[it] }, duyu, ag)
+        // Çeliştiği için ayrılmış fotoğraf sayılmaz.
+        val foto = fotolar?.hepsi()?.filter { !it.ayri }?.map { AgFoto(it.an, it.dagilma, it.z) }?.let { FotoTanigi.kur(it, basi, zaman[n - 1]) }
+        fun hesapla() = o.hesapla(akis, { zaman[it] }, duyu, ag, foto)
         hesapla()
         if (l.isNotEmpty()) {
             // Rastgele sorunun yanıtı önce denetler, sonra öğretir. Dağılmanın sıklığı yanıt gelir gelmez yazılmıştır, burada ikinci kez sayılmaz.

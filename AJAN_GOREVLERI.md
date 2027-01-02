@@ -1,7 +1,7 @@
 # Çınar: derin öğrenme motoru, ajan görevleri
 
 Bu belge başka bir Claude ajanına talimattır. Baştan sona oku, sonra başla.
-Son güncelleme: 2 Ocak 2027 (İstanbul), A29. A1-A15 bitti, A16 ve A17 yarım. Süren iş: `IS_AKISI.md`. Durum sütunu değişebilir, işe başlamadan önce belgeyi yeniden çek.
+Son güncelleme: 2 Ocak 2027 (İstanbul), A30. A1-A15 bitti, A16 ve A17 yarım. Süren iş: `IS_AKISI.md`. Durum sütunu değişebilir, işe başlamadan önce belgeyi yeniden çek.
 
 ## 1. Proje
 
@@ -1115,6 +1115,15 @@ Görev tanımları `GOREV_PLANI.md` B5-B15. Kod okundu ve derlendi, arayüz saht
 - **Kısayollar.** Bildirimde "Dalgındım" (`Merkez.dalgindim`), `Hatirlatici.kt`, `OdakAraci.kt`.
 - **İncelemede düzeltilen.** "Üstüne ekle" aralık satırlarını taşımıyordu ve aynı anı iki kez bırakabiliyordu; aralığın çoğu derin ağa gitmiyordu; yazılamayan düzeltme yeniden açılana dek bekliyordu; düzeltme açık açının hareket modelini susturuyordu.
 - **Bilinen sınırlar.** Geçmiş puanlar, odak bölümleri, duruş olasılığı ve etiketçi sayaçları geriye dönük düzelmez. Silinen eğitim ya da yanıt, eski bir dosya "Üstüne ekle" ile yüklenirse geri gelir. "Kısmen"e çevrilip geri alınan yanıt hareket modeline dönmez. Hatırlatma uyku kipinde gecikebilir.
+
+### A30. Fotoğraflar etiketçi oldu (4.12)
+
+Kullanıcının isteği. Kod yazıldı ve derlendi, sınanmadı, isabeti ölçülmedi.
+
+- **Oy.** `FotoTanigi.kt`: 24 saniyelik an, o iş ve açının dağılma ve odak fotoğraflarına ne kadar benziyor. Biri en az 0,5 ve ötekinden 0,15 fazlaysa konuşur, yoksa susar. İki türden de fotoğraf gerekir. Eşikler ölçülmedi.
+- **Yeri.** `Etiketci.FOTO` (20), kendi ailesi. Güveni yalnız doğal yanıtlardan öğrenilir. Fotoğraf denetim yanıtı (5 odak, 5 dağılma) sayılmaz: poz, doğal davranış değildir.
+- **Sızıntı.** Benzerlik çekim gününe ayrı saklanır. Anın kendi gününün ve öğrenen üyeden saklanan günlerin fotoğrafları sayılmaz.
+- **Dosya.** `OyArsivi` 4, `EtiketModeli` 3. Eskileri okunur. 4.12'den önce etiketlenmiş anlarda fotoğraf oyu yoktur.
 
 ### Eğitim ile Kurul'un uyumu, 4.8 kod incelemesi
 

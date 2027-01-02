@@ -123,6 +123,7 @@ class Baz(val orta: FloatArray, val olcek: FloatArray, val n: Int) {
 class FotoIzi(dagilma: List<FloatArray>, odak: List<FloatArray>) {
     private val d = sec(dagilma.mapNotNull(::kareden)); private val o = sec(odak.mapNotNull(::kareden))
     val bos: Boolean get() = d.isEmpty() && o.isEmpty()
+    val dagilmaVar: Boolean get() = d.isNotEmpty(); val odakVar: Boolean get() = o.isNotEmpty()
 
     fun benzerlik(h: FloatArray, baz: Baz?): Pair<Float, Float> = en(d, h, baz) to en(o, h, baz)
 

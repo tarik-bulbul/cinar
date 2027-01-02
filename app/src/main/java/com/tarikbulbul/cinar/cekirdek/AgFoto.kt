@@ -42,6 +42,9 @@ class FotoKanali(l: List<AgFoto>) {
         private val KANAL = listOf(Akis.GX to Hece.GX, Akis.GY to Hece.GY, Akis.BX to Hece.BX, Akis.BY to Hece.BY, Akis.BOYUN to Hece.BOYUN, Akis.BOYUN + 1 to Hece.ONE, Akis.BOYUN + 2 to Hece.YANA, Akis.EL to Hece.EL, Akis.KAPAK to Hece.KAPAK, Akis.GOVDE to Hece.GOVDE)
         private const val SAYI = 10f
 
+        /** p'nin b'den başlayan akış satırını hecenin birimleriyle h'ye yazar. Karşılaştırmaya yetecek ölçü yoksa false. */
+        fun satir(p: FloatArray, b: Int, h: FloatArray): Boolean { var n = 0; for ((k, q) in KANAL) { h[q] = p[b + k]; if (!h[q].isNaN()) n++ }; return n >= 4 }
+
         /** x'in fotoğraf kanallarını doldurur. gormez: ağın görmediği bölüm, -1: hepsini görür. c null: fotoğraf yok. */
         fun doldur(x: FloatArray, c: ByteArray?, gormez: Int) { val n = Ag.T; if (c == null) { java.util.Arrays.fill(x, Ag.FOTO * n, Ag.ZENGIN * n, 0f); return }
             for (i in 0 until 2 * n) { var e = 0; for (b in 0 until AgEgitimi.BOLUM) if (b != gormez) { val y = c[b * 2 * n + i].toInt() and 255; if (y > e) e = y }; x[Ag.FOTO * n + i] = e / 255f } }

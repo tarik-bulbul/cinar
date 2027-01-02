@@ -533,7 +533,7 @@ object Merkez {
             val c = try {
                 // Etiketçilerin denetimi kötüyse etiketleri hiç girmez, yetene dek yarım girer. Ağların oyu verilmez: derin ağ kendi tahminini öğrenmez.
                 val guven = etiketci.denetim.pay(etiketci.oncelik)
-                val yumusak = if (guven == 0f) null else { q: List<OyArsivi.Yanit> -> arsiv.yumusak(q, etiketci.denetim, etiketci.oncelik, etiketci.hafiza).map { OyArsivi.Etiketi(it.oturum, it.z, it.p, it.agirlik * guven) } }
+                val yumusak = if (guven == 0f) null else { q: List<OyArsivi.Yanit>, b: Int -> arsiv.yumusak(q, etiketci.denetim, etiketci.oncelik, etiketci.hafiza, gorulmez = { AgEgitimi.bolumu(it * GUN) == b }).map { OyArsivi.Etiketi(it.oturum, it.z, it.p, it.agirlik * guven) } }
                 // Eğitimin gördüğü anlar dosyada da dursun: uygulama kapanırsa ara kayıt aynı veriyle sürdürülür.
                 val cikan = Bellek.fazla(synchronized(this) { b.kopya() }); val anilar = synchronized(this) { if (no == agNo) { b.cikar(cikan); bellekSakla(t) }; b.kopya() }
                 val ara = if (!haftalik) null else AgEgitimi.Ara(if (im?.startsWith(GERI) == true) null else agDepo.ara()) { m -> ayar.sakla(yarimAdi, null); yazan.execute { if (no == agNo) agDepo.araYaz(m) } }
@@ -1389,7 +1389,8 @@ object Merkez {
 
     private fun fotoDegisti(s: Seri) { if (takip.durum == Durum.BOSTA || motor.hafiza.fotolar !== s.kume) return; motor.fotoDegisti(); fotoYeni++; fotoAni = simdi(); haritalariSakla(); agFotoBak() }
     /** Silinen fotoğraf eldeki derin ağda duruyorsa ağ, uygun ilk anda onsuz eğitilir. */
-    private fun agFotoBak() { val l = motor.ag?.fotolar?.get(isler.secili.id to motor.yer) ?: return; val duran = motor.hafiza.fotolar.hepsi().filter { !it.ayri }.map { it.an to it.dagilma }.toHashSet()
+    private fun agFotoBak() { etiketleyici.fotoKalan(isler.secili.id, motor.yer, motor.hafiza.fotolar.hepsi().filter { !it.ayri }.map { it.an / GUN }.toSet())
+        val l = motor.ag?.fotolar?.get(isler.secili.id to motor.yer) ?: return; val duran = motor.hafiza.fotolar.hepsi().filter { !it.ayri }.map { it.an to it.dagilma }.toHashSet()
         if (l.any { (it.z to it.dagilma) !in duran } && ayar.oku(AG_HEMEN) == null) agIste(false) }
 
     @Synchronized fun fotoAt(id: Int) { fotolar.removeAll { it.id == id }; fotoSon = simdi() }
@@ -2368,7 +2369,7 @@ object Merkez {
     /** Bu saate dek olağan ölçümün etiketlenecek kaydına satır girmez: kullanıcı az önce soruya bakıyordu. */
     private var gunlukHaric = 0L
     /** Motorun olağan ölçüm satırı. Kaydedilmemiş açıda ve "Kendini eğitme" kapalıyken tutulmaz. Kilit altında çağrılır. */
-    private fun gunlukSatir(t: Long, v: FloatArray, kopuk: Boolean) { if (uyari == null && sorulanAn(t) == null && motor.ayar.egitim && motor.yer != 0 && (t >= gunlukHaric || gunlukHaric - t > SORU_SONRASI)) etiketleyici.gunlukSatir(t, v, kopuk, isler.secili.id, motor.yer) }
+    private fun gunlukSatir(t: Long, v: FloatArray, kopuk: Boolean) { if (uyari == null && sorulanAn(t) == null && motor.ayar.egitim && motor.yer != 0 && (t >= gunlukHaric || gunlukHaric - t > SORU_SONRASI)) etiketleyici.gunlukSatir(t, v, kopuk, isler.secili.id, motor.yer, motor.hafiza.takeIf { it.fotoYuklu && hafizaIsi == isler.secili.id }?.fotolar) }
     @Synchronized
     private fun duyuAl(s: Duyu.Satir): Boolean {
         if (takip.durum != Durum.MASADA || molaBitis > 0 || motor.evre != Evre.OLCUYOR || motor.fotoModu) return false
