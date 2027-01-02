@@ -51,6 +51,7 @@ import com.tarikbulbul.cinar.cekirdek.Senaryo
 import com.tarikbulbul.cinar.cekirdek.SeyirEgitimi
 import com.tarikbulbul.cinar.cekirdek.SeyirEtiketi
 import com.tarikbulbul.cinar.cekirdek.SeyirModeli
+import com.tarikbulbul.cinar.cekirdek.GecisAlistirma
 import com.tarikbulbul.cinar.cekirdek.GozAyari
 import com.tarikbulbul.cinar.cekirdek.Konum
 import com.tarikbulbul.cinar.cekirdek.KonumOlcusu
@@ -1177,7 +1178,15 @@ object Merkez {
     private var suresi: Triple<Long, Int, Int>? = null
     /** Yanıtın kapsadığı süre. Söylenen süre kabadır, başından beşte biri alınmaz. Yeni bir yanıt sayılmaz: yalnız etiketin boyu uzar. */
     private fun sureYaz(y: Int) { val q = suresi ?: return; suresi = null; seyirci.sureYaz(q.first, when (y) { 0 -> 60_000L; 1 -> 300_000L; 3 -> 900_000L; else -> 0L }); val dk = when (y) { 1 -> 5; 3 -> 15; else -> return }
-        val sure = dk * 48_000L; etiketleyici.gunlukUzat(q.first, sure); ogrenci.uzat(q.first, sure, q.second, q.third) }
+        val sure = dk * 48_000L; etiketleyici.gunlukUzat(q.first, sure); ogrenci.uzat(q.first, sure, q.second, q.third); derinUzat(q.first, sure, q.second, q.third) }
+    /** Derin ağın belleğinde o sürenin etiketsiz anları da yanıta eklenir. Önceki yanıtı, aralığı, derin çalışma sınırını ve hece arşivindeki kopukluğu aşmaz. Uygulama o sırada kapanırsa yalnız ek yiter. */
+    private fun derinUzat(z: Long, sure: Long, isi: Int, yer: Int) { if (bellek == null || !motor.ayar.egitim || yer == 0) return
+        val sinir = maxOf(z - sure, (yanitIzleri(z - sure, z - 1).maxOfOrNull { it.z } ?: 0L) + 1, (depo.araliklar().filter { it.bas < z }.maxOfOrNull { it.son } ?: 0L) + 1, depo.derinler(z - sure).flatMap { listOf(it.b, it.s) }.filter { it <= z }.maxOrNull() ?: 0L)
+        // Son heceler önce diske yazılır. Arşiv kilit dışında okunur.
+        seyirci.yaz(simdi(), true); val n = agNo
+        yazan.execute { try { val h = agDepo.arsiv(z - sure - 60_000, z); var i = h.lastIndex; if (i < 0 || z - h[i].z > 30_000) return@execute
+            while (i > 0 && GecisAlistirma.ardisik(h[i - 1], h[i])) i--
+            synchronized(this) { if (n == agNo && (bellek?.uzat(z, maxOf(sinir, h[i].z), isi, yer) ?: 0) > 0) bellekSakla(simdi()) } } catch (e: Exception) { Log.e("Cinar", "yanıtın süresi derin ağa işlenemedi", e) } } }
 
     // ---- İş türleri ve bakış alanları ----
 
