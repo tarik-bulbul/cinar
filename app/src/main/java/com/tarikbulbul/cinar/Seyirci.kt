@@ -68,6 +68,8 @@ internal class Seyirci(
     @Volatile var egitiyor = false; private set
     /** Süreç açıldığından beri sonuna varan eğitimler ve ilerleyen alıştırma dilimleri. */
     var biten = 0; private set
+    /** İstekle yarıda kesilen tam ve ağır eğitimler: ara kayıtları yoktur, baştan başlarlar. */
+    var kesilen = 0; private set
     /** Dosyalar okundu. */
     val hazir: Boolean get() = etiketler != null
     /** İleri eğitimin isteği kaç kez denendi. -1: istek yok. Ayarlarda da durur: ısınma ya da uygulamanın kapanması isteği silmez. */
@@ -228,7 +230,7 @@ internal class Seyirci(
     private fun tamVakti(t: Long) = yeniEtiket > 0 && Analiz.gunBasi(t) != Analiz.gunBasi(sonTam) && t - sonEgitim > 3_600_000L && iz() != eksikIz
     fun bekliyor(t: Long): Boolean = hazir && (istek != 0 || tamVakti(t))
     /** Etiketsiz alıştırma hedefine varmadı, sıradaki dilimin vakti birkaç dakika içinde gelecek. */
-    fun alistirmaArasi(t: Long): Boolean = alistirmaYarim && alistirmaAni - t <= ALISTIRMA_ARASI
+    fun alistirmaArasi(t: Long): Boolean = istek == 0 && alistirmaYarim && alistirmaAni - t <= ALISTIRMA_ARASI
 
     /** Yanıtın sınama grubu: günü. Gece yarısının iki yanındaki yanıtların pencereleri ortak hece taşır, ikincisi önceki günle birlikte saklanır. */
     private fun gruplar(et: List<SeyirEtiketi>): Map<Long, Long> {
@@ -304,7 +306,7 @@ internal class Seyirci(
                 egitiyor = false
                 if (n != no) { if (deneme >= 0) istek = AGIR; return@synchronized }
                 // İstekle duran eğitim denenmiş sayılmaz: vakti ve sırası geri verilir.
-                if (c?.neden == SeyirEgitimi.Neden.DURDU && dur() && !sicak()) { sonEgitim = sonOnce; if (tur > istek) istek = tur; if (tur == AGIR) denemeYaz(maxOf(0, deneme - 1)); return@synchronized }
+                if (c?.neden == SeyirEgitimi.Neden.DURDU && dur() && !sicak()) { if (tur != KISA) kesilen++; sonEgitim = sonOnce; if (tur > istek) istek = tur; if (tur == AGIR) denemeYaz(maxOf(0, deneme - 1)); return@synchronized }
                 if (c == null || c.neden == SeyirEgitimi.Neden.DURDU) {
                     sonEgitim = t
                     if (tur == AGIR) {

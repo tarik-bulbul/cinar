@@ -1,7 +1,7 @@
 # Çınar: derin öğrenme motoru, ajan görevleri
 
 Bu belge başka bir Claude ajanına talimattır. Baştan sona oku, sonra başla.
-Son güncelleme: 29 Aralık 2026 (İstanbul). A1-A15 bitti, A16 ve A17 yarım. Süren iş: `IS_AKISI.md`. Durum sütunu değişebilir, işe başlamadan önce belgeyi yeniden çek.
+Son güncelleme: 2 Ocak 2027 (İstanbul), A28. A1-A15 bitti, A16 ve A17 yarım. Süren iş: `IS_AKISI.md`. Durum sütunu değişebilir, işe başlamadan önce belgeyi yeniden çek.
 
 ## 1. Proje
 
@@ -21,7 +21,7 @@ Son güncelleme: 29 Aralık 2026 (İstanbul). A1-A15 bitti, A16 ve A17 yarım. S
 | `Karne.kt` | Yanıttan önceki yargılar: denge, derin ağın payı, eski yöntemle karşılaştırma |
 | `DikkatMotoru.kt` | Belirtiler, hizalama, `derinle` (derin ağın karara katılması) |
 | `Kurul.kt` | Dört yöntemin yanıtlardaki isabeti, karardaki payları, kapı (A14) |
-| `Serbest.kt` | Serbest eğitim: geriye dönük etiket, yöntemlerin karşılaştırılması, biriken sorular (A13) |
+| `Serbest.kt` | Eski serbest eğitimin kayıtları ve `araclar/` için; uygulamadaki mod `SessizEgitim.kt` (A28) |
 | `../Merkez.kt` | Sorular, eğitim zamanlaması, kayıt |
 | `../AgDeposu.kt` | Dosyalar |
 
@@ -482,6 +482,8 @@ Kalan riskler:
 
 ### A13. Serbest eğitim
 
+Bu akış 4.10'da kaldırıldı, bkz. A28. Aşağısı eski kayıtların nasıl oluştuğunu anlatır.
+
 **Yapıldı (4.4).** Kullanıcının isteği: kendi hâlinde çalışıp dağılırken program anları kendisi etiketlesin; etiketleri karşılaştırsın, fotoğraflarını da kullansın; bilinen bir andan 0,2-0,4 saniye önceki ve sonraki anları ona bağlasın; bilemediğini sorsun, biriken soruları kullanıcının yanıt verdiği ilk anda arka arkaya getirsin. Taban: `seyir-duzeltme` (4.3).
 
 Tespit motorunun kararı değişmedi. `DikkatMotoru` satırları ve yöntemlerin yargılarını `Serbest`e de verir, o kadar.
@@ -645,6 +647,8 @@ Kalan riskler:
 - Oturum sürerken uygulama kapanırsa yanıtlanmamış anlar ve yargıları gider. Verilmiş yanıtlar kalır.
 
 ### A15. Serbest eğitim: yönergeler
+
+Yönergeler 4.10'da kaldırıldı, bkz. A28.
 
 **Yapıldı (4.5).** Kullanıcının isteği: serbest eğitim kalibrasyonla başlasın; ekranda ve başka uygulamaların üstünde "odaklan", "kitaba bak", "dağıl" gibi kısa uyarılar çıksın; uygulama o süreyi kendisi etiketlesin; uyarının görülüp görülmediği sorulsun; veriler kendi aralarında gruplansın, çok ayrılan ve kararsız kalınanlar mutlaka sorulsun. Serbest eğitim bir etiketleme kipidir, amacı veri sağlamaktır. İleri eğitimin amacı model eğitmektir.
 
@@ -1083,6 +1087,19 @@ Uygulama bunu zaten ölçüyor: "Aynı sorularda derin ağ" ve "Aynı sorularda 
 - Son bir saatte aynı konumda yapılan konum optimizasyonu ileri eğitimde de yinelenmez.
 - Derin öğrenme > **Yeniden eğit**: bütün kayıtlarla tam eğitim istenir. Hiçbir veri silinmez. Sınav, en az örnek ve ısı koruması aynen geçerlidir.
 - Değişmeyen: kayıt dosyanın sonuna eklenir, en çok 100 saat tutulur. Hareket modeli bir kayıttan en çok 4 saat, derin ağ bütün kayıtlardan en çok 24 saat alır, fazlasında dengeli seçim yapılır.
+
+### A28. Ayrı eğitimle sınav, boşta eğitim, sessiz serbest mod (4.10)
+
+Görev tanımları `GOREV_PLANI.md` A1-A9. Kod okundu ve derlendi. Sınama yapılmadı, tablette denenmedi, süre, ısı, pil ve isabet ölçülmedi.
+
+- **Sınav.** `Akis` her ileri eğitimi ayrı oturum olarak tutar (başlık `akis 1 20 n [an [sira]]`, eskisi okunur). Hareket modeli yeterli iki oturum varsa (60 çalışma, 20 dağılma penceresi), derin ağ üç oturum varsa oturumu bütün saklayarak sınar. Seyir'in eğitim kayıtları da bölünmez. Yoksa eski düzen sürer ve ekranda "Aynı eğitim" yazar. Sınav zorlaştığı için yüzdeler düşebilir, bu tek başına modelin bozulduğunu göstermez.
+- **Örnek sınırı.** `Davranis.egit(genis = true)` sınırı bellek ve hıza göre en çok üç katına çıkarır. Yalnız ölçüm kapalıyken, `BostaEgitim` içinde. Açı başına günde bir, aynı kayıtla bir kez. Geniş eğitim üç gün sıra bulamazsa yanıtlar dar eğitimle modele girer.
+- **Boşta eğitim.** `BostaEgitim.kt`: saatte bir bakılan sistem işi; şarjda, boşta, pil düşük değilken. Süresi 25 dakika, Android 11'de 8. Derin ağ ara kaydından sürer. Ara kaydı olmayan Seyir ve hareket eğitimi aynı gün iki kez kesilirse o gün boşta bırakılır (`bostaKesik`).
+- **Ekran kapalıyken an.** `EkransizAnlar.kt`: ayrılan an, ekran açıldıktan 2-4 dakika sonra, Çınar açıkken, olağan rastgele sorunun yerine sorulur. Soru sayısı artmaz. A25'teki `DerinAn` artık `AyrilanAn`.
+- **Serbest mod.** `SessizEgitim.kt`: görev, soru, uyarı ve pencere yok. Kapatılana dek açık (`serbestAcik`). Derin ağ, Seyir, öğrenci ve eksik hareket modelleri sırayla eğitilir; pil %30'un altında, ısınınca ya da ölçüm yavaşlayınca durur. `YonergePencere.kt` silindi, `Serbest.kt` ile `Yonerge.kt` yalnız eski kayıtlar ve `araclar/` için duruyor. Eski etiketler eğitimde kalır.
+- **Sürekli alıştırma.** `cekirdek/OnAlistirma.kt`: derin ağın etiketsiz ön eğitimi dakikalık dilimlerle ilerler (`ag/onalistirma`, yedeğe girmez). Her bölümün ağı, sınanacağı günleri görmez. Baştan eğitim buradan başlar.
+- **Bilinçli istisna.** Plandaki "aynı veriyle aday bir kez sınanır" kuralının dışında: etiketsiz an dörtte bir artınca, günde en çok bir kez, aynı yanıtlarla yeni aday sınanabilir. Deneme sayısı arttıkça şansla geçme payı az da olsa artar.
+- **Ölçülmemiş seçimler.** Alıştırmanın altı kat hedefi ve hızları, oturum alt sınırları, üç günlük bekleme, iki kesilme sınırı.
 
 ### Eğitim ile Kurul'un uyumu, 4.8 kod incelemesi
 

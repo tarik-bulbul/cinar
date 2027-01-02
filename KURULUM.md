@@ -122,7 +122,7 @@ Dosyaların sonunda sağlama (CRC32) vardır. Bozuk dosya açılmaz, ağ kalan b
 
 ### Öğrenci
 
-Hazır eğitilmiş ağların çıktısından (yüz ifadesi, el, iskelet, eşya, görüntünün 96 sayılık özeti) öğrenen iki model: az yanıtta küçük bir baş, çok yanıtta dikkat ağı. Tablette, internetsiz eğitilir. Serbest eğitimden sonra, onun dışında üç yeni yanıtta bir ve en çok günde bir çalışır.
+Hazır eğitilmiş ağların çıktısından (yüz ifadesi, el, iskelet, eşya, görüntünün 96 sayılık özeti) öğrenen iki model: az yanıtta küçük bir baş, çok yanıtta dikkat ağı. Tablette, internetsiz eğitilir. Üç yeni yanıtta bir ve en çok günde bir çalışır. Serbest eğitim açıkken gün sınırı yoktur, yeni yanıt yeter.
 
 Senin yanıtladığın ve görmediği anlarda sınanır. Sınavı eski derin ağınkinden iyiyse kararda onun yerine konuşur, geçemezse susar. Sonuç Eğitim > **Derin öğrenme** tablosundadır. En az 10 odak ve 6 dağılma yanıtı gerekir.
 

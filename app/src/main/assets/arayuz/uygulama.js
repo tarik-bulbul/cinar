@@ -1000,7 +1000,7 @@ function ileriListeCiz() {
   const yarim = g.yarim ? [kutuOlustur('div', 'satir', kutuOlustur('span', '', g.yarim.is, kutuOlustur('small', '', `Yarım, ${sureYaz(g.yarim.sure)}`)), silDugmesi(() => { komut('ileriYarimSil'); ileriAnahtar = ''; }), dugme('Sürdür', 'yan kucuk', () => basla(g.yarim.id, true)))] : [];
   $('i-liste').replaceChildren(...yarim, ...g.isler.flatMap((i) => [
     kutuOlustur('div', 'satir', kutuOlustur('span', '', i.ad, kutuOlustur('small', '', i.eksik ? `Önce: ${i.eksik}` : i.yerler.length ? '' : 'Yapılmadı')), dugme('Başlat', 'yan kucuk', () => basla(i.id, false))),
-    ...i.yerler.map((y) => kutuOlustur('div', 'satir alt', kutuOlustur('span', '', y.ad, kutuOlustur('small', '', `${new Date(y.tarih).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}, ${y.sure} dk${y.calisma >= 0 ? `, çalışma %${y.calisma}` : ''}${y.dagilma >= 0 ? `, dağılma %${y.dagilma}` : ''}`)), silDugmesi(() => { Cinar.ileriSil(i.id, y.id); ileriAnahtar = ''; ileriCiz(); }))),
+    ...i.yerler.map((y) => kutuOlustur('div', 'satir alt', kutuOlustur('span', '', y.ad, kutuOlustur('small', '', `${new Date(y.tarih).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}, ${y.sure} dk${y.calisma >= 0 ? `, çalışma %${y.calisma}` : ''}${y.dagilma >= 0 ? `, dağılma %${y.dagilma}` : ''}`)), silDugmesi(() => { const m = Cinar.ileriSil(i.id, y.id); if (m) bilgi(m); ileriAnahtar = ''; ileriCiz(); }))),
   ]));
 }
 

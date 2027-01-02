@@ -15,8 +15,8 @@ Bu dosya görevlerin tek kaynağıdır. Durum tablosu her adımda güncellenir v
 | A8 | Seyir modelinin sınavı da oturumu bölmesin; geniş eğitimin işareti (ÇEKİRDEK'in A1 ve A3 bulgusu) | A-2 | ajan ÇEKİRDEK | birleşti, derlendi |
 | A7 | Serbest mod sessizleşir: görev ve soru yok, sürekli eğitim | A-3 | ajan SERBEST | birleşti, derlendi |
 | A9 | Derin ağın etiketsiz alıştırması da sürekli ilerler (A7'nin eksiği) | A-3 | ajan SERBEST | birleşti, derlendi |
-| A5 | Bağımsız inceleme, yalnız okuma | A-4 | ajan İNCELEME-A | sürüyor |
-| A6 | Birleştirme, arayüz, belge, 4.10, APK | A-5 | ana oturum | bekliyor |
+| A5 | Bağımsız inceleme, yalnız okuma | A-4 | ajan İNCELEME-A | bitti: 8 bulgu, 7'si düzeltildi, 1'i istisna olarak belgelendi (A28) |
+| A6 | Birleştirme, arayüz, belge, 4.10, APK | A-5 | ana oturum | bitti |
 | B0 | Hazırlık, `Merkez.dalgindim()` | - | ana oturum | bekliyor |
 | B5 | Eğitim geçmişi, tek eğitimi silme | B-1 | ajan GEÇMİŞ | bekliyor |
 | B10, B11, B12 | Önceki kopyaya dönme, bildirimde "Dalgındım", hatırlatma ve ana ekran aracı | B-1 | ajan PLATFORM | bekliyor |
