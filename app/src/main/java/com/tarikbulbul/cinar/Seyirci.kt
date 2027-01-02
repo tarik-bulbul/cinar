@@ -343,7 +343,7 @@ internal class Seyirci(
                     if (son.seyir < 0) Float.NaN else (son.seyir / 100f).coerceIn(0.01f, 0.99f).let { v -> ln(v / (1 - v)) }, Arsiv.gunu(e.z) in ileriGun, uzun = uzun(r.last), sure = e.sure))
             }
         }
-        for ((i, y, _) in kayitlar) { akislar.egitim(i, y)?.let { l += SeyirEgitimi.ileriDizileri(it, foto) }; akislar.serbest(i, y)?.let { l += SeyirEgitimi.ileriDizileri(it, foto, true) } }
+        for ((i, y, _) in kayitlar) { val no = (i * 1_000_000L + y) * 2; akislar.egitim(i, y)?.let { l += SeyirEgitimi.ileriDizileri(it, foto, kayit = no) }; akislar.serbest(i, y)?.let { l += SeyirEgitimi.ileriDizileri(it, foto, true, no + 1) } }
         return l
     }
 
