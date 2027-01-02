@@ -105,6 +105,13 @@ internal class OgrenciKati(private val c: Context, private val ayar: Ayarlar, pr
         val s = k.satir(o.z1) + 1; val b = maxOf(s - UZUN_BOY, k.satir(maxOf(z - sure, once + 1) - 1) + 1, 0); if (k.zaman(b) >= o.z0) return
         val q = k.kesit(b, s); olaylar = olaylar - o; ekle(listOf(Olay('y', q.zaman(0), q.zaman(q.n - 1), isi, yer, o.p, o.simdiki)), q, 'y')
     }
+    /** Kullanıcı z saatindeki yanıtını düzeltti ya da sildi (YOK). Kaydın sayıları ve o anki yargı değişmez. Birden çok olay uyuyorsa dokunulmaz. */
+    fun duzelt(z: Long, isi: Int, yer: Int, eski: Int, yeni: Int): Boolean {
+        val o = olaylar.filter { it.yanit && it.isi == isi && it.yer == yer && z - it.z1 in 0..3_000 && it.p == Etiket.hedef(eski) }.singleOrNull() ?: return false
+        if (yeni == Etiket.YOK) { olayCikar({ it === o }) { depo.ogrenciKayitSil("y_${o.z1}_${isi}_$yer") }; return true }
+        val q = Olay(o.tur, o.z0, o.z1, isi, yer, Etiket.hedef(yeni), o.simdiki); olaylar = olaylar.map { if (it === o) q else it }; val m = olaylar; val n = no
+        yazan.execute { if (n == no) { yaz(m); depo.ogrenciAraYaz(null) } }; iste(); return true
+    }
     /** Kapının istediği dağılma yanıtı daha gelmedi: sorular ona yönelir. */
     val dagilmaAz: Boolean get() = hazir && olaylar.count { it.yanit && it.p == 1f } < OgrenciEgitimi.EN_AZ_DAGILMA
 

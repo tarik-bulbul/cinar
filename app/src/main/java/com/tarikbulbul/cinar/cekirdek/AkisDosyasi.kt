@@ -74,8 +74,8 @@ object AkisDosyasi {
         RandomAccessFile(g, "rw").use { r -> r.setLength(0); for (p in z.parcalar) { val u = (k - p.o).coerceIn(0, p.n); if (u < p.n) parcaYaz(r, m, z, p, u) }; r.fd.sync(); return r.length() } }
     private fun kopuklar(z: Dizin, p: Parca, b: Int) = generateSequence(z.kopuk.nextSetBit(b)) { z.kopuk.nextSetBit(it + 1) }.takeWhile { it in b until p.o + p.n }
     /** Bölümün u. satırından sonrası, satırlar bayt bayt. Sırası başlığa açıkça yazılır: öncekiler gidince değişmesin. */
-    private fun parcaYaz(r: RandomAccessFile, m: ByteBuffer, z: Dizin, p: Parca, u: Int) { val b = p.o + u
-        r.write(baslik(p.n - u, kopuklar(z, p, b).map { it - b }.toList(), p.araliklar.filter { u == 0 || it.s > b }.map { Akis.Aralik(max(0, it.b - b), it.s - b, it.dagilma, it.ad, it.etiketli) }, p.oturum.an, p.oturum.sira))
+    private fun parcaYaz(r: RandomAccessFile, m: ByteBuffer, z: Dizin, p: Parca, u: Int, araliklar: List<Akis.Aralik> = p.araliklar) { val b = p.o + u
+        r.write(baslik(p.n - u, kopuklar(z, p, b).map { it - b }.toList(), araliklar.filter { u == 0 || it.s > b }.map { Akis.Aralik(max(0, it.b - b), it.s - b, it.dagilma, it.ad, it.etiketli) }, p.oturum.an, p.oturum.sira))
         val d = m.duplicate(); d.position(p.veri + u * SATIR); d.limit(p.son); while (d.hasRemaining()) r.channel.write(d) }
 
     // ---- Tek tek eğitimler ----
@@ -97,6 +97,30 @@ object AkisDosyasi {
         // Öteki eğitimler eksiksiz yazılmadıysa dosya yerine konmaz.
         check(oturumlar(g)?.map { it.kimlik } == kalan.map { it.second.kimlik }) { "kalan eğitimler tutmuyor" }
         cikan.second to (oturumlar(g) ?: emptyList()) }
+
+    // ---- Yanıtların düzeltilmesi ----
+
+    /** Yanıt bölümü: son 24 saniyesi, derin ağın belleğindeki parçalardan birinin aynısıysa o yanıtındır. Dosyadaki an yazıldığı andır, yanıtı göstermez. */
+    private fun yanitMi(m: ByteBuffer, p: Parca, r: Akis.Aralik, dagilma: Boolean, izler: List<ShortArray>): Boolean { val s = r.s - p.o
+        if (!r.etiketli || (r.dagilma || r.ad == Ad.DAGILMA) != dagilma || r.s - r.b < Akis.PENCERE || s > p.n) return false
+        fun al(i: Int, k: Int): Short = m.getShort(p.veri + (s - Akis.PENCERE + i) * SATIR + k * 2).let { if (VucutHesabi.eskiYok(k, it)) Ani.BOS else it }
+        // Bellek iki satırı bire indirir ([Ani.sikistir]); yuvarlama iki binde birden çok oynatmaz.
+        return izler.any { v -> v.size == Ag.T * Akis.KANAL && v.indices.all { q -> val i = q / Akis.KANAL; val k = q % Akis.KANAL; val a = al(2 * i, k); val b = al(2 * i + 1, k)
+            if (a == Ani.BOS && b == Ani.BOS) v[q] == Ani.BOS else v[q] != Ani.BOS && kotlin.math.abs((if (a == Ani.BOS) b.toFloat() else if (b == Ani.BOS) a.toFloat() else if (k == Akis.KAPAK) max(a.toInt(), b.toInt()).toFloat() else (a + b) / 2f) - v[q]) <= 2f } } }
+    private fun yanitlari(m: ByteBuffer, z: Dizin, dagilma: Boolean, izler: List<ShortArray>) = z.parcalar.flatMap { p -> p.araliklar.filter { yanitMi(m, p, it, dagilma, izler) }.map { p } }
+    /** Görünmeyen ölçüleri çok olan an başkasıyla karışabilir, onunla aranmaz. */
+    fun belirgin(v: ShortArray) = v.count { it != Ani.BOS } >= v.size / 4
+
+    /** Yanıt dosyada kaç yerde duruyor. Başka yanıtla aynı bölüme yazılmışsa ayrılamaz, 2 sayılır. Dosya yoksa 0, açılamıyorsa hata verir. */
+    fun yanitSay(f: File, dagilma: Boolean, izler: List<ShortArray>): Int = ac(f) { b -> val m = b.duplicate().order(ByteOrder.LITTLE_ENDIAN); yanitlari(m, dizin(m), dagilma, izler).let { l -> l.size + l.count { it.araliklar.size > 1 } } } ?: 0
+
+    /** Yanıtın bölümü başka etiketle ya da onsuz (yeni: null) g'ye yazılır, f'ye dokunulmaz. Dönüş: kalan bölüm sayısı; yanıt dosyada tek değilse null. */
+    fun yanitDegistir(f: File, g: File, dagilma: Boolean, izler: List<ShortArray>, yeni: Boolean?): Int? = ac(f) { b -> val m = b.duplicate().order(ByteOrder.LITTLE_ENDIAN); val z = dizin(m)
+        val o = yanitlari(m, z, dagilma, izler).singleOrNull()?.takeIf { it.araliklar.size == 1 } ?: return null; val kalan = z.parcalar.filter { it.n > 0 && (yeni != null || it !== o) }
+        RandomAccessFile(g, "rw").use { r -> r.setLength(0); for (p in kalan) parcaYaz(r, m, z, p, 0, if (p === o) p.araliklar.map { Akis.Aralik(it.b, it.s, yeni!!, if (yeni) Ad.DAGILMA else Ad.ADSIZ, true) } else p.araliklar); r.fd.sync() }
+        // Öteki yanıtlar eksiksiz yazılmadıysa dosya yerine konmaz.
+        check((ozet(g)?.first ?: 0) == kalan.sumOf { it.n } && oturumlar(g)?.size == kalan.size) { "kalan yanıtlar tutmuyor" }
+        kalan.size }
 
     /** an ve sira başlığın sonundadır, eski sürüm onları okumadan geçer. sira 0: bir öncekinin ardı. */
     internal fun baslik(n: Int, kopuk: List<Int>, araliklar: List<Akis.Aralik>, an: Long = 0L, sira: Int = 0): ByteArray {

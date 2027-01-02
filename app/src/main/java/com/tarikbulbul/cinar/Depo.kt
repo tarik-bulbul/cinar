@@ -67,9 +67,11 @@ class Depo(context: Context) : SQLiteOpenHelper(context, AD, null, 3, Kurtarici(
     override fun onOpen(db: SQLiteDatabase) {
         if (db.isReadOnly) return
         db.execSQL(HAFIZA_TABLOSU)
-        db.execSQL(OTURUM_TABLOSU); db.execSQL(OTURUM_DK_TABLOSU)
+        db.execSQL(OTURUM_TABLOSU); db.execSQL(OTURUM_DK_TABLOSU); db.execSQL(DUZELTME_TABLOSU)
         // Yanıtın verildiği kamera açısı. Başka açının yanıtı bu açıda kullanılmaz.
-        if (db.rawQuery("PRAGMA table_info(yanit)", null).use { c -> generateSequence { if (c.moveToNext()) c.getString(1) else null }.none { it == "yer" } }) db.execSQL("ALTER TABLE yanit ADD COLUMN yer INTEGER NOT NULL DEFAULT 0")
+        // soru: yanıtlanan anın saati, öteki kayıtların anahtarı. tur: soru mu uyarı mı. Eski satırda ikisi de 0'dır.
+        val var0 = db.rawQuery("PRAGMA table_info(yanit)", null).use { c -> generateSequence { if (c.moveToNext()) c.getString(1) else null }.toSet() }
+        for (s in listOf("yer", "soru", "tur")) if (s !in var0) db.execSQL("ALTER TABLE yanit ADD COLUMN $s INTEGER NOT NULL DEFAULT 0")
     }
 
     // ---- Kalıcı eğitim ----
@@ -122,9 +124,34 @@ class Depo(context: Context) : SQLiteOpenHelper(context, AD, null, 3, Kurtarici(
         writableDatabase.update("uyari", ContentValues().apply { put("yanit", yanit) }, "z = ?", arrayOf(z.toString()))
     }
 
-    fun yanitYaz(z: Long, f: FloatArray, y: Float, agirlik: Float, isi: Int, yer: Int) {
-        koy("yanit", ContentValues().apply { put("z", z); put("y", y); put("agirlik", agirlik); put("f", f.joinToString(" ")); put("isi", isi); put("yer", yer) })
+    /** soru: yanıtlanan anın saati, bilinmiyorsa 0. tur: [EtiketDefteri] numarası. */
+    fun yanitYaz(z: Long, f: FloatArray, y: Float, agirlik: Float, isi: Int, yer: Int, soru: Long = 0L, tur: Int = 0) {
+        koy("yanit", ContentValues().apply { put("z", z); put("y", y); put("agirlik", agirlik); put("f", f.joinToString(" ")); put("isi", isi); put("yer", yer); put("soru", soru); put("tur", tur) })
     }
+
+    // ---- Yanıtların düzeltilmesi ----
+
+    /** Kullanıcının [bas, son] arasında verdiği ya da sorusu o arada olan yanıtlar. */
+    fun yanitKayitlari(bas: Long = 0L, son: Long = Long.MAX_VALUE): List<YanitKaydi> = oku("SELECT id, z, y, agirlik, isi, yer, soru, tur FROM yanit WHERE agirlik >= 0.3 AND (z >= ? AND z <= $son OR soru >= $bas AND soru <= $son) ORDER BY z", bas) {
+        YanitKaydi(it.getLong(0), it.getLong(1), it.getFloat(2), it.getFloat(3), it.getInt(4), it.getInt(5), it.getLong(6), it.getInt(7)) }
+    fun yanitliUyarilar(): Set<Long> = oku("SELECT z FROM uyari WHERE yanit IN (0, 1) AND z >= ?", 0L) { it.getLong(0) }.toSet()
+
+    /**
+     * Düzeltmenin veritabanı bölümü ve öteki kayıtlara daha uygulanacak iş, tek işlemde. y: yeni değer, null: satır silinir. kayit: null ise yanit
+     * tablosunda satırı yoktur. uyari: [uyariYanit] numarası. Dönüş: işin numarası; yazılamadıysa -1, o zaman hiçbir şey değişmemiştir.
+     */
+    fun duzeltmeBasla(veri: String, kayit: Long?, y: Float?, agirlik: Float, uyariAni: Long, uyari: Int): Long = try {
+        val db = writableDatabase; db.beginTransaction()
+        try {
+            val no = db.insertOrThrow("duzeltme", null, ContentValues().apply { put("veri", veri) })
+            if (kayit != null) check(if (y == null) db.delete("yanit", "id = $kayit", null) == 1 else db.update("yanit", ContentValues().apply { put("y", y); put("agirlik", agirlik) }, "id = $kayit", null) == 1)
+            db.update("uyari", ContentValues().apply { put("yanit", uyari) }, "z = $uyariAni AND yanit IN (0, 1)", null)
+            db.setTransactionSuccessful(); no
+        } finally { db.endTransaction() }
+    } catch (e: Exception) { Log.e("Cinar", "düzeltme yazılamadı", e); -1L }
+    /** Bitmemiş düzeltmeler, eskiden yeniye. */
+    fun duzeltmeler(): List<Pair<Long, String>> = oku("SELECT no, veri FROM duzeltme WHERE no >= ? ORDER BY no", 0L) { it.getLong(0) to it.getString(1) }
+    fun duzeltmeBitti(no: Long) { try { writableDatabase.delete("duzeltme", "no = $no", null) } catch (e: SQLiteException) { Log.e("Cinar", "silinemedi", e) } }
 
     private fun koy(tablo: String, d: ContentValues) {
         try {
@@ -208,11 +235,11 @@ class Depo(context: Context) : SQLiteOpenHelper(context, AD, null, 3, Kurtarici(
 
     fun hepsiniSil() {
         val db = writableDatabase
-        for (t in listOf("dilim", "odak", "dakika", "uyari", "yanit", "egitim", "derin", "hafiza", "oturum", "oturum_dk")) db.delete(t, null, null)
+        for (t in listOf("dilim", "odak", "dakika", "uyari", "yanit", "egitim", "derin", "hafiza", "oturum", "oturum_dk", "duzeltme")) db.delete(t, null, null)
         kopyayiSil()
     }
 
-    fun modeliSil() { writableDatabase.delete("yanit", null, null); kopyayiSil() }
+    fun modeliSil() { writableDatabase.delete("yanit", null, null); writableDatabase.delete("duzeltme", null, null); kopyayiSil() }
 
     /** Silinen kayıt kopyada da kalmaz. */
     private fun kopyayiSil() = synchronized(yedek) { yedek.delete() }
@@ -244,8 +271,8 @@ class Depo(context: Context) : SQLiteOpenHelper(context, AD, null, 3, Kurtarici(
         put("dilimler", JSONArray().also { a -> dilimler().forEach { a.put(JSONObject().put("t", it.t.toString()).put("b", it.b).put("s", it.s)) } })
         put("odaklar", JSONArray().also { a -> odaklar().forEach { a.put(JSONArray().put(it.b).put(it.s)) } })
         put("dakikalar", JSONArray().also { a -> dakikalar().forEach { a.put(JSONArray().put(it.z).put(it.puan).put(it.odakSn).put(it.oturusDk).put(it.neden).put(it.isi)) } })
-        put("yanitlar", JSONArray().also { a ->
-            yanitlar().forEach { y -> a.put(JSONObject().put("z", y.z).put("y", y.y.toDouble()).put("a", y.agirlik.toDouble()).put("f", y.f.joinToString(" ")).put("i", y.isi).put("yer", y.yer)) }
+        put("yanitlar", JSONArray().also { a -> val k = yanitKayitlari().associateBy { Triple(it.z, it.y, it.isi) }
+            yanitlar().forEach { y -> a.put(JSONObject().put("z", y.z).put("y", y.y.toDouble()).put("a", y.agirlik.toDouble()).put("f", y.f.joinToString(" ")).put("i", y.isi).put("yer", y.yer).also { o -> k[Triple(y.z, y.y, y.isi)]?.let { o.put("soru", it.soru).put("tur", it.tur) } }) }
         })
     }.toString()
 
@@ -272,7 +299,7 @@ class Depo(context: Context) : SQLiteOpenHelper(context, AD, null, 3, Kurtarici(
             j.optJSONArray("yanitlar")?.let { o ->
                 val var0 = yanitlar().map { it.z }.toSet()
                 for (i in 0 until o.length()) o.getJSONObject(i).let {
-                    if (it.getLong("z") !in var0) yanitYaz(it.getLong("z"), belirtiOku(it.getString("f")), it.getDouble("y").toFloat(), it.getDouble("a").toFloat(), it.optInt("i", 0), it.optInt("yer", 0))
+                    if (it.getLong("z") !in var0) yanitYaz(it.getLong("z"), belirtiOku(it.getString("f")), it.getDouble("y").toFloat(), it.getDouble("a").toFloat(), it.optInt("i", 0), it.optInt("yer", 0), it.optLong("soru", 0L), it.optInt("tur", 0))
                 }
             }
             j.optJSONArray("egitim")?.let { o ->
@@ -301,7 +328,7 @@ class Depo(context: Context) : SQLiteOpenHelper(context, AD, null, 3, Kurtarici(
         fun dizi(sql: String, f: (android.database.Cursor) -> Any) = JSONArray().also { a -> oku(sql, Long.MIN_VALUE, f).forEach { a.put(it) } }
         val j = JSONObject().put("program", "cinar").put("surum", 4)
         j.put("egitim", dizi("SELECT z, senaryo, isi, yer, f FROM egitim WHERE z >= ? ORDER BY z") { JSONObject().put("z", it.getLong(0)).put("s", it.getString(1)).put("i", it.getInt(2)).put("y", it.getInt(3)).put("f", it.getString(4)) })
-        j.put("yanitlar", dizi("SELECT z, y, agirlik, f, isi, yer FROM yanit WHERE z >= ? ORDER BY z") { JSONObject().put("z", it.getLong(0)).put("y", it.getDouble(1)).put("a", it.getDouble(2)).put("f", it.getString(3)).put("i", it.getInt(4)).put("yer", it.getInt(5)) })
+        j.put("yanitlar", dizi("SELECT z, y, agirlik, f, isi, yer, soru, tur FROM yanit WHERE z >= ? ORDER BY z") { JSONObject().put("z", it.getLong(0)).put("y", it.getDouble(1)).put("a", it.getDouble(2)).put("f", it.getString(3)).put("i", it.getInt(4)).put("yer", it.getInt(5)).put("soru", it.getLong(6)).put("tur", it.getInt(7)) })
         if (!gecmis) return j
         j.put("dilimler", dizi("SELECT t, b, s FROM dilim WHERE s >= ? ORDER BY b") { JSONObject().put("t", it.getString(0)).put("b", it.getLong(1)).put("s", it.getLong(2)) })
         j.put("odaklar", dizi("SELECT b, s FROM odak WHERE b >= ? ORDER BY b") { JSONArray().put(it.getLong(0)).put(it.getLong(1)) })
@@ -318,7 +345,8 @@ class Depo(context: Context) : SQLiteOpenHelper(context, AD, null, 3, Kurtarici(
         val db = writableDatabase
         db.beginTransaction()
         try {
-            v.optJSONArray("sil")?.let { a -> for (i in 0 until a.length()) db.delete(a.getString(i), null, null) }
+            // Yanıtları giden veritabanının yarım düzeltmesi, dosyadan gelenlere uygulanmaz.
+            v.optJSONArray("sil")?.let { a -> for (i in 0 until a.length()) { db.delete(a.getString(i), null, null); if (a.getString(i) == "yanit") db.delete("duzeltme", null, null) } }
             v.optJSONObject("isler")?.optJSONArray("hafiza")?.let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let { hafizaYaz(it.getInt("is"), it.getInt("yer"), it.getString("veri")) } }
             v.optJSONArray("uyarilar")?.let { a -> for (i in 0 until a.length()) a.getJSONArray(i).let { koy("uyari", ContentValues().apply { put("z", it.getLong(0)); put("neden", it.getInt(1)); put("yanit", it.getInt(2)) }) } }
             val var0 = oku("SELECT z FROM yanit WHERE z >= ?", Long.MIN_VALUE) { it.getLong(0) }.toHashSet()
@@ -338,6 +366,7 @@ class Depo(context: Context) : SQLiteOpenHelper(context, AD, null, 3, Kurtarici(
         const val HAFIZA_TABLOSU = "CREATE TABLE IF NOT EXISTS hafiza (isi INTEGER NOT NULL, yer INTEGER NOT NULL, veri TEXT NOT NULL, PRIMARY KEY (isi, yer))"
         const val OTURUM_TABLOSU = "CREATE TABLE IF NOT EXISTS oturum (b INTEGER PRIMARY KEY, s INTEGER NOT NULL, veri TEXT NOT NULL)"
         const val OTURUM_DK_TABLOSU = "CREATE TABLE IF NOT EXISTS oturum_dk (z INTEGER PRIMARY KEY, oturum INTEGER NOT NULL, veri TEXT NOT NULL)"
+        const val DUZELTME_TABLOSU = "CREATE TABLE IF NOT EXISTS duzeltme (no INTEGER PRIMARY KEY AUTOINCREMENT, veri TEXT NOT NULL)"
         const val EGITIM_TABLOSU = "CREATE TABLE egitim (z INTEGER PRIMARY KEY, senaryo TEXT NOT NULL, isi INTEGER, yer INTEGER, f TEXT)"
     }
 }

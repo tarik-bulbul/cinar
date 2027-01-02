@@ -184,6 +184,18 @@ internal class Seyirci(
         l[i] = l[i].sureli(sure); val k = ArrayList(l); yazan.execute { agDepo.etiketYaz(k) }
     }
 
+    /** Kullanıcının yanıtları, yeniden kurulamayan kaynaklarıyla. */
+    fun yanitlar(): List<SeyirEtiketi> = etiketler.orEmpty().toList()
+
+    /** Kullanıcı yanıtını düzeltti ya da sildi (YOK). Silinen yanıtı bilen model kalmaz, düzeltilende yenisi gelene dek eldeki durur. */
+    fun duzelt(z: Long, eski: Int, yeni: Int, t: Long): Boolean {
+        val l = etiketler ?: return false; if (l.none { it.z == z && it.etiket == eski }) return false
+        if (yeni == Etiket.YOK) l.removeAll { it.z == z && it.etiket == eski } else for (i in l.indices) { val e = l[i]; if (e.z == z && e.etiket == eski) l[i] = SeyirEtiketi(e.z, yeni, e.kaynak, e.oturum, e.isi, e.yer, e.ortam, e.kisiFarkli, e.sure) }
+        val k = ArrayList(l); yazan.execute { agDepo.etiketYaz(k) }; eksikIz = null
+        if (yeni == Etiket.YOK) unut(t) else agirIste(t)
+        return true
+    }
+
     /** İleri eğitim bitti: kullanıcı bekliyor, bütün çekirdeklerle eğitilir. */
     fun agirIste(t: Long) { denemeYaz(0); bekle = 0; iste(AGIR, t) }
 

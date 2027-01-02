@@ -38,10 +38,12 @@ class AgDeposu(private val kok: File) {
     private val ogrenciKok = File(kok, "o")
     init { kok.mkdirs(); arsivKok.mkdirs(); ogrenciKok.mkdirs() }
 
+    /** Yazılamayan dosya sayısı, süreç açıldığından beri: bir işin bütün yazmaları tuttu mu, bundan anlaşılır. */
+    @Volatile var hata = 0; private set
     /** Yazarken kapanırsa eski dosya bozulmadan kalır. */
     private fun yaz(ad: String, m: ByteArray?, k: File = kok) {
         val f = File(k, ad)
-        try { if (m == null) { f.delete(); return }; val g = File(k, "$ad.yeni"); g.writeBytes(Saglama.koy(m)); if (!g.renameTo(f)) { f.delete(); g.renameTo(f) } } catch (e: Exception) { Log.e("Cinar", "derin öğrenme yazılamadı", e) }
+        try { if (m == null) { f.delete(); return }; val g = File(k, "$ad.yeni"); g.writeBytes(Saglama.koy(m)); if (!g.renameTo(f)) { f.delete(); g.renameTo(f) } } catch (e: Exception) { hata++; Log.e("Cinar", "derin öğrenme yazılamadı", e) }
     }
     private fun oku(ad: String, k: File = kok): ByteArray? = try { File(k, ad).takeIf { it.exists() }?.readBytes()?.let(Saglama::al) } catch (e: Exception) { null }
 

@@ -33,6 +33,8 @@ class Ani private constructor(val z: Long, val isi: Int, val yer: Int, val etike
     /** Ölçüler. Dosyadaki anda her çağrı yeni dizi açar, döngüden önce alınmalıdır. */
     val v: ShortArray get() = dizi ?: ShortArray(Ag.T * Ag.OLCU).also { d -> for (k in d.indices) d[k] = dosya!!.getShort(bas + 2 * k).let { if (VucutHesabi.eskiYok(k % Ag.OLCU, it)) BOS else it } }
     val hafta: Int get() = haftasi(z)
+    /** Aynı an, başka etiketle. Ölçüler kopyalanmaz. */
+    fun etiketle(etiket: Int, olay: Long = this.olay, secili: Boolean = this.secili) = Ani(z, isi, yer, etiket, olay, secili, dizi, dosya, bas)
 
     /** Benzerlik ölçmek için kısa özet: her ölçünün ortancası ve oynaklığı, dışarıda, telefon ve yüzsüz geçen pay. */
     val ozet: FloatArray by lazy {
@@ -108,6 +110,12 @@ class Bellek {
         while (s >= Akis.PENCERE && n < EN_COK_PARCA) { ekle(Ani(z, isi, yer, etiket, z, secili, Ani.sikistir(duz(satirlar, s - Akis.PENCERE)))); s -= Akis.PENCERE / 2; n++ }
         return n
     }
+
+    /** Yanıtın bütün parçalarının etiketi değişir, [Etiket.YOK]: parçalar çıkar. Etiketi [eski] değilse dokunulmaz. Dönüş: değişen an sayısı. */
+    fun duzelt(olay: Long, eski: Int, yeni: Int): Int { val l = anilar.filter { it.olay == olay && it.etiket == eski }; if (l.isEmpty() || eski == Etiket.YOK) return 0
+        if (yeni == Etiket.YOK) cikar(l) else for (i in anilar.indices) { val a = anilar[i]; if (a.olay == olay && a.etiket == eski) { anilar[i] = a.etiketle(yeni); degisen.add(a.hafta) } }
+        // İkisi de değişikliği boydan ve son andan anlar.
+        sayim = null; tarama = null; return l.size }
 
     /** Yanıtların numaraları, etiket etiket. Bellek değişmedikçe yeniden sayılmaz: ekran bunu sık sorar. */
     private class Sayim(val n: Int, val son: Ani?, val olaylar: List<Set<Long>>)
