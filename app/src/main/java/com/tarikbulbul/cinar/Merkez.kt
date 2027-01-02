@@ -1033,6 +1033,17 @@ object Merkez {
         dinleyici?.degisti()
     }
 
+    private var dalginAni = 0L
+    /**
+     * Uygulama açılmadan "dalgındım" (bildirim). Açık dikkat uyarısının ya da sorusunun yanıtı olur, yoksa kendiliğinden söylenmiş sayılır. Başka
+     * pencerede 1 başka anlama gelir, ona dokunulmaz. Art arda dokunuş tek yanıttır. Dönüş: yazıldı mı.
+     */
+    @Synchronized fun dalgindim(): Boolean {
+        val t = simdi(); val u = uyari?.tur
+        if (durum != Durum.MASADA || motor.evre != Evre.OLCUYOR || derin.surer || motor.ileri != null || motor.ogretim || motor.fotoModu || u != null && u != Tur.DIKKAT && u != Tur.SORU || t - dalginAni in 0 until 20_000L) return false
+        dalginAni = t; yanitla(1); return true
+    }
+
     /** Süresi sorulan yanıt: saati, işi, açısı. */
     private var suresi: Triple<Long, Int, Int>? = null
     /** Yanıtın kapsadığı süre. Söylenen süre kabadır, başından beşte biri alınmaz. Yeni bir yanıt sayılmaz: yalnız etiketin boyu uzar. */

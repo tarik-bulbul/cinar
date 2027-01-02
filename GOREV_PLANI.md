@@ -17,9 +17,9 @@ Bu dosya görevlerin tek kaynağıdır. Durum tablosu her adımda güncellenir v
 | A9 | Derin ağın etiketsiz alıştırması da sürekli ilerler (A7'nin eksiği) | A-3 | ajan SERBEST | birleşti, derlendi |
 | A5 | Bağımsız inceleme, yalnız okuma | A-4 | ajan İNCELEME-A | bitti: 8 bulgu, 7'si düzeltildi, 1'i istisna olarak belgelendi (A28) |
 | A6 | Birleştirme, arayüz, belge, 4.10, APK | A-5 | ana oturum | bitti |
-| B0 | Hazırlık, `Merkez.dalgindim()` | - | ana oturum | bekliyor |
-| B5 | Eğitim geçmişi, tek eğitimi silme | B-1 | ajan GEÇMİŞ | bekliyor |
-| B10, B11, B12 | Önceki kopyaya dönme, bildirimde "Dalgındım", hatırlatma ve ana ekran aracı | B-1 | ajan PLATFORM | bekliyor |
+| B0 | Hazırlık, `Merkez.dalgindim()` | - | ana oturum | bitti |
+| B5 | Eğitim geçmişi, tek eğitimi silme | B-1 | ajan GEÇMİŞ | sürüyor |
+| B10, B11, B12 | Önceki kopyaya dönme, bildirimde "Dalgındım", hatırlatma ve ana ekran aracı | B-1 | ajan PLATFORM | sürüyor |
 | B6, B7 | Geçmişi düzeltme, yanıtları gözden geçirme | B-2 | ajan DÜZELTME | bekliyor |
 | B8, B9 | Eğitim durumu, sıradaki eğitim önerisi | B-3 | ajan DURUM | bekliyor |
 | B13 | Bütün arayüz | B-4 | ajan ARAYÜZ | bekliyor |
@@ -217,6 +217,8 @@ Bu dosya görevlerin tek kaynağıdır. Durum tablosu her adımda güncellenir v
 2. A0'daki denetimler.
 3. `Merkez.dalgindim()` ekle: ölçüm sürerken uyarı ya da soru yokken `yanitla(1)` yolunu çağırır; açık bir odak sorusu ya da dikkat uyarısı varsa ona "dalmıştım" der; açık olan `YER`, `SURE`, `MOLA` ya da `HAZIRLIK` ise ona dokunmaz (orada 1 başka anlama gelir). Derin çalışmada kapalı.
 4. Derle, gönder, B-1 dalgasındaki iki ajanı aynı anda başlat.
+
+**A'dan sonra değişenler (B ajanlarının hepsi okusun):** `AJAN_GOREVLERI.md` A28. Serbest eğitim artık sessizdir (`SessizEgitim.kt`), serbest mod yeni kayıt üretmez; eski serbest kayıtlar yalnız listelenir ve silinir. `YonergePencere.kt` yok. `Akis.oturumListesi/oturum(i)/oturumBasla` oturumu verir. Ayrılan anın türü `AyrilanAn`. `Merkez.dalgindim(): Boolean` hazır.
 
 ### B5. Ajan GEÇMİŞ
 
