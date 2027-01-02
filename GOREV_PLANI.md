@@ -7,10 +7,10 @@ Bu dosya görevlerin tek kaynağıdır. Durum tablosu her adımda güncellenir v
 
 | No | İş | Dalga | Sahibi | Durum |
 |---|---|---|---|---|
-| A0 | Hazırlık | - | ana oturum | bekliyor |
-| A1 | Her eğitim ayrı oturum: ayrı sınav | A-1 | ajan ÇEKİRDEK | bekliyor |
-| A3 | Hareket modelinin örnek sınırı | A-1 | ajan ÇEKİRDEK (A1'den sonra, aynı ajan) | bekliyor |
-| A2 | Şarjda ve boştayken eğitim | A-1 | ajan BOŞTA | bekliyor |
+| A0 | Hazırlık | - | ana oturum | bitti |
+| A1 | Her eğitim ayrı oturum: ayrı sınav | A-1 | ajan ÇEKİRDEK | sürüyor |
+| A3 | Hareket modelinin örnek sınırı | A-1 | ajan ÇEKİRDEK (A1'den sonra, aynı ajan) | sürüyor |
+| A2 | Şarjda ve boştayken eğitim | A-1 | ajan BOŞTA | sürüyor |
 | A4 | Ekran kapalıyken an ayırıp sonra sorma | A-2 | ajan EKRANSIZ | bekliyor |
 | A7 | Serbest mod sessizleşir: görev ve soru yok, sürekli eğitim | A-3 | ajan SERBEST | bekliyor |
 | A5 | Bağımsız inceleme, yalnız okuma | A-4 | ajan İNCELEME-A | bekliyor |
