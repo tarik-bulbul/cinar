@@ -342,6 +342,8 @@ object EgitimBirlesimi {
         for (q in d.duruslar) if (y.duruslar.size < 12 && y.duruslar.none { durusKimligi(it) == durusKimligi(q) || it.uzaklik(q.yerX, q.yerY, q.boyut, q.govde) < 1f }) { y.duruslar.add(q); degisti = true }
         if (y.egim == null && d.egim != null) { y.egim = d.egim; degisti = true }
         if (y.ileriOzet == null && d.ileriOzet != null) { y.ileriOzet = d.ileriOzet; degisti = true }
+        // Aynı içerik aynı eğitimdir: sonucu, elde yoksa gelir.
+        for (r in d.egitimSonuclari) if (y.egitimSonuclari.none { it.iz == r.iz && it.n == r.n }) { y.egitimSonucuKoy(r); degisti = true }
         if (!degisti) return null
         y.kareAyari = null
         return y.yaz()

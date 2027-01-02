@@ -132,19 +132,28 @@ internal class OgrenciKati(private val c: Context, private val ayar: Ayarlar, pr
     fun ileriSakla() { val m = ileri?.takeIf { it.kayit.n > 0 }?.yaz() ?: return; val n = no; yazan.execute { if (n == no) depo.ogrenciYarimYaz(m) } }
     fun ileriBirak(sil: Boolean) { ileri = null; if (sil) { val n = no; yazan.execute { if (n == no) depo.ogrenciYarimYaz(null) } } }
 
-    /** İleri eğitim bitti: kaydı saklanır, bölümleri ve kullanıcının adlandırdığı anlar örnek olur. */
-    fun ileriBitir(a: Akis) { sonIleri = null; val i = ileri ?: return; ileriBirak(true); i.kirp(a.n); val k = i.kayit; if (k.n < OgrenciGirisi.T) return
-        val l = i.parcalar(a).map { it to Olay(if (it.duzeltilen) 'd' else 'i', k.zaman(it.b), k.zaman(it.s - 1), i.isi, i.yer, it.p, Float.NaN, it.agirlik) }; if (l.isEmpty()) return
-        sonIleri = Son("i_${k.zaman(k.n - 1)}_${i.isi}_${i.yer}", l); ekle(l.map { it.second }, k, 'i'); iste() }
+    /** İleri eğitim bitti: kaydı saklanır, bölümleri ve kullanıcının adlandırdığı anlar örnek olur. Dönüş: kaydın ilk ve son saati, kayıt yoksa null. */
+    fun ileriBitir(a: Akis): Pair<Long, Long>? { sonIleri = null; val i = ileri ?: return null; ileriBirak(true); i.kirp(a.n); val k = i.kayit; if (k.n < OgrenciGirisi.T) return null
+        val l = i.parcalar(a).map { it to Olay(if (it.duzeltilen) 'd' else 'i', k.zaman(it.b), k.zaman(it.s - 1), i.isi, i.yer, it.p, Float.NaN, it.agirlik) }; if (l.isEmpty()) return null
+        sonIleri = Son("i_${k.zaman(k.n - 1)}_${i.isi}_${i.yer}", l); ekle(l.map { it.second }, k, 'i'); iste(); return k.zaman(0) to k.zaman(k.n - 1) }
     /** Hareket modeli yeni bölümü öğrendi: dağılma gösterisinin çalışmaya benzettiği yerleri az öğretir. Etiket değişmez. ilk: bölümün akış dosyasındaki ilk satırı. */
     fun ileriCelisen(ilk: Int, bakilan: Set<Int>, ayiklanan: Set<Int>) { val s = sonIleri ?: return; val c = s.l.filter { OgrenciIleri.celisir(it.first, ilk, bakilan, ayiklanan) }.map { it.second }.toHashSet(); if (c.isEmpty()) return
         val yeni = s.l.map { (p, o) -> p to if (o in c) Olay(o.tur, o.z0, o.z1, o.isi, o.yer, o.p, o.simdiki, minOf(o.agirlik, OgrenciIleri.CELISEN)) else o }; val h = s.l.indices.associate { s.l[it].second to yeni[it].second }
         olaylar = olaylar.map { h[it] ?: it }; sonIleri = Son(s.ad, yeni); val m = olaylar; val n = no; yazan.execute { if (n == no) yaz(m) }; iste() }
     /** Son ileri eğitim geri alındı. */
-    fun ileriGeri() { val s = sonIleri ?: return; sonIleri = null; val c = s.l.map { it.second }.toHashSet(); ileriCikar({ it in c }) { depo.ogrenciKayitSil(s.ad) } }
+    fun ileriGeri() { val s = sonIleri ?: return; sonIleri = null; val c = s.l.map { it.second }.toHashSet(); olayCikar({ it in c }) { depo.ogrenciKayitSil(s.ad) } }
     /** İşin bu açısındaki bütün ileri eğitimler silindi. */
-    fun ileriSil(isi: Int, yer: Int) { sonIleri = null; if (olaylar.any { it.ileri && it.isi == isi && it.yer == yer }) ileriCikar({ it.ileri && it.isi == isi && it.yer == yer }) { depo.ogrenciKayitSil(isi, yer, "i") } }
-    private fun ileriCikar(hangi: (Olay) -> Boolean, sil: () -> Unit) { olaylar = olaylar.filterNot(hangi); val m = olaylar; val n = no
+    fun ileriSil(isi: Int, yer: Int) { sonIleri = null; if (olaylar.any { it.ileri && it.isi == isi && it.yer == yer }) olayCikar({ it.ileri && it.isi == isi && it.yer == yer }) { depo.ogrenciKayitSil(isi, yer, "i") } }
+    /** Tek bir ileri eğitim silindi: [z0, z1] arasındaki örnekleri ve kaydı gider. tam: z1 kaydın bitişidir; değilse o arada biten tek bir kayıt varsa o gider. */
+    fun ileriSil(isi: Int, yer: Int, z0: Long, z1: Long, tam: Boolean) {
+        val c = olaylar.filter { it.ileri && it.isi == isi && it.yer == yer && it.z0 >= z0 && it.z1 <= z1 }.toHashSet()
+        if (sonIleri?.l?.any { it.second in c } == true) sonIleri = null
+        olayCikar({ it in c }) { if (tam) depo.ogrenciKayitSil("i_${z1}_${isi}_$yer")
+            // Son bölüm kısaysa örneği yoktur: kaydın bitişi son örneğinkinden sonra olabilir.
+            else java.io.File(this.c.filesDir, "ag/o").list()?.filter { val p = it.split('_'); p.size == 4 && p[0] == "i" && p[2] == "$isi" && p[3] == "$yer" && p[1].toLongOrNull()?.let { z -> z in z0..z1 } == true }?.singleOrNull()?.let(depo::ogrenciKayitSil) } }
+    /** İşin bu açısında serbest eğitim kalmadı: yönergeleri ve oturum kayıtları gider. Yanıtlar ve olağan ölçümün kayıtları durur. */
+    fun serbestBitti(isi: Int, yer: Int) = olayCikar({ it.yonerge && it.isi == isi && it.yer == yer }) { depo.ogrenciKayitSil(isi, yer, "k") }
+    private fun olayCikar(hangi: (Olay) -> Boolean, sil: () -> Unit) { olaylar = olaylar.filterNot(hangi); val m = olaylar; val n = no
         yazan.execute { if (n == no) { sil(); yaz(m); depo.ogrenciAraYaz(null) } }; if (yargici != null || egitiyor) iste(true) }
 
     /** null: hepsi. yanit: kullanıcının yanıtları ve ileri eğitimleri de gider, yoksa yalnız serbest eğitimin ve olağan ölçümün kayıtları. */

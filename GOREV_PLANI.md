@@ -18,9 +18,9 @@ Bu dosya görevlerin tek kaynağıdır. Durum tablosu her adımda güncellenir v
 | A5 | Bağımsız inceleme, yalnız okuma | A-4 | ajan İNCELEME-A | bitti: 8 bulgu, 7'si düzeltildi, 1'i istisna olarak belgelendi (A28) |
 | A6 | Birleştirme, arayüz, belge, 4.10, APK | A-5 | ana oturum | bitti |
 | B0 | Hazırlık, `Merkez.dalgindim()` | - | ana oturum | bitti |
-| B5 | Eğitim geçmişi, tek eğitimi silme | B-1 | ajan GEÇMİŞ | sürüyor |
-| B10, B11, B12 | Önceki kopyaya dönme, bildirimde "Dalgındım", hatırlatma ve ana ekran aracı | B-1 | ajan PLATFORM | birleşti, derlendi; köprüsü B5 ile bağlanacak |
-| B6, B7 | Geçmişi düzeltme, yanıtları gözden geçirme | B-2 | ajan DÜZELTME | bekliyor |
+| B5 | Eğitim geçmişi, tek eğitimi silme | B-1 | ajan GEÇMİŞ | birleşti, derlendi |
+| B10, B11, B12 | Önceki kopyaya dönme, bildirimde "Dalgındım", hatırlatma ve ana ekran aracı | B-1 | ajan PLATFORM | birleşti, derlendi |
+| B6, B7 | Geçmişi düzeltme, yanıtları gözden geçirme | B-2 | ajan DÜZELTME | sürüyor |
 | B8, B9 | Eğitim durumu, sıradaki eğitim önerisi | B-3 | ajan DURUM | bekliyor |
 | B13 | Bütün arayüz | B-4 | ajan ARAYÜZ | bekliyor |
 | B14 | Bağımsız inceleme, yalnız okuma | B-5 | ajan İNCELEME-B | bekliyor |

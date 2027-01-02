@@ -2,6 +2,7 @@ package com.tarikbulbul.cinar
 
 import com.tarikbulbul.cinar.cekirdek.Alan
 import com.tarikbulbul.cinar.cekirdek.AlanAdi
+import com.tarikbulbul.cinar.cekirdek.EgitimSonucu
 import com.tarikbulbul.cinar.cekirdek.Esleme
 import com.tarikbulbul.cinar.cekirdek.FotoDeposu
 import com.tarikbulbul.cinar.cekirdek.FotoKumesi
@@ -220,8 +221,10 @@ class Isler(private val ayar: Ayarlar, private val depo: Depo, private val akisl
     }
 
     fun ileriOzet(isi: Int, yer: Int): LongArray? = hafizalar[isi to yer]?.lineSequence()?.firstOrNull { it.startsWith("ileri ") }?.substring(6)?.split(' ')?.mapNotNull { it.toLongOrNull() }?.takeIf { it.size == Hafiza.ILERI_OZET }?.toLongArray()
-    /** Yalnız ileri eğitim gider. Serbest eğitimin etiketleri, iş ya da konum silinince gider. */
-    fun ileriSil(isi: Int, yer: Int) { hafiza(isi, yer)?.let { h -> h.ileriSil(); hafizaYaz(isi, yer, h.yaz()) }; akislar.ileriSil(isi, yer) }
+    /** İleri eğitimlerin tek tek sonuçları. Metnin başındadır, örnekler okunmaz. */
+    fun egitimSonuclari(isi: Int, yer: Int): List<EgitimSonucu> = hafizalar[isi to yer]?.lineSequence()?.drop(2)?.takeWhile { '|' !in it }?.filter { it.startsWith(Hafiza.SONUC_ADI) }?.mapNotNull { EgitimSonucu.oku(it.substring(Hafiza.SONUC_ADI.length)) }?.toList().orEmpty()
+    /** Kayıtlı eğitim yerinde düzeltilir. Ölçümdeki hafıza bundan ayrıdır. */
+    fun hafizaDegistir(isi: Int, yer: Int, f: (Hafiza) -> Unit) { hafiza(isi, yer)?.let { h -> f(h); hafizaYaz(isi, yer, h.yaz()) } }
 
     /** Öğretilirken bilinen bir alanla aynı yerde çıktı. Ayrı haritası yoktur, yeniden sorulmaz. */
     fun ayniSay(yer: Int, id: Int) { if (yer > 0) ayar.sakla(anahtar(secili.id, yer, id), AYNI) }

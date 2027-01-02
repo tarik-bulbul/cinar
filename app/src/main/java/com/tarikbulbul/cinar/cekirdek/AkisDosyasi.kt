@@ -71,9 +71,32 @@ object AkisDosyasi {
     private fun at(m: ByteBuffer, z: Dizin, k0: Int, g: File): Long {
         val dag = z.araliklar.filter { it.dagilma && !it.etiketli }; fun uygun(k: Int) = z.araliklar.none { it.b < k && it.s > k } && dag.count { it.s <= k } % AgEgitimi.BOLUM == 0
         val ilk = (k0 + ATLA - 1) / ATLA * ATLA; val k = generateSequence(ilk) { it + ATLA }.takeWhile { it < z.n && it < ilk + 40 * ATLA }.firstOrNull(::uygun) ?: min(ilk, z.n)
-        RandomAccessFile(g, "rw").use { r -> r.setLength(0); for (p in z.parcalar) { val u = (k - p.o).coerceIn(0, p.n); if (u < p.n) { val b = p.o + u
-            r.write(baslik(p.n - u, generateSequence(z.kopuk.nextSetBit(b)) { z.kopuk.nextSetBit(it + 1) }.takeWhile { it in b until p.o + p.n }.map { it - b }.toList(), p.araliklar.filter { u == 0 || it.s > b }.map { Akis.Aralik(max(0, it.b - b), it.s - b, it.dagilma, it.ad, it.etiketli) }, p.oturum.an, p.oturum.sira))
-            val d = m.duplicate(); d.position(p.veri + u * SATIR); d.limit(p.son); while (d.hasRemaining()) r.channel.write(d) } }; r.fd.sync(); return r.length() } }
+        RandomAccessFile(g, "rw").use { r -> r.setLength(0); for (p in z.parcalar) { val u = (k - p.o).coerceIn(0, p.n); if (u < p.n) parcaYaz(r, m, z, p, u) }; r.fd.sync(); return r.length() } }
+    private fun kopuklar(z: Dizin, p: Parca, b: Int) = generateSequence(z.kopuk.nextSetBit(b)) { z.kopuk.nextSetBit(it + 1) }.takeWhile { it in b until p.o + p.n }
+    /** Bölümün u. satırından sonrası, satırlar bayt bayt. Sırası başlığa açıkça yazılır: öncekiler gidince değişmesin. */
+    private fun parcaYaz(r: RandomAccessFile, m: ByteBuffer, z: Dizin, p: Parca, u: Int) { val b = p.o + u
+        r.write(baslik(p.n - u, kopuklar(z, p, b).map { it - b }.toList(), p.araliklar.filter { u == 0 || it.s > b }.map { Akis.Aralik(max(0, it.b - b), it.s - b, it.dagilma, it.ad, it.etiketli) }, p.oturum.an, p.oturum.sira))
+        val d = m.duplicate(); d.position(p.veri + u * SATIR); d.limit(p.son); while (d.hasRemaining()) r.channel.write(d) }
+
+    // ---- Tek tek eğitimler ----
+
+    private fun oturumu(m: ByteBuffer, z: Dizin, p: Parca): EgitimOturumu { var h = 1125899906842597L; fun k(x: Int) { h = (h xor x.toLong()) * 1099511628211L; h = h xor (h ushr 29) }
+        // Bölümün başındaki kopukluk yazılışa göre değişir, ize girmez.
+        k(p.n); for (i in kopuklar(z, p, p.o + 1)) k(i - p.o); for (r in p.araliklar) { k(r.b - p.o); k(r.s - p.o); k(r.ad * 4 + (if (r.dagilma) 2 else 0) + (if (r.etiketli) 1 else 0)) }
+        for (i in 0 until p.n) if (i < IZ_SATIR || i >= p.n - IZ_SATIR) for (c in 0 until Akis.KANAL) k(m.getShort(p.veri + i * SATIR + c * 2).toInt())
+        return EgitimOturumu(p.oturum.an, p.oturum.sira, p.o, p.n, p.araliklar.sumOf { if (it.dagilma && !it.etiketli) it.s - it.b else 0 }, (h xor (h ushr 32)).toInt()) }
+    private const val IZ_SATIR = 50
+
+    /** Dosyadaki eğitimler, eskiden yeniye. Başlıklar ve her bölümün iki ucundaki birkaç satır okunur. Dosya yoksa boş, açılamıyorsa null. */
+    fun oturumlar(f: File): List<EgitimOturumu>? = if (!f.exists() || f.length() == 0L) emptyList() else try { ac(f) { b -> val m = b.duplicate().order(ByteOrder.LITTLE_ENDIAN); val z = dizin(m); z.parcalar.filter { it.n > 0 }.map { oturumu(m, z, it) } } } catch (e: Exception) { null }
+
+    /** Kimliği verilen eğitim dışındaki her şeyi g'ye yazar, f'ye dokunmaz. Dönüş: çıkan eğitim ve kalanlar; o kimlikte tek bir eğitim yoksa null. */
+    fun ayikla(f: File, kimlik: String, g: File): Pair<EgitimOturumu, List<EgitimOturumu>>? = ac(f) { b -> val m = b.duplicate().order(ByteOrder.LITTLE_ENDIAN); val z = dizin(m)
+        val l = z.parcalar.filter { it.n > 0 }.map { it to oturumu(m, z, it) }; val cikan = l.filter { it.second.kimlik == kimlik }.singleOrNull() ?: return null; val kalan = l.filter { it !== cikan }
+        RandomAccessFile(g, "rw").use { r -> r.setLength(0); for ((p, _) in kalan) parcaYaz(r, m, z, p, 0); r.fd.sync() }
+        // Öteki eğitimler eksiksiz yazılmadıysa dosya yerine konmaz.
+        check(oturumlar(g)?.map { it.kimlik } == kalan.map { it.second.kimlik }) { "kalan eğitimler tutmuyor" }
+        cikan.second to (oturumlar(g) ?: emptyList()) }
 
     /** an ve sira başlığın sonundadır, eski sürüm onları okumadan geçer. sira 0: bir öncekinin ardı. */
     internal fun baslik(n: Int, kopuk: List<Int>, araliklar: List<Akis.Aralik>, an: Long = 0L, sira: Int = 0): ByteArray {

@@ -82,7 +82,7 @@ class AnaEkran : Activity() {
             isVerticalScrollBarEnabled = false
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = true
-                override fun onPageFinished(v: WebView, u: String) { istegiYap() }
+                override fun onPageFinished(v: WebView, u: String) { EgitimDosyasi.kopyaSonucu().let { if (it.isNotEmpty()) bilgi(it) }; istegiYap() }
 
                 /**
                  * Bellek azalınca sistem sayfayı çizen işlemi kapatabilir. Yanıtlanmazsa bütün uygulama,
@@ -285,6 +285,7 @@ class AnaEkran : Activity() {
             "sessiz" -> Sessizlik(this@AnaEkran).izinVar
             "ust" -> Settings.canDrawOverlays(this@AnaEkran)
             "pil" -> pilSerbest()
+            "bildirim" -> getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled()
             else -> false
         }
 
@@ -354,6 +355,9 @@ class AnaEkran : Activity() {
         @JavascriptInterface fun ileriAdlandir(satir: Int, ad: Int) = Merkez.ileriAdlandir(satir, ad)
         @JavascriptInterface fun ileriKotuye(): String = Merkez.ileriKotuye()
         @JavascriptInterface fun ileriSil(isi: Int, yer: Int): String = Merkez.ileriSil(isi, yer)
+        @JavascriptInterface fun egitimGecmisi(): String = Merkez.egitimGecmisi()
+        /** Tek bir eğitim. kimlik: listedeki satırınki; liste eskidiyse hiçbir şey silinmez. */
+        @JavascriptInterface fun egitimSatiriSil(isi: Int, yer: Int, tur: String, kimlik: String): String = Merkez.egitimSatiriSil(isi, yer, tur, kimlik)
         @JavascriptInterface fun fotoResim(id: Int): String = Merkez.fotoResim(id)
         @JavascriptInterface fun fotoEtiketle(id: Int, dagilma: Boolean, emin: Boolean): String = Merkez.fotoEtiketle(id, dagilma, emin)
         @JavascriptInterface fun fotoAt(id: Int) = Merkez.fotoAt(id)
@@ -374,6 +378,25 @@ class AnaEkran : Activity() {
                 "egitimSil" -> Merkez.egitimSil(m)
             }
         }
+
+        /** Sürüm kopyaları ve kopyaya dönülürken bırakılan hâller. */
+        @JavascriptInterface fun kopyalar(): String = EgitimDosyasi.kopyalarJson(applicationContext)
+
+        /** Hazırlık bitince uygulama yeniden açılır. Boş: başladı, sonucu bilgi() ile gelir. */
+        @JavascriptInterface
+        fun kopyayaDon(ad: String): String {
+            if (Merkez.calisiyor || Merkez.hazirlik) return "Önce ölçümü durdur"
+            if (Merkez.aktariliyor) return "Yükleniyor"
+            runOnUiThread { bilgi("Kopya hazırlanıyor") }
+            thread(name = "kopya") {
+                val m = EgitimDosyasi.kopyayaDon(applicationContext, ad)
+                runOnUiThread { if (m.isEmpty()) EgitimDosyasi.yenidenBasla(this@AnaEkran) else if (!isDestroyed) bilgi(m) }
+            }
+            return ""
+        }
+
+        /** Boş: silindi. */
+        @JavascriptInterface fun kopyaSil(ad: String): String = EgitimDosyasi.kopyaSil(applicationContext, ad)
 
         @JavascriptInterface fun ayarlar(): String = Merkez.ayar.json().toString()
 
@@ -449,6 +472,10 @@ class AnaEkran : Activity() {
                 "ustIzin" -> if (!Settings.canDrawOverlays(this@AnaEkran)) dene(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")), 0)
                 "kullanimIzin" -> if (!uygulamalar.izinVar()) dene(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS), 0)
                 "sessizIzin" -> if (!Sessizlik(this@AnaEkran).izinVar) dene(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS), 0)
+                "bildirimIzin" -> if (!izin("bildirim")) {
+                    if (Build.VERSION.SDK_INT >= 33 && Merkez.ayar.oku("bildirimSoruldu") == null) { Merkez.ayar.sakla("bildirimSoruldu", "1"); requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2) }
+                    else dene(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName), 0)
+                }
                 "izinAyari" -> dene(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")), 0)
                 "kesintiKapat" -> Kesinti.kapat()
                 "surdur" -> surdur()
