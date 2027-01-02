@@ -311,6 +311,9 @@ class DikkatMotoru(
     private val uzun = arrayOf(ArrayDeque<FloatArray>(), ArrayDeque<FloatArray>())
     private var kareNo = 0; private var hizalamaSn = 0
     private var ortamSn = 0; private var ortamBos = 0
+    /** Son karede kişinin yanında biri vardı. */
+    var yaninda = false
+        private set
 
     private class Kayit(val t: Long, val b: Bakis?, val telefon: Boolean, val vucut: FloatArray? = null)
 
@@ -520,7 +523,7 @@ class DikkatMotoru(
         val b = ham?.let { cevir(it) }
         ekranda = ekranIzinli && !uygulama && b != null && b.gozVar && ekraniGoruyor(b)
         val dt = if (sonKare < 0) 0L else (t - sonKare).coerceIn(0L, 1000L)
-        sonKare = t
+        sonKare = t; yaninda = ortam
         if (b != null) { sonBakis = b; sonBakisAni = t; kip = if (b.gozVar) Uzay.GOZ else Uzay.BAS } else if (t - sonBakisAni > 2000) kip = -1
         if (odakBasi < 0 && odakta && yonerge == 0) odakBasi = t
 
