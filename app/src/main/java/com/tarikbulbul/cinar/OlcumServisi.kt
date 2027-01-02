@@ -65,7 +65,6 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     private lateinit var ses: Ses
     private lateinit var bildirim: Bildirim
     private lateinit var yuzen: YuzenGosterge
-    private lateinit var yonerge: YonergePencere
     private lateinit var sessizlik: Sessizlik
     private lateinit var uygulamalar: AcikUygulama
     private lateinit var derinUyg: DerinUygulamalar
@@ -112,7 +111,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     private var sonEller: List<El> = emptyList(); private var elAni = -100_000L
     private var vucutAni = -100_000L                 // vucutResmi'nin çekildiği an
     private var yuzAgi = -100_000L                   // yüz ağının son çalıştığı an, ek kareler dahil
-    private var yogun = false                        // serbest ya da ileri eğitim kaydı sürüyor
+    private var yogun = false                        // ileri eğitim kaydı sürüyor
     private val duyuAcik get() = duyuAlici != null && Merkez.ayar.dikkat && Merkez.duyuGerek
     private var sayac = 0
 
@@ -138,7 +137,6 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         ses = Ses(this)
         bildirim = Bildirim(this)
         yuzen = YuzenGosterge(this)
-        yonerge = YonergePencere(this)
         sessizlik = Sessizlik(this)
         uygulamalar = AcikUygulama(this)
         derinUyg = DerinUygulamalar(this)
@@ -264,7 +262,6 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             if (!basladi) return
             try {
                 Merkez.tik()
-                if (Merkez.serbestSuruyor || yonerge.acik) { Merkez.ustIzni = android.provider.Settings.canDrawOverlays(this@OlcumServisi); ana.post { if (basladi) yonerge.yenile() } }
                 if (Merkez.durum != Durum.DURAKLATILDI) kamera.denetle()
                 if (sayac % 5 == 0) { Merkez.kulaklik = ses.kulaklikAdi(); oyalayan = Merkez.seriOturuyor && uygulamalar.oyalayan(); Merkez.ekran = guc.isInteractive; ekranIzinli = izinliEkran() }
                 // Kilit 12 saatte kendiliğinden düşer. Saatte bir yenilenir ki uzun ölçüm ekran kapalıyken durmasın.
@@ -281,7 +278,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
     }
 
     private fun duyuTik() {
-        yogun = Merkez.serbestSuruyor || Merkez.ileriSuruyor
+        yogun = Merkez.ileriSuruyor
         duyu.oyalayan = oyalayan; duyu.calisma = ekranIzinli
         duyu.ilerle(SystemClock.uptimeMillis())
         agSureleri = algi.sureler.toMap()
@@ -511,7 +508,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         ortalamaMs += ((SystemClock.elapsedRealtimeNanos() - once) / 1e6f - ortalamaMs) * 0.05f
         gozOrani += ((if (bakis?.gozVar == true) 1f else 0f) - gozOrani) * 0.05f
         yuzArasi = Tempo.yuzArasi(gozOrani > 0.8f && Merkez.olaganOlcum, ortalamaMs > 90f, sicak)
-        Merkez.hiz = 1000f / yuzArasi
+        Merkez.hiz = 1000f / yuzArasi; Merkez.gecikme = ortalamaMs
     }
 
     /** Vücut noktalarından baş yönü. Yandan görünüşte de çalışır. */
@@ -589,7 +586,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             basladi && (Merkez.derinde || Merkez.ayar.rahatsiz && (d == Durum.MASADA || d == Durum.ARANIYOR) && Merkez.mola == 0L)
         }
         bildirim.olcumYenile()
-        ana.post { yuzen.yenile(); yonerge.yenile() }
+        ana.post { yuzen.yenile() }
     }
 
     private fun bitir() {
@@ -608,7 +605,6 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         isci.post { kamera.kapat(); algi.kapat() }
         birakKilit()
         yuzen.kaldir()
-        yonerge.kaldir()
         derinPencere.kaldir()
         ortam.kapat()
         bildirim.uyariyiKapat()
@@ -635,7 +631,6 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         is_.quitSafely(); derinIs.quitSafely()
         birakKilit()
         yuzen.kaldir()
-        yonerge.kaldir()
         derinPencere.son()
         ortam.son()
         sessizlik.ayarla(false)

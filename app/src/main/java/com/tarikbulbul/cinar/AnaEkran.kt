@@ -174,7 +174,7 @@ class AnaEkran : Activity() {
 
     private fun fotoKapat() = Merkez.fotoKapat()
 
-    private val tutulsun get() = (Merkez.ayar.ekranAcik || Merkez.serbestSuruyor || Merkez.fotoSuruyor) && Merkez.calisiyor
+    private val tutulsun get() = (Merkez.ayar.ekranAcik || Merkez.fotoSuruyor) && Merkez.calisiyor
     @Volatile private var tutuluyor = false
     private fun ekraniTut() {
         tutuluyor = tutulsun
@@ -271,7 +271,7 @@ class AnaEkran : Activity() {
 
     /** Sayfanın çağırdığı işlevler. */
     inner class Kopru {
-        /** Arayüz saniyede bir okur. Ölçüm ya da serbest eğitim nasıl biterse bitsin ekranın açık tutulması da biter. */
+        /** Arayüz saniyede bir okur. Ölçüm ya da fotoğraf çekimi nasıl biterse bitsin ekranın açık tutulması da biter. */
         @JavascriptInterface fun durum(): String = Merkez.durumJson().also { if (tutulsun != tutuluyor) runOnUiThread { ekraniTut() } }
         @JavascriptInterface fun gecmis(gun: Int): String = Merkez.gecmisJson(gun.coerceIn(1, 60))
         @JavascriptInterface fun alan(): String = Merkez.alanJson()
@@ -302,7 +302,6 @@ class AnaEkran : Activity() {
         fun derinBasla(hedef: Int): String {
             if (!izin("kullanim") || !izin("ust") || !izin("sessiz")) return "Önce izinleri tamamla"
             if (Merkez.ileriSuruyor) return "Önce ileri eğitimi bitir"
-            if (Merkez.serbestSuruyor) return "Önce serbest eğitimi bitir"
             Merkez.ayar.yaz(JSONObject().put("derinHedef", hedef))
             runOnUiThread {
                 dinleme.kapat()
@@ -339,12 +338,11 @@ class AnaEkran : Activity() {
         /** İleri eğitim. Ölçüm kapalıysa onu da başlatır. */
         @JavascriptInterface
         fun ileriBasla(isi: Int, surdur: Boolean): String = Merkez.ileriBasla(isi, surdur).also { m -> if (m.isEmpty() && !Merkez.calisiyor) runOnUiThread { baslat(false) } }
-        /** Serbest eğitim. Ölçüm kapalıysa onu da başlatır. */
+        /** Serbest eğitimi açar, kapatılana dek açık kalır. Ölçüm kapalıysa onu da başlatır. */
         @JavascriptInterface
-        fun serbestBasla(isi: Int): String = Merkez.serbestBasla(isi).also { m -> if (m.isEmpty()) runOnUiThread { if (!Merkez.calisiyor) baslat(false); ekraniTut() } }
+        fun serbestBasla(isi: Int): String = Merkez.serbestBasla(isi).also { m -> if (m.isEmpty() && !Merkez.calisiyor) runOnUiThread { baslat(false) } }
         @JavascriptInterface fun serbestListesi(): String = Merkez.serbestListesi()
         @JavascriptInterface fun serbestSil(isi: Int, yer: Int): String = Merkez.serbestSil(isi, yer)
-        @JavascriptInterface fun serbestAn(k: Int): String = Merkez.serbestAn(k)
         @JavascriptInterface fun ileriListesi(): String = Merkez.ileriListesi()
         @JavascriptInterface fun ag(): String = Merkez.agJson()
         @JavascriptInterface fun agYinele(): String = Merkez.agYinele()
@@ -420,12 +418,7 @@ class AnaEkran : Activity() {
                 "egitimVazgec" -> Merkez.egitimVazgec()
                 "ogretimBitir" -> Merkez.ogretimBitir()
                 "ileriYanit" -> Merkez.ileriYanitla(deger)
-                "serbestYanit" -> Merkez.serbestYanitla(deger)
-                "serbestGordu" -> Merkez.serbestGordu(deger)
-                "serbestNe" -> Merkez.serbestNe(deger)
-                "serbestSor" -> Merkez.serbestSor()
-                "serbestBitir" -> Merkez.serbestDur()
-                "serbestKapat" -> Merkez.serbestKapat()
+                "serbestBitir" -> Merkez.serbestBitir()
                 "ileriDagilmaBitir" -> Merkez.ileriDagilmaBitir()
                 "ileriBitir" -> Merkez.ileriBitir()
                 "ileriKapat" -> Merkez.ileriVazgec()

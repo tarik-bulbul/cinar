@@ -1,6 +1,7 @@
 package com.tarikbulbul.cinar
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
 import com.tarikbulbul.cinar.cekirdek.Analiz
@@ -196,20 +197,27 @@ internal class Seyirci(
      * Saniyede bir. Kısa ince ayar: son yanıttan 2 dakika sonra, en çok 20 dakikada bir. Tam eğitim: kişisel model yokken eşik
      * aşılınca, sonra günde bir. Ağır eğitim: ileri eğitimden sonra. Yarıda kalırsa on dakika sonra yeniden denenir.
      * kayitlar: ileri eğitim kayıtlarının işi, açısı ve yapıldığı an. dur: eğitimi başlatanın durdurma isteği; duran eğitim sırasını korur.
+     * iplik: serbest eğitimin iş parçacığı sayısı, 0: olağan. Serbest eğitimde yirmi dakika ve günde bir sınırı yoktur, yeni yanıt gerekir.
      */
-    fun bak(t: Long, uygun: Boolean, dur: () -> Boolean = { false }, kayitlar: () -> List<Triple<Int, Int, Long>>) {
+    fun bak(t: Long, uygun: Boolean, iplik: Int = 0, dur: () -> Boolean = { false }, kayitlar: () -> List<Triple<Int, Int, Long>>) {
         if (egitiyor || !uygun || sicak() || etiketler == null) return
         if (istek == 0 && tamVakti(t)) istek = TAM
-        if (istek == 0) { alistir(t, dur); return }
-        if (istek == KISA && (t - istekAni < 120_000 || t - sonEgitim < 20 * 60_000L)) return
-        if (istek == AGIR && t < bekle) return
+        if (iplik > 0 && istek in KISA..TAM) {
+            // Aynı yanıtlarla yeni aday denenmez. Yanıtlar birikince kısa ve tam eğitim aynı veriyi ayrı ayrı denemesin, yalnız tam olan yapılır.
+            if (ayar.oku(IZ) == iz()) istek = 0 else if (yeniEtiket >= TAM_YANIT || Analiz.gunBasi(t) != Analiz.gunBasi(sonTam)) istek = TAM
+        }
+        if (istek == 0) { alistir(t, iplik, dur); return }
+        if (istek == KISA && (t - istekAni < 120_000 || iplik == 0 && t - sonEgitim < 20 * 60_000L)) return
+        if ((istek == AGIR || iplik > 0) && bekle - t in 1..BEKLEME) return
         val k = kayitlar(); val e = etiketler!!.filter { !it.kisiFarkli && it.etiket != Etiket.KISMEN }
         // Eşik aşılmadıysa ve ileri eğitim kaydı yoksa kişisel model kurulmaz: diziler okunmadan bırakılır.
-        if (k.isEmpty() && (e.count { it.etiket == Etiket.DAGILMA } < SeyirEgitimi.EN_AZ_DAGILMA || e.count { it.etiket == Etiket.ODAK } < SeyirEgitimi.EN_AZ_ODAK)) { istek = 0; denemeYaz(-1); return }
+        if (k.isEmpty() && (e.count { it.etiket == Etiket.DAGILMA } < SeyirEgitimi.EN_AZ_DAGILMA || e.count { it.etiket == Etiket.ODAK } < SeyirEgitimi.EN_AZ_ODAK)) { istek = 0; denemeYaz(-1); if (iplik > 0) ayar.sakla(IZ, iz()); return }
         // Üyelerinin hangi günü görmediği bilinmeyen eski modelin üstüne ince ayar yapılmaz.
         val tur = if (istek == KISA && kisisel?.bolumler.isNullOrEmpty()) TAM else istek; istek = 0
-        egit(t, tur, k, dur)
+        egit(t, tur, k, iplik, dur)
     }
+    /** Son denenen yanıtların izi. İleri eğitim kaydı değişince ağır eğitim ayrıca istenir. */
+    private fun iz() = etiketler!!.let { "${it.size} ${it.lastOrNull()?.z ?: 0L}" }
     private fun tamVakti(t: Long) = yeniEtiket > 0 && Analiz.gunBasi(t) != Analiz.gunBasi(sonTam) && t - sonEgitim > 3_600_000L
     fun bekliyor(t: Long): Boolean = hazir && (istek != 0 || tamVakti(t))
     /** Etiketsiz alıştırma hedefine varmadı, sıradaki dilimin vakti birkaç dakika içinde gelecek. */
@@ -225,14 +233,15 @@ internal class Seyirci(
     /**
      * Boş zamanda geçiş ağlarının etiketsiz alıştırması: en çok bir dakikalık dilimler, aralarında beş dakika. Yeni bir eğitim isteği
      * gelince ya da tablet ısınınca durur, kaldığı yerden sürer. Bugünün heceleri okunmaz: daha yanıtları gelmedi.
+     * Serbest eğitimde ara, sırası gelen öteki eğitim başlayabilsin diye birkaç saniyedir; ölçüme tek iş parçacığı kaldıysa bir dakika.
      */
-    private fun alistir(t: Long, dur: () -> Boolean) {
-        if (t < alistirmaAni && alistirmaAni - t <= ALISTIRMA_SEYREK) return
+    private fun alistir(t: Long, iplik: Int, dur: () -> Boolean) {
+        val seyrek = if (iplik > 0) SERBEST_SEYREK else ALISTIRMA_SEYREK; if (t < alistirmaAni && alistirmaAni - t <= seyrek) return
         val onm = on ?: return; val n = no; val et = etiketler!!.toList(); val bolumler = kisisel?.bolumler.orEmpty(); val foto = akis.foto
         val bazlar = ortamlar.liste.associate { it.id to it.baz } + esler.mapNotNull { (a, b) -> ortamlar.bul(b)?.let { a to it.baz } }
-        alistirmaAni = t + ALISTIRMA_SEYREK; egitiyor = true
+        alistirmaAni = t + seyrek; egitiyor = true
         agci.execute {
-            var ilerledi = false
+            var ilerledi = false; val bas = SystemClock.elapsedRealtime()
             val surer = try {
                 if (alistirmaNo != n) { alistirma = agDepo.gecis(); alistirmaNo = n }
                 val d = alistirma ?: GecisAlistirma.yeni(onm).also { alistirma = it }
@@ -241,7 +250,7 @@ internal class Seyirci(
                 else if (!dilim(d, onm, Arsiv.gunu(t), et, bolumler, bazlar, foto) { sicak() || n != no || istek != 0 || dur() }) { alistirmaNo = -1; false }
                 else { val s = alistirma!!; if (s !== d || s.adim > once) { ilerledi = true; val m = s.yaz(); synchronized(kilit) { if (n == no) yazan.execute { agDepo.gecisYaz(m) } }; !s.bitti } else sicak() || istek != 0 || dur() }
             } catch (e: Throwable) { Log.e("Cinar", "geçiş alıştırması", e); alistirmaNo = -1; false }
-            synchronized(kilit) { egitiyor = false; if (n != no) return@synchronized; alistirmaYarim = surer; if (surer) alistirmaAni = t + ALISTIRMA_ARASI; if (ilerledi) biten++ }
+            synchronized(kilit) { egitiyor = false; if (n != no) return@synchronized; alistirmaYarim = surer; if (surer) alistirmaAni = t + if (iplik > 0) SystemClock.elapsedRealtime() - bas + (if (iplik > 1) 3_000L else 60_000L) else ALISTIRMA_ARASI; if (ilerledi) biten++ }
         }
     }
 
@@ -265,12 +274,12 @@ internal class Seyirci(
         return GecisAlistirma.calis(d, parcalar, okunan, denetim, DILIM_SURE, r, durdu)
     }
 
-    private fun egit(t: Long, tur: Int, kayitlar: List<Triple<Int, Int, Long>>, dur: () -> Boolean) {
-        val et = etiketler!!.filter { !it.kisiFarkli }; val n = no
+    private fun egit(t: Long, tur: Int, kayitlar: List<Triple<Int, Int, Long>>, serbestIplik: Int, dur: () -> Boolean) {
+        val et = etiketler!!.filter { !it.kisiFarkli }; val n = no; val iz = iz()
         val bazlar = ortamlar.liste.associate { it.id to it.baz } + esler.mapNotNull { (a, b) -> ortamlar.bul(b)?.let { a to it.baz } }
         val foto = akis.foto; val once = kisisel; val onm = on
         // Tablet ağır eğitimde ısındıysa sonraki deneme daha az çekirdekle, ısıtmadan yapılır.
-        val iplik = when (tur) { AGIR -> if (isindi) 2 else Runtime.getRuntime().availableProcessors(); TAM -> 2; else -> 1 }
+        val iplik = if (serbestIplik > 0) { if (isindi) minOf(2, serbestIplik) else serbestIplik } else when (tur) { AGIR -> if (isindi) 2 else Runtime.getRuntime().availableProcessors(); TAM -> 2; else -> 1 }
         // Deneme önceden sayılır: eğitim uygulamayı her seferinde kapatıyorsa sonsuza dek yinelenmesin.
         if (tur == AGIR) denemeYaz(maxOf(deneme, 0) + 1)
         val sonOnce = sonEgitim; egitiyor = true; sonEgitim = t
@@ -294,12 +303,13 @@ internal class Seyirci(
                     if (tur == AGIR) {
                         // Isınma deneme sayılmaz. Hata yinelenirse bırakılır: kayıt sonraki tam eğitime yine girer.
                         if (c != null) { isindi = true; denemeYaz(maxOf(0, deneme - 1)) }
-                        if (deneme < EN_COK_DENEME) { istek = AGIR; bekle = t + 600_000 } else denemeYaz(-1)
-                    }
+                        if (deneme < EN_COK_DENEME) { istek = AGIR; bekle = t + BEKLEME } else denemeYaz(-1)
+                    } else if (c != null && serbestIplik > 0) { isindi = true; if (tur > istek) istek = tur; bekle = t + BEKLEME }
                     return@synchronized
                 }
-                biten++
-                if (tur == AGIR) { isindi = false; if (istek != AGIR) denemeYaz(-1) }
+                biten++; ayar.sakla(IZ, iz)
+                if (tur == AGIR || serbestIplik > 0) isindi = false
+                if (tur == AGIR && istek != AGIR) denemeYaz(-1)
                 if (tur != KISA) { sonTam = t; ayar.sakla(SON_TAM, t.toString()); yeniEtiket = 0; ayar.sakla(YENI, "0") }
                 c.model?.let { m -> kisisel = m; akis.model = m; yazan.execute { agDepo.seyirYaz(m) } }
                 val s = c.aday
@@ -359,7 +369,7 @@ internal class Seyirci(
     fun sil() {
         no++; kisisel = null; akis.model = on; etiketler = mutableListOf(); ortamlar.liste.clear(); izleyici.sifirla(); tampon.clear(); esler.clear()
         profil = null; istek = 0; deneme = -1; bekle = 0; yeniEtiket = 0; egitiyor = false; alistirmaAni = 0L; alistirmaYarim = false
-        for (k in listOf(KIMLIK, ESLER, SON_TAM, YENI, GUNLUK, ISTEK)) ayar.sakla(k, null)
+        for (k in listOf(KIMLIK, ESLER, SON_TAM, YENI, GUNLUK, ISTEK, IZ)) ayar.sakla(k, null)
     }
 
     // ---- Raporlar ----
@@ -412,9 +422,10 @@ internal class Seyirci(
     private companion object {
         const val KISA = 1; const val TAM = 2; const val AGIR = 3
         const val GUN = 86_400_000L
-        const val KIMLIK = "seyirKimlik"; const val ESLER = "seyirEsler"; const val SON_TAM = "seyirSonTam"; const val YENI = "seyirYeni"; const val GUNLUK = "seyirGunluk"; const val ISTEK = "seyirIstek"
+        const val KIMLIK = "seyirKimlik"; const val ESLER = "seyirEsler"; const val SON_TAM = "seyirSonTam"; const val YENI = "seyirYeni"; const val GUNLUK = "seyirGunluk"; const val ISTEK = "seyirIstek"; const val IZ = "seyirIz"
         const val EN_COK_DENEME = 5
         const val UZUN_MS = 610_000L; /** Uzun bağlamı kurulan en çok yanıt. */ const val UZUN_SINIR = 1_200; const val EN_COK_EK = 4
+        /** Serbest eğitimde tam eğitime yeten yeni yanıt. */ const val TAM_YANIT = 3; /** Isınan eğitimin yeniden deneneceği süre. */ const val BEKLEME = 600_000L; /** Serbest eğitimde hedefine varmış alıştırmaya yeniden bakılan süre. */ const val SERBEST_SEYREK = 3_600_000L
         const val ALISTIRMA_ARASI = 300_000L; const val ALISTIRMA_SEYREK = 6 * 3_600_000L; const val DILIM_SURE = 60_000L; const val DILIM_GUN = 8; const val DENETIM = 6L; const val DILIM_HECE = 24_000
     }
 }
