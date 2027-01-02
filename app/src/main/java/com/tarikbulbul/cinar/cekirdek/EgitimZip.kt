@@ -37,7 +37,7 @@ object EgitimZip {
 
     /** Yazılırken yarıda kalan, ara ve deneme dosyaları dosyaya girmez. yol: "ag/model" gibi. */
     fun girer(yol: String): Boolean = yol !in ARA_DOSYALARI && SONLAR.none { yol.endsWith(it) }
-    private val ARA_DOSYALARI = setOf("ag/ara", "ag/ogrenciara", "ileri/yarim")
+    private val ARA_DOSYALARI = setOf("ag/onalistirma", "ag/ara", "ag/ogrenciara", "ileri/yarim")
     private val SONLAR = listOf(".yeni", ".ara", ".indiriliyor", ".tmp")
 
     /** kok'un bütün alt klasörlerindeki eğitim dosyaları: ad listesi yoktur, yeni dosya türleri de girer. */

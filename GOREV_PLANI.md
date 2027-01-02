@@ -13,8 +13,9 @@ Bu dosya görevlerin tek kaynağıdır. Durum tablosu her adımda güncellenir v
 | A2 | Şarjda ve boştayken eğitim | A-1 | ajan BOŞTA | birleşti, derlendi |
 | A4 | Ekran kapalıyken an ayırıp sonra sorma | A-2 | ajan EKRANSIZ | birleşti, derlendi |
 | A8 | Seyir modelinin sınavı da oturumu bölmesin; geniş eğitimin işareti (ÇEKİRDEK'in A1 ve A3 bulgusu) | A-2 | ajan ÇEKİRDEK | birleşti, derlendi |
-| A7 | Serbest mod sessizleşir: görev ve soru yok, sürekli eğitim | A-3 | ajan SERBEST | sürüyor |
-| A5 | Bağımsız inceleme, yalnız okuma | A-4 | ajan İNCELEME-A | bekliyor |
+| A7 | Serbest mod sessizleşir: görev ve soru yok, sürekli eğitim | A-3 | ajan SERBEST | birleşti, derlendi |
+| A9 | Derin ağın etiketsiz alıştırması da sürekli ilerler (A7'nin eksiği) | A-3 | ajan SERBEST | birleşti, derlendi |
+| A5 | Bağımsız inceleme, yalnız okuma | A-4 | ajan İNCELEME-A | sürüyor |
 | A6 | Birleştirme, arayüz, belge, 4.10, APK | A-5 | ana oturum | bekliyor |
 | B0 | Hazırlık, `Merkez.dalgindim()` | - | ana oturum | bekliyor |
 | B5 | Eğitim geçmişi, tek eğitimi silme | B-1 | ajan GEÇMİŞ | bekliyor |
