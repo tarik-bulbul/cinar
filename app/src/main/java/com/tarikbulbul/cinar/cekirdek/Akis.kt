@@ -17,9 +17,10 @@ class Akis {
 
     /**
      * Bir eğitim oturumu, dosyada bir bölüm. b: ilk satırı; seyreltmede hiç satırı kalmadıysa sonrakininkiyle aynıdır. sira: kayıttaki sırası,
-     * eskiler silinince değişmez. an: yapıldığı an, bilinmiyorsa 0. tam: içinde çalışma da dağılma da var.
+     * eskiler silinince değişmez. an: yapıldığı an, bilinmiyorsa 0. tam: içinde çalışma da dağılma da var. gosteri: çalışması yok, baştan sona
+     * bilerek dağılma (dağılma örneği); yalnız öğretir: en az örneğe, sınava ve kapıya sayılmaz.
      */
-    class Oturum(val b: Int, val sira: Int, val an: Long, val tam: Boolean = true)
+    class Oturum(val b: Int, val sira: Int, val an: Long, val tam: Boolean = true, val gosteri: Boolean = false)
 
     var n = 0
         private set
@@ -38,7 +39,9 @@ class Akis {
     /** Satırın oturumu. */
     fun oturum(i: Int): Oturum { var a = 0; var b = oturumlar.size; while (a < b) { val o = (a + b) / 2; if (oturumlar[o].b <= i) a = o + 1 else b = o }; return if (a == 0) TEK else oturumlar[a - 1] }
     /** Bundan sonra eklenen satırlar yeni bir oturumundur. */
-    fun oturumBasla(an: Long, tam: Boolean = true) { if (n > 0 && oturumlar.isEmpty()) oturumlar.add(TEK); oturumlar.add(Oturum(n, (oturumlar.lastOrNull()?.sira ?: -1) + 1, an, tam)); kopuk.set(n) }
+    fun oturumBasla(an: Long, tam: Boolean = true, gosteri: Boolean = false) { if (n > 0 && oturumlar.isEmpty()) oturumlar.add(TEK); oturumlar.add(Oturum(n, (oturumlar.lastOrNull()?.sira ?: -1) + 1, an, tam, gosteri)); kopuk.set(n) }
+    /** Çalışması da olan bir oturum var. Yoksa ölçülerin olağan yeri bilinmez, kayıt başka açıya oturtulamaz. */
+    val calismali: Boolean get() = oturumListesi.any { !it.gosteri }
     internal fun yerKoy(y: IntArray?) { yer = y }
 
     operator fun get(i: Int, k: Int) = d[i * KANAL + k]
@@ -83,10 +86,10 @@ class Akis {
     fun oturt(ornek: Akis): Akis { for (k in 0 until DISARI) { val u = ornek.ortanca(k) - ortanca(k); if (!u.isNaN()) kaydir(k, u) }; return this }
 
     /** Öteki kaydı sona ekler. */
-    fun ekle(o: Akis) { val u = n; if (o.n > 0) { if (u > 0 && oturumlar.isEmpty()) oturumlar.add(TEK); var s = oturumlar.lastOrNull()?.sira ?: -1; for (q in o.oturumListesi) oturumlar.add(Oturum(u + q.b, ++s, q.an, q.tam)) }; for (i in 0 until o.n) ekle(o.d.copyOfRange(i * KANAL, (i + 1) * KANAL), i == 0 || o.kopuk[i]); for (r in o.araliklar) araliklar.add(Aralik(r.b + u, r.s + u, r.dagilma, r.ad, r.etiketli)) }
+    fun ekle(o: Akis) { val u = n; if (o.n > 0) { if (u > 0 && oturumlar.isEmpty()) oturumlar.add(TEK); var s = oturumlar.lastOrNull()?.sira ?: -1; for (q in o.oturumListesi) oturumlar.add(Oturum(u + q.b, ++s, q.an, q.tam, q.gosteri)) }; for (i in 0 until o.n) ekle(o.d.copyOfRange(i * KANAL, (i + 1) * KANAL), i == 0 || o.kopuk[i]); for (r in o.araliklar) araliklar.add(Aralik(r.b + u, r.s + u, r.dagilma, r.ad, r.etiketli)) }
 
     /** Baştan k satırı atar. */
-    fun bastanAt(k: Int) { if (k <= 0) return; val o = kopya(); n = 0; kopuk.clear(); araliklar.clear(); oturumlar.clear(); for ((i, q) in o.oturumlar.withIndex()) if ((o.oturumlar.getOrNull(i + 1)?.b ?: o.n) > k) oturumlar.add(Oturum(maxOf(0, q.b - k), q.sira, q.an, q.tam)); for (i in k until o.n) ekle(o.d.copyOfRange(i * KANAL, (i + 1) * KANAL), i == k || o.kopuk[i]); for (r in o.araliklar) if (r.s > k) araliklar.add(Aralik(maxOf(0, r.b - k), r.s - k, r.dagilma, r.ad, r.etiketli)) }
+    fun bastanAt(k: Int) { if (k <= 0) return; val o = kopya(); n = 0; kopuk.clear(); araliklar.clear(); oturumlar.clear(); for ((i, q) in o.oturumlar.withIndex()) if ((o.oturumlar.getOrNull(i + 1)?.b ?: o.n) > k) oturumlar.add(Oturum(maxOf(0, q.b - k), q.sira, q.an, q.tam, q.gosteri)); for (i in k until o.n) ekle(o.d.copyOfRange(i * KANAL, (i + 1) * KANAL), i == k || o.kopuk[i]); for (r in o.araliklar) if (r.s > k) araliklar.add(Aralik(maxOf(0, r.b - k), r.s - k, r.dagilma, r.ad, r.etiketli)) }
     /** Ölçünün çalışma sırasındaki ortancası. */
     fun ortanca(k: Int): Float { val l = ArrayList<Float>(); val dag = araliklar.filter { it.dagilma }; for (i in 0 until n step 5) { val v = d[i * KANAL + k]; if (!v.isNaN() && dag.none { i in it.b until it.s }) l.add(v) }; if (l.isEmpty()) return Float.NaN; l.sort(); return l[l.size / 2] }
 

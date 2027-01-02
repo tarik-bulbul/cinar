@@ -49,13 +49,14 @@ class OyArsivi {
      *
      * gizli: üyeden saklanan ilk yanıtın saati. Ağların oyu yalnız ondan önceki anlarda sayılır: sonrakinde ağ o yanıtı öğrenmiş olabilir,
      * oyu onu üyeye taşırdı. Verilmezse ağlar hiç konuşmaz.
-     * gorulmez: üyenin sınandığı günler. O gün çekilmiş fotoğraf, sınavdaki yanıtın oturuşunu ele verirdi, oya katılmaz.
+     * gorulmez: üyenin sınandığı günler. O gün çekilmiş fotoğraf ve o gün yapılmış gösteri, sınavdaki yanıtın oturuşunu ele verirdi, oya katılmaz.
+     * gosteri: gösteriler de kullanılsın. Eğitim oturumlarında da sınanan üye için verilmez: oturumu güne göre ayrılmaz, kendi gösterisini öğrenirdi.
      */
-    fun yumusak(yanitlar: List<Yanit>, denetim: EtiketDenetimi, oncelik: Float, hafiza: List<EtiketModeli.Hafiza> = emptyList(), gizli: Long = Long.MIN_VALUE, gorulmez: (Long) -> Boolean = { false }): List<Etiketi> {
+    fun yumusak(yanitlar: List<Yanit>, denetim: EtiketDenetimi, oncelik: Float, hafiza: List<EtiketModeli.Hafiza> = emptyList(), gizli: Long = Long.MIN_VALUE, gosteri: Boolean = true, gorulmez: (Long) -> Boolean = { false }): List<Etiketi> {
         if (listOf(true, false).any { c -> yanitlar.none { it.dagilma == c } }) return emptyList()
         fun yaniti(z: Long): Int { val i = yanitlar.indexOfFirst { abs(z + SURE - it.z) < SURE / 2 }; return if (i >= 0) i else yanitlar.indexOfFirst { z >= it.z0 && z + SURE <= it.z } }
         val m = EtiketModeli(oncelik); val capalar = ArrayList<EtiketModeli.CapaOyu>()
-        val onaylilar = onaylilar(yanitlar, hafiza, ::yaniti)
+        val onaylilar = onaylilar(yanitlar, hafiza.filter { it.dogal || gosteri && IleriGosterisi.gorunur(it, gorulmez) }, ::yaniti)
         class Is(val o: Oturum, val anlar: List<EtiketAni>, val oylar: List<FloatArray>, val yanit: List<Int>, val ek: FloatArray)
         val isler = oturumlar.map { o ->
             val izli = o.anlar.all { it.iz != null }
@@ -89,8 +90,9 @@ class OyArsivi {
         val l = ArrayList<Onayli>()
         for (o in oturumlar) for (a in o.anlar) if (a.iz != null) { val y = yaniti(a.z); if (y >= 0) l.add(Onayli(a.z, o.basi, o.isi, o.aci, y, yanitlar[y].dagilma, 1f, a.iz, a.gomu)) }
         val var0 = l.map { it.olay }.toSet(); val gosteri = HashMap<Long, Int>()
-        for (h in hafiza) { val y = if (h.dogal) yaniti(h.z) else yanitlar.size + gosteri.getOrPut(h.olay) { gosteri.size }
+        fun ekle(h: EtiketModeli.Hafiza) { val y = if (h.dogal) yaniti(h.z) else yanitlar.size + gosteri.getOrPut(h.olay) { gosteri.size }
             if (y >= 0 && y !in var0) l.add(Onayli(h.z, 0L, h.isi, h.aci, y, if (h.dogal) yanitlar[y].dagilma else h.dagilma, if (h.dogal) 1f else EtiketCapasi.Tur.YONERGE.agirlik, h.iz, h.gomu)) }
+        val (ileri, oteki) = hafiza.partition { it.ileri != null }; oteki.forEach(::ekle); IleriGosterisi.sigan(ileri, Komsuluk.EN_COK_ONAYLI - l.size).forEach(::ekle)
         return l
     }
 

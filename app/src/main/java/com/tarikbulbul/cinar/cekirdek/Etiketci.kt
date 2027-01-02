@@ -53,8 +53,9 @@ object AnIzi {
     private const val EN_AZ_KARE = 8f
 
     /** Kaydın sürekli ölçülerinin ortancaları: oturumun olağan yeri. */
-    fun ortancalar(a: Akis): FloatArray {
-        val m = Hareket.ortancalar(listOf(a.pencere(0, a.n)))
+    fun ortancalar(a: Akis): FloatArray = ortancalar(listOf(a.pencere(0, a.n)))
+    fun ortancalar(bolumler: List<FloatArray>): FloatArray {
+        val m = Hareket.ortancalar(bolumler)
         for (k in SUREKLI until Akis.KANAL) m[k] = 0f
         return m
     }

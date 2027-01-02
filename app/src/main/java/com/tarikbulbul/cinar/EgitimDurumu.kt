@@ -53,7 +53,7 @@ internal class EgitimDosyalari(private val kok: File, private val akislar: AkisD
     private fun oku(acilar: List<Pair<Int, Int>>, t: Long) {
         val once = ozet; val simdi = SystemClock.elapsedRealtime(); var olcum = once?.olcum
         if (olcum == null || simdi - olcumBakis > OLCUM_ARA) { olcum = HashMap<Pair<Int, Int>, Long>().also { m -> for (d in depo.oturumDakikalari(t - EgitimOnerisi.KULLANIM)) m[d.isi to d.yer] = d.z }; olcumBakis = simdi }
-        ozet = Ozet(acilar.associateWith { y -> val l = akislar.oturumlar('a', y.first, y.second) + akislar.oturumlar('s', y.first, y.second); Aci(l.size, l.maxOfOrNull { it.an } ?: 0L, model(y, once?.acilar?.get(y)?.model)) }, olcum)
+        ozet = Ozet(acilar.associateWith { y -> val l = akislar.oturumlar('a', y.first, y.second) + akislar.oturumlar('s', y.first, y.second).filter { !it.gosteri }; Aci(l.size, l.maxOfOrNull { it.an } ?: 0L, model(y, once?.acilar?.get(y)?.model)) }, olcum)
     }
 
     /** Model dosyası büyüktür, değişmedikçe yeniden okunmaz. */

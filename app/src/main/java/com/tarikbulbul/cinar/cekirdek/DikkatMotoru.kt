@@ -170,7 +170,7 @@ class DikkatMotoru(
         set(v) { if (field == v) return
             if (field == 0) { odagiBitir(sonKare); blokSil() }
             // Tur bitti: gösteri son pencerede, belirtilerin geçmişinde ve modellerin yumuşatılmış yargısında kalmasın, olağan karara sızar.
-            if (v == 0) { belirtiler?.temizle(); karar = null; kararL = Float.NaN; agKarar = null; agL = Float.NaN; ogrenciSil(); satirlar.clear(); yargilar.clear(); sonKapak.clear(); sonDurus.clear(); yukselisAni = -1; esikUstu = 0; kotuler.clear(); hareketBelirsizSn = 0; agBelirsizSn = 0 }
+            if (v == 0) { belirtiler?.temizle(); karar = null; kararL = Float.NaN; agKarar = null; agL = Float.NaN; ogrenciSil(); satirlar.clear(); yargilar.clear(); sonKapak.clear(); sonDurus.clear(); yukselisAni = -1; esikUstu = 0; kotuler.clear(); hareketBelirsizSn = 0; agBelirsizSn = 0; celiskiSn = 0; seyirBelirsizSn = 0 }
             field = v }
 
     /** Fotoğraflı eğitim açık: yargılanmaz, hiçbir şey kendiliğinden öğrenilmez. */
@@ -1196,6 +1196,7 @@ class DikkatMotoru(
         if (kopuk) { satirlar.clear(); karar = null; kararL = Float.NaN; agKarar = null; agL = Float.NaN; ogrenciSil() }
         satirlar.addLast(v); while (satirlar.size > SATIR_EN_COK) satirlar.removeFirst()
         if (ogretim && !ileriKoptu) ileri?.satir(satirAni, v, kopuk)
+        ornekSatir(v, kopuk)
         // Eğitim ve fotoğraf anları bilerek yapılan davranıştır: seyir ve arşiv onları ölçüm sanmasın.
         if (ogretim || fotoModu || yonerge != 0) seyir?.kes() else seyir?.satir(satirAni, v, kopuk, ekranda)
         serbestSatir(v, kopuk)
@@ -1311,8 +1312,14 @@ class DikkatMotoru(
         private set
 
     /** Soru ekrana geldi: yanıt, bu ana kadarki davranışa verilecek. */
-    fun soruSoruldu(t: Long) { uyariSatirlari = satirlar.toList(); uyariAni = t; hareketBelirsizSn = 0; agBelirsizSn = 0 }
+    fun soruSoruldu(t: Long) { uyariSatirlari = satirlar.toList(); uyariAni = t; hareketBelirsizSn = 0; agBelirsizSn = 0; celiskiSn = 0; seyirBelirsizSn = 0 }
     var agBelirsizSn = 0
+        private set
+    /** Söz hakkı olan iki üye kaç saniyedir birbirine ters konuşuyor. */
+    var celiskiSn = 0
+        private set
+    /** Seyir kaç saniyedir kararsız ya da bu davranışa yabancı. Kişinin yanıtlarıyla eğitilmemiş ya da sözü olmayan model sayılmaz. */
+    var seyirBelirsizSn = 0
         private set
     /** "Kısmen": iki yana da örnek olmaz, yalnız derin ağa ortada bir an olarak girer. */
     fun kismen() = davranisYaniti(false, true)
@@ -1483,11 +1490,34 @@ class DikkatMotoru(
         if (degisti) kumeDegis()
     }
 
+    /** Bitmiş dağılma örneği. son: son satırının saati. */
+    class DagilmaOrnegi(val akis: Akis, val son: Long)
+    private var ornek: Akis? = null; private val ornekSaat = ArrayList<Long>(); private var ornekYeri = 0; private var ornekHiza = FloatArray(0); private var bitenOrnek: DagilmaOrnegi? = null
+    /** Dağılma örneğinin akışı toplanıyor: başındaki kenar geçti, açı ve hiza değişmedi. */
+    var ornekSuruyor = false
+        private set
+    /** Son biten örnek, bir kez. Kısa kaldıysa null. */
+    fun ornekAl(): DagilmaOrnegi? = bitenOrnek.also { bitenOrnek = null }
+    private fun ornekSatir(v: FloatArray, kopuk: Boolean) { val a = ornek ?: return; if (ogretimMs < KOTU_KENAR) return
+        val h = kx + ky; if (a.n == 0) { ornekYeri = yer; ornekHiza = h; ornekSuruyor = true }
+        // Dağınık bakışla yapılan hizalamaya güvenilmez: sonrası alınmaz.
+        if (!ornekSuruyor || ornekYeri != 0 && yer != ornekYeri || !h.contentEquals(ornekHiza)) { ornekSuruyor = false; return }
+        // Uzun örnek öteki dağılma kayıtlarını bastırmasın: ilk dakikaları yeter.
+        if (a.n >= ORNEK_EN_COK) { ornekSuruyor = false; return }
+        a.ekle(v, kopuk || a.n == 0); ornekSaat.add(satirAni) }
+    /** Sonundaki kenar kırpılır, ileri eğitimdeki gibi birer dakikalık dilimlere ayrılır. */
+    private fun ornekBitir() { val a = ornek; ornek = null; ornekSuruyor = false; bitenOrnek = null; if (a == null || a.n == 0) return
+        val bitis = if (sonKare < 0) ornekSaat.last() else sonKare; a.geriAl(ornekSaat.count { bitis - it <= KOTU_KENAR }); if (a.baslar(Akis.PENCERE).isEmpty()) return
+        val dilim = (60_000 / Akis.ADIM).toInt(); var b = 0
+        while (b < a.n) { val s = if (a.n - b < dilim + Akis.PENCERE) a.n else b + dilim; a.araliklar.add(Akis.Aralik(b, s, true, Ad.ADIM, false)); b = s }
+        bitenOrnek = DagilmaOrnegi(a, ornekSaat[a.n - 1]) }
+
     /** Uzun eğitim. Süreyi kullanıcı belirler. kotu: bilerek dağılınıyor, bunun için konum önceden tanınmış olmalı. */
     fun ogretimBasla(kotu: Boolean = false): Boolean {
         if (evre == Evre.KAPALI || kotu && (evre != Evre.OLCUYOR || !saklanir)) return false
         ogretimKotu = kotu; ogretimSuruyor = true; fotoModu = false
         ogretim = true; ogretimMs = 0; ogretimYeni = 0; ogretimTekrar = 0; egitim = null
+        ornek = if (kotu && ileri == null) Akis() else null; ornekSaat.clear(); ornekSuruyor = false; bitenOrnek = null
         dalgin = 0.05f; dagilmaAni = -1; esikUstu = 0; blokSil()
         // Gösterilen dağılma, günün odak süresine yazılmaz.
         odakta = !kotu; if (kotu) odagiBitir(sonKare)
@@ -1497,7 +1527,7 @@ class DikkatMotoru(
 
     fun ogretimBitir() {
         if (!ogretim) return
-        ogretimSuruyor = false
+        ogretimSuruyor = false; ornekBitir()
         // Yarım kalan örnek de bir buçuk dakikayı geçtiyse değerlendirilir.
         if (ogretimKotu) { kotuBitir(sonKare); odakta = true }
         else if (evre == Evre.OLCUYOR && blokGecerli >= 90_000) blokBitir(sonKare)
@@ -1831,6 +1861,7 @@ class DikkatMotoru(
         // Ağın tanımadığı ya da üç ağın ayrı düştüğü an en öğretici sorudur. Sözü olan öğrencide de öyledir; onun açıkça tersini söylediği karar da sorulur.
         fun belirsiz(k: AgModeli.Karar) = k.tanidik < 0.35f || k.uyum < 0.5f
         agBelirsizSn = if (agKarar?.let { t - agAni < 5_000 && belirsiz(it) } == true || ogrenciKarar?.let { ogrenciPayi(t) > 0f && (belirsiz(it) || abs(ogrenciL) > 1f && (ogrenciL > 0f) != (l > 0f)) } == true) agBelirsizSn + 1 else 0
+        seyirBelirsizSn = if (seyir?.let { s -> t - s.kararAni <= 10_000 && s.model?.sonuc?.let { !it.onEgitim && it.guc > 0f } == true && s.karar?.let { it.tanidik < 0.35f || it.belirsizlik > 0.5f } == true } == true) seyirBelirsizSn + 1 else 0
         // Çalışır gibi yapıp dağılmada bakış işin üstündedir. Hareket modeli dağılma diyorsa bakışın yeri tek başına bağışlatmaz.
         // Kurulun az dinlediği üye bakışı tek başına geçersiz kılamaz.
         val c = kurul?.carpanlar
@@ -1843,6 +1874,7 @@ class DikkatMotoru(
         val dondu = !hareketKotu && icerideSn >= 8 && f[5] < 0.8f && f[7] < 0.3f && f[10] < 0.3f
         dalgin = OdakModeli.sigmoid(OdakModeli.logit(beklenen) + l * YUMUSATMA - if (dondu) 0.25f else 0f)
         yargiYaz(t, eski, l)
+        celiskiSn = if (Kurul.celiski(yargilar.last(), c)) celiskiSn + 1 else 0
         anlikPuan = (100 * (1 - 0.55f * dalgin - 0.45f * OdakModeli.sigmoid(l))).roundToInt().coerceIn(0, 100)
         dkTop += anlikPuan; dkN++
         pencere.addLast(anlikPuan); while (pencere.size > PENCERE) pencere.removeFirst()
@@ -1921,6 +1953,7 @@ class DikkatMotoru(
         const val BLOK_MS = 300_000L                    // bir eğitim örneğinin süresi
         const val BLOK_KOTU_MS = 60_000L                // bir dağılma örneğinin süresi
         const val KOTU_KENAR = 4_000L                   // dağılma örneğinin başından ve sonundan atılan süre
+        const val ORNEK_EN_COK = (5 * 60_000L / Akis.ADIM).toInt() // dağılma örneğinden alınan en çok satır
         const val KARE_SAYISI = 40                      // bir örnekten kare modeline giden en çok kare
         const val BENZEMEZ2 = 2.5f                      // çalışma karelerinden bu kadar uzak kare, başka bir hâldir
         const val BAKIM_ARASI = 20 * 60_000L            // ilk dakikalardan sonra örnek alma aralığı

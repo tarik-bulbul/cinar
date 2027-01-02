@@ -111,7 +111,8 @@ class Davranis private constructor(
     }
 
     /** Eğitimde kullanılan tek pencere. blok: beş dakikalık bölüm ya da dağılmanın kaçıncı turu. yapay: gerçek bir pencerenin değişik hâli, sınamaya girmez. */
-    class Ornek(val f: FloatArray, val dagilma: Boolean, var ad: Int, val kayit: Int, val bas: Int, val blok: Int, var kat: Int, val yapay: Boolean = false, var davranis: Int = 0, /** Kullanıcı söyledi. */ val emin: Boolean = false, /** [oturumla]: birlikte saklanan pencereler. */ var oturum: Int = 0)
+    class Ornek(val f: FloatArray, val dagilma: Boolean, var ad: Int, val kayit: Int, val bas: Int, val blok: Int, var kat: Int, val yapay: Boolean = false, var davranis: Int = 0, /** Kullanıcı söyledi. */ val emin: Boolean = false, /** [oturumla]: birlikte saklanan pencereler. */ var oturum: Int = 0,
+        /** Bilerek dağılma örneğinden ([Akis.Oturum.gosteri]): yalnız öğretir, hiçbir en az sayıda ve sınavda sayılmaz. */ val gosteri: Boolean = false, /** Oturumunun günü. */ val gun: Long = 0L)
 
     /** kat: bu kaydın ağırlığı. Kullanıcının yanıtları kendi gözleminden ağırdır. */
     class Kayit(val akis: Akis, val kat: Int = 1)
@@ -163,10 +164,10 @@ class Davranis private constructor(
         /** Bir kaydın pencereleri: çalışma dört saniyede bir, daha kısa olan dağılma daha sık. */
         private fun pencereler(k: Int, y: Kayit, h: Hareket): List<Ornek> {
             val a = y.akis; val l = ArrayList<Ornek>()
-            for (b in a.baslar(20)) { val r = a.aralik(b); if (r?.dagilma == true) continue; l.add(Ornek(h.cikar(a.pencere(b)), false, r?.ad ?: Ad.ADSIZ, k, b, a.asil(b) / 1500, y.kat * if (r?.etiketli == true) 2 else 1, emin = r?.etiketli == true, oturum = a.oturum(b).sira)) }
+            for (b in a.baslar(20)) { val r = a.aralik(b); if (r?.dagilma == true) continue; l.add(Ornek(h.cikar(a.pencere(b)), false, r?.ad ?: Ad.ADSIZ, k, b, a.asil(b) / 1500, y.kat * if (r?.etiketli == true) 2 else 1, emin = r?.etiketli == true, oturum = a.oturum(b).sira, gun = a.oturum(b).an / GUN)) }
             // Dağılma birer dakikalık dilimlerdir. Tek dakikalardan öğrenen model, çift dakikalarda sınanır.
             val tur = HashMap<Int, Int>()
-            for (r in a.araliklar) if (r.dagilma && !(r.etiketli && a.araliklar.any { !it.etiketli && it.dagilma && it.b <= r.b && it.s >= r.s })) { val e = if (r.etiketli) 2 else 1; val n = if (r.sira >= 0) r.sira else tur.merge(r.ad, 1, Int::plus)!! - 1; for (b in a.baslar(4, r.b, r.s)) { val q = a.aralik(b); if (q?.dagilma == true) l.add(Ornek(h.cikar(a.pencere(b)), true, r.ad, k, b, n % 2, y.kat * if (q.etiketli) 2 else e, emin = q.etiketli, oturum = a.oturum(b).sira)) } }
+            for (r in a.araliklar) if (r.dagilma && !(r.etiketli && a.araliklar.any { !it.etiketli && it.dagilma && it.b <= r.b && it.s >= r.s })) { val e = if (r.etiketli) 2 else 1; val n = if (r.sira >= 0) r.sira else tur.merge(r.ad, 1, Int::plus)!! - 1; for (b in a.baslar(4, r.b, r.s)) { val q = a.aralik(b); if (q?.dagilma == true) l.add(Ornek(h.cikar(a.pencere(b)), true, r.ad, k, b, n % 2, y.kat * if (q.etiketli) 2 else e, emin = q.etiketli, oturum = a.oturum(b).sira, gosteri = a.oturum(b).gosteri, gun = a.oturum(b).an / GUN)) } }
             return l
         }
 
@@ -179,7 +180,8 @@ class Davranis private constructor(
             val g = l.groupBy { it.kayit to it.oturum }; val an = g.mapValues { (k, q) -> kayitlar[k.first].akis.oturum(q[0].bas).an }
             val tam = g.filter { (_, q) -> q.count { !it.dagilma } >= EN_AZ_CALISMA && q.count { it.dagilma } >= EN_AZ_DAGILMA }.keys.sortedWith(compareBy({ an.getValue(it) }, { it.first }, { it.second }))
             val oteki = HashMap<Pair<Int, Long>, Int>()
-            for ((k, q) in g) { val z = an.getValue(k); var no = tam.indexOf(k)
+            // Gösteriler en son numaralanır, ötekilerin numarası değişmez.
+            for ((k, q) in g.entries.sortedBy { it.value[0].gosteri }) { val z = an.getValue(k); var no = tam.indexOf(k)
                 if (no < 0 && z > 0) no = tam.indices.filter { an.getValue(tam[it]) / GUN == z / GUN }.minByOrNull { kotlin.math.abs(an.getValue(tam[it]) - z) } ?: -1
                 if (no < 0) no = tam.size + oteki.getOrPut(k.first to z / GUN) { oteki.size }
                 for (o in q) o.oturum = no }
@@ -306,7 +308,7 @@ class Davranis private constructor(
                 val hepsi = kos(kayitlar.indices.toList()) { pencereler(it, kayitlar[it], h) }.flatten()
                 ilerle(0.1f)
                 val (kotuHam, iyiHam) = hepsi.partition { it.dagilma }
-                if (iyiHam.size < EN_AZ_CALISMA || kotuHam.size < EN_AZ_DAGILMA) return null
+                if (iyiHam.size < EN_AZ_CALISMA || kotuHam.count { !it.gosteri } < EN_AZ_DAGILMA) return null
                 val oturum = oturumla(hepsi, kayitlar)
                 val (iyiAdli, sureler) = adlandir(iyiHam); bak(); turlere(kotuHam); bak()
                 ilerle(0.2f)
@@ -317,18 +319,18 @@ class Davranis private constructor(
                 if (genis) System.gc()
                 val kat = sigan(if (genis) genisKat(iyi0.size, kotuHam.size, hiz()) else if (buyuk) kat(satir, Runtime.getRuntime().maxMemory(), hiz()) else 1f, iyi0.size, kotuHam.size, isParcacigi, onbellek); fun sinir(n: Int) = (n * kat).toInt()
                 val iyi = dengele(iyi0, { it.davranis }, sinir(EN_COK_CALISMA), buyuk, oturum >= 2); bak()
-                val kotu0 = kotuHam + iyiAdli.filter { it.ad == Ad.DAGILMA }.map { Ornek(it.f, true, Ad.DAGILMA, it.kayit, it.bas, it.blok % 2, it.kat, oturum = it.oturum) }
+                val kotu0 = kotuHam + iyiAdli.filter { it.ad == Ad.DAGILMA }.map { Ornek(it.f, true, Ad.DAGILMA, it.kayit, it.bas, it.blok % 2, it.kat, oturum = it.oturum, gun = it.gun) }
                 // Boştaki eğitimin sınırını bellek ve hız belirler: yinelemek daha çoğunu sığdırmaz.
                 val dar = !genis && (iyi0.size > sinir(EN_COK_CALISMA) || kotu0.size > sinir(EN_COK_DAGILMA))
                 val kotu = dengele(kotu0, { it.ad }, sinir(EN_COK_DAGILMA), buyuk, oturum >= 2); bak()
                 val mx = kayitlar[0].akis.ortanca(Akis.GX).let { if (it.isNaN()) 0f else it }; val mb = kayitlar[0].akis.ortanca(Akis.BX).let { if (it.isNaN()) 0f else it }
-                val ek = kos(kotu.filterIndexed { i, _ -> i % 2 == 0 }) { o -> ayna(kayitlar[o.kayit].akis.pencere(o.bas), mx, mb, disarida)?.let { Ornek(h.cikar(it), true, o.ad, o.kayit, o.bas, o.blok, o.kat, true, oturum = o.oturum) } }.filterNotNull() +
-                    (iyi.filter { it.kat > 1 || r.nextFloat() < 0.2f }.map { it to false } + seyrelt(iyi.filter { it.ad == Ad.DUSUNME }, 40).flatMap { o -> List(3) { o to true } } + kotu.mapIndexed { i, o -> o to (i % 2 == 0) }).let { l -> val t = l.map { (o, y) -> o to oynat(kayitlar[o.kayit].akis.pencere(o.bas), r, y) }; kos(t) { (o, p) -> Ornek(h.cikar(p.also { haritala(it, disarida) }), o.dagilma, o.ad, o.kayit, o.bas, o.blok, 1, true, o.davranis, oturum = o.oturum) } }
-                val uzun = kos(kotu.shuffled(r).take(sinir(EN_COK_UZUN) * 2).map { it to uzat(kayitlar[it.kayit].akis.pencere(it.bas), r) }.filter { it.second != null }.take(sinir(EN_COK_UZUN))) { (o, p) -> Ornek(h.cikar(p!!), true, o.ad, o.kayit, o.bas, o.blok, 1, true, oturum = o.oturum) }
+                val ek = kos(kotu.filterIndexed { i, _ -> i % 2 == 0 }) { o -> ayna(kayitlar[o.kayit].akis.pencere(o.bas), mx, mb, disarida)?.let { Ornek(h.cikar(it), true, o.ad, o.kayit, o.bas, o.blok, o.kat, true, oturum = o.oturum, gosteri = o.gosteri, gun = o.gun) } }.filterNotNull() +
+                    (iyi.filter { it.kat > 1 || r.nextFloat() < 0.2f }.map { it to false } + seyrelt(iyi.filter { it.ad == Ad.DUSUNME }, 40).flatMap { o -> List(3) { o to true } } + kotu.mapIndexed { i, o -> o to (i % 2 == 0) }).let { l -> val t = l.map { (o, y) -> o to oynat(kayitlar[o.kayit].akis.pencere(o.bas), r, y) }; kos(t) { (o, p) -> Ornek(h.cikar(p.also { haritala(it, disarida) }), o.dagilma, o.ad, o.kayit, o.bas, o.blok, 1, true, o.davranis, oturum = o.oturum, gosteri = o.gosteri, gun = o.gun) } }
+                val uzun = kos(kotu.shuffled(r).take(sinir(EN_COK_UZUN) * 2).map { it to uzat(kayitlar[it.kayit].akis.pencere(it.bas), r) }.filter { it.second != null }.take(sinir(EN_COK_UZUN))) { (o, p) -> Ornek(h.cikar(p!!), true, o.ad, o.kayit, o.bas, o.blok, 1, true, oturum = o.oturum, gosteri = o.gosteri, gun = o.gun) }
                 val butun = iyi + kotu + uzun + ek.shuffled(r).take(sinir(EN_COK_YAPAY))
                 val ayik = ayikla(butun, isParcacigi, { kos(it) { f -> f() } }, bak)
                 val l = butun.filter { q -> !q.dagilma || (q.kayit to q.bas) !in ayik }; val n = l.size
-                if (l.count { it.dagilma && !it.yapay } < 20) return null
+                if (l.count { it.dagilma && !it.yapay && !it.gosteri } < 20) return null
                 // Dayanıklı ölçek: ortanca ve yüzde 80'lik yayılma.
                 val orta = FloatArray(Hareket.BOY); val olcek = FloatArray(Hareket.BOY)
                 for (i in 0 until Hareket.BOY) { val s = FloatArray(n) { l[it].f[i] }; s.sort(); orta[i] = s[n / 2]; olcek[i] = max(TABAN[i], (s[(n * 0.9f).toInt()] - s[(n * 0.1f).toInt()]) / 2.56f) }
@@ -361,7 +363,7 @@ class Davranis private constructor(
                 val egim = platt(l, enF, p.sinir)
                 val gercek = l.indices.filter { !l[it].yapay }; val tm = temsilci(gercek, l, z)
                 ilerle(1f)
-                return Davranis(h, orta, olcek, a.gama, v, alfa, (m.rho[0] * isaret).toFloat(), egim, p.sinir, Array(tm.size) { z[tm[it]].copyOf(Hareket.ANLAMLI) }, IntArray(tm.size) { l[tm[it]].ad }, taniSiniri(gercek, l, z, tm), sureler, p.sonuc(iyiAdli.groupBy { it.ad }.mapValues { it.value.size * 4 }, n, ayik.size * 100 / kotu.size, if (ayri == null) 0 else oturum, dar)).also { d -> val a0 = kayitlar[0].akis; d.bakilan = kotu.filter { it.kayit == 0 }.map { a0.asil(it.bas) }.toSet(); d.ayiklanan = ayik.filter { it.first == 0 }.map { a0.asil(it.second) }.toSet() }
+                return Davranis(h, orta, olcek, a.gama, v, alfa, (m.rho[0] * isaret).toFloat(), egim, p.sinir, Array(tm.size) { z[tm[it]].copyOf(Hareket.ANLAMLI) }, IntArray(tm.size) { l[tm[it]].ad }, taniSiniri(gercek, l, z, tm), sureler, p.sonuc(iyiAdli.groupBy { it.ad }.mapValues { it.value.size * 4 }, l.count { !it.gosteri }, ayik.size * 100 / kotu.size, if (ayri == null) 0 else oturum, dar)).also { d -> val a0 = kayitlar[0].akis; d.bakilan = kotu.filter { it.kayit == 0 }.map { a0.asil(it.bas) }.toSet(); d.ayiklanan = ayik.filter { it.first == 0 }.map { a0.asil(it.second) }.toSet() }
             } catch (e: Durduruldu) { return null } finally { havuz.shutdownNow() }
         }
 
@@ -395,15 +397,17 @@ class Davranis private constructor(
 
         /** tur 0: gösterilmiş dağılma türleri, tur 1: hiç gösterilmemiş sayılan türler. */
         private class Bolum(val tur: Int, val ogrenme: List<Int>, val sinama: List<Int>)
+        /** Sınanan bir günün dağılma örneği, o günü sınayan modelin öğrenmesine girmez. */
+        private fun gunuSakla(l: List<Ornek>, b: Bolum): Bolum { val g = b.sinama.map { l[it].gun }.toSet(); return if (b.ogrenme.none { l[it].gosteri }) b else Bolum(b.tur, b.ogrenme.filter { !l[it].gosteri || l[it].gun !in g }, b.sinama) }
 
         private fun bolumler(l: List<Ornek>): List<Bolum> {
-            val adlar = l.filter { it.dagilma }.map { it.ad }.distinct().sorted(); val b = ArrayList<Bolum>()
+            val adlar = l.filter { it.dagilma && !it.gosteri }.map { it.ad }.distinct().sorted(); val b = ArrayList<Bolum>()
             fun ekle(tur: Int, sina: (Ornek) -> Boolean) {
-                val s = l.indices.filter { !l[it].yapay && sina(l[it]) }; if (s.none { l[it].dagilma } || s.none { !l[it].dagilma }) return
+                val s = l.indices.filter { !l[it].yapay && !l[it].gosteri && sina(l[it]) }; if (s.none { l[it].dagilma } || s.none { !l[it].dagilma }) return
                 val uc = s.groupBy { l[it].kayit }.mapValues { e -> e.value.map { l[it].bas } }
                 // Sınama penceresiyle çakışan pencere öğrenmeye girmez, yoksa model cevabı görmüş olur.
                 val o = l.indices.filter { i -> val q = l[i]; !sina(q) && uc[q.kayit]?.none { kotlin.math.abs(it - q.bas) < Akis.PENCERE } != false }
-                if (o.any { l[it].dagilma } && o.count { !l[it].dagilma } >= 30) b.add(Bolum(tur, o, s))
+                if (o.any { l[it].dagilma && !l[it].gosteri } && o.count { !l[it].dagilma } >= 30) b.add(gunuSakla(l, Bolum(tur, o, s)))
             }
             for (k in 0..3) ekle(0) { if (it.dagilma) it.blok == k % 2 else it.blok % 4 == k }
             val kac = min(4, adlar.size)
@@ -416,15 +420,15 @@ class Davranis private constructor(
          * gösterilmemiş türün sınavında tür bütün oturumlardan çıkar, sınama yine saklanan oturumdandır. null: koşul yok, [bolumler] kullanılır.
          */
         private fun oturumBolumleri(l: List<Ornek>, oturum: Int): List<Bolum>? {
-            val adlar = l.filter { it.dagilma }.map { it.ad }.distinct().sorted(); val tur = min(4, adlar.size); fun turu(o: Ornek) = adlar.indexOf(o.ad) % tur
+            val adlar = l.filter { it.dagilma && !it.gosteri }.map { it.ad }.distinct().sorted(); val tur = min(4, adlar.size); fun turu(o: Ornek) = adlar.indexOf(o.ad) % tur
             for (kac in min(4, oturum) downTo 2) {
-                val (dag, cal) = l.indices.filter { !l[it].yapay }.partition { l[it].dagilma }.let { (d, c) -> d.groupBy { l[it].oturum % kac } to c.groupBy { l[it].oturum % kac } }
+                val (dag, cal) = l.indices.filter { !l[it].yapay && !l[it].gosteri }.partition { l[it].dagilma }.let { (d, c) -> d.groupBy { l[it].oturum % kac } to c.groupBy { l[it].oturum % kac } }
                 fun ogrenme(k: Int, t: Int = -1) = l.indices.filter { l[it].oturum % kac != k && !(t >= 0 && l[it].dagilma && turu(l[it]) == t) }
-                fun yeter(o: List<Int>, d: Int) = o.count { l[it].dagilma } >= d && o.count { !l[it].dagilma } >= 30
+                fun yeter(o: List<Int>, d: Int) = o.count { l[it].dagilma && !l[it].gosteri } >= d && o.count { !l[it].dagilma } >= 30
                 val b = (0 until kac).map { k -> Bolum(0, ogrenme(k), dag[k].orEmpty() + cal[k].orEmpty()) }; if (b.any { !yeter(it.sinama, 10) || !yeter(it.ogrenme, 10) }) continue
                 // Her tür bir bölümde sınanır. Aynı bölüme düşen türler onun çalışmasını bölüşür: bir pencereyi tek model yargılar.
                 val yer = HashMap<Int, Int>(); if (tur >= 2) for (t in 0 until tur) (0 until kac).filter { k -> dag.getValue(k).any { turu(l[it]) == t } && yeter(ogrenme(k, t), 1) }.minByOrNull { k -> yer.values.count { it == k } * kac + (k - t).mod(kac) }?.let { yer[t] = it }
-                return b + yer.map { (t, k) -> val es = yer.filterValues { it == k }.keys.sorted(); Bolum(1, ogrenme(k, t), dag.getValue(k).filter { turu(l[it]) == t } + cal.getValue(k).filterIndexed { i, _ -> i % es.size == es.indexOf(t) }) } }
+                return (b + yer.map { (t, k) -> val es = yer.filterValues { it == k }.keys.sorted(); Bolum(1, ogrenme(k, t), dag.getValue(k).filter { turu(l[it]) == t } + cal.getValue(k).filterIndexed { i, _ -> i % es.size == es.indexOf(t) }) }).map { gunuSakla(l, it) } }
             return null }
 
         private class Puan(val puan: Float, val sinir: Float, val calisma: Int, val bilinen: Int, val yeni: Int, val adimlar: Map<Int, Int>, val dogrular: Map<Int, Int>) {
@@ -443,7 +447,7 @@ class Davranis private constructor(
             fun dogru(sec: (Ornek) -> Boolean = { true }): Float { val k = l.indices.filter { !l[it].dagilma && !f[0][it].isNaN() && sec(l[it]) }; return if (k.isEmpty()) Float.NaN else k.count { f[0][it] <= s }.toFloat() / k.size }
             fun yuz(x: Float) = if (x.isNaN()) -1 else (x * 100).roundToInt()
             val b = yakala(0); val y = yakala(1); val by = if (b.isNaN()) 0f else b; val yy = if (y.isNaN()) by else y
-            return Puan(0.6f * by + 0.4f * yy, s, yuz(dogru()).coerceAtLeast(0), yuz(by), yuz(y), l.filter { it.dagilma }.map { it.ad }.distinct().sorted().associateWith { a -> yuz(yakala(0) { it.ad == a }) }, l.filter { !it.dagilma }.map { it.ad }.distinct().sorted().associateWith { a -> yuz(dogru { it.ad == a }) })
+            return Puan(0.6f * by + 0.4f * yy, s, yuz(dogru()).coerceAtLeast(0), yuz(by), yuz(y), l.filter { it.dagilma && !it.gosteri }.map { it.ad }.distinct().sorted().associateWith { a -> yuz(yakala(0) { it.ad == a }) }, l.filter { !it.dagilma }.map { it.ad }.distinct().sorted().associateWith { a -> yuz(dogru { it.ad == a }) })
         }
 
         /** Çıktının olasılığa çevrilmesi (Platt). Yalnız eğim öğrenilir, sınır yanlış payından gelir. */

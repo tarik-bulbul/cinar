@@ -103,9 +103,10 @@ class AgDeposu(private val kok: File) {
         while (i < l.size && al(i, if (hepsi) enCok else enCok / 2)) i++
         if (!hepsi && i < l.size) { val n = l.size - i; val ort = (t / c.size.coerceAtLeast(1)).coerceAtLeast(1); val k = ((enCok - t) / ort).coerceIn(1, n); for (j in 0 until k) if (!al(i + (j * n.toLong() / k).toInt(), enCok)) break }
         return c.values.toList() }
-    /** [bas, son] aralığına değen sürekli ölçüm kayıtları. Kayıt en çok bir saatlik satır taşır, araları olabilir. */
-    fun ogrenciKayitlari(bas: Long, son: Long, isi: Int, yer: Int): List<OgrenciKaydi> = "gk".flatMap { tur -> synchronized(this) { kayitlar(tur) } }.filter { it[2] == "$isi" && it[3] == "$yer" && it[1].toLongOrNull()?.let { z -> z in bas..son + 2 * 3_600_000L } == true }
-        .mapNotNull { p -> synchronized(this) { oku(p.joinToString("_"), ogrenciKok) }?.let(OgrenciKaydi::oku)?.takeIf { it.n > 0 && it.zaman(0) < son } }
+    /** [bas, son] aralığına değen sürekli ölçüm kayıtları. Kayıt en çok bir saatlik satır taşır, araları olabilir. Bilerek dağılma ölçüm değildir: bütünü tek gösteri olan kayıt alınmaz. */
+    fun ogrenciKayitlari(bas: Long, son: Long, isi: Int, yer: Int): List<OgrenciKaydi> { val gosteri = ogrenciOlaylari().filter { it.startsWith("n ") }.map { it.split(' ') }.filter { it.size > 4 && it[3] == "$isi" && it[4] == "$yer" }.map { it[1] to it[2] }.toSet()
+        return "gk".flatMap { tur -> synchronized(this) { kayitlar(tur) } }.filter { it[2] == "$isi" && it[3] == "$yer" && it[1].toLongOrNull()?.let { z -> z in bas..son + 2 * 3_600_000L } == true }
+        .mapNotNull { p -> synchronized(this) { oku(p.joinToString("_"), ogrenciKok) }?.let(OgrenciKaydi::oku)?.takeIf { it.n > 0 && it.zaman(0) < son && (p[0] != "k" || "${it.zaman(0)}" to p[1] !in gosteri) } } }
     /** Verilen anların kayıtları: bitiş saati, iş, açı. */
     fun ogrenciYanitlari(l: List<Triple<Long, Int, Int>>): List<OgrenciKaydi> = l.distinct().mapNotNull { (z, i, y) -> synchronized(this) { oku("y_${z}_${i}_$y", ogrenciKok) }?.let(OgrenciKaydi::oku)?.takeIf { it.n > 0 } }
     /** Derin ağın anlarının zengin ölçüleri. Yanıtınki yanıt kaydında, etiketsiz anınki olağan ölçümün kaydındadır. Dosyalar tek tek açılır, bellekte yalnız istenen pencereler kalır. */

@@ -116,7 +116,7 @@ object EgitimBirlesimi {
         var n = 0; var hafta = 0
         for (a in d.anilar) {
             val i = e.isi(a.isi) ?: continue; val q = e.yer(a.yer) ?: continue
-            if (listOf(a.z, i.toLong(), q.toLong(), a.etiket.toLong(), a.olay) in var_ || (if (a.etiket != Etiket.YOK) Triple(a.olay, i, q) in olaylar else Triple(a.z, i, q) in etiketli)) continue
+            if (listOf(a.z, i.toLong(), q.toLong(), a.etiket.toLong(), a.olay) in var_ || (if (a.etiket != Etiket.YOK) (Triple(a.olay, i, q) in olaylar || a.olay != a.z && Triple(a.z, i, q) in etiketli) else Triple(a.z, i, q) in etiketli)) continue
             if (a.etiket != Etiket.YOK) bos[Triple(a.z, i, q)]?.let(cikan::add)
             y.ekle(if (i == a.isi && q == a.yer) a else Ani(a.z, i, q, a.etiket, a.olay, a.secili, a.v)); n++; hafta = a.hafta
         }
@@ -279,7 +279,7 @@ object EgitimBirlesimi {
             val u = r.n
             for (i in b until s) {
                 // Birleşen kayıtlarda her eğitim kendi oturumu olarak kalır.
-                val o = a.oturum(i); if (a !== ao || o.sira != so) { r.oturumBasla(o.an, o.tam); ao = a; so = o.sira }
+                val o = a.oturum(i); if (a !== ao || o.sira != so) { r.oturumBasla(o.an, o.tam, o.gosteri); ao = a; so = o.sira }
                 for (k in 0 until Akis.KANAL) v[k] = a[i, k]; r.ekle(v, i == b || a.kopuk[i])
             }
             for (q in a.araliklar) { val x = maxOf(q.b, b); val y = minOf(q.s, s); if (x < y) r.araliklar.add(Akis.Aralik(x - b + u, y - b + u, q.dagilma, q.ad, q.etiketli)) }

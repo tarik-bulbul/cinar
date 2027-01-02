@@ -31,7 +31,7 @@ import org.json.JSONObject
 internal class OgrenciKati(private val c: Context, private val ayar: Ayarlar, private val depo: AgDeposu, private val etiketleyici: Etiketleyici,
                            private val yazan: ExecutorService, private val agci: ExecutorService, private val kilit: Any, /** İşin açısında ileri eğitim kaydı duruyor mu. */ private val ileriVar: (Int, Int) -> Boolean, private val sicak: () -> Boolean) {
     /**
-     * Kullanıcının sözü. tur: y yanıt, n onaylı yönerge (yalnız eski serbest eğitim kayıtlarında), i ileri eğitimin gösterisi, d ileri eğitimde kullanıcının adlandırdığı an,
+     * Kullanıcının sözü. tur: y yanıt, n bilerek dağılma örneği ve eski serbest eğitimin onaylı yönergesi, i ileri eğitimin gösterisi, d ileri eğitimde kullanıcının adlandırdığı an,
      * a sonradan etiketlenen aralık: kaydı olağan ölçümünkidir, yalnız öğretir, sınava girmez.
      * [z0, z1]: saatler. simdiki: yanıt anında sistemin logiti. agirlik: yalnız ileri eğitimde, eğitimdeki payı.
      */
@@ -132,6 +132,20 @@ internal class OgrenciKati(private val c: Context, private val ayar: Ayarlar, pr
     }
     /** Yazan iş parçacığında çağrılır: on binlerce olayın metni kilidi tutmaz. */
     private fun yaz(l: List<Olay>) = depo.ogrenciOlayYaz(l.map { it.yaz() })
+
+    // ---- Dağılma örneği ----
+
+    /** Süren dağılma örneğinin kaydı. Yalnız bellektedir: yarım kalan bırakılır. */
+    private var ornek: OgrenciKaydi? = null
+    fun ornekSatir(s: Duyu.Satir, akis: List<FloatArray>, isi: Int, yer: Int) { if (akis.isEmpty() || yer == 0) return
+        val k = ornek?.takeIf { it.isi == isi && it.yer == yer } ?: OgrenciKaydi(isi, yer).also { ornek = it }; if (k.n == 0 || s.z > k.zaman(k.n - 1)) k.ekle(s, akis) }
+    fun ornekBirak() { ornek = null }
+    /** Örneğin [son]dan öncesi saklanır. Yönerge gibi az ağırlıkla öğretir, sınava girmez; sınanan günün örneği o günü sınayan üyeye gitmez. Dönüş: kaydın son saati, kayıt yetmiyorsa null. */
+    fun ornekBitir(son: Long, isi: Int, yer: Int): Long? { val k = ornek?.takeIf { it.isi == isi && it.yer == yer }; ornek = null; if (k == null) return null
+        val q = k.kesit(0, k.satir(son) + 1); if (q.baslar(1).isEmpty()) return null; val o = Olay('n', q.zaman(0), q.zaman(q.n - 1), isi, yer, OgrenciIleri.DAGILMA_P, Float.NaN)
+        ekle(listOf(o), q, 'k'); if (yargici != null || egitiyor) iste(); return o.z1 }
+    /** an: örneğin [ornekBitir]den dönen saati. */
+    fun ornekSil(isi: Int, yer: Int, an: Long) { val c = olaylar.filter { it.yonerge && it.isi == isi && it.yer == yer && it.z1 == an }.toHashSet(); if (c.isNotEmpty()) olayCikar({ it in c }) { depo.ogrenciKayitSil("k_${an}_${isi}_$yer") } }
 
     // ---- İleri eğitim ----
 
@@ -258,7 +272,7 @@ internal class OgrenciKati(private val c: Context, private val ayar: Ayarlar, pr
             // Yönerge kullanıcının onayladığı gösteridir, sınava girmez. Etiketçilerin etiketi denetimi yetince tam, yetene dek az ağırlıkla katılır. Uç an denetim yetince ve benzerinin
             // yanıtı bu üyenin eğitimindeyse katılır.
             val gorunen = y.map { it.id }.toSet(); val saklanan = yanitlar.filter { it.id !in gorunen }; val gizli = saklanan.minOfOrNull { it.bas } ?: Long.MAX_VALUE; val gunler = saklanan.flatMap { listOf(it.bas / GUN, it.son / GUN) }.toSet()
-            yonergeler + (if (pay < 1f) emptyList() else uclar.filter { u -> y.any { kotlin.math.abs(it.son - SURE - u.kaynak) < 3_000 } }.mapNotNull { u ->
+            yonergeler + (if (pay < 1f) emptyList() else uclar.filter { u -> y.any { kotlin.math.abs(it.son - SURE - u.kaynak) < 3_000 } && u.z / GUN !in gunler && (u.z + SURE) / GUN !in gunler }.mapNotNull { u ->
                 yeri(oturumlar, u.isi, u.aci, u.z, u.z + SURE)?.let { olay(it, u.z, u.z + SURE, if (u.dagilma == true) UC_P else 1 - UC_P, u.agirlik, false) } }) + (if (pay == 0f) emptyList() else etiketle(y.filter { it.kesin }.map { OyArsivi.Yanit(it.son, it.dagilma, if (it.son - it.bas > UZUN) it.bas else it.son) }, gizli, gunler)).mapNotNull { e ->
                 val son = e.z + SURE; yeri(oturumlar, e.oturum.isi, e.oturum.aci, e.z, son)?.let { olay(it, e.z, son, e.p, e.agirlik * pay, false) } }
         }

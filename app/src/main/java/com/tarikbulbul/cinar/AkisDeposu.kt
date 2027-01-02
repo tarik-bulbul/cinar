@@ -16,7 +16,7 @@ import org.json.JSONObject
 
 /**
  * İleri eğitimin sayı akışları ve onlardan eğitilen hareket modelleri, (iş, açı) başına. Görüntü içermez.
- * a: ileri eğitimin tamamı, s: serbest eğitimde yönergeyle etiketlenen bölümler, y: kullanıcının sorulara yanıtları, m: eğitilmiş model.
+ * a: ileri eğitimin tamamı, s: serbest eğitimde yönergeyle etiketlenen bölümler ve dağılma örnekleri, y: kullanıcının sorulara yanıtları, m: eğitilmiş model.
  *
  * a, s ve y büyüyen dosyalardır ([AkisDosyasi]): her kayıt ayrı bir oturum olarak, anıyla sona eklenir, tamamı durur. Eğitim çok uzun kaydın dengeli bir bölümünü okur.
  */
@@ -61,16 +61,18 @@ class AkisDeposu(private val kok: File) {
                 check(if (kalan == 0) f.delete() else g.renameTo(f)) { "yanıt kaydı yerine konamadı" }; dosya('m', isi, yer).delete() }
             return true } finally { g.delete() } }
 
-    /** Eğitime yetecek kayıt var mı: ileri ya da serbest eğitim. */
-    @Synchronized fun veriVar(isi: Int, yer: Int) = varMi(isi, yer) || dosya('s', isi, yer).exists()
+    /** Eğitime yetecek kayıt var mı: ileri ya da serbest eğitim. Yalnız dağılma örneği yetmez. */
+    fun veriVar(isi: Int, yer: Int) = varMi(isi, yer) || oturumlar('s', isi, yer).any { !it.gosteri }
     @Synchronized fun serbestVar(isi: Int, yer: Int) = dosya('s', isi, yer).exists()
     @Synchronized fun serbest(isi: Int, yer: Int, enCok: Int = AkisDosyasi.EGITIM): Akis? = AkisDosyasi.oku(dosya('s', isi, yer), enCok)
-    /** Son yazıldığı an, yoksa 0. */
-    @Synchronized fun serbestAni(isi: Int, yer: Int): Long = dosya('s', isi, yer).lastModified()
+    /** Son serbest eğitimin anı, bilinmiyorsa dosyanın son yazıldığı; yoksa 0. Dağılma örneği sayılmaz: günü, o günün yanıtlarını eğitim oturumuna çevirmesin. */
+    fun serbestAni(isi: Int, yer: Int): Long = oturumlar('s', isi, yer).lastOrNull { !it.gosteri }?.let { if (it.an > 0) it.an else dosya('s', isi, yer).lastModified() } ?: 0L
     /** Önceki oturumların boyu. Süren oturumun bölümleri her yazışta bunun ardına baştan yazılır. */
     @Synchronized fun serbestBoyu(isi: Int, yer: Int): Long = AkisDosyasi.son(dosya('s', isi, yer))
     /** Dönüş: kullanılan boy. Dosya bu arada değiştiyse verilenden başkadır. Süren oturumun anı ilk yazıldığı andır, baştan yazılınca değişmez. */
     @Synchronized fun serbestYaz(isi: Int, yer: Int, boy: Long, a: Akis, an: Long = System.currentTimeMillis()): Long { val f = dosya('s', isi, yer); val o = if (AkisDosyasi.sinirMi(f, boy)) boy else AkisDosyasi.son(f); ekle(f, o, a.takeIf { it.n > 0 }, AkisDosyasi.oturumAni(f, o).let { if (it != 0L) it else an }); return o }
+    /** Dağılma örneği serbest eğitimlerin ardına kendi oturumu olarak eklenir, öncekilere dokunulmaz. */
+    @Synchronized fun dagilmaEkle(isi: Int, yer: Int, a: Akis, an: Long) { val f = dosya('s', isi, yer); ekle(f, AkisDosyasi.son(f), a, an); dosya('m', isi, yer).delete() }
     /** Satır sayısı ve aralıklar, yoksa null. */
     @Synchronized fun serbestOzeti(isi: Int, yer: Int): Pair<Int, List<Akis.Aralik>>? = AkisDosyasi.ozet(dosya('s', isi, yer))
     @Synchronized fun serbestSil(isi: Int, yer: Int) { dosya('s', isi, yer).delete() }
