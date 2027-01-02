@@ -279,7 +279,7 @@ object EgitimBirlesimi {
             val u = r.n
             for (i in b until s) {
                 // Birleşen kayıtlarda her eğitim kendi oturumu olarak kalır.
-                val o = a.oturum(i); if (a !== ao || o.sira != so) { r.oturumBasla(o.an, o.tam); ao = a; so = o.sira }
+                val o = a.oturum(i); if (a !== ao || o.sira != so) { r.oturumBasla(o.an, o.tam, o.gosteri); ao = a; so = o.sira }
                 for (k in 0 until Akis.KANAL) v[k] = a[i, k]; r.ekle(v, i == b || a.kopuk[i])
             }
             for (q in a.araliklar) { val x = maxOf(q.b, b); val y = minOf(q.s, s); if (x < y) r.araliklar.add(Akis.Aralik(x - b + u, y - b + u, q.dagilma, q.ad, q.etiketli)) }

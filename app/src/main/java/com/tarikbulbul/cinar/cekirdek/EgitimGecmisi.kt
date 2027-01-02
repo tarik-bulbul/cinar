@@ -10,6 +10,8 @@ import kotlin.math.max
 class EgitimOturumu(val an: Long, val sira: Int, val b: Int, val n: Int, val dagilma: Int, val iz: Int) {
     val kimlik: String get() = "$an-$sira-$n-${Integer.toHexString(iz)}"
     val sure: Long get() = n * Akis.ADIM
+    /** Baştan sona bilerek dağılma, [Akis.Oturum.gosteri]. */
+    val gosteri: Boolean get() = dagilma >= n
 }
 
 /**

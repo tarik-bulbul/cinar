@@ -1196,6 +1196,7 @@ class DikkatMotoru(
         if (kopuk) { satirlar.clear(); karar = null; kararL = Float.NaN; agKarar = null; agL = Float.NaN; ogrenciSil() }
         satirlar.addLast(v); while (satirlar.size > SATIR_EN_COK) satirlar.removeFirst()
         if (ogretim && !ileriKoptu) ileri?.satir(satirAni, v, kopuk)
+        ornekSatir(v, kopuk)
         // Eğitim ve fotoğraf anları bilerek yapılan davranıştır: seyir ve arşiv onları ölçüm sanmasın.
         if (ogretim || fotoModu || yonerge != 0) seyir?.kes() else seyir?.satir(satirAni, v, kopuk, ekranda)
         serbestSatir(v, kopuk)
@@ -1483,11 +1484,32 @@ class DikkatMotoru(
         if (degisti) kumeDegis()
     }
 
+    /** Bitmiş dağılma örneği. son: son satırının saati. */
+    class DagilmaOrnegi(val akis: Akis, val son: Long)
+    private var ornek: Akis? = null; private val ornekSaat = ArrayList<Long>(); private var ornekYeri = 0; private var ornekHiza = FloatArray(0); private var bitenOrnek: DagilmaOrnegi? = null
+    /** Dağılma örneğinin akışı toplanıyor: başındaki kenar geçti, açı ve hiza değişmedi. */
+    var ornekSuruyor = false
+        private set
+    /** Son biten örnek, bir kez. Kısa kaldıysa null. */
+    fun ornekAl(): DagilmaOrnegi? = bitenOrnek.also { bitenOrnek = null }
+    private fun ornekSatir(v: FloatArray, kopuk: Boolean) { val a = ornek ?: return; if (ogretimMs < KOTU_KENAR) return
+        val h = kx + ky; if (a.n == 0) { ornekYeri = yer; ornekHiza = h; ornekSuruyor = true }
+        // Dağınık bakışla yapılan hizalamaya güvenilmez: sonrası alınmaz.
+        if (!ornekSuruyor || ornekYeri != 0 && yer != ornekYeri || !h.contentEquals(ornekHiza)) { ornekSuruyor = false; return }
+        a.ekle(v, kopuk || a.n == 0); ornekSaat.add(satirAni) }
+    /** Sonundaki kenar kırpılır, ileri eğitimdeki gibi birer dakikalık dilimlere ayrılır. */
+    private fun ornekBitir() { val a = ornek; ornek = null; ornekSuruyor = false; bitenOrnek = null; if (a == null || a.n == 0) return
+        val bitis = if (sonKare < 0) ornekSaat.last() else sonKare; a.geriAl(ornekSaat.count { bitis - it <= KOTU_KENAR }); if (a.baslar(Akis.PENCERE).isEmpty()) return
+        val dilim = (60_000 / Akis.ADIM).toInt(); var b = 0
+        while (b < a.n) { val s = if (a.n - b < dilim + Akis.PENCERE) a.n else b + dilim; a.araliklar.add(Akis.Aralik(b, s, true, Ad.ADIM, false)); b = s }
+        bitenOrnek = DagilmaOrnegi(a, ornekSaat[a.n - 1]) }
+
     /** Uzun eğitim. Süreyi kullanıcı belirler. kotu: bilerek dağılınıyor, bunun için konum önceden tanınmış olmalı. */
     fun ogretimBasla(kotu: Boolean = false): Boolean {
         if (evre == Evre.KAPALI || kotu && (evre != Evre.OLCUYOR || !saklanir)) return false
         ogretimKotu = kotu; ogretimSuruyor = true; fotoModu = false
         ogretim = true; ogretimMs = 0; ogretimYeni = 0; ogretimTekrar = 0; egitim = null
+        ornek = if (kotu && ileri == null) Akis() else null; ornekSaat.clear(); ornekSuruyor = false; bitenOrnek = null
         dalgin = 0.05f; dagilmaAni = -1; esikUstu = 0; blokSil()
         // Gösterilen dağılma, günün odak süresine yazılmaz.
         odakta = !kotu; if (kotu) odagiBitir(sonKare)
@@ -1497,7 +1519,7 @@ class DikkatMotoru(
 
     fun ogretimBitir() {
         if (!ogretim) return
-        ogretimSuruyor = false
+        ogretimSuruyor = false; ornekBitir()
         // Yarım kalan örnek de bir buçuk dakikayı geçtiyse değerlendirilir.
         if (ogretimKotu) { kotuBitir(sonKare); odakta = true }
         else if (evre == Evre.OLCUYOR && blokGecerli >= 90_000) blokBitir(sonKare)

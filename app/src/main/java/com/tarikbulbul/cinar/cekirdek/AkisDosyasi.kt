@@ -41,11 +41,13 @@ object AkisDosyasi {
             for (k in kk) kopuk.set(k + n); if (n > 0 && u > 0) kopuk.set(n); ar.addAll(rr)
             // Sıra hiç geri gitmez: iki bölüm aynı oturum sanılmasın.
             val sira = max((l.lastOrNull()?.oturum?.sira ?: -1) + 1, q.getOrNull(5)?.toIntOrNull() ?: 0)
-            l.add(Parca(p, v, v + u * SATIR, n, u, rr, Akis.Oturum(n, sira, q.getOrNull(4)?.toLongOrNull() ?: 0L, tamMi(rr, n, u)))); n += u; p = v + u * SATIR
+            l.add(Parca(p, v, v + u * SATIR, n, u, rr, Akis.Oturum(n, sira, q.getOrNull(4)?.toLongOrNull() ?: 0L, tamMi(rr, n, u), gosteriMi(rr, n, u)))); n += u; p = v + u * SATIR
         } catch (e: RuntimeException) { break } }
         return Dizin(l, n, kopuk, ar) }
 
     private fun tamMi(l: List<Akis.Aralik>, b: Int, n: Int): Boolean { val d = java.util.BitSet(); for (r in l) if (r.dagilma || r.ad == Ad.DAGILMA) d.set(max(0, r.b - b), max(0, r.s - b)); return d.cardinality().let { it >= Akis.PENCERE && n - it >= Akis.PENCERE } }
+
+    private fun gosteriMi(l: List<Akis.Aralik>, b: Int, n: Int): Boolean { if (n == 0 || l.any { it.etiketli || !it.dagilma }) return false; val d = java.util.BitSet(); for (r in l) d.set(max(0, r.b - b), max(0, r.s - b)); return d.nextClearBit(0) >= n }
 
     private const val SATIR = Akis.KANAL * 2
     private inline fun satirlar(m: ByteBuffer, z: Dizin, b: Int, s: Int, f: (Int, FloatArray) -> Unit) { val v = FloatArray(Akis.KANAL)
@@ -156,7 +158,7 @@ object AkisDosyasi {
         val secilen = g.indices.flatMap { sec(g[it], pay[it]) }.sortedBy { it.b }
         val a = Akis(); val yer = IntArray(secilen.sumOf { it.n }); var onceki = -1; var dn = 0; val sira = HashMap<Akis.Aralik, Int>(); for (r in z.araliklar) if (r.dagilma && !r.etiketli) sira[r] = dn++
         val ar = z.araliklar.sortedBy { it.b }; val uz = ar.maxOfOrNull { it.s - it.b } ?: 0; var j = 0
-        val ot = z.oturumlar; var t = 0; fun oturum(i: Int) { while (t < ot.size && ot[t].b <= i) { val q = ot[t++]; a.oturumlar.add(Akis.Oturum(a.n, q.sira, q.an, q.tam)) } }
+        val ot = z.oturumlar; var t = 0; fun oturum(i: Int) { while (t < ot.size && ot[t].b <= i) { val q = ot[t++]; a.oturumlar.add(Akis.Oturum(a.n, q.sira, q.an, q.tam, q.gosteri)) } }
         for (q in secilen) { val o = a.n; val kop = q.b != onceki; onceki = q.s
             satirlar(m, z, q.b, q.s) { i, v -> oturum(i); yer[a.n] = i; a.ekle(v, z.kopuk[i] || kop && i == q.b) }
             while (j < ar.size && ar[j].b + uz <= q.b) j++; var k = j
