@@ -170,7 +170,7 @@ class DikkatMotoru(
         set(v) { if (field == v) return
             if (field == 0) { odagiBitir(sonKare); blokSil() }
             // Tur bitti: gösteri son pencerede, belirtilerin geçmişinde ve modellerin yumuşatılmış yargısında kalmasın, olağan karara sızar.
-            if (v == 0) { belirtiler?.temizle(); karar = null; kararL = Float.NaN; agKarar = null; agL = Float.NaN; ogrenciSil(); satirlar.clear(); yargilar.clear(); sonKapak.clear(); sonDurus.clear(); yukselisAni = -1; esikUstu = 0; kotuler.clear(); hareketBelirsizSn = 0; agBelirsizSn = 0 }
+            if (v == 0) { belirtiler?.temizle(); karar = null; kararL = Float.NaN; agKarar = null; agL = Float.NaN; ogrenciSil(); satirlar.clear(); yargilar.clear(); sonKapak.clear(); sonDurus.clear(); yukselisAni = -1; esikUstu = 0; kotuler.clear(); hareketBelirsizSn = 0; agBelirsizSn = 0; celiskiSn = 0; seyirBelirsizSn = 0 }
             field = v }
 
     /** Fotoğraflı eğitim açık: yargılanmaz, hiçbir şey kendiliğinden öğrenilmez. */
@@ -1311,8 +1311,14 @@ class DikkatMotoru(
         private set
 
     /** Soru ekrana geldi: yanıt, bu ana kadarki davranışa verilecek. */
-    fun soruSoruldu(t: Long) { uyariSatirlari = satirlar.toList(); uyariAni = t; hareketBelirsizSn = 0; agBelirsizSn = 0 }
+    fun soruSoruldu(t: Long) { uyariSatirlari = satirlar.toList(); uyariAni = t; hareketBelirsizSn = 0; agBelirsizSn = 0; celiskiSn = 0; seyirBelirsizSn = 0 }
     var agBelirsizSn = 0
+        private set
+    /** Söz hakkı olan iki üye kaç saniyedir birbirine ters konuşuyor. */
+    var celiskiSn = 0
+        private set
+    /** Seyir kaç saniyedir kararsız ya da bu davranışa yabancı. Kişinin yanıtlarıyla eğitilmemiş ya da sözü olmayan model sayılmaz. */
+    var seyirBelirsizSn = 0
         private set
     /** "Kısmen": iki yana da örnek olmaz, yalnız derin ağa ortada bir an olarak girer. */
     fun kismen() = davranisYaniti(false, true)
@@ -1831,6 +1837,7 @@ class DikkatMotoru(
         // Ağın tanımadığı ya da üç ağın ayrı düştüğü an en öğretici sorudur. Sözü olan öğrencide de öyledir; onun açıkça tersini söylediği karar da sorulur.
         fun belirsiz(k: AgModeli.Karar) = k.tanidik < 0.35f || k.uyum < 0.5f
         agBelirsizSn = if (agKarar?.let { t - agAni < 5_000 && belirsiz(it) } == true || ogrenciKarar?.let { ogrenciPayi(t) > 0f && (belirsiz(it) || abs(ogrenciL) > 1f && (ogrenciL > 0f) != (l > 0f)) } == true) agBelirsizSn + 1 else 0
+        seyirBelirsizSn = if (seyir?.let { s -> t - s.kararAni <= 10_000 && s.model?.sonuc?.let { !it.onEgitim && it.guc > 0f } == true && s.karar?.let { it.tanidik < 0.35f || it.belirsizlik > 0.5f } == true } == true) seyirBelirsizSn + 1 else 0
         // Çalışır gibi yapıp dağılmada bakış işin üstündedir. Hareket modeli dağılma diyorsa bakışın yeri tek başına bağışlatmaz.
         // Kurulun az dinlediği üye bakışı tek başına geçersiz kılamaz.
         val c = kurul?.carpanlar
@@ -1843,6 +1850,7 @@ class DikkatMotoru(
         val dondu = !hareketKotu && icerideSn >= 8 && f[5] < 0.8f && f[7] < 0.3f && f[10] < 0.3f
         dalgin = OdakModeli.sigmoid(OdakModeli.logit(beklenen) + l * YUMUSATMA - if (dondu) 0.25f else 0f)
         yargiYaz(t, eski, l)
+        celiskiSn = if (Kurul.celiski(yargilar.last(), c)) celiskiSn + 1 else 0
         anlikPuan = (100 * (1 - 0.55f * dalgin - 0.45f * OdakModeli.sigmoid(l))).roundToInt().coerceIn(0, 100)
         dkTop += anlikPuan; dkN++
         pencere.addLast(anlikPuan); while (pencere.size > PENCERE) pencere.removeFirst()

@@ -1043,6 +1043,7 @@ object Merkez {
         q.b.yargi?.let { v -> karne.ekle(Karne.Not(q.z, true, etiket, v[0], v[1], v[2], v[3], v[4])); karneIsle(); val m = karne.yaz(); yazan.execute { agDepo.karneYaz(m) }; kurulEkle(q.z, true, etiket, v, q.ortam, q.isi) }
         if (!motor.ayar.egitim) return
         etiketleyici.gunlukYanit(q.z, etiket, true, q.isi, q.yer); if (q.yer == 0) return
+        etiketleyici.ucYanit(q.z, etiket, q.isi, q.yer)
         q.kayit?.let { ogrenci.yanit(q.z - 59_000, q.z, etiket, q.b.yargi?.get(3) ?: Float.NaN, q.isi, q.yer, it) }
         bellek?.let { it.ekle(q.z, q.isi, q.yer, etiket, false, q.satirlar); bellekSakla(t) }
         if (etiket == Etiket.KISMEN) return
@@ -1117,6 +1118,7 @@ object Merkez {
         // Öteki kayıtların anahtarı. Bellek daha okunmadıysa onlar yanıtı sonra, başka bir anla yazar.
         val anahtar = if (bellek == null) 0L else bekleyen?.z ?: t
         val tur = when (u?.tur) { null -> EtiketDefteri.KENDI; Tur.SORU -> EtiketDefteri.SORU; Tur.DIKKAT -> EtiketDefteri.UYARI; else -> EtiketDefteri.BILINMIYOR }
+        if (anahtar != 0L && motor.ayar.egitim && motor.yer != 0 && (u?.tur == Tur.SORU && y != 2 || u?.tur == Tur.DIKKAT && y < 2)) etiketleyici.ucYanit(anahtar, if (y == 0) Etiket.ODAK else if (y == 1) Etiket.DAGILMA else Etiket.KISMEN, isi, motor.yer)
         if (u?.tur == Tur.SORU && y < 2 && bekleyen?.rastgele == true) etiketleyici.rastgele(if (y == 1) Etiket.DAGILMA else Etiket.ODAK)
         if (y == 3) {
             if (u?.tur == Tur.SORU) { if (u.f != null) depo.yanitYaz(t, u.f, 0.5f, 0.5f, isi, motor.yer, anahtar, tur); motor.kismen(); agBak(t); bekleyen = null; modeliKur(); sorSn = 0 }
@@ -2463,13 +2465,16 @@ object Merkez {
     private fun sor(t: Long) {
         // Derin çalışma ve serbest eğitim bölünmez.
         if (serbestSuruyor || motor.ogretim || motor.fotoModu || derin.surer || sorulanAn(t) != null || ayar.sor == 0 || uyari != null || t - sonUyari < 10 * 60_000L || !ayar.ekranUyari) return
+        val acik = ekran && !sorBekler(t); val gun = Analiz.gunBasi(t); if (gun != secimGunu) { secimGunu = gun; secimSayisi = 0 }
+        // Söz hakkı olan üyelerin birbirine ters düştüğü an en öğreticisidir, öne geçer. Günlük sınır aşağıdakilerle ortaktır.
+        if (acik && motor.celiskiSn >= 40 && secimSayisi < 4 && t - sonBelirsiz > 25 * 60_000L) { sonBelirsiz = t; secimSayisi++; soruVer(t, false); return }
         // Hareket modelinin yabancı kaldığı ya da karar veremediği davranış sorulur, yanıt eğitime katılır. Başka günlerin farkı böyle öğrenilir.
-        val acik = ekran && !sorBekler(t)
         if (acik && motor.hareketBelirsizSn >= 45 && t - sonBelirsiz > 15 * 60_000L) { sonBelirsiz = t; sorSn = 0; soruVer(t, false); return }
         // Derin ağın tanımadığı ya da bugüne dek yanıtlananlara benzemeyen an da sorulur. İkincisi model yokken de çalışır:
         // sistem etiketsiz tarar, neyin olağandışı olduğunu kendi bulur, ne anlama geldiğini kullanıcıdan öğrenir. Günde en çok dört kez, soruların arası açık kalsın.
-        val gun = Analiz.gunBasi(t); if (gun != secimGunu) { secimGunu = gun; secimSayisi = 0 }
-        if (acik && (motor.agBelirsizSn >= 40 || yeniSayisi >= 3) && secimSayisi < 4 && t - sonBelirsiz > 25 * 60_000L) { sonBelirsiz = t; yeniSayisi = 0; secimSayisi++; soruVer(t, false); return }
+        if (acik && (motor.agBelirsizSn >= 40 || motor.seyirBelirsizSn >= 40 || yeniSayisi >= 3) && secimSayisi < 4 && t - sonBelirsiz > 25 * 60_000L) { sonBelirsiz = t; yeniSayisi = 0; secimSayisi++; soruVer(t, false); return }
+        // Yaşanan an, hiçbir gruba oturmayıp yineleyen eski anlara benziyor: yanıtı onları da adlandırır.
+        if (acik && secimSayisi < 4 && t - sonBelirsiz > 25 * 60_000L && etiketleyici.ucaBenzer(t)) { sonBelirsiz = t; secimSayisi++; soruVer(t, false); return }
         // Öğrencinin dağılma örneği daha azken dağılmaya benzeyen an sorulur. Günlük sınır ortaktır.
         if (acik && ogrenci.dagilmaAz && motor.dalgin >= 0.55f && secimSayisi < 4 && t - sonBelirsiz > 25 * 60_000L) { sonBelirsiz = t; secimSayisi++; soruVer(t, false); return }
         if (sorSiniri == 0) sorSiniri = ayar.sor * 60 * 3 / 4 + kotlin.random.Random.nextInt(ayar.sor * 60 / 2)

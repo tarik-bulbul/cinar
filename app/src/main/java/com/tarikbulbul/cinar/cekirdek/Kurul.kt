@@ -208,6 +208,17 @@ class Kurul {
             return (1 - t) * guvenPayi(hepO, hepD) * (ILK_PAY + (tavan - ILK_PAY) * n / (n + 5f)) + t * guvenPayi(dogalO, dogalD) * enCok
         }
 
+        /** Bu kadar açık konuşan üyenin sözü belirgindir, logit. */
+        private const val BELIRGIN = 1f
+        /**
+         * Söz hakkı olan iki üye o saniyede belirgin ve ters yönde konuşuyor mu. y: DikkatMotoru.yargi sırasıyla; eskimiş görüş orada NaN'dır.
+         * Yön, kararınki gibi duyarlılık kaydırmasıyla okunur. carpan: [carpanlar]; Kurul'un susturduğu üye ve sessiz öğrenci sayılmaz.
+         */
+        fun celiski(y: FloatArray, carpan: FloatArray? = null): Boolean { val n = not(0L, false, Etiket.YOK, y, IntArray(0)); var odak = false; var dagilma = false
+            for (i in 0 until UYE) { if (!n.gorus(i) || n.w0[i] * (carpan?.get(i) ?: 1f) <= 0f) continue
+                val l = n.l[i] + n.k; if (l > BELIRGIN) dagilma = true else if (l < -BELIRGIN) odak = true }
+            return odak && dagilma }
+
         /** Zincirin açılımı: hareket modeli belirtilerin, derin ağ ikisinin, seyir üçünün, öğrenci (wo) hepsinin üstüne katılır. Toplam 1'dir. */
         fun paylar(wh: Float, wa: Float, ws: Float, w: FloatArray, wo: Float = 0f) { w[ESKI] = (1 - wh) * (1 - wa) * (1 - ws) * (1 - wo); w[HAREKET] = wh * (1 - wa) * (1 - ws) * (1 - wo); w[DERIN] = wa * (1 - ws) * (1 - wo); w[SEYIR] = ws * (1 - wo); w[OGRENCI] = wo }
 
