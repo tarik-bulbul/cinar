@@ -1,0 +1,19 @@
+name: Ana derleme
+on:
+  push:
+    branches: [ana-derleme]
+permissions:
+  contents: write
+jobs:
+  derle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: ./gradlew assembleRelease
+      - run: |
+          mkdir s && cp app/build/outputs/apk/release/app-release.apk s/cinar.apk && echo "$GITHUB_SHA" > s/sha
+          cd s && git init -q -b ana-derleme-sonuc && git add -A && git -c user.name=d -c user.email=d@localhost commit -qm apk
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ana-derleme-sonuc

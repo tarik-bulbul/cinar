@@ -1,0 +1,10 @@
+.gradle/
+.cg/
+.androidide/
+build/
+local.properties
+*.apk
+app/src/main/assets/*.task
+app/src/main/assets/*.tflite
+!app/src/main/assets/ogrenci.tflite
+*.keystore

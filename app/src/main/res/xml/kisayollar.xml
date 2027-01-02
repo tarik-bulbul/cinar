@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="baslat" android:enabled="true" android:icon="@drawable/bildirim" android:shortcutShortLabel="@string/baslat">
+        <intent android:action="com.tarikbulbul.cinar.BASLA" android:targetPackage="com.tarikbulbul.cinar" android:targetClass="com.tarikbulbul.cinar.AnaEkran" />
+    </shortcut>
+</shortcuts>
