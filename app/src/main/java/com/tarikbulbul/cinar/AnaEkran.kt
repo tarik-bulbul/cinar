@@ -346,6 +346,10 @@ class AnaEkran : Activity() {
         @JavascriptInterface fun serbestSil(isi: Int, yer: Int): String = Merkez.serbestSil(isi, yer)
         @JavascriptInterface fun ileriListesi(): String = Merkez.ileriListesi()
         @JavascriptInterface fun ag(): String = Merkez.agJson()
+        /** Beş üyenin eğitim durumu. Saniyede bir çağrılabilir. */
+        @JavascriptInterface fun egitimDurumu(): String = Merkez.egitimDurumu()
+        /** Eksik örnekler, en çok üç satır. */
+        @JavascriptInterface fun egitimOnerileri(): String = Merkez.egitimOnerileri()
         @JavascriptInterface fun agYinele(): String = Merkez.agYinele()
         @JavascriptInterface fun ileriResim(no: Int): String = Merkez.ileriResim(no)
         @JavascriptInterface fun ileriEtiketle(no: Int, dagilma: Boolean): Int = Merkez.ileriEtiketle(no, dagilma)
