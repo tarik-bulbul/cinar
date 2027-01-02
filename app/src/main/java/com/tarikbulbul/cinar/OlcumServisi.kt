@@ -169,6 +169,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
             CALISIYORDUM -> Merkez.yanitla(0)
             DALMISTIM -> Merkez.yanitla(1)
             KISMEN -> Merkez.yanitla(3)
+            DALGINDIM -> if (basladi) dalgindim()
             DERIN -> { derinSayac = 0; derinBaslat() }
             KAMERA -> isci.post { if (Merkez.durum != Durum.BOSTA && Merkez.durum != Durum.DURAKLATILDI) kamerayiAc() }
         }
@@ -180,6 +181,15 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
         // Numarasız durdurma, sırada bekleyen yeni bir başlatmayı da iptal eder ve sistem uygulamayı kapatır.
         if (!basladi && !Merkez.calisiyor) stopSelf(startId)
         return if (basladi) START_STICKY else START_NOT_STICKY
+    }
+
+    private var dalginAni = 0L
+    /** Bildirimdeki "Dalgındım". Art arda dokunuşun ikincisini Merkez saymaz; yazılmadı sanılmasın diye ilkinin yanıtı yinelenir. */
+    private fun dalgindim() {
+        val t = SystemClock.elapsedRealtime()
+        if (Merkez.dalgindim()) dalginAni = t
+        bildirim.notDus(if (dalginAni > 0 && t - dalginAni < 20_000) "Yazıldı" else "Şu an yazılamaz")
+        isci.postDelayed(::bildirimYenile, Bildirim.NOT_SURE + 200)
     }
 
     private fun baslat(sonOgrenilen: Boolean) {
@@ -639,7 +649,7 @@ class OlcumServisi : Service(), Merkez.Dinleyici {
 
     companion object {
         const val BASLAT = "baslat"; const val BASLAT_SON = "baslatSon"; const val DURAKLAT = "duraklat"; const val DEVAM = "devam"
-        const val DURDUR = "durdur"; const val MOLA = "mola"; const val CALISIYORDUM = "calisiyordum"; const val DALMISTIM = "dalmistim"; const val KISMEN = "kismen"; const val KAMERA = "kamera"; const val DERIN = "derin"
+        const val DURDUR = "durdur"; const val MOLA = "mola"; const val CALISIYORDUM = "calisiyordum"; const val DALMISTIM = "dalmistim"; const val KISMEN = "kismen"; const val DALGINDIM = "dalgindim"; const val KAMERA = "kamera"; const val DERIN = "derin"
         private const val ETIKET = "Cinar"
         private const val KISI_KENAR = 480
         private const val YUZ_KENAR = 416

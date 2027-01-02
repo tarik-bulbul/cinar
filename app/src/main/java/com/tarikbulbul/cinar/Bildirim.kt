@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
+import android.os.SystemClock
 import com.tarikbulbul.cinar.cekirdek.Durum
 
 class Bildirim(private val c: Context) {
@@ -32,6 +33,11 @@ class Bildirim(private val c: Context) {
         )
     }
 
+    /** Kısa bir not birkaç saniye özetin yerinde durur. Ölçüm bildirimi işçi iş parçacığında, not ana iş parçacığında yazılır. */
+    @Volatile private var not: Pair<String, Long>? = null
+    /** Bildirimdeki düğmenin yanıtı, sessiz. Süresi dolunca bildirim bir kez daha yenilenmeli. */
+    fun notDus(m: String) { not = m to SystemClock.elapsedRealtime() + NOT_SURE; olcumYenile() }
+
     fun olcum(): Notification {
         val (an, odak, puan) = Merkez.ozet()
         val mola = Merkez.mola
@@ -49,11 +55,12 @@ class Bildirim(private val c: Context) {
             else -> b.setContentTitle("Aranıyor")
         }
         b.setShowWhen(true)
-        b.setContentText(if (Merkez.sorun != null && Merkez.calisiyor) Merkez.sorun else "Bugün odak ${Metin.sure(odak)}" + if (puan >= 0 && mola == 0L) ", puan $puan" else "")
+        b.setContentText(not?.takeIf { SystemClock.elapsedRealtime() < it.second }?.first ?: if (Merkez.sorun != null && Merkez.calisiyor) Merkez.sorun else "Bugün odak ${Metin.sure(odak)}" + if (puan >= 0 && mola == 0L) ", puan $puan" else "")
         // Derin çalışma bildirimden bölünmez.
         if (Merkez.derinde) return b.build()
         if (an.durum == Durum.DURAKLATILDI) b.addAction(eylem("Devam et", OlcumServisi.DEVAM)) else b.addAction(eylem("Ara ver", OlcumServisi.DURAKLAT))
         b.addAction(eylem("Durdur", OlcumServisi.DURDUR))
+        if (an.durum == Durum.MASADA && mola == 0L && Merkez.ayar.dikkat && !Merkez.ileriSuruyor) b.addAction(eylem("Dalgındım", OlcumServisi.DALGINDIM))
         return b.build()
     }
 
@@ -124,6 +131,7 @@ class Bildirim(private val c: Context) {
 
     companion object {
         const val OLCUM_NO = 1
+        const val NOT_SURE = 4_000L
         private const val UYARI_NO = 2
         private const val OZET_NO = 3
         private const val UYARI_ACIK = "uyariAcik"; private const val OZET = "ozet"
