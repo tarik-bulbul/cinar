@@ -128,9 +128,12 @@ class OgrenciKaydi(val isi: Int, val yer: Int) {
     /** Kesintisiz pencerelerin başları. */
     fun baslar(kaydirma: Int): List<Int> { val l = ArrayList<Int>(); var i = 0; while (i + OgrenciGirisi.T <= n) { val k = kopuk.nextSetBit(i + 1); if (k in i + 1 until i + OgrenciGirisi.T) { i = k; continue }; l.add(i); i += kaydirma }; return l }
 
-    /** Ham pencere: satır başına CIK sayı, bilinmeyen NaN. */
+    /** i. satırın akış özeti. */
+    internal fun akisi(i: Int): FloatArray = (i * OgrenciGirisi.SAYI + OgrenciGirisi.AKIS_YERI).let { v.copyOfRange(it, it + OgrenciGirisi.AKIS) }
+
+    /** Ham pencere: satır başına CIK sayı, bilinmeyen NaN. Duygu kayıtta dursa da bilinmiyor sayılır: eğitim de karar da buradan okur. */
     fun pencere(b: Int): FloatArray { val c = OgrenciGirisi.CIK; val p = FloatArray(OgrenciGirisi.T * c); for (i in 0 until OgrenciGirisi.T) satir(b + i, p, i * c); return p }
-    internal fun satir(i: Int, p: FloatArray, o: Int) { val s = OgrenciGirisi.SAYI; v.copyInto(p, o, i * s, (i + 1) * s)
+    internal fun satir(i: Int, p: FloatArray, o: Int) { val s = OgrenciGirisi.SAYI; v.copyInto(p, o, i * s, (i + 1) * s); for (k in Duyu.IFADE until Duyu.EL) if (Duyu.duygu(k)) p[o + k] = Float.NaN
         for (k in 0 until Duyu.GOMU) p[o + s + k] = if (gomulu[i]) g[i * Duyu.GOMU + k] / GOMU_OLCEK else Float.NaN }
 
     internal fun iz(): Long { var h = karma(n.toLong(), isi.toLong(), yer.toLong()); for (i in 0 until n) h = karma(h, z[i]); for (i in 0 until n * OgrenciGirisi.SAYI step 7) h = karma(h, v[i].toRawBits().toLong()); return karma(h, gomulu.cardinality().toLong()) }
@@ -218,8 +221,9 @@ class OgrenciBasi internal constructor(internal val w: FloatArray, internal val 
     /** x: ağın girişi. u: son on dakikanın özeti. Dönüş: dağılma lehine ham logit. */
     fun puan(x: FloatArray, u: FloatArray) = ozettenPuan(ozellik(x, u))
     private fun ozettenPuan(q: FloatArray): Float { var t = w[BOY]; for (k in 0 until BOY) t += w[k] * olc(q, k); return t }
-    private fun olc(q: FloatArray, k: Int) = ((q[k] - orta[k]) / olcek[k]).coerceIn(-4f, 4f) * onsel(k)
-    private fun uzaklik(q: FloatArray): Float { var t = 0f; for (k in 0 until BOY) { val d = ((q[k] - orta[k]) / olcek[k]).coerceIn(-4f, 4f); t += d * d }; return t / BOY }
+    /** Duygu sayılmaz: onunla eğitilmiş eski başta da payı sıfırdır. */
+    private fun olc(q: FloatArray, k: Int) = if (DUYGU[k]) 0f else ((q[k] - orta[k]) / olcek[k]).coerceIn(-4f, 4f) * onsel(k)
+    private fun uzaklik(q: FloatArray): Float { var t = 0f; for (k in 0 until BOY) { if (DUYGU[k]) continue; val d = ((q[k] - orta[k]) / olcek[k]).coerceIn(-4f, 4f); t += d * d }; return t / BOY }
     /** 1: eğitimde görülene benziyor, 0: çok uzak. */
     fun tanidik(x: FloatArray, u: FloatArray) = (2f - sqrt(uzaklik(ozellik(x, u)) / sinir)).coerceIn(0f, 1f)
 
@@ -228,13 +232,14 @@ class OgrenciBasi internal constructor(internal val w: FloatArray, internal val 
     companion object {
         private const val S = OgrenciGirisi.SAYI
         private val ESKI = 2 * S + Duyu.GOMU + OgrenciGirisi.OBEKLER; internal val BOY = ESKI + OgrenciGecmisi.OZET
+        private val DUYGU = BooleanArray(BOY) { it < 2 * S && Duyu.duygu(it % S) }
         private fun onsel(k: Int) = 1f / sqrt((if (k < 2 * S) S else if (k < 2 * S + Duyu.GOMU) Duyu.GOMU else if (k < ESKI) OgrenciGirisi.OBEKLER else OgrenciGecmisi.OZET).toFloat())
 
         internal fun ozellik(x: FloatArray, u: FloatArray): FloatArray { val f = FloatArray(BOY); u.copyInto(f, ESKI); val g = OgrenciGirisi.GIR; val t = OgrenciGirisi.T
             for (k in 0 until S) { var n = 0; var m = 0f; for (i in 0 until t) if (x[i * g + S + k] > 0.5f) { n++; m += x[i * g + k] }
                 if (n > 0) { m /= n; var v = 0f; for (i in 0 until t) if (x[i * g + S + k] > 0.5f) { val d = x[i * g + k] - m; v += d * d }; f[k] = m; f[S + k] = sqrt(v / n) } }
             var n = 0; for (i in 0 until t) if (x[i * g + g - 1] > 0.5f) { n++; for (k in 0 until Duyu.GOMU) f[2 * S + k] += x[i * g + 2 * S + k] }; if (n > 0) for (k in 0 until Duyu.GOMU) f[2 * S + k] /= n
-            for (o in 0 until OgrenciGirisi.OBEKLER) { val a = OgrenciGirisi.OBEK[o]; val b = OgrenciGirisi.OBEK[o + 1]; var q = 0f; for (i in 0 until t) for (k in a until b) q += x[i * g + S + k]; f[2 * S + Duyu.GOMU + o] = q / t / (b - a) }
+            for (o in 0 until OgrenciGirisi.OBEKLER) { val a = OgrenciGirisi.OBEK[o]; val b = OgrenciGirisi.OBEK[o + 1]; var q = 0f; for (i in 0 until t) for (k in a until b) if (!DUYGU[k]) q += x[i * g + S + k]; f[2 * S + Duyu.GOMU + o] = q / t / (a until b).count { !DUYGU[it] } }
             return f }
 
         /** q: özellikler, y: hedefler 0-1, a: ağırlıklar, toplamı 1. Newton adımlarıyla, rastgelelik yok. */
@@ -338,7 +343,7 @@ class OgrenciYargici(val model: OgrenciModeli, ac: () -> OgrenciCalistirici?) : 
         val q = if (a == null) bas else FloatArray(x.size) { (a[it] + bas[it]) / 2 }
         val m = q.average().toFloat(); if (!m.isFinite()) return null
         var v = 0f; for (e in q) v += (e - m) * (e - m); v /= q.size
-        val g = OgrenciGirisi.GIR; val gorunen = (0 until OgrenciGirisi.T).count { i -> x[0][i * g + OgrenciGirisi.SAYI + Duyu.IFADE] > 0f || x[0][i * g + OgrenciGirisi.SAYI + OgrenciGirisi.AKIS_YERI + Akis.KAPAK] > 0f || x[0][i * g + OgrenciGirisi.SAYI + OgrenciGirisi.AKIS_YERI] > 0f } * 2f / OgrenciGirisi.T
+        val g = OgrenciGirisi.GIR; val gorunen = (0 until OgrenciGirisi.T).count { i -> x[0][i * g + OgrenciGirisi.SAYI + Duyu.IFADE + 2] > 0f || x[0][i * g + OgrenciGirisi.SAYI + OgrenciGirisi.AKIS_YERI + Akis.KAPAK] > 0f || x[0][i * g + OgrenciGirisi.SAYI + OgrenciGirisi.AKIS_YERI] > 0f } * 2f / OgrenciGirisi.T
         val tanidik = model.uyeler.indices.map { model.uyeler[it].bas.tanidik(x[it], u) }.average().toFloat() * min(1f, gorunen); val uyum = 1f / (1f + v / 1.5f)
         return AgModeli.Karar(m.coerceIn(-4f, 4f), (if (s == null) 0f else guc(s)) * tanidik * uyum, tanidik, uyum)
     }
@@ -400,7 +405,7 @@ object OgrenciEgitimi {
         internal fun yaz(boy: Int) = sakla(Saglama.koy(ByteArrayOutputStream().also { b -> val c = DataOutputStream(b); c.writeInt(ARA_SURUM); c.writeInt(OgrenciModeli.SURUM); c.writeLong(iz); c.writeLong(z); c.writeInt(boy); c.writeInt(biten.size)
             for (i in biten.indices) { c.dizi(biten[i]); c.writeFloat(egimler[i]) }; c.writeInt(faz); c.writeInt(adim); c.writeFloat(enKayip); c.writeInt(enAdim); c.writeFloat(kat)
             c.writeBoolean(durum != null); durum?.let { c.dizi(it.w); c.dizi(it.m); c.dizi(it.v); c.writeFloat(it.t); c.dizi(it.d) }; c.writeBoolean(en != null); en?.let(c::dizi) }.toByteArray()))
-        private companion object { const val ARA_SURUM = 2; const val ARA_OMUR = 3 * GUN }
+        private companion object { /** 3: duygu girmez. */ const val ARA_SURUM = 3; const val ARA_OMUR = 3 * GUN }
     }
 
     // ---- Bölme ----

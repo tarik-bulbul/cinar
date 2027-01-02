@@ -433,7 +433,9 @@ object Merkez {
         // Etiketçiler aynı iş parçacığında, bundan önce sıraya girdi.
         ogrenen.execute { synchronized(this) { if (no == agNo) etiketHazir = true } }
         yazan.execute { val b = agDepo.bellek(); val m = agDepo.model(); val k = agDepo.karne(); val ku = agDepo.kurul(); val eski = m == null && agDepo.modelEski()
-            synchronized(this) { if (no == agNo) { if (eski) ayar.sakla(AG_HEMEN, "1"); bellek = b; karne = k; kurul = ku; motor.kurul = ku; motor.ag = m; karneIsle(); kurulOgren(false) } } }
+            // Üç ağlı eski model konuşmayı sürdürür, yenisi için bir kez baştan eğitim istenir.
+            val az = m != null && !m.tamSayi && ayar.oku(AG_DOKUZ) == null
+            synchronized(this) { if (no == agNo) { if (az) ayar.sakla(AG_DOKUZ, "1"); if (eski || az && ayar.oku(AG_HEMEN) == null) ayar.sakla(AG_HEMEN, "1"); bellek = b; karne = k; kurul = ku; motor.kurul = ku; motor.ag = m; karneIsle(); kurulOgren(false) } } }
         duzeltmeleriBitir(no, 3) }
 
     /** Soruya yanıt geldi: üyelerin o anki yargısı kurula yazılır. */
@@ -541,7 +543,7 @@ object Merkez {
                 val on = if (haftalik) onGetir(onNo)?.also { onSayi = it.hazir }?.baslangic() else null
                 // Kaydın yapıldığı günlerin fotoğrafları, o kaydı sınarken sayılmaz.
                 val fotolar = agFotolari(hafizalar, acik, kayitli); val serbestGun = agDepo.ogrenciGunleri('k'); val ileriGun = agDepo.ogrenciGunleri('i'); val pay = akislar.egitimPayi(yerler); val k = yerler.mapNotNull { (i, y) -> akislar.egitim(i, y, pay)?.let { AgEgitimi.Kayit(i, y, it, tarih[i to y] ?: 0L, fotolar[i to y]?.second.orEmpty() + ileriGun[i to y].orEmpty()) } } + yerler.mapNotNull { (i, y) -> akislar.serbest(i, y, pay)?.let { AgEgitimi.Kayit(i, y, it, akislar.serbestAni(i, y), serbestGun[i to y].orEmpty() + akislar.oturumlar('s', i, y).filter { o -> o.an > 0 }.map { o -> o.an / GUN }) } }
-                AgEgitimi.egit(anilar, k, once, haftalik, t, canli, if (iplik > 0) iplik else if (haftalik) 2 else 1, { agOrani = it }, ara, fotolar.mapValues { it.value.first }, { y, e, son -> yazan.submit(Runnable { }).get(); agDepo.agDuyulari(y, e, son) }, yumusak, on) { sicak || no != agNo || dur?.invoke() == true }
+                AgEgitimi.egit(anilar, k, once, haftalik, t, canli, if (iplik > 0) iplik else if (haftalik) 2 else 1, { agOrani = it }, ara, fotolar.mapValues { it.value.first }, { y, e, son -> yazan.submit(Runnable { }).get(); agDepo.agDuyulari(y, e, son) }, yumusak, on, { i, y, son -> agDepo.egitimKayitlari(i, y, son) }) { sicak || no != agNo || dur?.invoke() == true }
                     // Sürdürülen eğitim, başladığı andan sonraki yanıtları görmemiştir.
                     .also { val son = ara?.z?.takeIf { it != t && ara.dolu } ?: Long.MAX_VALUE; iz = AgTakvim.iz(Bellek().apply { this.anilar.addAll(anilar.filter { it.z <= son && it.olay <= son }) }.yanitlar) }
             } catch (e: Throwable) { Log.e("Cinar", "derin ağ", e); null }
@@ -2803,7 +2805,7 @@ object Merkez {
     private fun tipik(l: Collection<FloatArray>): FloatArray = if (l.isEmpty()) FloatArray(OdakModeli.ADET) else l.sortedBy { model.puan(it) }[l.size / 2]
 
     private const val ACIK = "acik"
-    private const val AG_GUNLUK = "agGunluk"; private const val AG_IZ = "agIz"; /** Son baştan eğitimde etiketsiz alıştırmanın an sayısı. */ private const val AG_ON = "agOn"; private const val AG_HEMEN = "agHemen"; private const val AG_YARIM = "agYarim"; private const val GERI = "geri"
+    private const val AG_GUNLUK = "agGunluk"; private const val AG_IZ = "agIz"; /** Son baştan eğitimde etiketsiz alıştırmanın an sayısı. */ private const val AG_ON = "agOn"; private const val AG_HEMEN = "agHemen"; private const val AG_DOKUZ = "agDokuz"; private const val AG_YARIM = "agYarim"; private const val GERI = "geri"
     /** Boşta eğitimin kayıtları: bölümü bitmeden kapanan eğitimler, bugün denenen hareket modelleri, son işin sonucu. */
     private const val AG_YARIM_BOSTA = "agYarimBosta"; private const val DAVRANIS_DENEME = "davranisDeneme"; private const val BOSTA_SON = "bostaSon"; private const val BOSTA_KESIK = "bostaKesik"; private const val EN_COK_KESIK = 2
     private const val DAVRANIS_GENIS = "davranisGenis"  // iş:açı:iz:yetmez

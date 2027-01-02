@@ -24,6 +24,8 @@ object Duyu {
     const val IFADE = 6
     /** Kullanılan ifadeler. Sağ ve sol ortalanır. */
     val IFADELER = arrayOf("eyeSquint", "eyeWide", "eyeLookDown", "eyeLookUp", "eyeLookIn", "eyeLookOut", "browDown", "browInnerUp", "browOuterUp", "jawOpen", "mouthPucker", "mouthPress", "mouthSmile", "mouthFrown")
+    /** Duygu: göz kısma ve açma, kaş, ağız, gülümseme. Kaydedilir ama hiçbir karara ve eğitime girmez: keyif dağılma değildir. Göz yönü kalır. */
+    fun duygu(k: Int) = k in IFADE until EL && k - IFADE !in 2..5
     // Eller. Her el için EL_BOY sayı: önce kullanıcının sağ eli, sonra sol eli.
     const val EL = 20; const val EL_BOY = 7
     /** Göründüğü pay 0-1; kalem tutuşuna benzerlik 0-1; hız (omuz genişliği / sn); yüze uzaklık; omuz çizgisine göre yükseklik (omuz genişliği, aşağı eksi); parmakların kapalılığı 0-1; ince hareket (parmak ucu titreşimi). */

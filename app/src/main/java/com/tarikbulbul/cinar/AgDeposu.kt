@@ -119,6 +119,9 @@ class AgDeposu(private val kok: File) {
         // Yanıtın parçaları bir dakikanın içindedir. Olağan ölçümün kaydı en çok bir saattir, araları olabilir.
         tara('y', yanitlar, 3_000L, 60_000L, Int.MAX_VALUE); tara('g', etiketsiz, 3_000L, 2 * 3_600_000L, EN_COK_OLAGAN)
         return s }
+    /** İleri ve serbest eğitimin saniyelik kayıtları, tek tek açılır. Bilerek dağılma da içindedir. */
+    fun egitimKayitlari(isi: Int, yer: Int, son: Long): Sequence<OgrenciKaydi> = "ik".flatMap { tur -> Bellek.seyrek(synchronized(this) { kayitlar(tur) }.filter { it[2] == "$isi" && it[3] == "$yer" && (it[1].toLongOrNull() ?: Long.MAX_VALUE) <= son }, EN_COK_OLAGAN) }
+        .asSequence().mapNotNull { p -> synchronized(this) { oku(p.joinToString("_"), ogrenciKok) }?.let(OgrenciKaydi::oku)?.takeIf { it.n >= AgDuyu.T } }
     // ---- İleri eğitimin geniş kaydı ----
     /** Süren ya da yarım kalan ileri eğitimin kaydı, OgrenciIleri biçiminde. */
     @Synchronized fun ogrenciYarim(): ByteArray? = oku(OGRENCI_YARIM, ogrenciKok)

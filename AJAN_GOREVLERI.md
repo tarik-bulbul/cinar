@@ -1137,6 +1137,16 @@ Kullanıcının isteği. Kod okundu ve derlendi. Sınanmadı, tablette denenmedi
 - **Etiketçiler Seyir'e.** Yalnız tam eğitimde, denetim yetince, en az 40 kesin yanıtla. Toplamı her sınıfta yanıtların en çok dörtte biri. Sınavı, durmayı, kapıyı görmez.
 - **Kalan.** Geçmiş aralık etiketi Seyir'in sınavına ve en az sayısına giriyor, derin ağınkine girmiyor. Aynı gün dağılma örneğinden sonra ileri eğitim yapılır ve ince ayar çalışırsa o oturumu sınayan derin ağ örneği görmüş olabilir.
 
+### A32. Güçlenen Derin Ağ, karardan çıkan yüz ifadesi (4.14)
+
+- **Yüz ifadesi:** göz kısma ve açma, kaş, ağız, gülümseme (`Duyu.duygu`) kayıtta durur ama `OgrenciKaydi.pencere` onları bilinmiyor verir. Derin Ağ ve Öğrenci eğitimde de kararda da görmez; eldeki modelde de geçerlidir. Etiketçilerin an benzerliğinden de çıktı (`AnIzi.PAY`). Bakış yönü, göz kapağı ve kırpma kalır. Görüntü özeti (gömü) ifadeyi dolaylı taşıyabilir, o değişmedi.
+- **Bilerek yapılan bölümler:** `gosteriDengele`. Yönergeli bölümlerin ve dağılma örneklerinin sınıf içindeki payı en çok 20 / (20 + o sınıfın yanıt sayısı), en az %15. Kullanıcının adlandırdığı an yönergeden sayılmaz.
+- **İleri eğitimin zengin ölçüleri:** el, kalem, nesne, kırpma artık Derin Ağ'a da gider. Akışta saat olmadığı için pencere, saniyelik kayıtta aynı sayıların görüldüğü yerden bulunur (`AkisEslesmesi`). Saniyelik kaydı durmayan eski eğitimde bu ölçüler yine yoktur.
+- **Bilgi denemesi:** fotoğraflar, zengin ölçüler ve etiketçi tahminleri baştan eğitimde sırayla çıkarılıp iç günlerde denenir. Onsuz yanılma üç iç doğrulamanın ortalamasında 0,02'den çok ve en az ikisinde azalıyorsa kapanır (`AgModeli.kapali`). 30 odak ve 20 dağılma yanıtından azında hepsi açıktır. Seçim üç bölümde ortaktır: ölçek denemesi gibi, bir bölümün sınav günleri ötekilerin iç günlerinde bulunabilir, sınav bu kadar iyimser olabilir.
+- **Dokuz ağ:** bölüm başına üç. Uyum yine üç bölümün yargısındandır. Üç ağlı eski model konuşmayı sürdürür; bir kez baştan eğitim istenir. Model dosyası 7, ara kayıt 4, öğrencinin ara kaydı 3.
+
+Yalnız derlendi; sınama yapılmadı, başarıya etkisi ölçülmedi. Baştan eğitim daha uzun sürer.
+
 ### Eğitim ile Kurul'un uyumu, 4.8 kod incelemesi
 
 Yalnız kod okundu, ölçülmedi. Yanıt her modele kendi yolundan gider; Kurul'a o yanıt daha öğrenilmeden söylenen görüş yazılır. Her üyenin sözü kendi sınavından başlar ve yanıtlarla değişir. İncelemede bulunup düzeltilen: sessiz öğrenci, benzer yanılan derin ağı susturabiliyordu. Kalan sınırlar: serbest eğitimin bütün yanıtları Kurul'da en çok 5 yanıt sayılır (tek oturum kararı ele geçirmesin diye); öğrencinin eğitimi serbest eğitim bitince başlar, süren oturumda öğrenci değişmez.

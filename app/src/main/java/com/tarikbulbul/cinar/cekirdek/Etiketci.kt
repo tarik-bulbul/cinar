@@ -144,13 +144,13 @@ object AnIzi {
 
     // ---- Karşılaştırma ----
 
-    /** Ölçünün benzerlikteki payı. Nesne ve ekran bilgisi katılmaz: onların kendi etiketçileri vardır, aynı kanıt iki kez sayılmasın. */
+    /** Ölçünün benzerlikteki payı. Nesne ve ekran bilgisi katılmaz: onların kendi etiketçileri vardır, aynı kanıt iki kez sayılmasın. Duygu da katılmaz ([Duyu.duygu]). */
     val PAY = FloatArray(BOY) { k ->
         when {
             k in TELEFON_PAY until YOK_PAY -> 0f
             k < Hareket.ANLAMLI -> Gruplar.AGIRLIK[k]
             k < DUYU -> 0.6f
-            k - DUYU == Duyu.KARE || k - DUYU in Duyu.NESNE until Duyu.ISKELET || k - DUYU >= Duyu.YOK -> 0f
+            Duyu.duygu(k - DUYU) || k - DUYU == Duyu.KARE || k - DUYU in Duyu.NESNE until Duyu.ISKELET || k - DUYU >= Duyu.YOK -> 0f
             else -> 0.4f
         }
     }

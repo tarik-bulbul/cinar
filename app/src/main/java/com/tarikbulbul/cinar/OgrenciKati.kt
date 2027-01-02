@@ -63,7 +63,9 @@ internal class OgrenciKati(private val c: Context, private val ayar: Ayarlar, pr
 
     fun yukle() { val n = ++no; hazir = false
         yazan.execute { val o = depo.ogrenciOlaylari().mapNotNull(Olay::oku); val m = depo.ogrenci()
-            val y = m?.let(::ac); synchronized(kilit) { if (n == no) { yargici?.close(); olaylar = o; yargici = y; hazir = true } else y?.close() } } }
+            val y = m?.let(::ac); synchronized(kilit) { if (n == no) { yargici?.close(); olaylar = o; yargici = y; hazir = true
+                // Eldeki ağ duyguyla eğitildi. Bir kez, onsuz baştan eğitilir; o zamana dek eskisi konuşur.
+                if (ayar.oku(DUYGUSUZ) == null) { ayar.sakla(DUYGUSUZ, "1"); if (y != null) iste() } } else y?.close() } } }
     private fun ac(m: OgrenciModeli): OgrenciYargici? = try { OgrenciYargici(m) { OgrenciAgi.ac(c) } } catch (e: Throwable) { Log.e("Cinar", "öğrenci", e); null }
 
     // ---- Kayıt ----
@@ -283,7 +285,7 @@ internal class OgrenciKati(private val c: Context, private val ayar: Ayarlar, pr
         return JSONObject().put("odak", d(q.odak)).put("dagilma", d(q.dagilma)).put("ag", if (y.ikisi) 2 else if (y.agKonusuyor) 1 else 0).put("neden", q.neden.name) }
 
     private companion object {
-        const val ISTEK = "ogrenciIstek"; const val YENI = "ogrenciYeni"; const val SON = "ogrenciSon"; const val DENEME = "ogrenciDeneme"; const val GERI = "geri "
+        const val DUYGUSUZ = "ogrenciDuygusuz"; const val ISTEK = "ogrenciIstek"; const val YENI = "ogrenciYeni"; const val SON = "ogrenciSon"; const val DENEME = "ogrenciDeneme"; const val GERI = "geri "
         /** Bir anın ilk satırından son satırına. */ const val SURE = (OgrenciGirisi.T - 1) * Duyu.ADIM; const val UC_P = 0.8f; const val GUN = 86_400_000L
         const val EN_COK_DENEME = 5; const val EN_UZUN = 3_600; const val EN_KISA = 180; const val YANIT_BOY = 60; const val UZUN_BOY = 300; /** Bundan uzun olayda kullanıcı süreyi söylemiştir. */ const val UZUN = 90_000L; const val COK_YANIT = 10; const val COK_ARA = 2 * 3_600_000L; const val EN_COK_OLAY = 50_000
         const val ERTELE = 3_600_000L; /** Serbest eğitimde ısınınca verilen ara. */ const val SOGUMA = 300_000L; const val EN_COK_IPLIK = 4; const val YONERGE_AGIRLIK = 0.6f

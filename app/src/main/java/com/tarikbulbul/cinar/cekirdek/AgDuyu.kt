@@ -7,7 +7,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
- * Derin ağın gördüğü 24 saniyenin zengin ölçüleri, saniyede bir: göz kırpma, yüz ifadesi, iki el ayrı ayrı, kalem tutuşu, nesneler,
+ * Derin ağın gördüğü 24 saniyenin zengin ölçüleri, saniyede bir: göz kırpma, aşağı bakış, iki el ayrı ayrı, kalem tutuşu, nesneler,
  * ekran ve görüntü özeti. [OgrenciKaydi]'ndan çıkar, ayrıca saklanmaz. Görüntü içermez. Bilinmeyen NaN'dır.
  */
 class AgDuyu private constructor(internal val v: FloatArray, /** Saniye başına görüntü özeti, yoksa null. */ internal val gomu: Array<FloatArray?>) {
@@ -21,7 +21,7 @@ class AgDuyu private constructor(internal val v: FloatArray, /** Saniye başına
         private const val SAG = Duyu.EL; private const val SOL = Duyu.EL + Duyu.EL_BOY
         /** Kullanılan duyu alanları. Kameranın yerini anlatanlar yoktur: ağ açıyı değil davranışı öğrensin. */
         internal val ALAN = intArrayOf(Duyu.KIRPMA, Duyu.KAPALI_SURE, Duyu.BAKIS_OYNAMA, Duyu.BAS_OYNAMA,
-            // Göz kısma, aşağı bakış, kaş çatma, kaş kaldırma, ağız açma, dudak sıkma, gülümseme.
+            // Duygunun yeri durur ama hep boştur ([Duyu.duygu], [OgrenciKaydi.pencere]): ağın düzeni değişmesin. Yalnız aşağı bakış gelir. Göz kısma, aşağı bakış, kaş çatma, kaş kaldırma, ağız açma, dudak sıkma, gülümseme.
             Duyu.IFADE, Duyu.IFADE + 2, Duyu.IFADE + 6, Duyu.IFADE + 7, Duyu.IFADE + 9, Duyu.IFADE + 11, Duyu.IFADE + 12,
             SAG + Duyu.EL_VAR, SAG + Duyu.EL_KALEM, SAG + Duyu.EL_HIZ, SAG + Duyu.EL_INCE, SOL + Duyu.EL_VAR, SOL + Duyu.EL_KALEM, SOL + Duyu.EL_HIZ, SOL + Duyu.EL_INCE,
             // Telefon, kitap, dizüstü, klavye.
@@ -39,6 +39,28 @@ class AgDuyu private constructor(internal val v: FloatArray, /** Saniye başına
             return AgDuyu(v, Array(T) { i -> val o = i * c + OgrenciGirisi.SAYI; if (p[o].isNaN()) null else birim(p.copyOfRange(o, o + Duyu.GOMU)) }) }
         internal fun birim(g: FloatArray): FloatArray { var t = 0f; for (x in g) t += x * x; val n = sqrt(t).coerceAtLeast(1e-6f); for (i in g.indices) g[i] /= n; return g }
     }
+}
+
+/**
+ * İleri ve serbest eğitimin akışı ile aynı oturumun saniyelik kaydını birleştirir. Akışta saat yoktur: pencere, kayıtta aynı sayıların
+ * görüldüğü saniyeden bulunur. On saniye arayla iki yer birden tutmalıdır.
+ */
+internal class AkisEslesmesi(private val k: OgrenciKaydi) {
+    private val ozet = Array(k.n) { k.akisi(it) }; private val yerler = HashMap<Int, ArrayList<Int>>()
+    init { for (i in ozet.indices) ozet[i][Akis.BX].let { if (!it.isNaN()) yerler.getOrPut(kova(it)) { ArrayList() }.add(i) } }
+    private fun kova(x: Float) = kotlin.math.floor(x * KOVA).toInt()
+    private fun son(a: Akis, n: Int) = OgrenciGirisi.akisOzeti(List(SN) { a.pencere(n - SN + it, 1) })!!
+    /** Çalışma yerinin dışı sonradan değişebilir, karşılaştırılmaz. */
+    private fun ayni(a: FloatArray, b: FloatArray): Boolean { var n = 0; for (q in a.indices) { if (q in Akis.DISARI until Akis.KANAL) continue; val u = a[q] - b[q]; if (u.isNaN()) continue; if (kotlin.math.abs(u) > PAY) return false; n++ }; return n >= 6 }
+
+    /** Akışın b'den başlayan penceresinin zengin ölçüleri, bu kayıtta yoksa null. */
+    fun bul(a: Akis, b: Int): AgDuyu? { val e = b + Akis.PENCERE
+        for (n in e downTo e - GERI) { var t = 0f; var s = 0; for (i in n - SN until n) a[i, Akis.BX].let { if (!it.isNaN()) { t += it; s++ } }; if (s == 0) continue
+            val q = kova(t / s); val aday = (q - 1..q + 1).flatMap { yerler[it].orEmpty() }; if (aday.isEmpty()) continue; val o = son(a, n)
+            for (j in aday) if (ayni(o, ozet[j]) && (n - ARA * SN - 3..n - ARA * SN + 3).any { m -> val r = son(a, m); (j - ARA - 1..j - ARA + 1).any { it >= 0 && ayni(r, ozet[it]) } }) {
+                val u = j + ((e - n).toFloat() / SN).roundToInt(); if (u < k.n) AgDuyu.al(k, k.zaman(u))?.let { return it } } }
+        return null }
+    private companion object { /** Yuvarlama payı. */ const val PAY = 0.0025f; const val KOVA = 50f; /** Bakılan son satırlar. */ const val GERI = 15; /** İkinci yerin uzaklığı, saniye. */ const val ARA = 10; const val SN = (Duyu.ADIM / Akis.ADIM).toInt() }
 }
 
 /** Kişinin zengin ölçülerdeki olağanı. Bir pencereyi ağın kanallarına çevirir: 0 olağan ya da bilinmiyor. */
