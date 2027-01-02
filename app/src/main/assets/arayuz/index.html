@@ -56,8 +56,7 @@
         <span id="serit-aralik">Bugün</span>
         <span><i class="nokta m"></i>masada <i class="nokta o" data-dikkat></i><span data-dikkat>odak</span> <i class="nokta d"></i>dışarıda</span>
       </div>
-      <div class="serit" id="serit"></div>
-      <div class="serit ince" id="serit-odak" data-dikkat></div>
+      <button type="button" class="cizelge" id="cizelge" aria-label="Gün çizelgesi"><span class="serit" id="serit"></span><span class="serit ince" id="serit-odak" data-dikkat></span></button>
     </div>
     <dl class="sayilar">
       <div><dt>Masada</dt><dd id="s-masada"></dd></div>
@@ -174,6 +173,8 @@
     <small id="e-ogretim-durum"></small>
     <button type="button" class="ana genis" id="e-ogretim-bitir" data-komut="ogretimBitir">Eğitimi bitir</button>
   </section>
+  <div id="e-durum-bolum" hidden><h3>Durum</h3><table class="ozet"><tbody id="e-durum"></tbody></table></div>
+  <div id="e-sirada-bolum" hidden><h3>Sıradaki</h3><table class="ozet"><tbody id="e-sirada"></tbody></table></div>
   <div id="e-model-bolum">
     <h3>Çalışma modeli</h3>
     <div id="e-modeller"></div>
@@ -314,6 +315,7 @@
     <thead><tr><th scope="col">Gün</th><th scope="col">Masada</th><th scope="col">Odak</th><th scope="col">Dışarıda</th><th scope="col">En uzun odak</th></tr></thead>
     <tbody id="g-satirlar"></tbody>
   </table>
+  <div class="satir" id="g-yanit-satir" hidden><span>Yanıtlar</span><button type="button" class="yan kucuk" id="g-yanit" aria-label="Yanıtları aç">Aç</button></div>
   <div id="g-karsi-bolum"><h3>Haftalık karşılaştırma</h3><table>
     <thead><tr><th scope="col"></th><th scope="col">Bu hafta</th><th scope="col">Geçen hafta</th></tr></thead>
     <tbody id="g-karsi"></tbody>
@@ -357,6 +359,26 @@
   <button type="button" class="yan genis" data-komut="csv">CSV dışa aktar</button>
 </dialog>
 
+<dialog id="yanitlar">
+  <header><h2>Yanıtlar</h2><button type="button" class="kapat" aria-label="Kapat">✕</button></header>
+  <p class="egitim-yer" id="y-durum" role="status"></p>
+  <div id="y-liste"></div>
+  <div class="sayfalar" id="y-sayfalar" hidden><button type="button" class="yan kucuk" id="y-yeni">Daha yeni</button><span id="y-no"></span><button type="button" class="yan kucuk" id="y-eski">Daha eski</button></div>
+</dialog>
+
+<dialog id="aralik">
+  <header><h2>Aralık</h2><button type="button" class="kapat" aria-label="Kapat">✕</button></header>
+  <table class="ozet"><tbody id="c-ozet"></tbody></table>
+  <form id="c-form">
+    <label>Başlangıç<input type="time" id="c-bas" required></label>
+    <label><span>Bitiş<small id="c-sure"></small></span><input type="time" id="c-son" required></label>
+  </form>
+  <div class="ikili">
+    <button type="button" class="yan" id="c-dalgin">Dalmıştım</button>
+    <button type="button" class="yan" id="c-calisma">Çalışıyordum</button>
+  </div>
+</dialog>
+
 <dialog id="ayarlar">
   <header><h2>Ayarlar</h2><button type="button" class="kapat" aria-label="Kapat">✕</button></header>
   <form data-ayar>
@@ -387,6 +409,16 @@
     <label>Mola önerisi<select name="molaOner"><option value="-1">Otomatik</option><option value="0">Kapalı</option><option value="45">45 dk</option><option value="60">1 sa</option><option value="90">1 sa 30 dk</option><option value="120">2 sa</option></select></label>
     <label>Dönülmezse durdur<select name="kendiDur"><option value="0">Kapalı</option><option value="60">1 sa</option><option value="120">2 sa</option><option value="240">4 sa</option></select></label>
 
+    <div id="a-hatirlat-bolum" hidden>
+      <h3>Hatırlatma</h3>
+      <label>Çalışma hatırlatması<input type="checkbox" name="hatirlat"></label>
+      <button type="button" class="yan genis" data-izin="bildirim" data-ayari="hatirlat" data-komut="bildirimIzin">Bildirim izni ver</button>
+      <div id="a-hatirlat" hidden>
+        <div class="secenekler" id="a-gunler" role="group" aria-label="Günler"></div>
+        <label>Saat<input type="time" id="a-saat" required></label>
+      </div>
+    </div>
+
     <h3>Kamera</h3>
     <label>Kamera<select name="yon"><option value="user">Ön</option><option value="environment">Arka</option></select></label>
     <label>Uzaklık<select name="uzaklik"><option value="yakin">Yakın</option><option value="orta">Orta</option><option value="uzak">Uzak</option></select></label>
@@ -409,6 +441,7 @@
     <button type="button" class="yan" data-komut="yukleEkle">Üstüne ekle</button>
     <button type="button" class="yan" data-onay="yukleDegistir" data-kisa>Değiştir</button>
   </div>
+  <div id="a-kopya-bolum" hidden><h3>Önceki kopya</h3><div id="a-kopyalar"></div></div>
   <button type="button" class="yan genis" data-komut="egitimAktar">Eğitimi dışa aktar</button>
   <button type="button" class="yan genis" data-komut="pilAyari" id="a-pil">Pil kısıtlamasını kaldır</button>
   <button type="button" class="yan genis" data-onay="modelSil">Yanıtları sil</button>
