@@ -11,6 +11,7 @@ import kotlin.math.sqrt
 
 /**
  * Büyüyen sayı akışının dosyası: art arda bölümler. Her bölüm [Akis.yaz] biçimindedir, tek bölümlü eski dosya olduğu gibi okunur.
+ * Her bölüm bir oturumdur: başlığında yapıldığı an ve gerekirse sırası da yazar, eski bölümde bunlar yoktur.
  * Yeni kayıt sona eklenir, eskisi yerinde durur. Eğitim çok uzun kaydın hepsini belleğe açmaz, dengeli bir bölümünü alır.
  */
 object AkisDosyasi {
@@ -26,8 +27,8 @@ object AkisDosyasi {
     private const val ATLA = 4_500
     private const val BIRIM = 300; private const val UZUN = 1_500
 
-    private class Parca(/** Bölümün, satırlarının ve sonunun dosyadaki yeri. */ val bas: Int, val veri: Int, val son: Int, val o: Int, val n: Int)
-    private class Dizin(val parcalar: List<Parca>, val n: Int, val kopuk: java.util.BitSet, val araliklar: List<Akis.Aralik>) { val boy: Int get() = parcalar.lastOrNull()?.son ?: 0 }
+    private class Parca(/** Bölümün, satırlarının ve sonunun dosyadaki yeri. */ val bas: Int, val veri: Int, val son: Int, val o: Int, val n: Int, val araliklar: List<Akis.Aralik>, val oturum: Akis.Oturum)
+    private class Dizin(val parcalar: List<Parca>, val n: Int, val kopuk: java.util.BitSet, val araliklar: List<Akis.Aralik>) { val oturumlar get() = parcalar.filter { it.n > 0 }.map { it.oturum }; val boy: Int get() = parcalar.lastOrNull()?.son ?: 0 }
 
     /** Başlıklar okunur, satırlara dokunulmaz. */
     private fun dizin(m: ByteBuffer): Dizin { val l = ArrayList<Parca>(); val kopuk = java.util.BitSet(); val ar = ArrayList<Akis.Aralik>(); var n = 0; var p = 0
@@ -38,9 +39,13 @@ object AkisDosyasi {
             val kk = if (s[1].isEmpty()) emptyList() else s[1].split(' ').map { it.toInt() }
             val rr = if (s[2].isEmpty()) emptyList() else s[2].split(' ').map { x -> val z = x.split(',').map { it.toInt() }; Akis.Aralik(z[0] + n, z[1] + n, z[2] == 1, z[3], z[4] == 1) }
             for (k in kk) kopuk.set(k + n); if (n > 0 && u > 0) kopuk.set(n); ar.addAll(rr)
-            l.add(Parca(p, v, v + u * SATIR, n, u)); n += u; p = v + u * SATIR
+            // Sıra hiç geri gitmez: iki bölüm aynı oturum sanılmasın.
+            val sira = max((l.lastOrNull()?.oturum?.sira ?: -1) + 1, q.getOrNull(5)?.toIntOrNull() ?: 0)
+            l.add(Parca(p, v, v + u * SATIR, n, u, rr, Akis.Oturum(n, sira, q.getOrNull(4)?.toLongOrNull() ?: 0L, tamMi(rr, n, u)))); n += u; p = v + u * SATIR
         } catch (e: RuntimeException) { break } }
         return Dizin(l, n, kopuk, ar) }
+
+    private fun tamMi(l: List<Akis.Aralik>, b: Int, n: Int): Boolean { val d = java.util.BitSet(); for (r in l) if (r.dagilma || r.ad == Ad.DAGILMA) d.set(max(0, r.b - b), max(0, r.s - b)); return d.cardinality().let { it >= Akis.PENCERE && n - it >= Akis.PENCERE } }
 
     private const val SATIR = Akis.KANAL * 2
     private inline fun satirlar(m: ByteBuffer, z: Dizin, b: Int, s: Int, f: (Int, FloatArray) -> Unit) { val v = FloatArray(Akis.KANAL)
@@ -50,7 +55,7 @@ object AkisDosyasi {
     /** enCok satırdan uzunsa dengeli bir bölümü. Açılamıyorsa null. */
     fun oku(m0: ByteBuffer, enCok: Int = Int.MAX_VALUE): Akis? { val m = m0.duplicate().order(ByteOrder.LITTLE_ENDIAN); val z = dizin(m); if (z.parcalar.isEmpty()) return null
         if (z.n > enCok) return seyrelt(m, z, enCok)
-        return Akis().also { a -> satirlar(m, z, 0, z.n) { _, v -> a.ekle(v) }; a.kopuk.or(z.kopuk); a.araliklar.addAll(z.araliklar) } }
+        return Akis().also { a -> satirlar(m, z, 0, z.n) { _, v -> a.ekle(v) }; a.kopuk.or(z.kopuk); a.araliklar.addAll(z.araliklar); a.oturumlar.addAll(z.oturumlar) } }
 
     fun oku(f: File, enCok: Int = Int.MAX_VALUE): Akis? = try { ac(f) { oku(it, enCok) } } catch (e: Exception) { null }
     /** Yalnız başlıklar okunur. Dosya yoksa null. */
@@ -62,26 +67,30 @@ object AkisDosyasi {
         val at = ac(f) { b -> val m = b.duplicate().order(ByteOrder.LITTLE_ENDIAN); val z = dizin(m); if (z.n <= tavan) return z.boy.toLong(); at(m, z, z.n - tavan * 9 / 10, File(f.path + ".yeni")) } ?: return 0L
         koy(File(f.path + ".yeni"), f); return at }
 
-    /** Baştan en az k satır çıkar, kalan tek bölüm olarak yazılır. Dönüş: yeni boy. */
+    /** Baştan en az k satır çıkar. Kalan oturumların sınırı, sırası ve anı durur. Dönüş: yeni boy. */
     private fun at(m: ByteBuffer, z: Dizin, k0: Int, g: File): Long {
         val dag = z.araliklar.filter { it.dagilma && !it.etiketli }; fun uygun(k: Int) = z.araliklar.none { it.b < k && it.s > k } && dag.count { it.s <= k } % AgEgitimi.BOLUM == 0
         val ilk = (k0 + ATLA - 1) / ATLA * ATLA; val k = generateSequence(ilk) { it + ATLA }.takeWhile { it < z.n && it < ilk + 40 * ATLA }.firstOrNull(::uygun) ?: min(ilk, z.n)
-        val b = baslik(z.n - k, generateSequence(z.kopuk.nextSetBit(k)) { z.kopuk.nextSetBit(it + 1) }.takeWhile { it >= 0 }.map { it - k }.toList(), z.araliklar.filter { it.s > k }.map { Akis.Aralik(max(0, it.b - k), it.s - k, it.dagilma, it.ad, it.etiketli) })
-        RandomAccessFile(g, "rw").use { r -> r.setLength(0); r.write(b); for (p in z.parcalar) { val u = (k - p.o).coerceIn(0, p.n); if (u < p.n) { val d = m.duplicate(); d.position(p.veri + u * SATIR); d.limit(p.son); while (d.hasRemaining()) r.channel.write(d) } }; r.fd.sync(); return r.length() } }
+        RandomAccessFile(g, "rw").use { r -> r.setLength(0); for (p in z.parcalar) { val u = (k - p.o).coerceIn(0, p.n); if (u < p.n) { val b = p.o + u
+            r.write(baslik(p.n - u, generateSequence(z.kopuk.nextSetBit(b)) { z.kopuk.nextSetBit(it + 1) }.takeWhile { it in b until p.o + p.n }.map { it - b }.toList(), p.araliklar.filter { u == 0 || it.s > b }.map { Akis.Aralik(max(0, it.b - b), it.s - b, it.dagilma, it.ad, it.etiketli) }, p.oturum.an, p.oturum.sira))
+            val d = m.duplicate(); d.position(p.veri + u * SATIR); d.limit(p.son); while (d.hasRemaining()) r.channel.write(d) } }; r.fd.sync(); return r.length() } }
 
-    internal fun baslik(n: Int, kopuk: List<Int>, araliklar: List<Akis.Aralik>): ByteArray {
-        val y = ("akis 1 ${Akis.KANAL} $n\n" + kopuk.joinToString(" ") + "\n" + araliklar.joinToString(" ") { "${it.b},${it.s},${if (it.dagilma) 1 else 0},${it.ad},${if (it.etiketli) 1 else 0}" } + "\n").toByteArray()
+    /** an ve sira başlığın sonundadır, eski sürüm onları okumadan geçer. sira 0: bir öncekinin ardı. */
+    internal fun baslik(n: Int, kopuk: List<Int>, araliklar: List<Akis.Aralik>, an: Long = 0L, sira: Int = 0): ByteArray {
+        val y = ("akis 1 ${Akis.KANAL} $n" + (if (an != 0L || sira > 0) " $an" else "") + (if (sira > 0) " $sira" else "") + "\n" + kopuk.joinToString(" ") + "\n" + araliklar.joinToString(" ") { "${it.b},${it.s},${if (it.dagilma) 1 else 0},${it.ad},${if (it.etiketli) 1 else 0}" } + "\n").toByteArray()
         return ByteBuffer.allocate(4 + y.size).order(ByteOrder.LITTLE_ENDIAN).putInt(y.size).put(y).array() }
 
-    /** İlk boy bayt kalır, a onun ardına yazılır. Yazarken kapanırsa eski dosya bozulmadan durur. */
-    fun yaz(f: File, boy: Long, a: Akis?) {
+    /** İlk boy bayt kalır, a onun ardına yazılır. an: a'nın yapıldığı an. Yazarken kapanırsa eski dosya bozulmadan durur. */
+    fun yaz(f: File, boy: Long, a: Akis?, an: Long = 0L) {
         if (boy <= 0 && a == null) { f.delete(); return }; val g = File(f.path + ".yeni")
         RandomAccessFile(g, "rw").use { r -> r.setLength(0)
             if (boy > 0) RandomAccessFile(f, "r").use { e -> var p = 0L; while (p < boy) { val u = e.channel.transferTo(p, boy - p, r.channel); require(u > 0); p += u } }
-            r.seek(r.length()); a?.let { r.write(it.yaz()) }; r.fd.sync() }
+            r.seek(r.length()); a?.let { r.write(it.yaz(an)) }; r.fd.sync() }
         koy(g, f) }
     /** boy, bir bölümün sonu mu: dosya bu arada değiştiyse oradan kesilmez. */
     fun sinirMi(f: File, boy: Long): Boolean = boy == 0L || (ac(f) { b -> dizin(b.duplicate().order(ByteOrder.LITTLE_ENDIAN)).parcalar.any { it.son.toLong() == boy } } ?: false)
+    /** Bu boydan başlayan oturumun anı, yoksa 0. */
+    fun oturumAni(f: File, boy: Long): Long = try { ac(f) { b -> dizin(b.duplicate().order(ByteOrder.LITTLE_ENDIAN)).parcalar.firstOrNull { it.bas.toLong() == boy }?.oturum?.an } ?: 0L } catch (e: Exception) { 0L }
     private fun koy(g: File, f: File) { if (!g.renameTo(f)) { f.delete(); g.renameTo(f) } }
 
     // ---- Dengeli bölüm ----
@@ -100,11 +109,12 @@ object AkisDosyasi {
         val secilen = g.indices.flatMap { sec(g[it], pay[it]) }.sortedBy { it.b }
         val a = Akis(); val yer = IntArray(secilen.sumOf { it.n }); var onceki = -1; var dn = 0; val sira = HashMap<Akis.Aralik, Int>(); for (r in z.araliklar) if (r.dagilma && !r.etiketli) sira[r] = dn++
         val ar = z.araliklar.sortedBy { it.b }; val uz = ar.maxOfOrNull { it.s - it.b } ?: 0; var j = 0
+        val ot = z.oturumlar; var t = 0; fun oturum(i: Int) { while (t < ot.size && ot[t].b <= i) { val q = ot[t++]; a.oturumlar.add(Akis.Oturum(a.n, q.sira, q.an, q.tam)) } }
         for (q in secilen) { val o = a.n; val kop = q.b != onceki; onceki = q.s
-            satirlar(m, z, q.b, q.s) { i, v -> yer[a.n] = i; a.ekle(v, z.kopuk[i] || kop && i == q.b) }
+            satirlar(m, z, q.b, q.s) { i, v -> oturum(i); yer[a.n] = i; a.ekle(v, z.kopuk[i] || kop && i == q.b) }
             while (j < ar.size && ar[j].b + uz <= q.b) j++; var k = j
             while (k < ar.size && ar[k].b < q.s) { val r = ar[k++]; if (r.s > q.b) a.araliklar.add(Akis.Aralik(o + max(r.b, q.b) - q.b, o + min(r.s, q.s) - q.b, r.dagilma, r.ad, r.etiketli, sira[r] ?: -1)) } }
-        a.yerKoy(yer); return a }
+        oturum(z.n); a.yerKoy(yer); return a }
 
     /** Bir dakikalık birimler. Etiketli aralık ve dağılma adımı bölünmez, beş dakikayı aşan bölünür. */
     private fun birimler(z: Dizin): List<Birim> {
