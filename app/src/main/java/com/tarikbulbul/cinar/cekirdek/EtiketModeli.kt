@@ -270,7 +270,7 @@ class EtiketDenetimi {
  * etiketçilerin kendi aralarındaki uyuşmayla bu sayıları inceltir (çapalı EM, Dawid ve Skene 1979). Dağılmanın sıklığı EM'le değil,
  * rastgele yanıtlardan bulunur: gösteride yarı yarıyadır, doğal davranışta değildir.
  *
- * Yumuşak etiket yalnız öğrenciyi eğitir. Sınamaya, Karne'ye, Kurul'a ve haftalık sonuca girmez. Oturumlar arası saklanır.
+ * Yumuşak etiket öğrenciyi, düşük payla derin ağı ve Seyir'i eğitir. Sınamaya, Karne'ye, Kurul'a ve haftalık sonuca girmez. Oturumlar arası saklanır.
  */
 class EtiketModeli(/** Verildiyse dağılmanın sıklığı yanıtlardan değil buradan gelir. */ private val sabitOncelik: Float? = null) {
     /** Eski oturumların onaylı anı. */

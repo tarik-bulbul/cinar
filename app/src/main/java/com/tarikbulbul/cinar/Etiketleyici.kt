@@ -13,7 +13,7 @@ import java.util.concurrent.ExecutorService
 
 /**
  * Etiketçilerin uygulama tarafı: ölçümü saat saat, tablet serinken etiketler, hiçbir gruba oturmayan anları havuzda bekletir. Oradaki her
- * yanıt da etiketçilere öğretir. Etiketleri yalnız öğrenciye ve düşük payla derin ağa gider.
+ * yanıt da etiketçilere öğretir. Etiketleri yalnız öğrenciye, düşük payla da derin ağa ve Seyir'e gider.
  *
  * Çağrılar Merkez'in kilidi altındadır. Hesap ve dosya işleri ogrenen iş parçacığındadır, havuza yalnız orada dokunulur.
  */

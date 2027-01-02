@@ -170,7 +170,7 @@ object Merkez {
         takip = Takip(ayar.tolerans, ::takipOlayi)
         motor = DikkatMotoru(model, ayar.dikkatAyari(), ::dikkatOlayi)
         sessiz = SessizEgitim(c, ayar)
-        seyirci = Seyirci(c, ayar, depo, agDepo, akislar, motor, yazan, agci, this) { sicak }
+        seyirci = Seyirci(c, ayar, depo, agDepo, akislar, motor, yazan, agci, this, { etiketleyici.arsiv to etiketleyici.model }) { sicak }
         motor.gunluk = ::gunlukSatir
         motor.gunlukYargi = { t, y -> if (uyari == null && motor.ayar.egitim) etiketleyici.gunlukYargi(t, y) }
         etiketleyici = Etiketleyici(agDepo, ogrenen, this, akislar, { isler.liste.flatMap { i -> isler.yerler.filter { akislar.varMi(i.id, it.id) }.map { i.id to it.id } } }) { sicak }
@@ -2342,7 +2342,7 @@ object Merkez {
         if (degisti) {
             isler = Isler(ayar, depo, akislar, FotoDeposu(java.io.File(uygulama.filesDir, "foto"))); fotoHazirla()
             motor.ayar = ayar.dikkatAyari(); motor.olasilik.sil(); ayar.oku(OLASILIK)?.let { motor.olasilik.oku(it) }
-            seyirci = Seyirci(uygulama, ayar, depo, agDepo, akislar, motor, yazan, agci, this) { sicak }
+            seyirci = Seyirci(uygulama, ayar, depo, agDepo, akislar, motor, yazan, agci, this, { etiketleyici.arsiv to etiketleyici.model }) { sicak }
             motor.seyir = seyirci.akis
             davranisYeri = 0 to 0; motor.davranis = null; odakTaze = false; derinOzet = null
             egitimler = depo.egitimler(); oturumHaritalari.clear(); takip.yukle(depo.dilimler()); modeliKur(); agac = -1
