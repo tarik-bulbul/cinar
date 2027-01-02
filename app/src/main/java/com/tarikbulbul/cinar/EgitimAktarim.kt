@@ -167,6 +167,8 @@ object EgitimAktarim {
         v.put("dilimler", JSONArray(satirlar(dosya, "dilimler")))
         v.put("oturumlar", suz<String>(yerel, dosya, "oturumlar", { it.substringBefore(' ') }) { metin(it, 2, 3, 4) })
         v.put("oturumDakikalari", suz<String>(yerel, dosya, "oturumDakikalari", { it.substringBefore(' ') }) { metin(it, 5, 6, 7) })
+        // Etiketleri öteki dosyalarla gelir; satırı gelmezse listede görünmez, geri alınamazdı.
+        v.put("araliklar", suz<JSONArray>(yerel, dosya, "araliklar", { it.getLong(0) }) { q -> val i = e.isi(q.getInt(4)) ?: return@suz null; val y = e.yer(q.getInt(5)) ?: return@suz null; JSONArray(q.toString()).put(4, i).put(5, y) })
         s.eklenen += v.getJSONArray("egitim").length() + v.getJSONArray("yanitlar").length()
 
         // Kalıcı eğitim.

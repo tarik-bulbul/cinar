@@ -1064,6 +1064,8 @@ object Merkez {
         anlar.birak(); ogretimBitir()
         if (motor.alanlar.isNotEmpty()) alanlariSakla()
         takip.durdur(simdi())
+        // Az önceki yanıtın davranışı kayda geçmeden ölçüm kapanmasın.
+        if (motor.evre == Evre.OLCUYOR && motor.yer != 0 && hafizaIsi == isler.secili.id) motor.yanitAkisiAl()?.let { davranisYanit(hafizaIsi to motor.yer, it) }
         motor.kapat(simdi())
         ogrenci.kes(); etiketleyici.gunlukKes()
         bellekSakla(simdi())
@@ -1878,17 +1880,17 @@ object Merkez {
         val (izler, acilar) = synchronized(this) { duzeltmeEngeli()?.let { return it }; yanitIzleri() to isler.yerler.map { it.id } }
         val s = yanitSatirlari(izler, acilar).firstOrNull { it.kimlik == kimlik } ?: return LISTE_DEGISTI
         if (s.neden != null) return s.neden; if (s.etiket == yeni) return ""
-        val anlar = synchronized(this) { if (motor.yanitBekler(s.z)) return "Yanıt yazılıyor, birazdan yeniden dene"; bellek?.anilar?.filter { it.olay == s.z && it.etiket == s.etiket } ?: return OKUNUYOR }.map { it.v }
+        val anlar = synchronized(this) { if (motor.yanitBekler(s.z)) return yazilmadi(); bellek?.anilar?.filter { it.olay == s.z && it.etiket == s.etiket } ?: return OKUNUYOR }.map { it.v }
         // Hareket kaydı yanıtın anını bilmez, yeri sayılarından bulunur.
         val hareket = s.etiket != Etiket.KISMEN && anlar.isNotEmpty() && akislar.yanitVar(s.isi, s.yer); val belirgin = anlar.filter(AkisDosyasi::belirgin)
         val yeri = try { if (!hareket) 0 else if (belirgin.isEmpty()) 2 else akislar.yanitSay(s.isi, s.yer, s.etiket == Etiket.DAGILMA, belirgin) } catch (e: Exception) { Log.e("Cinar", "yanıt kaydı okunamadı", e); 2 }
         if (yeri > 1) return "Hareket kaydındaki yeri kesin değil"
         synchronized(this) {
-            duzeltmeEngeli()?.let { return it }; if (motor.yanitBekler(s.z)) return "Yanıt yazılıyor, birazdan yeniden dene"
+            duzeltmeEngeli()?.let { return it }; if (motor.yanitBekler(s.z)) return yazilmadi()
             val bas = s.z - 2 * EtiketDefteri.PAY; val son = s.z + 2 * EtiketDefteri.PAY
             if (yanitSatirlari(yanitIzleri(bas, son), isler.yerler.map { it.id }, bas, son).none { it.kimlik == kimlik && it.neden == null }) return LISTE_DEGISTI
             // İki düzeltme sırasız tamamlanırsa eskisi yenisini ezerdi.
-            if (duzeltmesiVar(s.z)) return ONCEKI
+            if (duzeltmesiVar(s.z)) return oncekiBitsin()
             val d = Duzeltme(s.z, s.etiket, yeni, s.isi, s.yer, s.kayit?.z ?: 0L, belirgin)
             val agirlik = if (yeni == Etiket.KISMEN) 0.5f else if (s.etiket != Etiket.KISMEN) s.kayit?.agirlik ?: 1f else if (s.tur == EtiketDefteri.KENDI) KENDI_AGIRLIK else 1f
             val no = depo.duzeltmeBasla(d.yaz(), s.kayit?.id, if (d.sil) null else Etiket.hedef(yeni), agirlik, s.z, when (yeni) { Etiket.ODAK -> 0; Etiket.DAGILMA -> 1; else -> -1 })
@@ -1898,6 +1900,11 @@ object Merkez {
         return ""
     }
 
+    /** Önceki düzeltmenin bir dosyası yazılamamış olabilir: bir dakikadan uzun sürdüyse yinelenir. */
+    private fun oncekiBitsin(): String { if (!duzeltmeSuruyor()) { duzeltmeHazir = false; duzeltmeleriBitir(agNo, 3) }; return ONCEKI }
+    private fun duzeltmeSuruyor() = duzeltmeAni != 0L && simdi() - duzeltmeAni in 0 until 60_000L
+    /** Açı kaydedilmeden yanıtın davranışı hangi kayda gireceğini bilmez. */
+    private fun yazilmadi() = if (motor.yer == 0) "Ölçüm sürerken düzeltilemez, açı kayıtlı değil" else "Yanıt yazılıyor, birazdan yeniden dene"
     /** Bu yanıtın ya da aralığın bitmemiş düzeltmesi var mı. */
     private fun duzeltmesiVar(z: Long) = depo.duzeltmeler().any { (Duzeltme.oku(it.second)?.z ?: AralikIsi.oku(it.second)?.a?.no) == z }
 
@@ -1944,18 +1951,18 @@ object Merkez {
     @Synchronized private fun aralikDegistir(kimlik: String, yeni: Int): String {
         duzeltmeEngeli()?.let { return it }; if (yeni == Etiket.KISMEN) return "Aralık kısmen olamaz"
         val a = depo.araliklar().firstOrNull { it.kimlik == kimlik } ?: return LISTE_DEGISTI; if (a.etiket == yeni) return ""
-        if (duzeltmesiVar(a.no)) return ONCEKI
+        if (duzeltmesiVar(a.no)) return oncekiBitsin()
         val sil = yeni == Etiket.YOK; val d = AralikIsi(a, a.etiket, yeni); val n = depo.aralikBasla(d.yaz(), if (sil) a else a.etiketle(yeni), sil); if (n < 0) return "Yazılamadı, yeniden dene"
         aralikUygula(n, d); dinleyici?.degisti(); return ""
     }
 
     /** [duzeltmeUygula] gibi: kilit altında, yinelenebilir. */
-    private fun aralikUygula(no: Long, d: AralikIsi) { val t = simdi(); val b = bellek ?: return; val hata = agDepo.hata; val a = d.a; duzeltmeAni = t
+    private fun aralikUygula(no: Long, d: AralikIsi) { val t = simdi(); val b = bellek ?: return; val n = agNo; val hata = agDepo.hata; val a = d.a; duzeltmeAni = t
         val derin = if (d.eski == Etiket.YOK) b.aralikla(a.no, a.isi, a.yer, d.anlar.toSet(), d.yeni) else if (d.yeni == Etiket.YOK) b.aralikBirak(a.no, d.eski) else b.duzelt(a.no, d.eski, d.yeni)
         if (derin > 0) { bellekSakla(t); agIste(d.yeni == Etiket.YOK) }
         if (d.eski != Etiket.YOK) seyirci.duzelt(a.no, d.eski, d.yeni, t) else if (d.seyir.isNotEmpty()) SeyirEtiketi.oku(d.seyir).forEach { seyirci.aralikEkle(it, t) }
         if (a.o1 > 0) ogrenci.aralik(a.o0, a.o1, a.isi, a.yer, d.eski, d.yeni)
-        yazan.execute { if (hata == agDepo.hata) depo.duzeltmeBitti(no) }
+        yazan.execute { if (n == agNo && hata == agDepo.hata) depo.duzeltmeBitti(no) }
     }
 
     /** Düzeltmeyi bütün kayıtlara uygular. Kilit altında çağrılır; dosyalar kendi iş parçacıklarında yazılır, hepsi tutunca iş silinir. Yinelenirse bir şey değişmez. */
@@ -1970,8 +1977,10 @@ object Merkez {
         // Yanıtı ekleyen, hareket modelini eğiten iş parçacığı: sürmekte olan eğitim biter, sonuncusu düzeltilmiş kayıtla kurulur.
         ogrenen.execute {
             val tamam = try { if (d.eski != Etiket.KISMEN && d.izler.isNotEmpty() && akislar.yanitDuzelt(d.isi, d.yer, d.eski == Etiket.DAGILMA, d.izler, if (d.yeni == Etiket.ODAK) false else if (d.yeni == Etiket.DAGILMA) true else null))
-                synchronized(this) { genisYaz(d.isi to d.yer, null); davranisBirak(d.isi, d.yer); davranisBakis = 0L }; true } catch (e: Exception) { Log.e("Cinar", "yanıt kaydı düzeltilemedi", e); false }
-            yazan.execute { if (tamam && hata == agDepo.hata) depo.duzeltmeBitti(no) }
+                synchronized(this) { genisYaz(d.isi to d.yer, null); davranisBakis = 0L
+                    // Düzeltmede eldeki model yenisi kurulana dek konuşur, silinen yanıtı bilen bırakılır.
+                    if (d.sil) davranisBirak(d.isi, d.yer) else if (davranisYeri == d.isi to d.yer && akislar.veriVar(d.isi, d.yer)) davranisEski = true }; true } catch (e: Exception) { Log.e("Cinar", "yanıt kaydı düzeltilemedi", e); false }
+            yazan.execute { if (tamam && n == agNo && hata == agDepo.hata) depo.duzeltmeBitti(no) }
         }
     }
     /**
@@ -2287,6 +2296,8 @@ object Merkez {
 
     @Synchronized
     fun yedekYukle(metin: String): Int {
+        // Derin öğrenmenin kayıtları yedekten gelecekse eldeki aralıkların etiketi kalmaz.
+        if (JSONObject(metin).optJSONObject("ag") != null) depo.aralikSil()
         anlar.sil(); val n = depo.yedekYukle(metin); odakTaze = false
         JSONObject(metin).optJSONObject("isler")?.let { runCatching { isler.yukle(it) } }
         // Uygulama kaldırılıp yeniden kurulduysa ayarlar da yedekten gelir.
@@ -2619,6 +2630,9 @@ object Merkez {
 
     private fun bugun(t: Long, suren: Boolean = true) =
         Analiz.gun(if (suren) takip.hepsi(t) else takip.kapanan, odakHepsi(t), Analiz.gunBasi(t))
+
+    /** Araç için: yalnız bugün. */
+    @Synchronized fun bugunOzeti() = bugun(simdi())
 
     private var odakOnbellek: List<Dilim> = emptyList(); private var odakZamani = 0L; private var odakTaze = false
 

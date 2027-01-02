@@ -492,7 +492,7 @@ class DikkatMotoru(
     fun kapat(t: Long) {
         odagiBitir(t); egitim = null
         if (ogretim) ogretimBitir()
-        ileri = null; ileriResim = 0; fotoModu = false
+        ileri = null; ileriResim = 0; fotoModu = false; yanitAkisi = null; yanitlanan = null
         evre = Evre.KAPALI; puan = -1; anlikPuan = -1; sonBakis = null; blokSil(); olasilik.ara()
         gecmis.clear(); uyumBasi = -1; pencere.clear(); kotuler.clear(); kip = -1
     }

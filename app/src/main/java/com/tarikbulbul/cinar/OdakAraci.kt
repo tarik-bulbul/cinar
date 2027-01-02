@@ -14,7 +14,6 @@ import android.widget.RemoteViews
 import com.tarikbulbul.cinar.cekirdek.Analiz
 import java.io.File
 import java.util.concurrent.Executors
-import org.json.JSONObject
 
 /**
  * Ana ekran aracı: bugünkü odak ve günlük hedefe kalan süre. Çizerken yalnız son yazılmış küçük özeti okur, [Merkez]i kurmaz: araç için bütün
@@ -51,9 +50,9 @@ class OdakAraci : AppWidgetProvider() {
 
         private fun yaz(c: Context) {
             try {
-                val g = JSONObject(Merkez.gecmisJson(1)).getJSONArray("gunler").getJSONObject(0)
+                val g = Merkez.bugunOzeti()
                 val f = dosya(c); val gecici = File(f.path + ".yeni")
-                gecici.writeText("${g.getLong("gun")} ${g.getLong("odak")} ${g.getLong("masada")} ${Merkez.ayar.gunHedef}")
+                gecici.writeText("${g.gun} ${g.odak} ${g.masada} ${Merkez.ayar.gunHedef}")
                 if (gecici.renameTo(f)) ciz(c)
             } catch (e: Exception) { Log.e("Cinar", "araç özeti", e) }
         }

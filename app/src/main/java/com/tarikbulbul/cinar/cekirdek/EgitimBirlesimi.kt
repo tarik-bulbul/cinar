@@ -112,14 +112,16 @@ object EgitimBirlesimi {
         val var_ = y.anilar.map { listOf(it.z, it.isi.toLong(), it.yer.toLong(), it.etiket.toLong(), it.olay) }.toHashSet()
         // Eldeki yanıt düzeltilmiş, an sonradan etiketlenmiş olabilir: dosyadaki eski hâli yanına eklenmez.
         val olaylar = y.anilar.filter { it.etiket != Etiket.YOK }.map { Triple(it.olay, it.isi, it.yer) }.toHashSet(); val etiketli = y.anilar.filter { it.etiket != Etiket.YOK && it.olay != it.z }.map { Triple(it.z, it.isi, it.yer) }.toHashSet()
+        val bos = y.anilar.filter { it.etiket == Etiket.YOK }.associateBy { Triple(it.z, it.isi, it.yer) }; val cikan = HashSet<Ani>()
         var n = 0; var hafta = 0
         for (a in d.anilar) {
             val i = e.isi(a.isi) ?: continue; val q = e.yer(a.yer) ?: continue
             if (listOf(a.z, i.toLong(), q.toLong(), a.etiket.toLong(), a.olay) in var_ || (if (a.etiket != Etiket.YOK) Triple(a.olay, i, q) in olaylar else Triple(a.z, i, q) in etiketli)) continue
+            if (a.etiket != Etiket.YOK) bos[Triple(a.z, i, q)]?.let(cikan::add)
             y.ekle(if (i == a.isi && q == a.yer) a else Ani(a.z, i, q, a.etiket, a.olay, a.secili, a.v)); n++; hafta = a.hafta
         }
         if (n == 0) return
-        sar(h, y.yaz(hafta)!!); s.eklenen += n; s.ogrenecek = true
+        y.cikar(cikan); sar(h, y.yaz(hafta)!!); s.eklenen += n; s.ogrenecek = true
     }
 
     private fun heceler(f: File, h: File, e: KimlikEsleme, s: BirlesimSonucu) {
