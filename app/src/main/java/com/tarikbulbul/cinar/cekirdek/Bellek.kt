@@ -117,6 +117,15 @@ class Bellek {
         // İkisi de değişikliği boydan ve son andan anlar.
         sayim = null; tarama = null; return l.size }
 
+    /** Kullanıcı geçmiş bir aralığı etiketledi: o anlardan yalnız etiketsiz olanlar, hepsi tek bir seçilmiş olay olur. Dönüş: etiketlenen an sayısı. */
+    fun aralikla(no: Long, isi: Int, yer: Int, anlar: Set<Long>, etiket: Int): Int { var n = 0
+        for (i in anilar.indices) { val a = anilar[i]; if (a.etiket == Etiket.YOK && a.isi == isi && a.yer == yer && a.z in anlar) { anilar[i] = a.etiketle(etiket, no, true); degisen.add(a.hafta); n++ } }
+        if (n > 0) { sayim = null; tarama = null }; return n }
+    /** Aralık geri alındı: anları yeniden etiketsizdir, silinmez. */
+    fun aralikBirak(no: Long, eski: Int): Int { var n = 0
+        for (i in anilar.indices) { val a = anilar[i]; if (a.olay == no && a.z != no && a.etiket == eski) { anilar[i] = a.etiketle(Etiket.YOK, 0L, false); degisen.add(a.hafta); n++ } }
+        if (n > 0) { sayim = null; tarama = null }; return n }
+
     /** Yanıtların numaraları, etiket etiket. Bellek değişmedikçe yeniden sayılmaz: ekran bunu sık sorar. */
     private class Sayim(val n: Int, val son: Ani?, val olaylar: List<Set<Long>>)
     private var sayim: Sayim? = null

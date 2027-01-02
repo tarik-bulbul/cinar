@@ -47,6 +47,7 @@ import com.tarikbulbul.cinar.cekirdek.Gruplar
 import com.tarikbulbul.cinar.cekirdek.Hafiza
 import com.tarikbulbul.cinar.cekirdek.Ileri
 import com.tarikbulbul.cinar.cekirdek.Senaryo
+import com.tarikbulbul.cinar.cekirdek.SeyirEtiketi
 import com.tarikbulbul.cinar.cekirdek.SeyirModeli
 import com.tarikbulbul.cinar.cekirdek.GozAyari
 import com.tarikbulbul.cinar.cekirdek.Konum
@@ -625,7 +626,7 @@ object Merkez {
         if (isi != null && kurul.degistir(Kurul.IS, isi, -1)) kurulOgren(true)
         motor.ag?.yalniz(isler.liste.map { it.id }.toSet(), isler.yerler.map { it.id }.toSet())?.let { m -> motor.ag = m; val no = agNo; yazan.execute { if (no == agNo) agDepo.modelYaz(m) } } }
 
-    private fun agSil(arsivDe: Boolean = true) { agNo++; onSil(); etiketHazir = true; duzeltmeHazir = true; bellek = Bellek(); karne = Karne(); kurul = Kurul(); motor.kurul = kurul; motor.ag = null; agYeri = -1 to 0; bekleyen = null; anlar.sil(); ayar.sakla(AG_GUNLUK, null); ayar.sakla(AG_IZ, null); ayar.sakla(AG_ON, null); ayar.sakla(AG_HEMEN, null); ayar.sakla(AG_YARIM, null); ayar.sakla(AG_YARIM_BOSTA, null); karneIsle(); seyirci.sil(); etiketleyici.sil(); ogrenci.sil(arsivDe); yazan.execute { agDepo.sil(arsivDe) } }
+    private fun agSil(arsivDe: Boolean = true) { agNo++; onSil(); etiketHazir = true; duzeltmeHazir = true; bellek = Bellek(); karne = Karne(); kurul = Kurul(); motor.kurul = kurul; motor.ag = null; agYeri = -1 to 0; bekleyen = null; anlar.sil(); ayar.sakla(AG_GUNLUK, null); ayar.sakla(AG_IZ, null); ayar.sakla(AG_ON, null); ayar.sakla(AG_HEMEN, null); ayar.sakla(AG_YARIM, null); ayar.sakla(AG_YARIM_BOSTA, null); karneIsle(); seyirci.sil(); etiketleyici.sil(); ogrenci.sil(arsivDe); depo.aralikSil(); yazan.execute { agDepo.sil(arsivDe) } }
     /** Kullanıcı derin öğrenmeyi baştan başlatır. İleri eğitim kayıtları ve hece arşivi kalır, yeniden kullanılır. */
     @Synchronized fun agSifirla() { agSil(false); if (isler.liste.any { i -> isler.yerler.any { akislar.veriVar(i.id, it.id) } }) ayar.sakla(AG_HEMEN, "1") }
 
@@ -1726,7 +1727,9 @@ object Merkez {
     /** Yanıtların [bas, son] arasındaki izleri. Kilit altında, kayıtlar okunmuşken çağrılır. */
     private fun yanitIzleri(bas: Long = 0L, son: Long = Long.MAX_VALUE): List<EtiketDefteri.Iz> { val a = bas..son; val l = ArrayList<EtiketDefteri.Iz>()
         for (q in bellek!!.anilar.filter { it.etiket != Etiket.YOK && it.olay == it.z && it.z in a }.distinctBy { it.z to it.etiket }) l.add(EtiketDefteri.Iz(q.z, q.etiket, !q.secili, q.isi, q.yer, true))
-        for (q in seyirci.yanitlar()) if (q.z in a) l.add(EtiketDefteri.Iz(q.z, q.etiket, q.kaynak == Dizi.YANIT, q.isi, q.yer))
+        // Geçmişte etiketlenen aralığın numarası yanıt değildir, kendi satırı vardır.
+        val aralik = bellek!!.anilar.mapNotNullTo(HashSet()) { q -> q.olay.takeIf { q.etiket != Etiket.YOK && it != q.z } }; depo.araliklar().mapTo(aralik) { it.no }
+        for (q in seyirci.yanitlar()) if (q.z in a && q.z !in aralik) l.add(EtiketDefteri.Iz(q.z, q.etiket, q.kaynak == Dizi.YANIT, q.isi, q.yer))
         for (q in karne.notlar) if (q.z in a) l.add(EtiketDefteri.Iz(q.z, q.etiket, q.rastgele))
         for (q in kurul.notlar) if (q.z in a && q.oturum == 0L) l.add(EtiketDefteri.Iz(q.z, q.etiket, q.rastgele))
         return l }
@@ -1739,10 +1742,12 @@ object Merkez {
     fun yanitListesi(sayfa: Int): String {
         val j = JSONObject().put("hata", "").put("sayfa", 0).put("sayfaSayisi", 0).put("toplam", 0).put("satirlar", JSONArray())
         val (izler, acilar, adlar) = synchronized(this) { duzeltmeEngeli()?.let { return j.put("hata", it).toString() }; Triple(yanitIzleri(), isler.yerler.map { it.id }, isler.liste.associate { it.id to it.ad } to isler.yerler.associate { it.id to it.ad }) }
-        val l = yanitSatirlari(izler, acilar); val n = (l.size + YANIT_SAYFA - 1) / YANIT_SAYFA; val s = sayfa.coerceIn(0, maxOf(0, n - 1)); val a = JSONArray()
-        for (q in l.drop(s * YANIT_SAYFA).take(YANIT_SAYFA)) a.put(JSONObject().put("kimlik", q.kimlik).put("an", q.z).put("is", q.isi).put("isAdi", adlar.first[q.isi] ?: "Diğer").put("yer", q.yer).put("yerAdi", adlar.second[q.yer] ?: "")
+        fun satir(kimlik: String, an: Long, isi: Int, yer: Int, etiket: Int) = JSONObject().put("kimlik", kimlik).put("an", an).put("is", isi).put("isAdi", adlar.first[isi] ?: "Diğer").put("yer", yer).put("yerAdi", adlar.second[yer] ?: "").put("etiket", etiket)
+        val l = (yanitSatirlari(izler, acilar).map { it.z to it } + depo.araliklar().map { it.son to it }).sortedByDescending { it.first }; val n = (l.size + YANIT_SAYFA - 1) / YANIT_SAYFA; val s = sayfa.coerceIn(0, maxOf(0, n - 1)); val a = JSONArray()
+        for ((_, q) in l.drop(s * YANIT_SAYFA).take(YANIT_SAYFA)) if (q is EtiketAraligi) a.put(satir(q.kimlik, q.son, q.isi, q.yer, q.etiket).put("tur", "aralik").put("rastgele", false).put("neden", JSONObject.NULL).put("bas", q.bas).put("son", q.son).put("adet", q.an).put("hece", q.hece).put("saniye", (q.o1 - q.o0) / 1000))
+            else if (q is EtiketDefteri.Satir) a.put(satir(q.kimlik, q.z, q.isi, q.yer, q.etiket)
             .put("tur", when (q.tur) { EtiketDefteri.SORU -> "soru"; EtiketDefteri.UYARI -> "uyari"; EtiketDefteri.KENDI -> "kendi"; EtiketDefteri.SONRADAN -> "sonradan"; else -> "bilinmiyor" })
-            .put("rastgele", q.rastgele).put("etiket", q.etiket).put("neden", q.neden ?: JSONObject.NULL))
+            .put("rastgele", q.rastgele).put("neden", q.neden ?: JSONObject.NULL).put("bas", JSONObject.NULL).put("son", JSONObject.NULL).put("adet", JSONObject.NULL).put("hece", JSONObject.NULL).put("saniye", JSONObject.NULL))
         return j.put("sayfa", s).put("sayfaSayisi", n).put("toplam", l.size).put("satirlar", a).toString()
     }
 
@@ -1756,6 +1761,7 @@ object Merkez {
      * Yazılamazsa ya da bir kaydın yeri kesin değilse hiçbir şey değişmez.
      */
     private fun yanitDegistir(kimlik: String, yeni: Int): String {
+        if (kimlik.startsWith("a.")) return aralikDegistir(kimlik, yeni)
         val (izler, acilar) = synchronized(this) { duzeltmeEngeli()?.let { return it }; yanitIzleri() to isler.yerler.map { it.id } }
         val s = yanitSatirlari(izler, acilar).firstOrNull { it.kimlik == kimlik } ?: return LISTE_DEGISTI
         if (s.neden != null) return s.neden; if (s.etiket == yeni) return ""
@@ -1769,7 +1775,7 @@ object Merkez {
             val bas = s.z - 2 * EtiketDefteri.PAY; val son = s.z + 2 * EtiketDefteri.PAY
             if (yanitSatirlari(yanitIzleri(bas, son), isler.yerler.map { it.id }, bas, son).none { it.kimlik == kimlik && it.neden == null }) return LISTE_DEGISTI
             // İki düzeltme sırasız tamamlanırsa eskisi yenisini ezerdi.
-            if (depo.duzeltmeler().any { Duzeltme.oku(it.second)?.z == s.z }) return "Önceki düzeltmesi yazılıyor, birazdan yeniden dene"
+            if (duzeltmesiVar(s.z)) return ONCEKI
             val d = Duzeltme(s.z, s.etiket, yeni, s.isi, s.yer, s.kayit?.z ?: 0L, belirgin)
             val agirlik = if (yeni == Etiket.KISMEN) 0.5f else if (s.etiket != Etiket.KISMEN) s.kayit?.agirlik ?: 1f else if (s.tur == EtiketDefteri.KENDI) KENDI_AGIRLIK else 1f
             val no = depo.duzeltmeBasla(d.yaz(), s.kayit?.id, if (d.sil) null else Etiket.hedef(yeni), agirlik, s.z, when (yeni) { Etiket.ODAK -> 0; Etiket.DAGILMA -> 1; else -> -1 })
@@ -1777,6 +1783,66 @@ object Merkez {
             duzeltmeUygula(no, d); modeliKur(); dinleyici?.degisti()
         }
         return ""
+    }
+
+    /** Bu yanıtın ya da aralığın bitmemiş düzeltmesi var mı. */
+    private fun duzeltmesiVar(z: Long) = depo.duzeltmeler().any { (Duzeltme.oku(it.second)?.z ?: AralikIsi.oku(it.second)?.a?.no) == z }
+
+    // ---- Geçmişte bir aralık ----
+
+    /**
+     * Kullanıcı geçmiş bir aralıkta ne yaptığını söyler; o aralıkta zaten kayıtlı sayılar etiketlenir, olmayan veri uydurulmaz. Karne'ye ve Kurul'a girmez: o anların yargısı
+     * saklanmamıştır. Bütün aralık tek, seçilmiş bir olaydır. Yanıtların çevresine dokunulmaz. Birden çok iş ya da açı varsa en çok kaydı olan etiketlenir.
+     */
+    fun araligaEtiket(bas: Long, son: Long, etiket: Int): String {
+        fun sonuc(hata: String, a: EtiketAraligi? = null) = JSONObject().put("hata", hata).put("kimlik", a?.kimlik ?: "").put("an", a?.an ?: 0).put("hece", a?.hece ?: 0).put("saniye", if (a == null) 0 else (a.o1 - a.o0) / 1000).toString()
+        /** Aralığın çevresindeki yanıtlar, anı ve söylenen süresiyle. Kilit altında çağrılır. */
+        fun yanitlar(): List<Pair<Long, Long>> { val b = bas - 3_600_000L; val s = son + 3_600_000L
+            return yanitIzleri(b, s).map { it.z to 0L } + seyirci.yanitlar().filter { it.z in b..s }.map { it.z to it.sure } + depo.yanitKayitlari(b, s).filter { it.etiket != null }.map { if (it.soru > 0) it.soru to 0L else it.z to EtiketDefteri.PAY + 60_000L } }
+        fun engel(t: Long) = if (etiket != Etiket.ODAK && etiket != Etiket.DAGILMA) "Geçersiz etiket" else if (son - bas !in EN_KISA_ARALIK..EN_UZUN_ARALIK) "Aralık 1 ile 30 dakika arasında olmalı" else if (son > t) "Aralık daha bitmedi" else if (bas < Analiz.gunBasi(Analiz.gunBasi(t) - 7 * GUN + GUN / 2)) "Yalnız son yedi gün etiketlenir"
+            else duzeltmeEngeli() ?: if (!motor.ayar.egitim) "Kendini eğitme kapalı" else if (depo.araliklar().any { it.bas < son && it.son > bas }) "Bu aralık daha önce etiketlendi" else null
+        val (bosluklar, bellekte, suren) = synchronized(this) { val t = simdi(); engel(t)?.let { return sonuc(it) }; seyirci.yaz(t, true)
+            Triple(EtiketDefteri.bosluklar(bas, son, yanitlar()), bellek!!.anilar.filter { it.etiket == Etiket.YOK && it.z - ANI_BOYU >= bas && it.z <= son }.map { Triple(it.z, it.isi, it.yer) }, ogrenci.suren()) }
+        if (bosluklar.isEmpty()) return sonuc("")
+        // Az önce verilen heceler ve kayıtlar önce diske.
+        yazan.submit {}.get(); val heceler = agDepo.arsiv(bas, son)
+        val (isi, yer) = (heceler.map { it.isi to it.yer }.ifEmpty { bellekte.map { it.second to it.third } }.ifEmpty { listOfNotNull(suren?.let { it.isi to it.yer }) }).groupingBy { it }.eachCount().maxByOrNull { it.value }?.key ?: return sonuc("")
+        fun icinde(b: Long, s: Long) = bosluklar.any { b >= it.first && s <= it.last }
+        val anlar = Bellek.seyrek(bellekte.filter { (z, i, y) -> i == isi && y == yer && icinde(z - ANI_BOYU, z) }.map { it.first }.sorted(), ARALIK_AN)
+        // Seyir'in dizisi en uzun boşluğun sonunda biter, söylenen süre boşluğun başına uzanır.
+        val uzun = bosluklar.maxByOrNull { it.last - it.first }!!; val h = heceler.filter { it.isi == isi && it.yer == yer && it.z in uzun }.takeIf { it.size >= ARALIK_HECE }.orEmpty()
+        var o0 = 0L; var o1 = 0L
+        if (yer != 0) for (k in agDepo.ogrenciKayitlari(bas, son, isi, yer) + listOfNotNull(suren?.takeIf { it.isi == isi && it.yer == yer })) for (q in bosluklar) { val b = k.satir(q.first - 1) + 1; val s = k.satir(q.last)
+            if (b < k.n && s > b && k.kesit(b, s + 1).baslar(1).isNotEmpty() && k.zaman(s) - k.zaman(b) > o1 - o0) { o0 = k.zaman(b); o1 = k.zaman(s) } }
+        if (anlar.isEmpty() && h.isEmpty() && o1 == 0L) return sonuc("")
+        synchronized(this) {
+            val t = simdi(); engel(t)?.let { return sonuc(it) }; val y = yanitlar(); if (EtiketDefteri.bosluklar(bas, son, y) != bosluklar) return sonuc("Kayıtlar değişti, yeniden dene")
+            val alinan = bellek!!.anilar.count { it.etiket == Etiket.YOK && it.isi == isi && it.yer == yer && it.z in anlar }; if (alinan < anlar.size) return sonuc("Kayıtlar değişti, yeniden dene")
+            // Numara bir yanıtınki de, bir etiketsiz anınki de olamaz.
+            val dolu = y.map { it.first }.toSet() + anlar + depo.araliklar().map { it.no }; var no = h.lastOrNull()?.z ?: son; if (h.isEmpty()) while (no in dolu) no-- else if (no in dolu) return sonuc("Kayıtlar değişti, yeniden dene")
+            val a = EtiketAraligi(no, bas, son, etiket, isi, yer, alinan, h.size, o0, o1)
+            val e = h.lastOrNull()?.let { SeyirEtiketi(no, etiket, Dizi.SECILI, it.oturum, isi, yer, it.ortam, false, minOf(no - uzun.first, EN_UZUN_SURE)).yaz() } ?: ""
+            val d = AralikIsi(a, Etiket.YOK, etiket, anlar, e); val n = depo.aralikBasla(d.yaz(), a, false); if (n < 0) return sonuc("Yazılamadı, yeniden dene")
+            aralikUygula(n, d); dinleyici?.degisti(); return sonuc("", a)
+        }
+    }
+
+    /** Aralığın sözü değişir ya da geri alınır: etiketsiz anlar yeniden etiketsiz olur. */
+    @Synchronized private fun aralikDegistir(kimlik: String, yeni: Int): String {
+        duzeltmeEngeli()?.let { return it }; if (yeni == Etiket.KISMEN) return "Aralık kısmen olamaz"
+        val a = depo.araliklar().firstOrNull { it.kimlik == kimlik } ?: return LISTE_DEGISTI; if (a.etiket == yeni) return ""
+        if (duzeltmesiVar(a.no)) return ONCEKI
+        val sil = yeni == Etiket.YOK; val d = AralikIsi(a, a.etiket, yeni); val n = depo.aralikBasla(d.yaz(), if (sil) a else a.etiketle(yeni), sil); if (n < 0) return "Yazılamadı, yeniden dene"
+        aralikUygula(n, d); dinleyici?.degisti(); return ""
+    }
+
+    /** [duzeltmeUygula] gibi: kilit altında, yinelenebilir. */
+    private fun aralikUygula(no: Long, d: AralikIsi) { val t = simdi(); val b = bellek ?: return; val hata = agDepo.hata; val a = d.a; duzeltmeAni = t
+        val derin = if (d.eski == Etiket.YOK) b.aralikla(a.no, a.isi, a.yer, d.anlar.toSet(), d.yeni) else if (d.yeni == Etiket.YOK) b.aralikBirak(a.no, d.eski) else b.duzelt(a.no, d.eski, d.yeni)
+        if (derin > 0) { bellekSakla(t); agIste(d.yeni == Etiket.YOK) }
+        if (d.eski != Etiket.YOK) seyirci.duzelt(a.no, d.eski, d.yeni, t) else if (d.seyir.isNotEmpty()) SeyirEtiketi.oku(d.seyir).forEach { seyirci.aralikEkle(it, t) }
+        if (a.o1 > 0) ogrenci.aralik(a.o0, a.o1, a.isi, a.yer, d.eski, d.yeni)
+        yazan.execute { if (hata == agDepo.hata) depo.duzeltmeBitti(no) }
     }
 
     /** Düzeltmeyi bütün kayıtlara uygular. Kilit altında çağrılır; dosyalar kendi iş parçacıklarında yazılır, hepsi tutunca iş silinir. Yinelenirse bir şey değişmez. */
@@ -1808,7 +1874,7 @@ object Merkez {
         if (no != agNo || duzeltmeHazir) return@execute
         if (bellek == null || !seyirci.hazir || !ogrenci.hazir) { if (kez > 0) duzeltmeleriBitir(no, kez - 1); return@execute }
         val l = try { depo.duzeltmeler() } catch (e: Exception) { Log.e("Cinar", "düzeltmeler okunamadı", e); return@execute }
-        for ((n, m) in l) { val d = Duzeltme.oku(m); if (d == null) depo.duzeltmeBitti(n) else duzeltmeUygula(n, d) }
+        for ((n, m) in l) { val d = Duzeltme.oku(m); val a = if (d == null) AralikIsi.oku(m) else null; if (d != null) duzeltmeUygula(n, d) else if (a != null) aralikUygula(n, a) else depo.duzeltmeBitti(n) }
         if (l.isNotEmpty()) modeliKur(); duzeltmeHazir = true } } }
 
     /** Akış ve gruplar. Uygulama beklenmedik biçimde kapansa da en çok iki dakika yiter. */
@@ -2609,6 +2675,11 @@ object Merkez {
     private const val ILERI_YARIM = "ileriYarim"
     private const val KENDI_AGIRLIK = 0.8f           // sorulmadan söylenen yanıtın payı
     private const val YANIT_SAYFA = 30; private const val DUZELTME_ARASI = 120_000L  // son düzeltmeden bu kadar sonra eğitilir
+    private const val EN_KISA_ARALIK = 60_000L; private const val EN_UZUN_ARALIK = 30 * 60_000L; private const val EN_UZUN_SURE = 900_000L  // sonuncusu sorudaki en uzun süre
+    private const val ARALIK_HECE = 10               // kırk saniye: dizi yanıttaki gibi üç dakika geriye gider, sonu aralıkta olsun
+    /** Aralıktan derin ağın belleğinde en çok bu kadar an etiketlenir: ağ bir olayın parçalarını birbirinin on iki saniye öncesinde sayar, daha çoğu komşu yanıtın ölçülerine uzanırdı. */
+    private const val ARALIK_AN = 8; private const val ANI_BOYU = Akis.PENCERE * Akis.ADIM
+    private const val ONCEKI = "Önceki düzeltmesi yazılıyor, birazdan yeniden dene"
     private const val OKUNUYOR = "Kayıtlar okunuyor, birazdan yeniden dene"
     private const val LISTE_DEGISTI = "Liste değişti"; /** Akışı olmayan eğitimin kimliği, ardında özetin anı. */ private const val OZET = "ozet-"
     private const val ILERI_SORU = 45_000L           // soru bu kadar süre yanıt bekler

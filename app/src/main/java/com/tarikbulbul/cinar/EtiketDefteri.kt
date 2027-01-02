@@ -24,6 +24,24 @@ class Duzeltme(val z: Long, val eski: Int, /** YOK: silinir. */ val yeni: Int, v
 }
 
 /**
+ * Geçmişte etiketlenen aralık: tek olaydır. no: bütün kayıtlardaki numarası, aralığın içinden bir an. an: derin ağın belleğinde etiketlenen an sayısı.
+ * hece: aralıktaki hece sayısı, Seyir'e girmediyse 0. o0, o1: öğrenciye giren bölümün ilk ve son saati, girmediyse 0.
+ */
+class EtiketAraligi(val no: Long, val bas: Long, val son: Long, val etiket: Int, val isi: Int, val yer: Int, val an: Int, val hece: Int, val o0: Long, val o1: Long) {
+    val kimlik: String get() = "a.$no.$etiket"
+    fun etiketle(e: Int) = EtiketAraligi(no, bas, son, e, isi, yer, an, hece, o0, o1)
+}
+
+/** Aralığın kayıtlara işlenmesi, [Duzeltme] gibi. eski YOK: yeni aralık, yeni YOK: geri alınır. anlar: Bellek'in etiketlenecek anları. seyir: eklenecek etiket, SeyirEtiketi biçiminde, yoksa boş. */
+class AralikIsi(val a: EtiketAraligi, val eski: Int, val yeni: Int, val anlar: List<Long> = emptyList(), val seyir: String = "") {
+    fun yaz(): String = JSONObject().put("aralik", true).put("z", a.no).put("bas", a.bas).put("son", a.son).put("isi", a.isi).put("yer", a.yer).put("an", a.an).put("hece", a.hece).put("o0", a.o0).put("o1", a.o1).put("eski", eski).put("yeni", yeni).put("anlar", JSONArray(anlar)).put("seyir", seyir).toString()
+    companion object {
+        fun oku(m: String): AralikIsi? = runCatching { val j = JSONObject(m); require(j.getBoolean("aralik")); val l = j.getJSONArray("anlar"); val yeni = j.getInt("yeni")
+            AralikIsi(EtiketAraligi(j.getLong("z"), j.getLong("bas"), j.getLong("son"), yeni, j.getInt("isi"), j.getInt("yer"), j.getInt("an"), j.getInt("hece"), j.getLong("o0"), j.getLong("o1")), j.getInt("eski"), yeni, List(l.length()) { l.getLong(it) }, j.getString("seyir")) }.getOrNull()
+    }
+}
+
+/**
  * Yanıtların listesi, kayıtlardan çıkarılır: ayrı bir defter tutulmaz, iki yerde iki ayrı yanıt görünmesin.
  *
  * Karne, Kurul, Bellek ve Seyir yanıtı sorunun anıyla, yanit tablosu verildiği anla yazar. Yeni satırda ikisi de durur. Eski satır, arkasından en çok
@@ -33,6 +51,13 @@ internal object EtiketDefteri {
     const val BILINMIYOR = 0; const val SORU = 1; const val UYARI = 2; const val KENDI = 3; const val SONRADAN = 4
     /** Soru en çok doksan saniye ekranda kalır. */
     const val PAY = 95_000L
+    /** Yanıtın kendi süresi, süresi söylenmişse o daha uzundur, ve yanıttan sonra aralığa girmeyen süre: o anın yanıtı üstündür, ölçüleri de karışmasın. */
+    private const val ONCE = 61_000L; private const val SONRA = 90_000L
+
+    /** [bas, son] aralığının yanıtlara ait olmayan bölümleri. yanitlar: anı ve söylenen süresi. */
+    fun bosluklar(bas: Long, son: Long, yanitlar: List<Pair<Long, Long>>): List<LongRange> { val l = ArrayList<LongRange>(); var b = bas
+        for ((z0, z1) in yanitlar.map { (z, sure) -> z - maxOf(ONCE, sure) to z + SONRA }.sortedBy { it.first }) { if (z1 <= b || z0 >= son) continue; if (z0 > b) l.add(b..z0); b = maxOf(b, z1) }
+        if (b < son) l.add(b..son); return l }
 
     /** Bir kayıttaki yanıt. isi, yer: -1 o kayıt bilmiyor. an: Bellek'te davranışı da duruyor. */
     class Iz(val z: Long, val etiket: Int, val rastgele: Boolean, val isi: Int = -1, val yer: Int = -1, val an: Boolean = false)

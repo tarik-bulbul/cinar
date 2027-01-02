@@ -187,6 +187,13 @@ internal class Seyirci(
     /** Kullanıcının yanıtları, yeniden kurulamayan kaynaklarıyla. */
     fun yanitlar(): List<SeyirEtiketi> = etiketler.orEmpty().toList()
 
+    /** Geçmişte etiketlenen aralığın etiketi. Yeni yanıt sayılmaz; kısa ince ayar yalnız son yanıtlara baktığı için tam eğitim istenir. */
+    fun aralikEkle(e: SeyirEtiketi, t: Long): Boolean {
+        val l = etiketler ?: return false; if (l.any { it.z == e.z }) return false
+        l.add(l.indexOfFirst { it.z > e.z }.let { if (it < 0) l.size else it }, e); val k = ArrayList(l); yazan.execute { agDepo.etiketYaz(k) }; eksikIz = null
+        agirIste(t); return true
+    }
+
     /** Kullanıcı yanıtını düzeltti ya da sildi (YOK). Silinen yanıtı bilen model kalmaz, düzeltilende yenisi gelene dek eldeki durur. */
     fun duzelt(z: Long, eski: Int, yeni: Int, t: Long): Boolean {
         val l = etiketler ?: return false; if (l.none { it.z == z && it.etiket == eski }) return false
