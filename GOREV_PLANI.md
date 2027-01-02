@@ -11,9 +11,9 @@ Bu dosya görevlerin tek kaynağıdır. Durum tablosu her adımda güncellenir v
 | A1 | Her eğitim ayrı oturum: ayrı sınav | A-1 | ajan ÇEKİRDEK | birleşti, derlendi |
 | A3 | Hareket modelinin örnek sınırı | A-1 | ajan ÇEKİRDEK (A1'den sonra, aynı ajan) | birleşti, derlendi |
 | A2 | Şarjda ve boştayken eğitim | A-1 | ajan BOŞTA | birleşti, derlendi |
-| A4 | Ekran kapalıyken an ayırıp sonra sorma | A-2 | ajan EKRANSIZ | sürüyor |
-| A8 | Seyir modelinin sınavı da oturumu bölmesin; geniş eğitimin işareti (ÇEKİRDEK'in A1 ve A3 bulgusu) | A-2 | ajan ÇEKİRDEK | sürüyor |
-| A7 | Serbest mod sessizleşir: görev ve soru yok, sürekli eğitim | A-3 | ajan SERBEST | bekliyor |
+| A4 | Ekran kapalıyken an ayırıp sonra sorma | A-2 | ajan EKRANSIZ | birleşti, derlendi |
+| A8 | Seyir modelinin sınavı da oturumu bölmesin; geniş eğitimin işareti (ÇEKİRDEK'in A1 ve A3 bulgusu) | A-2 | ajan ÇEKİRDEK | birleşti, derlendi |
+| A7 | Serbest mod sessizleşir: görev ve soru yok, sürekli eğitim | A-3 | ajan SERBEST | sürüyor |
 | A5 | Bağımsız inceleme, yalnız okuma | A-4 | ajan İNCELEME-A | bekliyor |
 | A6 | Birleştirme, arayüz, belge, 4.10, APK | A-5 | ana oturum | bekliyor |
 | B0 | Hazırlık, `Merkez.dalgindim()` | - | ana oturum | bekliyor |
