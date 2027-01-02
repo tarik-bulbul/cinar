@@ -171,10 +171,10 @@ object Merkez {
         takip = Takip(ayar.tolerans, ::takipOlayi)
         motor = DikkatMotoru(model, ayar.dikkatAyari(), ::dikkatOlayi)
         sessiz = SessizEgitim(c, ayar)
-        seyirci = Seyirci(c, ayar, depo, agDepo, akislar, motor, yazan, agci, this) { sicak }
+        seyirci = Seyirci(c, ayar, depo, agDepo, akislar, motor, yazan, agci, this, { etiketleyici.arsiv to etiketleyici.model }) { sicak }
         motor.gunluk = ::gunlukSatir
         motor.gunlukYargi = { t, y -> if (uyari == null && motor.ayar.egitim) etiketleyici.gunlukYargi(t, y) }
-        etiketleyici = Etiketleyici(agDepo, ogrenen, this) { sicak }
+        etiketleyici = Etiketleyici(agDepo, ogrenen, this, akislar, { isler.liste.flatMap { i -> isler.yerler.filter { akislar.varMi(i.id, it.id) }.map { i.id to it.id } } }) { sicak }
         ogrenci = OgrenciKati(c, ayar, agDepo, etiketleyici, yazan, agci, this, { i, y -> akislar.varMi(i, y) }) { sicak }
         motor.agDuyu = ogrenci::duyu
         motor.seyir = seyirci.akis
@@ -534,7 +534,7 @@ object Merkez {
             val c = try {
                 // Etiketçilerin denetimi kötüyse etiketleri hiç girmez, yetene dek yarım girer. Ağların oyu verilmez: derin ağ kendi tahminini öğrenmez.
                 val guven = etiketci.denetim.pay(etiketci.oncelik)
-                val yumusak = if (guven == 0f) null else { q: List<OyArsivi.Yanit>, b: Int -> arsiv.yumusak(q, etiketci.denetim, etiketci.oncelik, etiketci.hafiza, gorulmez = { AgEgitimi.bolumu(it * GUN) == b }).map { OyArsivi.Etiketi(it.oturum, it.z, it.p, it.agirlik * guven) } }
+                val yumusak = if (guven == 0f) null else { q: List<OyArsivi.Yanit>, b: Int -> arsiv.yumusak(q, etiketci.denetim, etiketci.oncelik, etiketci.hafiza, gosteri = false, gorulmez = { AgEgitimi.bolumu(it * GUN) == b }).map { OyArsivi.Etiketi(it.oturum, it.z, it.p, it.agirlik * guven) } }
                 // Eğitimin gördüğü anlar dosyada da dursun: uygulama kapanırsa ara kayıt aynı veriyle sürdürülür.
                 val cikan = Bellek.fazla(synchronized(this) { b.kopya() }); val anilar = synchronized(this) { if (no == agNo) { b.cikar(cikan); bellekSakla(t) }; b.kopya() }
                 val ara = if (!haftalik) null else AgEgitimi.Ara(if (im?.startsWith(GERI) == true) null else agDepo.ara()) { m -> ayar.sakla(yarimAdi, null); yazan.execute { if (no == agNo) agDepo.araYaz(m) } }
@@ -1218,7 +1218,7 @@ object Merkez {
     @Synchronized
     fun alanSil(id: Int) {
         if (isler.secili.alanlar.size < 2) return
-        isler.alanSil(id)
+        isler.alanSil(id); for (y in isler.yerler) etiketleyici.ileriDegisti(isler.secili.id, y.id)
         oturumHaritalari.remove(isler.secili.id)
         motor.alanSil(id)
     }
@@ -1717,7 +1717,7 @@ object Merkez {
         // Sonuç daha hesaplanmadan ölçüm durursa eğitim yine de yapılmış sayılır.
         motor.hafiza.ileriOzet = longArrayOf(t, e.sureMs / 60_000, e.gruplar.size.toLong(), kabul.toLong(), -1, -1)
         ileriSonuc = IleriSonuc(isi, yer, motor.hafiza, l, once, eski, (e.sureMs / 60_000).toInt(), e.gruplar.size, kabul, oturum); ayiklanacak = Triple(isi, yer, eski.second)
-        ileriTemizle(); ileriYarimSil()
+        ileriTemizle(); ileriYarimSil(); etiketleyici.ileriDegisti(isi, yer)
         // Kullanıcı bekliyor: yeni kaydı görmeyen geniş model beklenmez, dar model hemen yerine geçer.
         genisYaz(isi to yer, null); davranisYeri = isi to yer; davranisEski = true; agIste(false); seyirci.agirIste(simdi())
         fotoYeni = 0; haritalariSakla(); kareEgit(); davranisBak()
@@ -1747,7 +1747,7 @@ object Merkez {
         if (!s.hazir) return
         ileriSonuc = null
         if (kullan) return
-        akislar.egitimGeri(s.isi, s.yer, s.eski.first); ogrenci.ileriGeri(); modellerUnutsun(s.isi, s.yer); davranisBirak(s.isi, s.yer)
+        akislar.egitimGeri(s.isi, s.yer, s.eski.first); ogrenci.ileriGeri(); etiketleyici.ileriDegisti(s.isi, s.yer); modellerUnutsun(s.isi, s.yer); davranisBirak(s.isi, s.yer)
         val kalan = akislar.oturumlar('a', s.isi, s.yer)
         if (motor.hafiza === s.hafiza) { s.oturum?.let { motor.hafiza.egitimCikar(it, kalan) }; motor.ileriGeriAl(s.eklenen, s.once); haritalariSakla(); kareEgit() }
         // Sonuç ekrandayken açı değişti: örnekler kayıtlı eğitimden çıkar.
@@ -1776,7 +1776,7 @@ object Merkez {
         if (motor.ileri != null || ileriIstek != null) return "Önce süren eğitimi bitir"
         if (davraniyor) return "Hareket modeli eğitiliyor, birazdan yeniden dene"
         if (ileriSonuc?.let { it.isi == isi && it.yer == yer } == true) ileriSonuc = null
-        val vardi = akislar.varMi(isi, yer); akislar.ileriSil(isi, yer); ogrenci.ileriSil(isi, yer)
+        val vardi = akislar.varMi(isi, yer); akislar.ileriSil(isi, yer); ogrenci.ileriSil(isi, yer); etiketleyici.ileriDegisti(isi, yer)
         // Derin ağ silinen kaydı bilmeyi sürdürmesin, onsuz baştan eğitilsin.
         if (vardi) modellerUnutsun(isi, yer, false) else genisYaz(isi to yer, null)
         davranisBirak(isi, yer); hafizaDegistir(isi, yer) { it.ileriSil() }
@@ -1848,6 +1848,7 @@ object Merkez {
                     if (s != null && s.z1 > 0) ogrenci.ileriSil(isi, yer, s.z0, s.z1, true) else if (EgitimGecmisi.kesin(o, h.kalan)) ogrenci.ileriSil(isi, yer, o.an - o.sure + 1, o.an, false)
                 } else { if (h.oturum.gosteri) ogrenci.ornekSil(isi, yer, h.oturum.an); if (h.kalan.isEmpty()) ogrenci.serbestBitti(isi, yer) }
                 if (!akislar.silKoy(h)) return "Silinemedi, yeniden dene"
+                if (t == 'a') etiketleyici.ileriDegisti(isi, yer)
                 davranisBirak(isi, yer); for ((i, y) in bagli) { akislar.modelSil(i, y); genisYaz(i to y, null); davranisBirak(i, y) }
                 davranisBakis = 0L; dinleyici?.degisti()
             }
@@ -2365,7 +2366,7 @@ object Merkez {
         if (degisti) {
             isler = Isler(ayar, depo, akislar, FotoDeposu(java.io.File(uygulama.filesDir, "foto"))); fotoHazirla()
             motor.ayar = ayar.dikkatAyari(); motor.olasilik.sil(); ayar.oku(OLASILIK)?.let { motor.olasilik.oku(it) }
-            seyirci = Seyirci(uygulama, ayar, depo, agDepo, akislar, motor, yazan, agci, this) { sicak }
+            seyirci = Seyirci(uygulama, ayar, depo, agDepo, akislar, motor, yazan, agci, this, { etiketleyici.arsiv to etiketleyici.model }) { sicak }
             motor.seyir = seyirci.akis
             davranisYeri = 0 to 0; motor.davranis = null; odakTaze = false; derinOzet = null
             egitimler = depo.egitimler(); oturumHaritalari.clear(); takip.yukle(depo.dilimler()); modeliKur(); agac = -1

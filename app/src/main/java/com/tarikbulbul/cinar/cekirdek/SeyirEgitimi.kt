@@ -217,6 +217,8 @@ object SeyirEgitimi {
     const val EN_AZ_ODAK = 10; const val EN_AZ_DAGILMA = 6
     /** Bundan az kesin yanıtta yinelemeli bölüm donuk kalır. İleri eğitimin pencereleri sayılmaz: hepsi tek oturumdandır. Serbest eğitimin yönerge bölümleri birbirinden ayrı olaylardır, sayılır. */
     const val DONDUR = 40
+    /** Etiketçilerin etiketlerinin toplam ağırlığı, her sınıfta gerçek yanıtlarınkinin en çok bu kadarı. */
+    private const val TAHMIN_PAY = 0.25f
     /** Serbest eğitimde bundan kısa bölümden dizi çıkmaz, hece. Birlikte saklanan bölüm sayısı: yönerge turunun boyu. */
     private const val EN_AZ_BOLUM = 7; private const val TUR = 4
 
@@ -330,8 +332,12 @@ object SeyirEgitimi {
     /** Diziler ve bölümleri. oturumlu: [oturumla] ile dağıtıldı. */
     private class Duzen(val diziler: List<Dizi>, val bolumler: Map<Long, Int>, val oturumlu: Boolean)
 
-    /** kodlar: alıştırılmış geçiş ağları; null ise başlangıç modelinden kurulur. */
-    fun egit(hepsi: List<Dizi>, oruntu: Oruntu?, onceki: SeyirModeli?, on: SeyirModeli?, istenen: Ayar, simdi: Long = System.currentTimeMillis(), kodlar: List<GecisAgi>? = null, durdu: () -> Boolean = { false }): Cevap {
+    /**
+     * kodlar: alıştırılmış geçiş ağları; null ise başlangıç modelinden kurulur.
+     * tahmin: etiketçilerin emin olduğu anlar, üyenin öğrendiği ve ondan saklanan dizilerden. Her üye için ayrı, onun iş parçacığında çağrılır. Yalnız
+     * yinelemeli ağa öğretir: sayıya, bölmeye, ölçeğe, doğrusal yargıya, durma ölçüsüne, sınava ve uzun yola girmez. İnce ayarda ve yanıt [DONDUR]dan azken hiç istenmez.
+     */
+    fun egit(hepsi: List<Dizi>, oruntu: Oruntu?, onceki: SeyirModeli?, on: SeyirModeli?, istenen: Ayar, simdi: Long = System.currentTimeMillis(), kodlar: List<GecisAgi>? = null, tahmin: ((gorulen: List<Dizi>, saklanan: List<Dizi>) -> List<Dizi>)? = null, durdu: () -> Boolean = { false }): Cevap {
         // Söylenen sürenin içinden gelen anlar yalnız üyelerin eğitimine gider: sayıya, bölmeye ve sınamaya girmez.
         val ekler = hepsi.filter { !it.asil }; val asil = if (ekler.isEmpty()) hepsi else hepsi.filter { it.asil }
         val kesin = asil.filter { it.kaynak != Dizi.ON && it.y != 0.5f }
@@ -351,12 +357,13 @@ object SeyirEgitimi {
         val duzen = ince ?: (if (on == null && onceki != null) duzen(eski, bilinen, true) else duzen(true, uyan(true)) ?: duzen(true, emptyMap()) ?: duzen(false, uyan(false)) ?: duzen(false, emptyMap())) ?: return Cevap(null, Neden.YETMEDI, null)
         val diziler = duzen.diziler; val bolumler = duzen.bolumler
         val ayar = Ayar(istenen.agir, gunluk, istenen.iplik, istenen.tohum)
-        val dondur = !onEg && kesin.count { it.kaynak != Dizi.ILERI || it.blok != it.grup } < DONDUR && on != null
+        val az = kesin.count { it.kaynak != Dizi.ILERI || it.blok != it.grup } < DONDUR; val dondur = !onEg && az && on != null
+        val tahminci = tahmin.takeIf { !onEg && !az && !gunluk }
         val dayanak = (if (gunluk) onceki else on ?: onceki)?.agirliklar
         val uyeBasi = if (ayar.agir) 2 else 1
         val havuz = Executors.newFixedThreadPool(ayar.iplik.coerceIn(1, 8))
         try {
-            val isler = (0 until BOLUM * uyeBasi).map { u -> Callable { uye(diziler, ekler, bolumler, oruntu, u % BOLUM, u, dondur, dayanak?.getOrNull(u % max(1, dayanak.size)), ayar, durdu) } }
+            val isler = (0 until BOLUM * uyeBasi).map { u -> Callable { uye(diziler, ekler, tahminci, bolumler, oruntu, u % BOLUM, u, dondur, dayanak?.getOrNull(u % max(1, dayanak.size)), ayar, durdu) } }
             val sonuc = havuz.invokeAll(isler).map { it.get() }
             if (durdu() || sonuc.any { it == null }) return Cevap(null, Neden.DURDU, null)
             val c = birlestir(sonuc.filterNotNull(), duzen, oruntu, onceki, onEg, dondur, simdi)
@@ -372,7 +379,7 @@ object SeyirEgitimi {
 
     private fun kaliplar(o: Oruntu?, x: List<FloatArray>) = if (o == null) IntArray(0) else IntArray(x.size) { o.kalip(x[it]) }
 
-    private fun uye(hepsi: List<Dizi>, ekler: List<Dizi>, bolumler: Map<Long, Int>, oruntu: Oruntu?, b: Int, tohum: Int, dondur: Boolean, dayanak: FloatArray?, ayar: Ayar, durdu: () -> Boolean): Uye? {
+    private fun uye(hepsi: List<Dizi>, ekler: List<Dizi>, tahminci: ((List<Dizi>, List<Dizi>) -> List<Dizi>)?, bolumler: Map<Long, Int>, oruntu: Oruntu?, b: Int, tohum: Int, dondur: Boolean, dayanak: FloatArray?, ayar: Ayar, durdu: () -> Boolean): Uye? {
         val rnd = Random(ayar.tohum * 1000 + tohum)
         // Başlangıç dizileri (yapay) hiçbir zaman sınamaya girmez; kullanıcının dizileri gruplarına göre bölünür.
         val dis = hepsi.filter { it.kaynak != Dizi.ON && bolumler[it.grup] == b }
@@ -382,6 +389,8 @@ object SeyirEgitimi {
         val icG = gruplar.filter { Math.floorMod(it * 40503L + tohum, 5L) == 0L }.toSet()
         var ic = egitim.filter { it.grup in icG }; var ogren = egitim.filter { it.grup !in icG }
         if (ic.count { it.y > 0.5f } < 3 || ic.count { it.y < 0.5f } < 3 || ogren.size < 10 || ogren.none { it.y > 0.5f } || ogren.none { it.y < 0.5f }) { ogren = egitim; ic = emptyList() }
+        // Durma ölçüsünün yanıtları da saklanır: onlardan çıkan etiket ne zaman durulacağını kaydırmasın.
+        val tahminler = if (tahminci == null || durdu()) emptyList() else olculu(tahminci(ogren, dis + ic), ogren)
         // Söylenen süre: yanıtın günü bu üyenin eğitimindeyse sürenin içindeki anlar da oradadır.
         if (ekler.isNotEmpty()) { val g = ogren.map { it.grup }.toSet(); ogren = ogren + ekler.filter { it.grup in g } }
         // Örüntü eşlemesi yalnız öğrenme dizilerinden: sınama ve iç doğrulama görülmez.
@@ -416,7 +425,7 @@ object SeyirEgitimi {
         fun kayip(l: List<Dizi>): Float { var t = 0f; var w = 0f; for (d in l) { val p = OdakModeli.sigmoid(ag.puan(d.x, s)).coerceIn(1e-4f, 1 - 1e-4f); val q = sinif(d); t += -q * (d.y * ln(p) + (1 - d.y) * ln(1 - p)); w += q }; return t / max(w, 1e-6f) }
         for (e in 0 until devir) {
             if (durdu()) return null
-            val sira = ogren.shuffled(rnd); var n = 0
+            val sira = (if (tahminler.isEmpty()) ogren else ogren + tahminler).shuffled(rnd); var n = 0
             for (d in sira) { val x = artir(d.x, rnd, if (ayar.gunluk) 0.6f else 1f)
                 ag.ogren(x, d.y, sinif(d), g, s, rnd, 0.2f, dondur); n++
                 if (n % 16 == 0 || n == sira.size) { adam.adim(ag.w, g, hizAg, hizBas, if (ayar.gunluk) 0.5f else 0.05f) } }
@@ -429,6 +438,14 @@ object SeyirEgitimi {
         fun ham(d: Dizi): Float { val p = ag.puan(d.x, s); return (p + ust.dogrusal(lin, ozl(d))) / 2 }
         val iz = ogren.filter { it.kaynak != Dizi.ON }.ifEmpty { ogren }.shuffled(rnd).take(300).map { ag.puan(it.x, s); it.grup to s.ozet.copyOf() }
         return Uye(ag, lin, esleme, b, ic.map { ham(it) to it }, dis.map { ham(it) to it }, iz, orta, olcek, if (ic.isEmpty()) Float.NaN else enIyi)
+    }
+
+    /** Tahmini etiketlerin ağırlığı gerçek yanıtlara göre sınırlanır. Sınıf ağırlığı yalnız gerçeklerden çıktığı için sınır her sınıfta ayrıdır. Tek sınıftan tahmin dengeyi kaydırır, kullanılmaz. */
+    private fun olculu(l: List<Dizi>, gercek: List<Dizi>): List<Dizi> {
+        val s = (0..1).map { c -> l.filter { it.y != 0.5f && (it.y > 0.5f) == (c == 1) } }; if (s.any { it.isEmpty() }) return emptyList()
+        val k = (0..1).map { c -> val w = gercek.sumOf { if (it.asil && it.kaynak != Dizi.ILERI && it.kaynak != Dizi.ON && it.y == c.toFloat()) it.agirlik.toDouble() else 0.0 }
+            min(1.0, TAHMIN_PAY * w / s[c].sumOf { it.agirlik.toDouble() }.coerceAtLeast(1e-6)).toFloat() }
+        return if (k.any { it <= 0f }) emptyList() else (0..1).flatMap { c -> s[c].map { Dizi(it.z, it.grup, it.y, it.agirlik * k[c], it.kaynak, it.x, asil = false) } }
     }
 
     private fun birlestir(u: List<Uye>, duzen: Duzen, oruntu: Oruntu?, onceki: SeyirModeli?, onEg: Boolean, dondur: Boolean, simdi: Long): Cevap {
