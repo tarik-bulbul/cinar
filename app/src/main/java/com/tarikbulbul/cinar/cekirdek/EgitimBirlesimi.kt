@@ -267,10 +267,14 @@ object EgitimBirlesimi {
             for (b in kisa) for (j in yeri[es[b.first]].orEmpty()) if (j + b.count() <= ds.size && (0 until b.count()).all { ds[j + it] == es[b.first + it] }) ortulu.set(j, j + b.count())
         }
         if (ortulu.cardinality() == dosya.n) return null
-        val r = Akis(); val v = FloatArray(Akis.KANAL)
+        val r = Akis(); val v = FloatArray(Akis.KANAL); var ao: Akis? = null; var so = -1
         fun al(a: Akis, b: Int, s: Int) {
             val u = r.n
-            for (i in b until s) { for (k in 0 until Akis.KANAL) v[k] = a[i, k]; r.ekle(v, i == b || a.kopuk[i]) }
+            for (i in b until s) {
+                // Birleşen kayıtlarda her eğitim kendi oturumu olarak kalır.
+                val o = a.oturum(i); if (a !== ao || o.sira != so) { r.oturumBasla(o.an, o.tam); ao = a; so = o.sira }
+                for (k in 0 until Akis.KANAL) v[k] = a[i, k]; r.ekle(v, i == b || a.kopuk[i])
+            }
             for (q in a.araliklar) { val x = maxOf(q.b, b); val y = minOf(q.s, s); if (x < y) r.araliklar.add(Akis.Aralik(x - b + u, y - b + u, q.dagilma, q.ad, q.etiketli)) }
         }
         var i = ortulu.nextClearBit(0)

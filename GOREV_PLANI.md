@@ -8,10 +8,11 @@ Bu dosya görevlerin tek kaynağıdır. Durum tablosu her adımda güncellenir v
 | No | İş | Dalga | Sahibi | Durum |
 |---|---|---|---|---|
 | A0 | Hazırlık | - | ana oturum | bitti |
-| A1 | Her eğitim ayrı oturum: ayrı sınav | A-1 | ajan ÇEKİRDEK | sürüyor |
-| A3 | Hareket modelinin örnek sınırı | A-1 | ajan ÇEKİRDEK (A1'den sonra, aynı ajan) | sürüyor |
-| A2 | Şarjda ve boştayken eğitim | A-1 | ajan BOŞTA | sürüyor |
-| A4 | Ekran kapalıyken an ayırıp sonra sorma | A-2 | ajan EKRANSIZ | bekliyor |
+| A1 | Her eğitim ayrı oturum: ayrı sınav | A-1 | ajan ÇEKİRDEK | birleşti, derlendi |
+| A3 | Hareket modelinin örnek sınırı | A-1 | ajan ÇEKİRDEK (A1'den sonra, aynı ajan) | birleşti, derlendi |
+| A2 | Şarjda ve boştayken eğitim | A-1 | ajan BOŞTA | birleşti, derlendi |
+| A4 | Ekran kapalıyken an ayırıp sonra sorma | A-2 | ajan EKRANSIZ | sürüyor |
+| A8 | Seyir modelinin sınavı da oturumu bölmesin; geniş eğitimin işareti (ÇEKİRDEK'in A1 ve A3 bulgusu) | A-2 | ajan ÇEKİRDEK | sürüyor |
 | A7 | Serbest mod sessizleşir: görev ve soru yok, sürekli eğitim | A-3 | ajan SERBEST | bekliyor |
 | A5 | Bağımsız inceleme, yalnız okuma | A-4 | ajan İNCELEME-A | bekliyor |
 | A6 | Birleştirme, arayüz, belge, 4.10, APK | A-5 | ana oturum | bekliyor |
@@ -36,10 +37,12 @@ Bu dosya görevlerin tek kaynağıdır. Durum tablosu her adımda güncellenir v
 | Dosya | A-1 | A-2 | A-3 | B-1 | B-2 | B-3 | B-4 |
 |---|---|---|---|---|---|---|---|
 | `Akis.kt`, `AkisDosyasi.kt`, `AkisDeposu.kt` | ÇEKİRDEK | - | - | GEÇMİŞ | DÜZELTME | - | - |
-| `Davranis.kt`, `AgEgitimi.kt` | ÇEKİRDEK | - | - | - | - | - | - |
+| `Davranis.kt` | ÇEKİRDEK | ÇEKİRDEK | - | - | - | - | - |
+| `SeyirEgitimi.kt`, `SeyirModeli.kt` | - | ÇEKİRDEK | - | - | - | - | - |
+| `AgEgitimi.kt` | ÇEKİRDEK | - | - | - | - | - | - |
 | `Merkez.kt` | BOŞTA | EKRANSIZ | SERBEST | GEÇMİŞ | DÜZELTME | DURUM | - |
 | `AnaEkran.kt` | - | - | SERBEST | GEÇMİŞ | DÜZELTME | DURUM | - |
-| `Seyirci.kt`, `OgrenciKati.kt` | BOŞTA | - | SERBEST | GEÇMİŞ | DÜZELTME | DURUM | - |
+| `Seyirci.kt`, `OgrenciKati.kt` | BOŞTA | ÇEKİRDEK (yalnız `Seyirci.kt`) | SERBEST | GEÇMİŞ | DÜZELTME | DURUM | - |
 | `DikkatMotoru.kt` | BOŞTA | EKRANSIZ | SERBEST | GEÇMİŞ | DÜZELTME | - | - |
 | `Hafiza.kt`, `Isler.kt` | - | - | - | GEÇMİŞ | - | - | - |
 | `AndroidManifest.xml` | BOŞTA | - | - | PLATFORM | - | - | - |
@@ -169,6 +172,10 @@ Bu dosya görevlerin tek kaynağıdır. Durum tablosu her adımda güncellenir v
 7. Yalnız mod açıkken `AgTakvim` gün sınırları, `ERTELE` ve alıştırma dilimleri arasındaki beş dakika gevşer. Koşul: son eğitimden beri **yeni veri** ya da bitmemiş ara kayıt olmalı. Aynı veriyle boşa dönen eğitim ve aynı sınava tekrar tekrar girerek kapıyı şansla geçme olmaz: aynı veriyle aday bir kez sınanır. Bunu açık bir kimlikle (veri izi) sağla.
 8. "Tüm kapasite": kullanılabilir çekirdekler ölçümden artan kadarıyla kullanılır. Öncelik her zaman kameranın ve ölçümün: kare hızı ya da gecikme bozulursa iş parçacığı azalır. Isı koruması aynen durur: orta sıcaklıkta eğitim durur, soğuyunca kaldığı yerden sürer. Şarjda değilken pil düşükse eğitim durur, kayıt sürer. A2'nin boşta eğitimiyle aynı kilidi ve aynı sırayı kullan, ikinci bir motor yazma.
 9. Ağın kendi tahmini burada da etiket **değildir**. Etiketçilerin yumuşak etiketi A18 ve A24'teki gibi yalnız öğrenciye ve düşük payla derin ağa gider. Kapı, sınav, Karne ve Kurul yalnız kullanıcının yanıtıyla çalışır. Mod sessizken gelen veri rastgele yanıt sayılmaz.
+
+**Hareket modelinin geniş eğitimi (A3'ün bağlantısı)**
+- A3 `Davranis.egit`'e `genis` ekledi, ama `Merkez.davranisSiradaki` yalnız modeli hiç olmayan açıyı eğitiyor; ölçümdeki dar eğitim de geniş modelin üstüne yazıyor. Yani büyük sınır neredeyse hiç kullanılmıyor.
+- İstenen: boşta ve sessiz modda, dar sınıra sığmayan kaydı olan açının modeli de (A8'in `Davranis` işaretine bak) geniş sınırla yeniden kurulsun; aynı kayıtla bir kez. Ölçümdeki kullanıcının beklediği eğitim dar ve hızlı kalır, sonra geniş olanı sıraya girer. Elde geniş model varken gelen tek bir yanıt onu dar modelle ezmesin: boşta ya da sessiz modda geniş yeniden kurulana dek geniş model durur. İleri eğitim eklenince ya da silinince beklenmez, dar model hemen kurulur.
 
 **Eski veriler ve kod**
 10. Eski `s_` dosyaları, yönergeyle toplanmış etiketler, listeler, silme, yedek ve eğitimdeki yerleri aynen çalışır. Hiçbiri silinmez. Açık kalmış eski oturum ya da birikmiş soru çökme yapmaz.

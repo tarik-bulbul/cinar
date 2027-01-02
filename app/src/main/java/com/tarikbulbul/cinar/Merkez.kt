@@ -58,6 +58,7 @@ import com.tarikbulbul.cinar.cekirdek.Taban
 import com.tarikbulbul.cinar.cekirdek.Takip
 import com.tarikbulbul.cinar.cekirdek.Uzay
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -286,16 +287,16 @@ object Merkez {
      * Hareket modelini kurar ve yerine koyar. ogrenen iş parçacığında çağrılır, davraniyor çağırandan önce açılmıştır, burada kapanır.
      * genis: bekleyen kimse yok, daha çok örnek alınabilir. dur: durdurma isteği.
      */
-    @Suppress("UNUSED_PARAMETER")
     private fun davranisKur(y: Pair<Int, Int>, temel: List<Int>, yerler: List<Int>, harita: (Boolean, Float, Float) -> Boolean, n: Int, genis: Boolean, dur: () -> Boolean) {
-        var hata = false
-        val m = try { Davranis.egit(davranisKayitlari(y.first, y.second, temel, yerler, harita), harita, n, ilerle = { davranisOrani = it }) } catch (e: Throwable) { Log.e("Cinar", "hareket modeli", e); hata = true; null }
+        // İstek bir kez görüldüyse kalıcıdır: tablet bu arada soğusa da yarıda duran eğitim "kayıt az" sayılmaz.
+        var hata = false; val durdu = AtomicBoolean(); val kes = { durdu.get() || dur().also { if (it) durdu.set(true) } }
+        val m = try { Davranis.egit(davranisKayitlari(y.first, y.second, temel, yerler, harita), harita, n, genis, kes) { davranisOrani = it } } catch (e: Throwable) { Log.e("Cinar", "hareket modeli", e); hata = true; null }
         // Beklerken yeni bir istek geldiyse bu sonuç geçicidir, yine de kullanılır.
         synchronized(this) {
             davraniyor = false
             // Yarıda durmak ya da hata vermek, "kayıt az, model olamaz" demek değildir: eldeki model ve dosyası durur. Duran eğitim yeniden istenir;
             // hata vereni yeni kayıt ya da açının yeniden açılması ister, yoksa saniyede bir yinelenirdi.
-            if (m == null && (hata || dur())) { if (!hata && davranisYeri == y) davranisEski = true }
+            if (m == null && (hata || durdu.get())) { if (!hata && davranisYeri == y) davranisEski = true }
             else {
                 davranisBiten++
                 // Eğitim sürerken iş ya da açı silindiyse modeli geri gelmez.
@@ -620,7 +621,7 @@ object Merkez {
         return JSONObject().put("egitiyor", agEgitiyor).put("oran", (agOrani * 100).toInt()).put("acik", motor.ayar.egitim)
             .put("odak", b?.sayi(Etiket.ODAK) ?: 0).put("dagilma", b?.sayi(Etiket.DAGILMA) ?: 0).put("ani", b?.anilar?.size ?: 0).put("ogrenci", ogrenci.json()?.put("pay", if (takip.durum == Durum.MASADA && motor.ogrenciPayi() > 0f) (motor.kararPayi(Kurul.OGRENCI) * 100).toInt() else -1) ?: JSONObject.NULL)
             .put("model", m?.let { fun q(x: AgModeli.Sayi) = JSONArray().put(x.dogru).put(x.n)
-                JSONObject().put("gunOdak", q(it.gunOdak)).put("gunDagilma", q(it.gunDagilma)).put("gun", it.gun).put("oturumOdak", q(it.oturumOdak)).put("oturumDagilma", q(it.oturumDagilma)).put("nadir", q(it.nadir)).put("aciOdak", q(it.aciOdak)).put("aciDagilma", q(it.aciDagilma)).put("yeter", it.gunYeter) } ?: JSONObject.NULL)
+                JSONObject().put("gunOdak", q(it.gunOdak)).put("gunDagilma", q(it.gunDagilma)).put("gun", it.gun).put("oturumOdak", q(it.oturumOdak)).put("oturumDagilma", q(it.oturumDagilma)).put("nadir", q(it.nadir)).put("aciOdak", q(it.aciOdak)).put("aciDagilma", q(it.aciDagilma)).put("yeter", it.gunYeter).put("oturumlu", motor.ag?.oturumlu == true) } ?: JSONObject.NULL)
             .put("pay", if (takip.durum == Durum.MASADA && motor.agKarar != null) (motor.kararPayi(Kurul.DERIN) * 100).toInt() else -1).put("denge", motor.denge.toDouble())
             .put("karsi", karne.karsi(t).let { JSONObject().put("n", it.n).put("derin", it.derin).put("eski", it.eski).put("yeter", it.yeter).put("iyi", it.derinIyi) }).put("toplam", h(k)).put("haftalar", JSONArray().also { a -> karne.haftalar(t, 8).reversed().forEach { a.put(h(it)) } })
             .put("gunluk", JSONArray().also { a -> agGunlugu().takeLast(6).reversed().forEach { a.put(JSONArray().put(it.z).put(if (it.haftalik) 1 else 0).put(AgEgitimi.Neden.entries.getOrNull(it.neden)?.name ?: "").put(JSONArray().put(it.odak.dogru).put(it.odak.n)).put(JSONArray().put(it.dagilma.dogru).put(it.dagilma.n)).put(it.sure)) } }).toString()
@@ -1511,7 +1512,7 @@ object Merkez {
         if (e == null) return if (s == null) j.put("asama", if (ileriIstek?.let { it.konumBekliyor && !it.konumTamam } == true) "konum" else "bekliyor") else j.put("asama", if (s.hazir) "sonuc" else "hesap").also {
             it.put("sure", s.sure * 60_000L).put("grup", s.grup).put("kabul", s.kabul).put("oran", (davranisOrani * 100).toInt())
             if (s.hazir) motor.davranis?.sonuc?.let { v ->
-                it.put("calisma", v.calisma).put("dagilma", v.bilinen).put("yeni", v.yeni).put("dusunme", v.dogrular[Ad.DUSUNME] ?: -1).put("ayik", v.ayik).put("pay", (v.guc * 100).toInt()).put("pencere", v.pencere)
+                it.put("calisma", v.calisma).put("dagilma", v.bilinen).put("yeni", v.yeni).put("dusunme", v.dogrular[Ad.DUSUNME] ?: -1).put("ayik", v.ayik).put("pay", (v.guc * 100).toInt()).put("pencere", v.pencere).put("oturum", v.oturum)
                 it.put("adlar", JSONArray().also { a -> v.adlar.entries.sortedByDescending { x -> x.value }.forEach { (k, n) -> if (k != Ad.DAGILMA) a.put(JSONObject().put("ad", k).put("sn", n)) } })
             }
         }
