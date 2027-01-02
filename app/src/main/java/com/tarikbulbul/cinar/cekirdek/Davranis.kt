@@ -5,7 +5,9 @@ import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.util.concurrent.Callable
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.max
@@ -51,10 +53,11 @@ class Davranis private constructor(
      */
     class Sonuc(val calisma: Int, val bilinen: Int, val yeni: Int, val adimlar: Map<Int, Int>, /** Davranış başına görülmemiş çalışmada doğru. */ val dogrular: Map<Int, Int>, /** Davranış başına toplam süre, saniye. */ val adlar: Map<Int, Int>, val pencere: Int, /** Dağılma bölümünün odak gibi göründüğü için ayıklanan yüzdesi. */ val ayik: Int,
         /** Kaç ayrı eğitim oturumuyla sınandı: her oturumu, onu hiç görmeyen model sınar. 0: aynı oturumun saklanan dakikalarıyla, daha kolaydır. */ val oturum: Int = 0) {
-        /** Görülmemiş bölümlerdeki sınav, yaklaşık bölüm sayısıyla: pencereler üst üste biner, bir bölümden sınıf başına yirmi kadar çıkar. */
+        /** Görülmemiş bölümlerdeki sınav, yaklaşık bölüm sayısıyla: pencereler üst üste biner, bir bölümden sınıf başına yirmi kadar çıkar. Boşta aynı
+         * bölümlerden daha çok pencere alınır; o, sınavı daha kesin yapmaz. */
         val sinavOdak: AgModeli.Sayi get() = sinav(calisma)
         val sinavDagilma: AgModeli.Sayi get() = sinav(bilinen)
-        private fun sinav(yuzde: Int): AgModeli.Sayi { val n = (pencere / 45).coerceAtLeast(1); return AgModeli.Sayi((n * yuzde / 100f).roundToInt().coerceIn(0, n), n) }
+        private fun sinav(yuzde: Int): AgModeli.Sayi { val n = (min(pencere, EN_COK_SINAV) / 45).coerceAtLeast(1); return AgModeli.Sayi((n * yuzde / 100f).roundToInt().coerceIn(0, n), n) }
         /** Modelin karardaki en büyük payı. Ayırt edemeyen model söz sahibi olmaz. */
         val guc: Float get() = (((calisma + bilinen) / 200f - 0.62f) / 0.26f).coerceIn(0f, 1f) * EN_COK_PAY
     }
@@ -116,12 +119,16 @@ class Davranis private constructor(
         /** 1: sınavın kaç oturumla yapıldığı yazılmıyordu. Okunur. */
         private const val SURUM = 2
         private const val EN_COK_PAY = 0.85f
-        private const val EN_COK_CALISMA = 700; private const val EN_COK_DAGILMA = 420; private const val EN_COK_YAPAY = 420; private const val EN_COK_UZUN = 130; private const val EN_COK_KUME = 1_000
+        private const val EN_COK_CALISMA = 700; private const val EN_COK_DAGILMA = 420; private const val EN_COK_YAPAY = 420; private const val EN_COK_UZUN = 130; private const val EN_COK_KUME = 1_000; private const val EN_COK_SINAV = (EN_COK_CALISMA + EN_COK_DAGILMA + EN_COK_YAPAY + EN_COK_UZUN) * 3 / 2
         private const val EN_AZ_CALISMA = 60; private const val EN_AZ_DAGILMA = 20; private const val GUN = 86_400_000L
         private const val YANLIS_PAY = 0.05f; private const val YANLIS_TEK = 0.15f
         private const val TEMSIL_CALISMA = 170; private const val TEMSIL_DAGILMA = 130
 
-        init { svm.svm_set_print_string_function { } }
+        /** Eğitimin durması istendi. */
+        private class Durduruldu : RuntimeException()
+        /** LIBSVM binde bir adımda çıktı verir: uzun bir hesap oradan kesilir. Her iş parçacığının denetimi ayrıdır. */
+        private val denetim = ThreadLocal<() -> Unit>()
+        init { svm.svm_set_print_string_function { denetim.get()?.invoke() } }
 
         fun oku(m: ByteArray): Davranis? = try {
             val c = DataInputStream(ByteArrayInputStream(m))
@@ -225,14 +232,32 @@ class Davranis private constructor(
          */
         internal fun kat(satir: Int, bellek: Long, hiz: Float): Float { if (satir <= UZUN_KAYIT) return 1f
             val n = (EN_COK_CALISMA + EN_COK_DAGILMA + EN_COK_YAPAY + EN_COK_UZUN).toDouble(); return min(sqrt(bellek * 0.3 / (n * n * 28)), sqrt(YETER_HIZ / hiz.coerceAtLeast(0.01f)).toDouble()).toFloat().coerceIn(1f, 1.5f) }
+        /** Boştayken sınır, pencerelerin hepsi sığana dek büyür. */
+        private fun genisKat(calisma: Int, dagilma: Int, hiz: Float) = minOf(max(calisma.toFloat() / EN_COK_CALISMA, dagilma.toFloat() / EN_COK_DAGILMA), sqrt(BOSTA_HIZ / hiz.coerceAtLeast(0.01f)), BOSTA_KAT)
+        /**
+         * Katı, hesabın belleğe sığacağı kadar küçültür. n pencere için: iç çarpımlar 2n² bayt, LIBSVM matrisinin göstergeleri 4n² ve
+         * hücreleri 12n² (bir kez kurulur, her çekirdekte üstüne yazılır), pencere ölçülerinin kopyaları ve iş parçacığı başına önbellek.
+         */
+        private fun sigan(kat: Float, calisma: Int, dagilma: Int, isParcacigi: Int, onbellek: Int): Float { if (kat <= 1f) return 1f
+            val bos = Runtime.getRuntime().let { it.maxMemory() - (it.totalMemory() - it.freeMemory()) } * 0.6
+            fun yer(k: Float): Double { val n = min(calisma, (EN_COK_CALISMA * k).toInt()) + min(dagilma, (EN_COK_DAGILMA * k).toInt()) + (EN_COK_YAPAY + EN_COK_UZUN) * k.toDouble(); return n * n * 18 + n * Hareket.BOY * 4 * 3 + isParcacigi * onbellek * 1_048_576.0 }
+            return generateSequence(kat) { it - 0.1f }.takeWhile { it > 1f }.firstOrNull { yer(it) <= bos } ?: 1f }
         /** Bir milyon çarp-toplamın süresi, ms. */
         private fun hiz(): Float { val a = FloatArray(1_000) { it * 1e-3f }; var en = Float.MAX_VALUE; var top = 0f; repeat(6) { val b = System.nanoTime(); repeat(1_000) { var t = 0f; for (k in a.indices) t += a[k] * a[999 - k]; top += t }; en = min(en, (System.nanoTime() - b) / 1e6f) }; return if (top == 0f) 1f else en }
-        private const val UZUN_KAYIT = 54_000; private const val YETER_HIZ = 2f
+        private const val UZUN_KAYIT = 54_000; private const val YETER_HIZ = 2f; private const val BOSTA_HIZ = 10f; private const val BOSTA_KAT = 3f
+        /** LIBSVM önbelleği, MB. Yalnız süreyi değiştirir. */
+        private const val ONBELLEK = 24; private const val ONBELLEK_BOSTA = 8
 
-        /** Her göz (davranış ve duruş) eşit pay alır. Az olanın hepsi kalır ve ağırlığı artar, çok olan seyreltilir. */
-        private fun dengele(l: List<Ornek>, goz: (Ornek) -> Int, n: Int, buyuk: Boolean): List<Ornek> {
+        /**
+         * Her göz (davranış ve duruş) eşit pay alır. Az olanın hepsi kalır ve ağırlığı artar, çok olan seyreltilir. oturumlu: gözün payını
+         * da oturumlar eşit bölüşür, az olanın artanı ötekilere geçer: yeni eğitim eskileri, eskiler yeniyi silmez.
+         */
+        private fun dengele(l: List<Ornek>, goz: (Ornek) -> Int, n: Int, buyuk: Boolean, oturumlu: Boolean): List<Ornek> {
+            fun sec(q: List<Ornek>, pay: Int) = if (buyuk) temsil(q, pay) else seyrelt(q, pay)
+            fun paylas(q: List<Ornek>, pay: Int): List<Ornek> { if (!oturumlu || q.size <= pay) return sec(q, pay)
+                val o = q.groupBy { it.oturum }.values.sortedBy { it.size }; var kalan = pay; return o.flatMapIndexed { i, u -> sec(u, max(kalan / (o.size - i), 1)).also { kalan -= it.size } } }
             val g = l.groupBy(goz).values.sortedBy { it.size }; val c = ArrayList<Ornek>(); var kalan = min(n, l.size)
-            for ((i, q) in g.withIndex()) { val pay = kalan / (g.size - i); val s = if (buyuk) temsil(q, max(pay, 1)) else seyrelt(q, max(pay, 1)); c.addAll(s); kalan -= s.size }
+            for ((i, q) in g.withIndex()) { val pay = kalan / (g.size - i); val s = paylas(q, max(pay, 1)); c.addAll(s); kalan -= s.size }
             val hedef = min(n, l.size) / g.size
             for (q in g) if (q.size < hedef) { val k = (hedef.toFloat() / q.size).roundToInt().coerceIn(1, 3); for (x in q) x.kat *= k }
             return c
@@ -243,12 +268,12 @@ class Davranis private constructor(
          * komşusunun sekizi çalışma olan ve onu hiç görmeden kurulan modelin de çalışma saydığı pencere dağılma örneği olmaz.
          * En çok üçte biri ayıklanır. Kullanıcının "dağılma" dediği an ayıklanmaz.
          */
-        private fun ayikla(l: List<Ornek>, isParcacigi: Int, havuz: java.util.concurrent.ExecutorService): Set<Pair<Int, Int>> {
+        private fun ayikla(l: List<Ornek>, isParcacigi: Int, kos: (List<() -> List<Pair<Int, Int>>>) -> List<List<Pair<Int, Int>>>, bak: () -> Unit): Set<Pair<Int, Int>> {
             val z = Gruplar.olcekli(l.map { it.f }); val g = l.indices.filter { !l[it].yapay }; val k = g.filter { l[it].dagilma && l[it].ad != Ad.DAGILMA && !l[it].emin }
-            val pay = havuz.invokeAll((0 until isParcacigi).map { p -> Callable { k.filterIndexed { i, _ -> i % isParcacigi == p }.map { i ->
+            val pay = kos((0 until isParcacigi).map { p -> { k.filterIndexed { i, _ -> i % isParcacigi == p }.map { i -> bak()
                 val y = g.filter { l[it].kayit != l[i].kayit || kotlin.math.abs(l[it].bas - l[i].bas) >= Akis.PENCERE }.map { it to Gruplar.uzaklik(z[i], z[it]) }.sortedBy { it.second }.take(10)
                 i to y.count { !l[it.first].dagilma }
-            } } }).flatMap { it.get() }.filter { it.second >= 8 }.sortedByDescending { it.second }
+            } } }).flatten().filter { it.second >= 8 }.sortedByDescending { it.second }
             return pay.take(k.size / 3).map { l[it.first].let { q -> q.kayit to q.bas } }.toSet()
         }
 
@@ -265,32 +290,39 @@ class Davranis private constructor(
         /**
          * kayitlar: bu işin ileri eğitimi, varsa dayandığı işlerin eğitimleri ve yanıt kayıtları.
          * disarida: bugünkü bakış haritası. ilerle: 0-1. Hesap birkaç çekirdeği birlikte kullanır.
+         * genis: tablet boşta; bellek ve işlemci elverdikçe daha çok pencereyle, daha uzun sürer. dur: true dönerse eğitim bırakılır; birkaç
+         * iş parçacığından çağrılır. null: model kurulamadı, ya kayıt yetmiyor ya da dur istendi. Eldeki model bundan etkilenmez.
          */
-        fun egit(kayitlar: List<Kayit>, disarida: (Boolean, Float, Float) -> Boolean, isParcacigi: Int = 4, ilerle: (Float) -> Unit = {}): Davranis? {
+        fun egit(kayitlar: List<Kayit>, disarida: (Boolean, Float, Float) -> Boolean, isParcacigi: Int = 4, genis: Boolean = false, dur: () -> Boolean = { false }, ilerle: (Float) -> Unit = {}): Davranis? {
             val ham = kayitlar.flatMap { y -> y.akis.baslar(100).map { y.akis.pencere(it) } }
             if (ham.size < 20) return null
             val h = Hareket.kur(ham)
             val havuz = Executors.newFixedThreadPool(isParcacigi) { Thread(it, "ileri").apply { priority = Thread.MIN_PRIORITY; isDaemon = true } }
-            fun <T, S> kos(l: List<T>, f: (T) -> S): List<S> = havuz.invokeAll(l.map { Callable { f(it) } }).map { it.get() }
+            // Durma isteği bir kez geldiyse geri alınmaz.
+            val durdu = AtomicBoolean(false); val bak = { if (durdu.get() || dur()) { durdu.set(true); throw Durduruldu() } }
+            fun <T, S> kos(l: List<T>, f: (T) -> S): List<S> = havuz.invokeAll(l.map { Callable { bak(); f(it) } }).map { try { it.get() } catch (e: ExecutionException) { throw e.cause ?: e } }
             try {
                 val hepsi = kos(kayitlar.indices.toList()) { pencereler(it, kayitlar[it], h) }.flatten()
                 ilerle(0.1f)
                 val (kotuHam, iyiHam) = hepsi.partition { it.dagilma }
                 if (iyiHam.size < EN_AZ_CALISMA || kotuHam.size < EN_AZ_DAGILMA) return null
                 val oturum = oturumla(hepsi, kayitlar)
-                val (iyiAdli, sureler) = adlandir(iyiHam); turlere(kotuHam)
+                val (iyiAdli, sureler) = adlandir(iyiHam); bak(); turlere(kotuHam); bak()
                 ilerle(0.2f)
-                val r = Random(11); val satir = kayitlar.sumOf { it.akis.n }; val kat = if (satir <= UZUN_KAYIT) 1f else kat(satir, Runtime.getRuntime().maxMemory(), hiz()); val buyuk = satir > UZUN_KAYIT; fun sinir(n: Int) = (n * kat).toInt()
+                val r = Random(11); val satir = kayitlar.sumOf { it.akis.n }; val buyuk = satir > UZUN_KAYIT; val onbellek = if (genis) ONBELLEK_BOSTA else ONBELLEK
                 // Kullanıcının çalışma sırasında "dağılma" dediği an ve onun kümesi dağılma örneğidir.
                 val iyi0 = iyiAdli.filter { it.ad != Ad.DAGILMA }; if (iyi0.size < 60) return null
-                val iyi = dengele(iyi0, { it.davranis }, sinir(EN_COK_CALISMA), buyuk)
-                val kotu = dengele(kotuHam + iyiAdli.filter { it.ad == Ad.DAGILMA }.map { Ornek(it.f, true, Ad.DAGILMA, it.kayit, it.bas, it.blok % 2, it.kat, oturum = it.oturum) }, { it.ad }, sinir(EN_COK_DAGILMA), buyuk)
+                // Boş bellek, atılmış pencereler toplanınca görünür.
+                if (genis) System.gc()
+                val kat = sigan(if (genis) genisKat(iyi0.size, kotuHam.size, hiz()) else if (buyuk) kat(satir, Runtime.getRuntime().maxMemory(), hiz()) else 1f, iyi0.size, kotuHam.size, isParcacigi, onbellek); fun sinir(n: Int) = (n * kat).toInt()
+                val iyi = dengele(iyi0, { it.davranis }, sinir(EN_COK_CALISMA), buyuk, oturum >= 2); bak()
+                val kotu = dengele(kotuHam + iyiAdli.filter { it.ad == Ad.DAGILMA }.map { Ornek(it.f, true, Ad.DAGILMA, it.kayit, it.bas, it.blok % 2, it.kat, oturum = it.oturum) }, { it.ad }, sinir(EN_COK_DAGILMA), buyuk, oturum >= 2); bak()
                 val mx = kayitlar[0].akis.ortanca(Akis.GX).let { if (it.isNaN()) 0f else it }; val mb = kayitlar[0].akis.ortanca(Akis.BX).let { if (it.isNaN()) 0f else it }
                 val ek = kos(kotu.filterIndexed { i, _ -> i % 2 == 0 }) { o -> ayna(kayitlar[o.kayit].akis.pencere(o.bas), mx, mb, disarida)?.let { Ornek(h.cikar(it), true, o.ad, o.kayit, o.bas, o.blok, o.kat, true, oturum = o.oturum) } }.filterNotNull() +
                     (iyi.filter { it.kat > 1 || r.nextFloat() < 0.2f }.map { it to false } + seyrelt(iyi.filter { it.ad == Ad.DUSUNME }, 40).flatMap { o -> List(3) { o to true } } + kotu.mapIndexed { i, o -> o to (i % 2 == 0) }).let { l -> val t = l.map { (o, y) -> o to oynat(kayitlar[o.kayit].akis.pencere(o.bas), r, y) }; kos(t) { (o, p) -> Ornek(h.cikar(p.also { haritala(it, disarida) }), o.dagilma, o.ad, o.kayit, o.bas, o.blok, 1, true, o.davranis, oturum = o.oturum) } }
                 val uzun = kos(kotu.shuffled(r).take(sinir(EN_COK_UZUN) * 2).map { it to uzat(kayitlar[it.kayit].akis.pencere(it.bas), r) }.filter { it.second != null }.take(sinir(EN_COK_UZUN))) { (o, p) -> Ornek(h.cikar(p!!), true, o.ad, o.kayit, o.bas, o.blok, 1, true, oturum = o.oturum) }
                 val butun = iyi + kotu + uzun + ek.shuffled(r).take(sinir(EN_COK_YAPAY))
-                val ayik = ayikla(butun, isParcacigi, havuz)
+                val ayik = ayikla(butun, isParcacigi, { kos(it) { f -> f() } }, bak)
                 val l = butun.filter { q -> !q.dagilma || (q.kayit to q.bas) !in ayik }; val n = l.size
                 if (l.count { it.dagilma && !it.yapay } < 20) return null
                 // Dayanıklı ölçek: ortanca ve yüzde 80'lik yayılma.
@@ -299,24 +331,25 @@ class Davranis private constructor(
                 val z = Array(n) { olcekle(l[it].f, orta, olcek) }
                 // Bütün çiftlerin iç çarpımı bir kez hesaplanır. Doğrusal ve RBF çekirdekleri bundan çıkar.
                 val g = Array(n) { FloatArray(it + 1) }
-                kos((0 until isParcacigi).toList()) { p -> var i = p; while (i < n) { val a = z[i]; for (j in 0..i) { val b = z[j]; var t = 0f; for (k in a.indices) t += a[k] * b[k]; g[i][j] = t }; i += isParcacigi } }
+                kos((0 until isParcacigi).toList()) { p -> var i = p; while (i < n) { bak(); val a = z[i]; for (j in 0..i) { val b = z[j]; var t = 0f; for (k in a.indices) t += a[k] * b[k]; g[i][j] = t }; i += isParcacigi } }
                 ilerle(0.35f)
 
                 val ayri = oturumBolumleri(l, oturum); val bolumler = ayri ?: bolumler(l)
                 val adaylar = listOf(Ayar(0f, 0.03), Ayar(0f, 0.3), Ayar(0f, 3.0), Ayar(0.5f, 1.0), Ayar(0.5f, 10.0), Ayar(1.5f, 1.0), Ayar(1.5f, 10.0), Ayar(4f, 3.0))
                 var en: Ayar? = null; var enPuan = -1f; var enF: Array<FloatArray>? = null; var bitti = 0
+                val x = matris(n)
                 for ((gm, ay) in adaylar.groupBy { it.gama }) {
-                    val x = matris(g, gm)
+                    doldur(x, g, gm); bak()
                     for (a in ay) {
                         val f = Array(2) { FloatArray(n) { Float.NaN } }
-                        kos(bolumler) { q -> kurSvm(l, x, q.ogrenme, a)?.let { m -> for (i in q.sinama) f[q.tur][i] = cikti(m, x[i]) } }
+                        kos(bolumler) { q -> kurSvm(l, x, q.ogrenme, a, onbellek, bak)?.let { m -> for (i in q.sinama) f[q.tur][i] = cikti(m, x[i]) } }
                         // Karmaşık ayar, yalnızca görmediği anlarda belirgin biçimde daha iyiyse seçilir. Ezber böyle önlenir.
                         val p = puanla(l, f); if (p.puan > enPuan + 0.01f) { enPuan = p.puan; en = a; enF = f }
                         ilerle(0.35f + 0.55f * ++bitti / adaylar.size)
                     }
                 }
                 val a = en ?: return null; val p = puanla(l, enF!!)
-                val m = kurSvm(l, matris(g, a.gama), l.indices.toList(), a) ?: return null
+                doldur(x, g, a.gama); val m = kurSvm(l, x, l.indices.toList(), a, onbellek, bak) ?: return null
                 val sira = m.sv_indices; val isaret = if (m.label[0] == 1) 1f else -1f
                 var alfa = FloatArray(m.l) { m.sv_coef[0][it].toFloat() * isaret }; var v = Array(m.l) { z[sira[it] - 1] }
                 if (a.gama == 0f) { val w = FloatArray(Hareket.BOY); for (i in v.indices) for (k in w.indices) w[k] += alfa[i] * v[i][k]; alfa = floatArrayOf(1f); v = arrayOf(w) }
@@ -325,7 +358,7 @@ class Davranis private constructor(
                 val gercek = l.indices.filter { !l[it].yapay }; val tm = temsilci(gercek, l, z)
                 ilerle(1f)
                 return Davranis(h, orta, olcek, a.gama, v, alfa, (m.rho[0] * isaret).toFloat(), egim, p.sinir, Array(tm.size) { z[tm[it]].copyOf(Hareket.ANLAMLI) }, IntArray(tm.size) { l[tm[it]].ad }, taniSiniri(gercek, l, z, tm), sureler, p.sonuc(iyiAdli.groupBy { it.ad }.mapValues { it.value.size * 4 }, n, ayik.size * 100 / kotu.size, if (ayri == null) 0 else oturum)).also { d -> val a0 = kayitlar[0].akis; d.bakilan = kotu.filter { it.kayit == 0 }.map { a0.asil(it.bas) }.toSet(); d.ayiklanan = ayik.filter { it.first == 0 }.map { a0.asil(it.second) }.toSet() }
-            } finally { havuz.shutdownNow() }
+            } catch (e: Durduruldu) { return null } finally { havuz.shutdownNow() }
         }
 
         /**
@@ -418,17 +451,20 @@ class Davranis private constructor(
         }
 
         /** LIBSVM'in hazır matris biçimi. Satırın başında sıra numarası durur. Matris bakışımlı olduğu için hücreler iki satırda ortaktır. */
-        private fun matris(g: Array<FloatArray>, gama: Float): Array<Array<svm_node>> {
-            val x = Array(g.size) { i -> arrayOfNulls<svm_node>(g.size + 1).also { it[0] = svm_node().apply { value = (i + 1).toDouble() } } }
-            for (i in g.indices) for (j in 0..i) svm_node().apply { value = if (gama == 0f) g[i][j].toDouble() else exp(-gama * max(0f, g[i][i] + g[j][j] - 2 * g[i][j])).toDouble() }.let { x[i][j + 1] = it; x[j][i + 1] = it }
+        private fun matris(n: Int): Array<Array<svm_node>> {
+            val x = Array(n) { i -> arrayOfNulls<svm_node>(n + 1).also { it[0] = svm_node().apply { value = (i + 1).toDouble() } } }
+            for (i in 0 until n) for (j in 0..i) svm_node().let { x[i][j + 1] = it; x[j][i + 1] = it }
             @Suppress("UNCHECKED_CAST") return x as Array<Array<svm_node>>
         }
+        /** Çekirdeği matrise yazar. Önceki çekirdekle kurulan modeller artık kullanılamaz. */
+        private fun doldur(x: Array<Array<svm_node>>, g: Array<FloatArray>, gama: Float) {
+            for (i in g.indices) for (j in 0..i) x[i][j + 1].value = if (gama == 0f) g[i][j].toDouble() else exp(-gama * max(0f, g[i][i] + g[j][j] - 2 * g[i][j])).toDouble() }
 
-        private fun kurSvm(l: List<Ornek>, x: Array<Array<svm_node>>, sec: List<Int>, a: Ayar): svm_model? {
+        private fun kurSvm(l: List<Ornek>, x: Array<Array<svm_node>>, sec: List<Int>, a: Ayar, onbellek: Int, bak: () -> Unit): svm_model? {
             val s = sec.flatMap { i -> List(l[i].kat) { i } }; val nb = s.count { l[it].dagilma }; if (nb == 0 || nb == s.size) return null
             val p = svm_problem().apply { this.l = s.size; this.x = Array(s.size) { x[s[it]] }; y = DoubleArray(s.size) { if (l[s[it]].dagilma) 1.0 else -1.0 } }
-            val q = svm_parameter().apply { svm_type = svm_parameter.C_SVC; kernel_type = svm_parameter.PRECOMPUTED; C = a.c; cache_size = 24.0; eps = 0.005; shrinking = 1; nr_weight = 2; weight_label = intArrayOf(1, -1); weight = doubleArrayOf((s.size - nb).toDouble() / nb, 1.0) }
-            return svm.svm_train(p, q).also { m -> for (i in m.SV.indices) m.sv_indices[i] = m.SV[i][0].value.toInt() }
+            val q = svm_parameter().apply { svm_type = svm_parameter.C_SVC; kernel_type = svm_parameter.PRECOMPUTED; C = a.c; cache_size = onbellek.toDouble(); eps = 0.005; shrinking = 1; nr_weight = 2; weight_label = intArrayOf(1, -1); weight = doubleArrayOf((s.size - nb).toDouble() / nb, 1.0) }
+            denetim.set(bak); return try { svm.svm_train(p, q) } finally { denetim.remove() }.also { m -> for (i in m.SV.indices) m.sv_indices[i] = m.SV[i][0].value.toInt() }
         }
 
         private fun cikti(m: svm_model, x: Array<svm_node>): Float { val d = DoubleArray(1); svm.svm_predict_values(m, x, d); return (if (m.label[0] == 1) d[0] else -d[0]).toFloat() }
