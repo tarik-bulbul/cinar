@@ -81,6 +81,8 @@ internal class Seyirci(
     private var alistirma: GecisAlistirma.Durum? = null; private var alistirmaNo = -1
     /** Sonraki alıştırma dilimi bundan önce başlamaz. */
     private var alistirmaAni = 0L; private var alistirmaYarim = false
+    /** Eşiği aşmadığı görülen yanıtların izi. Yenisi gelmeden tam eğitim istenmez: alıştırmanın sırasını her saniye kapardı. */
+    private var eksikIz: String? = null
 
     /** Başlangıç modeli, kişisel model, etiketler ve ortamlar dosyadan. */
     fun yukle() {
@@ -198,27 +200,32 @@ internal class Seyirci(
      * aşılınca, sonra günde bir. Ağır eğitim: ileri eğitimden sonra. Yarıda kalırsa on dakika sonra yeniden denenir.
      * kayitlar: ileri eğitim kayıtlarının işi, açısı ve yapıldığı an. dur: eğitimi başlatanın durdurma isteği; duran eğitim sırasını korur.
      * iplik: serbest eğitimin iş parçacığı sayısı, 0: olağan. Serbest eğitimde yirmi dakika ve günde bir sınırı yoktur, yeni yanıt gerekir.
+     * alistirma: bekleyen eğitim yoksa etiketsiz alıştırma yapılabilir; yanlışsa sırasını çağıran verir ([alistirmaBak]).
      */
-    fun bak(t: Long, uygun: Boolean, iplik: Int = 0, dur: () -> Boolean = { false }, kayitlar: () -> List<Triple<Int, Int, Long>>) {
+    fun bak(t: Long, uygun: Boolean, iplik: Int = 0, dur: () -> Boolean = { false }, alistirma: Boolean = true, kayitlar: () -> List<Triple<Int, Int, Long>>) {
         if (egitiyor || !uygun || sicak() || etiketler == null) return
         if (istek == 0 && tamVakti(t)) istek = TAM
         if (iplik > 0 && istek in KISA..TAM) {
             // Aynı yanıtlarla yeni aday denenmez. Yanıtlar birikince kısa ve tam eğitim aynı veriyi ayrı ayrı denemesin, yalnız tam olan yapılır.
             if (ayar.oku(IZ) == iz()) istek = 0 else if (yeniEtiket >= TAM_YANIT || Analiz.gunBasi(t) != Analiz.gunBasi(sonTam)) istek = TAM
         }
-        if (istek == 0) { alistir(t, iplik, dur); return }
+        if (istek == 0) { if (alistirma) alistir(t, iplik, dur); return }
         if (istek == KISA && (t - istekAni < 120_000 || iplik == 0 && t - sonEgitim < 20 * 60_000L)) return
         if ((istek == AGIR || iplik > 0) && bekle - t in 1..BEKLEME) return
         val k = kayitlar(); val e = etiketler!!.filter { !it.kisiFarkli && it.etiket != Etiket.KISMEN }
         // Eşik aşılmadıysa ve ileri eğitim kaydı yoksa kişisel model kurulmaz: diziler okunmadan bırakılır.
-        if (k.isEmpty() && (e.count { it.etiket == Etiket.DAGILMA } < SeyirEgitimi.EN_AZ_DAGILMA || e.count { it.etiket == Etiket.ODAK } < SeyirEgitimi.EN_AZ_ODAK)) { istek = 0; denemeYaz(-1); if (iplik > 0) ayar.sakla(IZ, iz()); return }
+        if (k.isEmpty() && (e.count { it.etiket == Etiket.DAGILMA } < SeyirEgitimi.EN_AZ_DAGILMA || e.count { it.etiket == Etiket.ODAK } < SeyirEgitimi.EN_AZ_ODAK)) {
+            istek = 0; denemeYaz(-1); eksikIz = iz(); if (iplik > 0) ayar.sakla(IZ, iz())
+            if (alistirma) alistir(t, iplik, dur); return }
         // Üyelerinin hangi günü görmediği bilinmeyen eski modelin üstüne ince ayar yapılmaz.
         val tur = if (istek == KISA && kisisel?.bolumler.isNullOrEmpty()) TAM else istek; istek = 0
         egit(t, tur, k, iplik, dur)
     }
+    /** Bekleyen etiketli eğitim yoksa bir alıştırma dilimi. */
+    fun alistirmaBak(t: Long, iplik: Int, dur: () -> Boolean) { if (!egitiyor && !sicak() && etiketler != null && istek == 0) alistir(t, iplik, dur) }
     /** Son denenen yanıtların izi. İleri eğitim kaydı değişince ağır eğitim ayrıca istenir. */
     private fun iz() = etiketler!!.let { "${it.size} ${it.lastOrNull()?.z ?: 0L}" }
-    private fun tamVakti(t: Long) = yeniEtiket > 0 && Analiz.gunBasi(t) != Analiz.gunBasi(sonTam) && t - sonEgitim > 3_600_000L
+    private fun tamVakti(t: Long) = yeniEtiket > 0 && Analiz.gunBasi(t) != Analiz.gunBasi(sonTam) && t - sonEgitim > 3_600_000L && iz() != eksikIz
     fun bekliyor(t: Long): Boolean = hazir && (istek != 0 || tamVakti(t))
     /** Etiketsiz alıştırma hedefine varmadı, sıradaki dilimin vakti birkaç dakika içinde gelecek. */
     fun alistirmaArasi(t: Long): Boolean = alistirmaYarim && alistirmaAni - t <= ALISTIRMA_ARASI
@@ -368,7 +375,7 @@ internal class Seyirci(
     /** Derin öğrenme sıfırlandı ya da kayıtlar silindi. Dosyaları Merkez siler. */
     fun sil() {
         no++; kisisel = null; akis.model = on; etiketler = mutableListOf(); ortamlar.liste.clear(); izleyici.sifirla(); tampon.clear(); esler.clear()
-        profil = null; istek = 0; deneme = -1; bekle = 0; yeniEtiket = 0; egitiyor = false; alistirmaAni = 0L; alistirmaYarim = false
+        profil = null; istek = 0; deneme = -1; bekle = 0; yeniEtiket = 0; egitiyor = false; alistirmaAni = 0L; alistirmaYarim = false; eksikIz = null
         for (k in listOf(KIMLIK, ESLER, SON_TAM, YENI, GUNLUK, ISTEK, IZ)) ayar.sakla(k, null)
     }
 
