@@ -29,6 +29,13 @@ object AgTakvim {
     fun serbestVakti(l: List<Not>, yanitlar: List<Long>, t: Long, iz: String?): Boolean =
         if (iz != null) yanitlar.isNotEmpty() && iz(yanitlar) != iz else { val son = l.lastOrNull { it.z <= t }?.z ?: 0L; yanitlar.any { it > son && it <= t } }
 
+    /**
+     * Serbest eğitimde yeni yanıt olmadan baştan eğitimin vakti: etiketsiz alıştırma son baştan eğitimden beri belirgin ilerledi. En çok günde bir.
+     * an: alıştırmanın vardığı hedefteki etiketsiz an sayısı, 0: daha kullanılamaz. once: son denenen baştan eğitimdeki sayı, null: bilinmiyor.
+     */
+    fun onVakti(l: List<Not>, yanitlar: List<Long>, t: Long, an: Long, once: Long?): Boolean = an > 0 && yanitlar.isNotEmpty() && (once == null || an > once && an >= once + once / 4) &&
+        l.none { tamMi(it) && Analiz.gunBasi(it.z) == Analiz.gunBasi(t) }
+
     /** İnce ayarın vakti: son eğitimden beri en az üç yeni yanıt var, üstünden iki saat geçti ve o gün altı kez eğitilmedi. */
     fun gunlukVakti(l: List<Not>, yanitlar: List<Long>, t: Long): Boolean { val q = l.filter { it.z <= t }; val son = q.lastOrNull(); val gun = Analiz.gunBasi(t)
         return (son == null || t - son.z >= ARA && q.count { Analiz.gunBasi(it.z) == gun } < GUNDE) && yanitlar.count { it > (son?.z ?: 0L) && it <= t } >= YENI }

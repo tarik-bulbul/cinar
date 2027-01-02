@@ -12,6 +12,7 @@ import com.tarikbulbul.cinar.cekirdek.EtiketModeli
 import com.tarikbulbul.cinar.cekirdek.GecisAlistirma
 import com.tarikbulbul.cinar.cekirdek.OgrenciKaydi
 import com.tarikbulbul.cinar.cekirdek.OgrenciModeli
+import com.tarikbulbul.cinar.cekirdek.OnAlistirma
 import com.tarikbulbul.cinar.cekirdek.OyArsivi
 import com.tarikbulbul.cinar.cekirdek.UcHavuzu
 import com.tarikbulbul.cinar.cekirdek.HeceKaydi
@@ -123,6 +124,11 @@ class AgDeposu(private val kok: File) {
     /** Yarıda kalan haftalık eğitim. Yedeğe girmez. */
     @Synchronized fun ara(): ByteArray? = oku(ARA)
     @Synchronized fun araYaz(m: ByteArray?) = yaz(ARA, m)
+    /** Son bir günde yarıda kalmış, sürdürülecek baştan eğitim var mı. */
+    @Synchronized fun araVar(): Boolean = File(kok, ARA).let { it.exists() && System.currentTimeMillis() - it.lastModified() in 0..86_400_000L }
+    /** Derin ağın etiketsiz alıştırması ve kaldığı yer. Yedeğe girmez, anlardan yeniden kurulur. */
+    @Synchronized fun on(): OnAlistirma.Durum? = oku(ON)?.let(OnAlistirma::oku)
+    @Synchronized fun onYaz(m: ByteArray?) = yaz(ON, m)
     // ---- Seyir: dizi modeli, yanıt etiketleri, ortamlar, hece arşivi ----
 
     @Synchronized fun seyir(): SeyirModeli? = oku(SEYIR)?.let(SeyirModeli::oku)
@@ -148,7 +154,7 @@ class AgDeposu(private val kok: File) {
 
     @Synchronized fun sil(arsivDe: Boolean = true) { kok.listFiles()?.forEach { if (it.isFile) it.delete() }; if (arsivDe) for (k in listOf(arsivKok, ogrenciKok)) k.listFiles()?.forEach { it.delete() }; ogrenciBoyu = -1 }
 
-    @Synchronized fun yedek(): JSONObject = JSONObject().also { j -> kok.listFiles()?.filter { it.isFile && !it.name.endsWith(".yeni") && it.name != ARA && it.name != OGRENCI_ARA }?.sortedBy { it.name }?.forEach { f -> oku(f.name)?.let { if (it.isNotEmpty() && f.name == OYLAR) OyArsivi.oku(it)?.yaz(izli = false) ?: it else it }?.let { m ->
+    @Synchronized fun yedek(): JSONObject = JSONObject().also { j -> kok.listFiles()?.filter { it.isFile && !it.name.endsWith(".yeni") && it.name != ARA && it.name != OGRENCI_ARA && it.name != ON }?.sortedBy { it.name }?.forEach { f -> oku(f.name)?.let { if (it.isNotEmpty() && f.name == OYLAR) OyArsivi.oku(it)?.yaz(izli = false) ?: it else it }?.let { m ->
         j.put(f.name, Base64.encodeToString(ByteArrayOutputStream().also { o -> GZIPOutputStream(o).use { it.write(m) } }.toByteArray(), Base64.NO_WRAP)) } } }
 
     /** Yedekte derin öğrenme yoksa eldeki kalır. */
@@ -164,6 +170,6 @@ class AgDeposu(private val kok: File) {
         /** Yer ne kadar dar olursa olsun silinmeyen kayıt sayısı, silinme sırasıyla. */
         private val EN_AZ_KAYIT = listOf('g' to 24, 'k' to 16, 'i' to 16, 'y' to 600)
         /** Derin ağın eğitiminde açılan en çok olağan ölçüm kaydı. */ private const val EN_COK_OLAGAN = 60
-        const val OGRENCI_YARIM = "yarim"; const val MODEL = "model"; const val KARNE = "karne"; const val ARA = "ara"; const val SEYIR = "seyir"; const val GECIS = "gecis"; const val ETIKET = "etiket"; const val ORTAM = "ortam"; const val KURUL = "kurul"; const val ETIKETCI = "etiketci"; const val OYLAR = "oylar"; const val UCLAR = "uclar"; const val OGRENCI = "ogrenci"; const val OGRENCI_ARA = "ogrenciara"; const val OLAYLAR = "olaylar"
+        const val OGRENCI_YARIM = "yarim"; const val MODEL = "model"; const val KARNE = "karne"; const val ARA = "ara"; const val ON = "onalistirma"; const val SEYIR = "seyir"; const val GECIS = "gecis"; const val ETIKET = "etiket"; const val ORTAM = "ortam"; const val KURUL = "kurul"; const val ETIKETCI = "etiketci"; const val OYLAR = "oylar"; const val UCLAR = "uclar"; const val OGRENCI = "ogrenci"; const val OGRENCI_ARA = "ogrenciara"; const val OLAYLAR = "olaylar"
         const val ARSIV_GUN = 365 }
 }
