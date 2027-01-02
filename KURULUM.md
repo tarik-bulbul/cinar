@@ -72,6 +72,10 @@ Kamera dışındakiler isteğe bağlıdır, ilgili ayar açılınca sorulur.
 
 Hızlı kutu: bildirim panelinde düzenle simgesine dokun, Çınar'ı panele sürükle.
 
+- **Bildirimde "Dalgındım":** Ölçüm bildirimindeki düğme, uygulamayı açmadan o anı dağılma olarak öğretir.
+- **Hatırlatma:** Ayarlar > **Çalışma hatırlatması**, gün ve saat seçilir. Başta kapalıdır. Tablet uykudaysa birkaç dakika gecikebilir.
+- **Ana ekran aracı:** Ana ekranda boş yere uzun bas, araçlardan Çınar'ı seç.
+
 ## Algoritma eğitimi
 
 Dikkat > **Eğitim**.
@@ -85,6 +89,13 @@ Dikkat > **Eğitim**.
 - **Dalmıştım / Çalışıyordum:** Her yanıt da örnektir. O anki bakış, baş ve göz kapağı öğrenilir.
 - **Kare modeli:** Etiketlerle eğitilen modelin kendi sınamasında aldığı sonuç. Görmediği çalışma örneklerinde yanlışı artıran model kullanılmaz, kararı bakış haritası verir.
 - **Kamera açısı:** Tablet başka açıya konursa fark edilir. Bilinen bir açıysa ona geçilir, değilse yeni açı öğrenilir.
+
+### Durum, geçmiş ve düzeltme
+
+- **Durum:** Eğitim penceresinin başında beş yöntemin hâli yazar: eğitiliyor, bekliyor ve nedeni, örnek az, hazır ya da susuyor. Altındaki **Sıradaki**, en çok işe yarayacak eğitimi gösterir.
+- **Tek eğitimi silme:** İleri eğitim penceresinde her eğitim ayrı satırdır, **Sil** yalnız onu çıkarır. "Bir kısmı kalabilir" yazıyorsa kayıt eskidir, bazı kare örneklerinin hangi eğitimden geldiği bilinmez.
+- **Yanıtı düzeltme:** Geçmiş > **Yanıtlar** > **Aç**. Satıra dokun, doğrusunu seç ya da sil. Modeller düzeltilmiş hâliyle yeniden eğitilir. Geçmiş puanlar değişmez.
+- **Geçmiş bir aralık:** Ana ekrandaki gün çizelgesine dokun, saatleri seç (en çok 30 dakika), **Dalmıştım** ya da **Çalışıyordum** de. Eğitir, sınav sonucuna sayılmaz. Yanıtlar listesinden geri alınır.
 
 ### Derin öğrenme
 
@@ -245,7 +256,7 @@ Göz net görünürken saniyede 5, zor görünürken, öğrenirken ve oturuş de
 - **Haftalık yedek:** İndirilenler/Cinar klasörüne yazılır, son ikisi durur. Uygulama kaldırılsa da kalır. Ayarlar'dan kapatılır.
 - **İç kopya:** Kayıt dosyasının günlük kopyası uygulamanın içindedir. Dosya bozulursa kendiliğinden devreye girer.
 - **Eğitimi dışa aktar:** Ayarlar'daki düğme bütün eğitimi tek `.cinar` dosyasına yazar: ağlar, ağların belleği, akışlar, fotoğraf ölçüleri. Görüntü içermez. Yüklerken **Üstüne ekle** eldekini korur, **Değiştir** dosyadakini koyar.
-- **Sürüm öncesi kopya:** Yeni sürüm ilk açılışta bütün eğitimi uygulamanın içinde kopyalar, son ikisi durur. Uygulama kaldırılırsa silinir.
+- **Sürüm öncesi kopya:** Yeni sürüm ilk açılışta bütün eğitimi uygulamanın içinde kopyalar, son ikisi durur. Uygulama kaldırılırsa silinir. Ayarlar > **Önceki kopya** > **Dön** o hâle döner; önce bugünkü hâlin kopyası alınır, uygulama yeniden açılır.
 - "Tüm kayıtları sil" uygulamanın içindekileri ve haftalık yedeği siler. Elle alınan yedekler kalır.
 
 ## Web sürümündeki kayıtları taşıma

@@ -1,7 +1,7 @@
 # Çınar: derin öğrenme motoru, ajan görevleri
 
 Bu belge başka bir Claude ajanına talimattır. Baştan sona oku, sonra başla.
-Son güncelleme: 2 Ocak 2027 (İstanbul), A28. A1-A15 bitti, A16 ve A17 yarım. Süren iş: `IS_AKISI.md`. Durum sütunu değişebilir, işe başlamadan önce belgeyi yeniden çek.
+Son güncelleme: 2 Ocak 2027 (İstanbul), A29. A1-A15 bitti, A16 ve A17 yarım. Süren iş: `IS_AKISI.md`. Durum sütunu değişebilir, işe başlamadan önce belgeyi yeniden çek.
 
 ## 1. Proje
 
@@ -22,6 +22,8 @@ Son güncelleme: 2 Ocak 2027 (İstanbul), A28. A1-A15 bitti, A16 ve A17 yarım. 
 | `DikkatMotoru.kt` | Belirtiler, hizalama, `derinle` (derin ağın karara katılması) |
 | `Kurul.kt` | Dört yöntemin yanıtlardaki isabeti, karardaki payları, kapı (A14) |
 | `Serbest.kt` | Eski serbest eğitimin kayıtları ve `araclar/` için; uygulamadaki mod `SessizEgitim.kt` (A28) |
+| `EgitimGecmisi.kt`, `EgitimOnerisi.kt` | Tek tek eğitim kayıtları ve silme; sıradaki eğitim (A29) |
+| `../EtiketDefteri.kt`, `../EgitimDurumu.kt`, `../SurumKopyasi.kt` | Yanıt ve aralık düzeltme; canlı durum; önceki kopyaya dönüş (A29) |
 | `../Merkez.kt` | Sorular, eğitim zamanlaması, kayıt |
 | `../AgDeposu.kt` | Dosyalar |
 
@@ -1100,6 +1102,19 @@ Görev tanımları `GOREV_PLANI.md` A1-A9. Kod okundu ve derlendi. Sınama yapı
 - **Sürekli alıştırma.** `cekirdek/OnAlistirma.kt`: derin ağın etiketsiz ön eğitimi dakikalık dilimlerle ilerler (`ag/onalistirma`, yedeğe girmez). Her bölümün ağı, sınanacağı günleri görmez. Baştan eğitim buradan başlar.
 - **Bilinçli istisna.** Plandaki "aynı veriyle aday bir kez sınanır" kuralının dışında: etiketsiz an dörtte bir artınca, günde en çok bir kez, aynı yanıtlarla yeni aday sınanabilir. Deneme sayısı arttıkça şansla geçme payı az da olsa artar.
 - **Ölçülmemiş seçimler.** Alıştırmanın altı kat hedefi ve hızları, oturum alt sınırları, üç günlük bekleme, iki kesilme sınırı.
+
+### A29. Geçmiş, düzeltme, durum, geri dönüş (4.11)
+
+Görev tanımları `GOREV_PLANI.md` B5-B15. Kod okundu ve derlendi, arayüz sahte köprüyle açılıp görüntülendi. Sınama yapılmadı, tablette denenmedi.
+
+- **Eğitim geçmişi.** `EgitimGecmisi.kt`: her ileri ve eski serbest eğitim ayrı satırdır, tek başına silinir. Saati bilinmeyen eski kayıtta kare örneklerinin bir kısmı kalabilir (`kesin: false`).
+- **Yanıt düzeltme.** `EtiketDefteri.kt`, veritabanında `duzeltme` ve `aralik` tabloları, `yanit.soru` ve `yanit.tur` sütunları (sürüm 3 kalır, açılışta eklenir). Düzeltme Bellek, Karne, Kurul, Seyir, öğrenci, etiket modeli ve hareket akışına gider. Yarım kalırsa açılışta ya da bir sonraki denemede tamamlanır.
+- **Aralık etiketi.** En çok 30 dakika, son yedi gün. Öğretir; kullanıcı anını kendisi seçtiği için derin ağın en az örneğine, sınavına ve kapısına sayılmaz (`Olay.aralik`), Karne ve Kurul'a girmez, Seyir'de seçilmiş sayılır. Hareket modeline gitmez: ham akış saklanmıyor.
+- **Durum ve öneri.** `EgitimDurumu.kt` beş üyenin hâlini, `EgitimOnerisi.kt` sıradaki en değerli eğitimi verir.
+- **Önceki kopya.** `SurumKopyasi.kt`: dönüş açılışta yapılır, önce bugünkü hâlin kopyası alınır. Yeni sürümün verisi eski sürümde açılmaz.
+- **Kısayollar.** Bildirimde "Dalgındım" (`Merkez.dalgindim`), `Hatirlatici.kt`, `OdakAraci.kt`.
+- **İncelemede düzeltilen.** "Üstüne ekle" aralık satırlarını taşımıyordu ve aynı anı iki kez bırakabiliyordu; aralığın çoğu derin ağa gitmiyordu; yazılamayan düzeltme yeniden açılana dek bekliyordu; düzeltme açık açının hareket modelini susturuyordu.
+- **Bilinen sınırlar.** Geçmiş puanlar, odak bölümleri, duruş olasılığı ve etiketçi sayaçları geriye dönük düzelmez. Silinen eğitim ya da yanıt, eski bir dosya "Üstüne ekle" ile yüklenirse geri gelir. "Kısmen"e çevrilip geri alınan yanıt hareket modeline dönmez. Hatırlatma uyku kipinde gecikebilir.
 
 ### Eğitim ile Kurul'un uyumu, 4.8 kod incelemesi
 
