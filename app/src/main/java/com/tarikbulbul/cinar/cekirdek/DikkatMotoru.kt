@@ -150,7 +150,7 @@ class DikkatMotoru(
     /** Görüntüsü istenen grup. Servis o karenin görüntüsünü verince silinir. */
     var ileriResim = 0
     private var ortakKareler: List<FloatArray> = emptyList()
-    private var ileriHafiza: Hafiza? = null; private var ileriBasi = 0L
+    private var ileriHafiza: Hafiza? = null; /** Son ileri eğitimin başladığı ya da sürdürüldüğü an. */ var ileriBasi = 0L; private set
     /** Tablet başka bir açıya alındı. Toplanan kareler bu yeni açıya ait değildir. */
     val ileriKoptu: Boolean get() = ileri != null && hafiza !== ileriHafiza
 
@@ -826,7 +826,7 @@ class DikkatMotoru(
             Ogrenme.ILK -> {
                 kx.fill(0f); ky.fill(0f)
                 // Alan baştan öğretiliyorsa aynı açıdaki ileri eğitim ve fotoğraf etiketleri durur.
-                val eski = hafiza; hafiza = Hafiza().also { h -> if (yer != 0) { h.bloklar.addAll(eski.bloklar.filter { it.ileri }); h.fotoDevral(eski); h.ileriOzet = eski.ileriOzet; h.kareAyari = eski.kareAyari } }
+                val eski = hafiza; hafiza = Hafiza().also { h -> if (yer != 0) { h.bloklar.addAll(eski.bloklar.filter { it.ileri }); h.fotoDevral(eski); h.ileriOzet = eski.ileriOzet; h.egitimSonuclari.addAll(eski.egitimSonuclari); h.kareAyari = eski.kareAyari } }
                 kareBirak(); kareEski = hafiza.etiketVar; oturumBloklari.clear(); alanlar = emptyList(); saklanir = ayar.egitim || ogretim
                 for (u in 0..1) etkin[u] = ornek[u].isNotEmpty()
                 if (hedef.id != karisik.id || adlar.size > 1 && hedef.ad != karisik.ad) alan = hedef.id
@@ -1153,10 +1153,11 @@ class DikkatMotoru(
     fun ileriGeriAl(l: List<Blok>, ozet: LongArray?) {
         for (b in l) if (b.fotoNo > 0) hafiza.fotolar.sil(b.fotoNo)
         hafiza.bloklar.removeAll { b -> l.any { it === b } || b.tur == Blok.Tur.KOTU && b.son >= ileriBasi }
-        hafiza.ileriOzet = ozet; hafiza.kareAyari = null; kareBirak(); kareEski = hafiza.etiketVar || ortakKareler.isNotEmpty()
+        hafiza.ileriOzet = ozet; hafizaDuzeldi()
     }
 
-    fun ileriSil() { hafiza.ileriSil(); if (hafiza.etiketVar || ortakKareler.isNotEmpty()) kareEski = true else kareBirak() }
+    /** Hafızadan örnek silindi: onları bilen kare modeli bırakılır, kalanlarla yeniden kurulur. */
+    fun hafizaDuzeldi() { hafiza.kareAyari = null; kareBirak(); kareEski = hafiza.etiketVar || ortakKareler.isNotEmpty() }
 
     fun ileriBirak() { if (ileri == null) return; ileri = null; ileriResim = 0; ogretimBitir(); fotoModu = true; fotoKapat() }
 

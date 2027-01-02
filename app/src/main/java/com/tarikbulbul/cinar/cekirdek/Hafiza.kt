@@ -166,6 +166,10 @@ class Hafiza {
     var egim: FloatArray? = null
     /** İleri eğitimin tarihi, süresi (dk), grup sayısı ve sınama sonuçları. */
     var ileriOzet: LongArray? = null
+    /** İleri eğitimlerin tek tek sonuçları. 4.10'dan eski eğitimin sonucu ancak sonuncusuysa bilinir. */
+    val egitimSonuclari = ArrayList<EgitimSonucu>()
+    fun egitimSonucu(o: EgitimOturumu): EgitimSonucu? = egitimSonuclari.lastOrNull { it.iz == o.iz && it.n == o.n }
+    fun egitimSonucuKoy(s: EgitimSonucu) { egitimSonuclari.removeAll { it.iz == s.iz && it.n == s.n }; egitimSonuclari.add(s); while (egitimSonuclari.size > EN_COK_SONUC) egitimSonuclari.removeAt(0) }
     /** Kare modelinin sınamayla seçilmiş ayarı. Örnekler değişmedikçe yeniden aranmaz. */
     var kareAyari: KareModeli.Ayar? = null
 
@@ -397,7 +401,16 @@ class Hafiza {
         kareAyari = null
     }
     val ileriKareler: List<FloatArray> get() = bloklar.filter { it.tur == Blok.Tur.ILERI }.flatMap { it.kareler ?: emptyList() }
-    fun ileriSil() { bloklar.removeAll { it.ileri }; ileriOzet = null; kareAyari = null }
+    fun ileriSil() { bloklar.removeAll { it.ileri }; egitimSonuclari.clear(); ileriOzet = null; kareAyari = null }
+    /** Tek bir ileri eğitim çıkar. Ondan geldiği kesin olmayan örnek kalır. kalan: dosyada kalan eğitimler, eskiden yeniye. */
+    fun egitimCikar(o: EgitimOturumu, kalan: List<EgitimOturumu>) {
+        if (EgitimGecmisi.kesin(o, kalan)) { val s = EgitimGecmisi.ornekleri(bloklar, o, egitimSonucu(o)); bloklar.removeAll { it in s } }
+        egitimSonuclari.removeAll { it.iz == o.iz && it.n == o.n }; kareAyari = null
+        if (kalan.any { it.sira > o.sira }) return
+        // Özet son eğitimindi, kalanların sonuncusuna geçer; onun anı bilinmiyorsa 0 kalır. Örnekleri duran açı özetsiz kalmaz: listeden düşer, silinemezdi.
+        val q = kalan.lastOrNull(); val s = q?.let(::egitimSonucu)
+        ileriOzet = if (q == null) bloklar.filter { it.ileri }.maxOfOrNull { it.son }?.let { longArrayOf(it, 0, 0, 0, -1, -1) } else longArrayOf(s?.tarih ?: q.an, (q.n - q.dagilma) / 300L, 0, 0, s?.calisma?.toLong() ?: -1, s?.dagilma?.toLong() ?: -1)
+    }
 
     fun fotoSil() { fotolar.hepsiniSil(); kareAyari = null }
     /** Son eklenen fotoğraf etiketini geri alır. */
@@ -408,6 +421,7 @@ class Hafiza {
         append('\n').append(duruslar.joinToString(";") { d -> listOf(d.yerX, d.yerY, d.boyut, d.govde, d.kay[0], d.kay[1], d.kay[2], d.kay[3], d.n.toFloat()).joinToString(" ") }.ifEmpty { "-" })
         kareAyari?.let { append("\nkare ").append(it.yaz()) }
         ileriOzet?.let { append("\nileri ").append(it.joinToString(" ")) }
+        for (s in egitimSonuclari) append(SONUC).append(s.yaz())
         // Dosyası yazılmamış fotoğraf metinde durur, hiçbir etiket yitmez.
         val f = if (fotoYuklu) fotolar.yazilmayan() else emptyList(); var i = 0
         for ((k, b) in bloklar.withIndex()) { while (i < f.size && f[i].once <= k) append('\n').append(f[i++].blok().yaz()); append('\n').append(b.yaz()) }
@@ -417,6 +431,8 @@ class Hafiza {
     companion object {
         const val HAM = 12
         const val ILERI_OZET = 6
+        /** Eğitim sonucunun satır başı. */
+        const val SONUC_ADI = "oturum "; private const val SONUC = "\n$SONUC_ADI"; private const val EN_COK_SONUC = 300
         const val OLCUM = HAM + 3
         const val EN_COK = 16
         private const val EN_COK_DURUS = 12
@@ -473,7 +489,7 @@ class Hafiza {
             val h = Hafiza()
             h.egim = s[0].substring(2).split(' ').mapNotNull { it.toFloatOrNull() }.takeIf { it.size == 3 }?.toFloatArray()
             if (s[1] != "-") for (d in s[1].split(';')) d.split(' ').mapNotNull { it.toFloatOrNull() }.takeIf { it.size == 9 }?.let { h.duruslar.add(Durus(it[0], it[1], it[2], it[3], floatArrayOf(it[4], it[5], it[6], it[7]), it[8].toInt())) }
-            for (i in 2 until s.size) if (s[i].startsWith("kare ")) h.kareAyari = KareModeli.Ayar.oku(s[i].substring(5)) else if (s[i].startsWith("ileri ")) h.ileriOzet = s[i].substring(6).split(' ').mapNotNull { it.toLongOrNull() }.toLongArray().takeIf { it.size == ILERI_OZET } else Blok.oku(s[i])?.let { if (!it.foto) h.bloklar.add(it) else if (it.kareler?.size == 1) h.fotolar.eskiden(it, h.bloklar.size) }
+            for (i in 2 until s.size) if (s[i].startsWith("kare ")) h.kareAyari = KareModeli.Ayar.oku(s[i].substring(5)) else if (s[i].startsWith("ileri ")) h.ileriOzet = s[i].substring(6).split(' ').mapNotNull { it.toLongOrNull() }.toLongArray().takeIf { it.size == ILERI_OZET } else if (s[i].startsWith(SONUC_ADI)) EgitimSonucu.oku(s[i].substring(SONUC_ADI.length))?.let(h.egitimSonuclari::add) else Blok.oku(s[i])?.let { if (!it.foto) h.bloklar.add(it) else if (it.kareler?.size == 1) h.fotolar.eskiden(it, h.bloklar.size) }
             return h
         }
     }

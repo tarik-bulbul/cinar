@@ -354,6 +354,9 @@ class AnaEkran : Activity() {
         @JavascriptInterface fun ileriAdlandir(satir: Int, ad: Int) = Merkez.ileriAdlandir(satir, ad)
         @JavascriptInterface fun ileriKotuye(): String = Merkez.ileriKotuye()
         @JavascriptInterface fun ileriSil(isi: Int, yer: Int): String = Merkez.ileriSil(isi, yer)
+        @JavascriptInterface fun egitimGecmisi(): String = Merkez.egitimGecmisi()
+        /** Tek bir eğitim. kimlik: listedeki satırınki; liste eskidiyse hiçbir şey silinmez. */
+        @JavascriptInterface fun egitimSatiriSil(isi: Int, yer: Int, tur: String, kimlik: String): String = Merkez.egitimSatiriSil(isi, yer, tur, kimlik)
         @JavascriptInterface fun fotoResim(id: Int): String = Merkez.fotoResim(id)
         @JavascriptInterface fun fotoEtiketle(id: Int, dagilma: Boolean, emin: Boolean): String = Merkez.fotoEtiketle(id, dagilma, emin)
         @JavascriptInterface fun fotoAt(id: Int) = Merkez.fotoAt(id)

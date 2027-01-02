@@ -5,6 +5,7 @@ import android.util.Log
 import com.tarikbulbul.cinar.cekirdek.Akis
 import com.tarikbulbul.cinar.cekirdek.AkisDosyasi
 import com.tarikbulbul.cinar.cekirdek.Davranis
+import com.tarikbulbul.cinar.cekirdek.EgitimOturumu
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -20,7 +21,9 @@ import org.json.JSONObject
  * a, s ve y büyüyen dosyalardır ([AkisDosyasi]): her kayıt ayrı bir oturum olarak, anıyla sona eklenir, tamamı durur. Eğitim çok uzun kaydın dengeli bir bölümünü okur.
  */
 class AkisDeposu(private val kok: File) {
-    init { kok.mkdirs() }
+    /** Silinecek eğitimin çıkarıldığı dosya, yerine konana dek. */
+    private val silinen = File(kok, "sil.yeni")
+    init { kok.mkdirs(); silinen.delete() }
 
     private fun dosya(tur: Char, isi: Int, yer: Int) = File(kok, "${tur}_${isi}_$yer")
     private val yarimDosya = File(kok, "yarim")
@@ -56,6 +59,29 @@ class AkisDeposu(private val kok: File) {
     /** Satır sayısı ve aralıklar, yoksa null. */
     @Synchronized fun serbestOzeti(isi: Int, yer: Int): Pair<Int, List<Akis.Aralik>>? = AkisDosyasi.ozet(dosya('s', isi, yer))
     @Synchronized fun serbestSil(isi: Int, yer: Int) { dosya('s', isi, yer).delete() }
+
+    // ---- Tek tek eğitimler ----
+
+    private class Ozet(val boy: Long, val ani: Long, val l: List<EgitimOturumu>)
+    private val ozetler = java.util.concurrent.ConcurrentHashMap<String, Ozet>()
+    /** Kayıttaki eğitimler, eskiden yeniye. Dosya değişmedikçe bellektendir. Kilit almaz: dosya yerinde değiştirilmez, yenisi adıyla konur. */
+    fun oturumlar(tur: Char, isi: Int, yer: Int): List<EgitimOturumu> { val f = dosya(tur, isi, yer); val boy = f.length(); val ani = f.lastModified()
+        ozetler[f.name]?.let { if (it.boy == boy && it.ani == ani) return it.l }
+        return AkisDosyasi.oturumlar(f)?.also { ozetler[f.name] = Ozet(boy, ani, it) } ?: emptyList() }
+
+    /** Hazırlanmış silme. kalan: öteki eğitimler, eskiden yeniye. */
+    class Silme(val tur: Char, val isi: Int, val yer: Int, val oturum: EgitimOturumu, val kalan: List<EgitimOturumu>, internal val boy: Long, internal val ani: Long)
+    /** Eğitimin çıkarıldığı dosyayı yanda yazar, asıl dosya durur. Uzun sürebilir, kilit almaz; aynı anda tek silme yapılır. null: o kimlikte eğitim yok. */
+    fun silHazirla(tur: Char, isi: Int, yer: Int, kimlik: String): Silme? { val f = dosya(tur, isi, yer); val boy = f.length(); val ani = f.lastModified()
+        return AkisDosyasi.ayikla(f, kimlik, silinen)?.let { (o, kalan) -> Silme(tur, isi, yer, o, kalan, boy, ani) } }
+    /** Dosya hazırlıktan beri değişmedi mi. */
+    @Synchronized fun silGecerli(s: Silme): Boolean = dosya(s.tur, s.isi, s.yer).let { it.exists() && it.length() == s.boy && it.lastModified() == s.ani }
+    /** Hazırlanan dosya asıl dosyanın yerine geçer. false: geçemedi, asıl dosya olduğu gibi durur. */
+    @Synchronized fun silKoy(s: Silme): Boolean { if (!silGecerli(s)) return false; val f = dosya(s.tur, s.isi, s.yer)
+        // Serbest eğitimin günü dosyanın anından okunur, silmeyle bugüne kaymasın.
+        if (s.kalan.isEmpty()) { silinen.delete(); if (!f.delete()) return false } else { silinen.setLastModified(s.ani); if (!silinen.renameTo(f)) return false }
+        dosya('m', s.isi, s.yer).delete(); return true }
+    fun silBirak() { silinen.delete() }
 
     /** Kayıtların her birinden eğitime en çok bu kadar satır alınır: çok iş ve açı varken hepsi birden belleğe sığsın. Az kayıtta hepsi. */
     @Synchronized fun egitimPayi(yerler: List<Pair<Int, Int>>): Int = AkisDosyasi.pay(yerler.flatMap { (i, y) -> "as".mapNotNull { AkisDosyasi.ozet(dosya(it, i, y))?.first } })
