@@ -65,8 +65,8 @@ class AkisDeposu(private val kok: File) {
     fun veriVar(isi: Int, yer: Int) = varMi(isi, yer) || oturumlar('s', isi, yer).any { !it.gosteri }
     @Synchronized fun serbestVar(isi: Int, yer: Int) = dosya('s', isi, yer).exists()
     @Synchronized fun serbest(isi: Int, yer: Int, enCok: Int = AkisDosyasi.EGITIM): Akis? = AkisDosyasi.oku(dosya('s', isi, yer), enCok)
-    /** Son yazıldığı an, yoksa 0. */
-    @Synchronized fun serbestAni(isi: Int, yer: Int): Long = dosya('s', isi, yer).lastModified()
+    /** Son serbest eğitimin anı, bilinmiyorsa dosyanın son yazıldığı; yoksa 0. Dağılma örneği sayılmaz: günü, o günün yanıtlarını eğitim oturumuna çevirmesin. */
+    fun serbestAni(isi: Int, yer: Int): Long = oturumlar('s', isi, yer).lastOrNull { !it.gosteri }?.let { if (it.an > 0) it.an else dosya('s', isi, yer).lastModified() } ?: 0L
     /** Önceki oturumların boyu. Süren oturumun bölümleri her yazışta bunun ardına baştan yazılır. */
     @Synchronized fun serbestBoyu(isi: Int, yer: Int): Long = AkisDosyasi.son(dosya('s', isi, yer))
     /** Dönüş: kullanılan boy. Dosya bu arada değiştiyse verilenden başkadır. Süren oturumun anı ilk yazıldığı andır, baştan yazılınca değişmez. */

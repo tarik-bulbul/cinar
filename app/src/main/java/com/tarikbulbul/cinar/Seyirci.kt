@@ -210,6 +210,9 @@ internal class Seyirci(
     /** İleri eğitim bitti: kullanıcı bekliyor, bütün çekirdeklerle eğitilir. */
     fun agirIste(t: Long) { denemeYaz(0); bekle = 0; iste(AGIR, t) }
 
+    /** Dağılma örneği eklendi. Günde bir tam eğitim yeter: art arda verilen örnekler sonrakine birlikte girer. O gün yanıt yoksa örnek daha öğretmez, eğitim istenmez. */
+    fun ornekIste(t: Long) { if (etiketler?.any { Arsiv.gunu(it.z) == Arsiv.gunu(t) } == true && Analiz.gunBasi(t) != Analiz.gunBasi(sonTam)) agirIste(t) }
+
     /** Bir ileri eğitim kaydı silindi ya da geri alındı. Model onu bilmeyi sürdürmesin: onsuz, baştan kurulur. */
     fun unut(t: Long) {
         if (etiketler == null || kisisel == null && !egitiyor) return
@@ -223,7 +226,7 @@ internal class Seyirci(
     /**
      * Saniyede bir. Kısa ince ayar: son yanıttan 2 dakika sonra, en çok 20 dakikada bir. Tam eğitim: kişisel model yokken eşik
      * aşılınca, sonra günde bir. Ağır eğitim: ileri eğitimden sonra. Yarıda kalırsa on dakika sonra yeniden denenir.
-     * kayitlar: ileri eğitim kayıtlarının işi, açısı ve yapıldığı an. dur: eğitimi başlatanın durdurma isteği; duran eğitim sırasını korur.
+     * kayitlar: ileri eğitim kayıtlarının işi, açısı ve yapıldığı an; yalnız dağılma örneği varsa 0. dur: eğitimi başlatanın durdurma isteği; duran eğitim sırasını korur.
      * iplik: serbest eğitimin iş parçacığı sayısı, 0: olağan. Serbest eğitimde yirmi dakika ve günde bir sınırı yoktur, yeni yanıt gerekir.
      * alistirma: bekleyen eğitim yoksa etiketsiz alıştırma yapılabilir; yanlışsa sırasını çağıran verir ([alistirmaBak]).
      */
@@ -239,7 +242,7 @@ internal class Seyirci(
         if ((istek == AGIR || iplik > 0) && bekle - t in 1..BEKLEME) return
         val k = kayitlar(); val e = etiketler!!.filter { !it.kisiFarkli && it.etiket != Etiket.KISMEN }
         // Eşik aşılmadıysa ve ileri eğitim kaydı yoksa kişisel model kurulmaz: diziler okunmadan bırakılır.
-        if (k.isEmpty() && (e.count { it.etiket == Etiket.DAGILMA } < SeyirEgitimi.EN_AZ_DAGILMA || e.count { it.etiket == Etiket.ODAK } < SeyirEgitimi.EN_AZ_ODAK)) {
+        if (k.none { it.third > 0L } && (e.count { it.etiket == Etiket.DAGILMA } < SeyirEgitimi.EN_AZ_DAGILMA || e.count { it.etiket == Etiket.ODAK } < SeyirEgitimi.EN_AZ_ODAK)) {
             istek = 0; denemeYaz(-1); eksikIz = iz(); if (iplik > 0) ayar.sakla(IZ, iz())
             if (alistirma) alistir(t, iplik, dur); return }
         // Üyelerinin hangi günü görmediği bilinmeyen eski modelin üstüne ince ayar yapılmaz.
@@ -315,7 +318,7 @@ internal class Seyirci(
     private fun egit(t: Long, tur: Int, kayitlar: List<Triple<Int, Int, Long>>, serbestIplik: Int, dur: () -> Boolean) {
         val et = etiketler!!.filter { !it.kisiFarkli }; val n = no; val iz = iz()
         val bazlar = ortamlar.liste.associate { it.id to it.baz } + esler.mapNotNull { (a, b) -> ortamlar.bul(b)?.let { a to it.baz } }
-        val foto = akis.foto; val once = kisisel; val onm = on; val tahmin = if (tur == KISA) null else tahminci(et, bazlar, foto, kayitlar)
+        val foto = akis.foto; val once = kisisel; val onm = on; val tahmin = if (tur == KISA) null else tahminci(et, bazlar, foto, kayitlar) { sicak() || n != no || dur() }
         // Tablet ağır eğitimde ısındıysa sonraki deneme daha az çekirdekle, ısıtmadan yapılır.
         val iplik = if (serbestIplik > 0) { if (isindi) minOf(2, serbestIplik) else serbestIplik } else when (tur) { AGIR -> if (isindi) 2 else Runtime.getRuntime().availableProcessors(); TAM -> 2; else -> 1 }
         // Deneme önceden sayılır: eğitim uygulamayı her seferinde kapatıyorsa sonsuza dek yinelenmesin.
@@ -391,7 +394,7 @@ internal class Seyirci(
                     if (son.seyir < 0) Float.NaN else (son.seyir / 100f).coerceIn(0.01f, 0.99f).let { v -> ln(v / (1 - v)) }, Arsiv.gunu(e.z) in ileriGun, uzun = uzun(r.last), sure = e.sure))
             }
         }
-        for ((i, y, _) in kayitlar) { val no = (i * 1_000_000L + y) * 2; akislar.egitim(i, y)?.let { l += SeyirEgitimi.ileriDizileri(it, foto, kayit = no) }; akislar.serbest(i, y)?.let { l += SeyirEgitimi.ileriDizileri(it, foto, true, no + 1) } }
+        for ((i, y, _) in kayitlar) { val no = (i * 1_000_000L + y) * 2; akislar.egitim(i, y)?.let { l += SeyirEgitimi.ileriDizileri(it, foto, kayit = no) }; akislar.serbest(i, y)?.let { l += SeyirEgitimi.ileriDizileri(it, foto, true, no + 1) { an -> agDepo.arsiv(an - UZUN_MS, an).lastOrNull { h -> h.isi == i && h.yer == y }?.let { h -> bazlar[h.ortam] } } } }
         return l
     }
 
@@ -402,21 +405,21 @@ internal class Seyirci(
      * Sızıntı: etiketler üyenin gördüğü yanıtlarla baştan hesaplanır. Saklanan yanıtların ve eğitim oturumlarının günlerinden an, fotoğraf ve hece
      * alınmaz. Gösteriler ve ağların oyu hiç kullanılmaz: eğitim oturumu burada da sınanır, Seyir kendi tahminini öğrenmesin.
      */
-    private fun tahminci(et: List<SeyirEtiketi>, bazlar: Map<Int, Baz?>, foto: FotoIzi?, kayitlar: List<Triple<Int, Int, Long>>): ((List<Dizi>, List<Dizi>) -> List<Dizi>)? {
+    private fun tahminci(et: List<SeyirEtiketi>, bazlar: Map<Int, Baz?>, foto: FotoIzi?, kayitlar: List<Triple<Int, Int, Long>>, durdu: () -> Boolean): ((List<Dizi>, List<Dizi>) -> List<Dizi>)? {
         val (arsiv, m) = etiketci(); if (arsiv.oturumlar.isEmpty() || !m.denetim.yeter(m.oncelik)) return null
         val yanitlar = et.map { it.z to it.sure }.sortedBy { it.first }; val ileriGun = kayitlar.flatMap { gunleri(it.third, ILERI_BOY) }
-        return { gorulen, saklanan -> try { tahminler(arsiv, m, gorulen, saklanan, yanitlar, ileriGun, bazlar, foto) } catch (e: Exception) { Log.e("Cinar", "seyir, etiketçiler", e); emptyList() } }
+        return { gorulen, saklanan -> try { tahminler(arsiv, m, gorulen, saklanan, yanitlar, ileriGun, bazlar, foto, durdu) } catch (e: Exception) { Log.e("Cinar", "seyir, etiketçiler", e); emptyList() } }
     }
     /** An ve ondan pay kadar öncesinin günleri: gece yarısını aşan dizi önceki günün hecelerini de taşır. */
     private fun gunleri(z: Long, pay: Long) = listOf(Arsiv.gunu(z), Arsiv.gunu(z - pay))
     private fun soylenen(sure: Long) = GecisModeli.kesin((sure / 1000).toInt()) * 1000L
 
     /** yanitlar: kullanıcının bütün yanıtları ve söylediği süreler, zamana göre. */
-    private fun tahminler(arsiv: OyArsivi, m: EtiketModeli, gorulen: List<Dizi>, saklanan: List<Dizi>, yanitlar: List<Pair<Long, Long>>, ileriGun: List<Long>, bazlar: Map<Int, Baz?>, foto: FotoIzi?): List<Dizi> {
+    private fun tahminler(arsiv: OyArsivi, m: EtiketModeli, gorulen: List<Dizi>, saklanan: List<Dizi>, yanitlar: List<Pair<Long, Long>>, ileriGun: List<Long>, bazlar: Map<Int, Baz?>, foto: FotoIzi?, durdu: () -> Boolean): List<Dizi> {
         val gizli = saklanan.flatMap { d -> if (d.kaynak != Dizi.ILERI) gunleri(d.z, 600_000L) else d.hangi?.an?.takeIf { it > 0 }?.let { gunleri(it, ILERI_BOY) } ?: ileriGun }.toHashSet()
         val yan = gorulen.filter { it.asil && it.y != 0.5f && (it.kaynak == Dizi.YANIT || it.kaynak == Dizi.SECILI) }.map { d ->
             OyArsivi.Yanit(d.z, d.y > 0.5f, if (d.sure <= 0) d.z else maxOf(d.z - soylenen(d.sure), (yanitlar.lastOrNull { it.first < d.z }?.first ?: 0L) + 1)) }
-        val sinir = minOf(EN_COK_TAHMIN, yan.size) / 2; if (sinir == 0) return emptyList()
+        val sinir = minOf(EN_COK_TAHMIN, yan.size) / 2; if (sinir == 0 || durdu()) return emptyList()
         val gunler = agDepo.arsivGunleri().toHashSet(); val boy = Akis.PENCERE * Akis.ADIM
         val emin = arsiv.yumusak(yan, m.denetim, m.oncelik, m.hafiza, gosteri = false, gorulmez = { it in gizli })
             .filter { q -> kotlin.math.abs(q.p - 0.5f) >= EMIN_P && q.agirlik >= EMIN_AGIRLIK && gunleri(q.z + boy, PENCERE_MS).none { it in gizli } && Arsiv.gunu(q.z + boy) in gunler }
@@ -427,7 +430,7 @@ internal class Seyirci(
             if (son.ceiling(z - TAHMIN_ARASI + 1).let { it != null && it < z + TAHMIN_ARASI } || yanitlar.any { (y, s) -> z > y - soylenen(s) - TAHMIN_ARASI && z < y + TAHMIN_ARASI }) continue
             son.add(z); sayi[c]++; secilen.add(q) }
         val l = ArrayList<Dizi>()
-        for ((g, q) in secilen.groupBy { Arsiv.gunu(it.z + boy) }) {
+        for ((g, q) in secilen.groupBy { Arsiv.gunu(it.z + boy) }) { if (durdu()) return emptyList()
             val h = agDepo.arsiv(maxOf(q.minOf { it.z } + boy - UZUN_MS, if (g - 1 in gizli) g * Arsiv.GUN else 0L), q.maxOf { it.z } + boy); if (h.isEmpty()) continue
             val z = LongArray(h.size) { h[it].z }; val oturumBaz = HashMap<Long, Baz?>()
             for (e in q) { val an = e.z + boy; val r = SeyirEgitimi.pencereler(z, h.size, an) ?: continue; val sonu = h[r.last]; val p = h.subList(r.first, r.last + 1).filter { it.oturum == sonu.oturum }
